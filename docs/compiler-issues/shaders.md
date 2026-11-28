@@ -49,6 +49,8 @@ spelling. UniformsUtils now uses it and drops its `_Array` binding: full dist 54
 546,278 / 138,880 / 113,399 (−125 / −17 / −16). Other lanes' files whose `_Array` only serves `isArray`:
 src/materials/Material.lil, src/animation/AnimationClip.lil, src/loaders/CompressedTextureLoader.lil (BufferAttribute
 and AnimationUtils also use `_Array.from` / `_Array.prototype`, so they still need the shared extern).
+After rebasing onto 2c9593d the same edit measures +389 / −13 / −27 against a same-tree rebuild because the size
+search flips the ShaderChunk key-string encoding (materials issue 8); the code itself is smaller in both.
 
 ## 3. A nested shape value imported from another module is never pruned (closed world)
 

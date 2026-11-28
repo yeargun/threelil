@@ -448,3 +448,11 @@ of the full dist against Oxc's left two avoidable costs:
   0.899 / 0.904 (round 14: 0.915 / 0.896 / 0.890 / 0.886 / 0.880; run-to-run noise of ±0.02).
 - npm test: upstream 1331/1334, same list; ShaderChunk 141 equal, ShaderLib/UniformsLib 1442 lines, UniformsUtils
   3000, internals 4000, closed world 3000 + warn path, ShaderChunk-program 1000 programs: all equal.
+- After rebasing onto materials round 5 (2c9593d) the same edit measures 545,301 / 138,999 / 113,394 → 545,690 /
+  138,986 / 113,367 (**+389 raw** / −13 / −27) against a same-tree rebuild (main's committed dist is byte-identical
+  to it). With short identifiers normalized, the code still shrinks as before (the `_Array` binding and `$x.isArray`
+  → `Array.isArray`), but the compiler's size search now emits the 141-key ShaderChunk key string plain
+  (`"alphahash_fragment|alphahash_pars_fragment|…"`, 2,744 B) instead of prefix-delta encoded (`"0alphahash_fragment~9_pars_fragment~…"`,
+  2,173 B) and packs the Color names table differently. That is materials compiler issue 8 (size search flips
+  literal-table encodings on unrelated edits); kept, since gzip and brotli shrink and the source change is the
+  smaller code either way.
