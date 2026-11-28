@@ -66,6 +66,67 @@ function frames(R, n, t0) {
   for (const r of R.roots) for (const b of r.children) s += b.position ? b.position.x + b.quaternion.w + b.scale.z : b.morphTargetInfluences[1];
   return s;
 }
+// AnimationMixer.update with 1k actions: 200 characters (20 bones + a 4-target morph mesh), one mixer each, five
+// actions per character over 64-track clips (walk/run/idle normal, lean additive, wave LoopPingPong x3 with
+// clampWhenFinished), cross-fades and warps re-scheduled every 30 frames so control interpolants are live too.
+function clip20(T, name, phase, additive) {
+  const tracks = [], keys = 30, times = [];
+  for (let i = 0; i < keys; i++) times.push(i / 15 + phase * 0.01);
+  for (let b = 0; b < 20; b++) {
+    const p = [], q = [], s = [];
+    for (let i = 0; i < keys; i++) {
+      p.push(Math.sin(b + i * 0.2 + phase), Math.cos(b * 0.5 + i * 0.1), (i % 7) * 0.01);
+      const a = (b + i + phase) * 0.05, l = Math.hypot(Math.sin(a), 0.3, Math.cos(a), 0.2);
+      q.push(Math.sin(a) / l, 0.3 / l, Math.cos(a) / l, 0.2 / l);
+      s.push(1, 1 + phase * 0.01, i % 10 < 5 ? 1 : 1.05);
+    }
+    tracks.push(new T.VectorKeyframeTrack(`bone${b}.position`, times, p),
+      new T.QuaternionKeyframeTrack(`bone${b}.quaternion`, times, q),
+      new T.VectorKeyframeTrack(`bone${b}.scale`, times, s));
+  }
+  for (let m = 0; m < 4; m++) {
+    const v = []; for (let i = 0; i < keys; i++) v.push(((i + m + phase) % 10) / 10);
+    tracks.push(new T.NumberKeyframeTrack(`mesh.morphTargetInfluences[${m}]`, times, v));
+  }
+  const clip = new T.AnimationClip(name, -1, tracks);
+  return additive ? T.AnimationUtils.makeClipAdditive(clip) : clip;
+}
+function crowd(T, n) {
+  const clips = [clip20(T, 'walk', 0), clip20(T, 'run', 3), clip20(T, 'idle', 5), clip20(T, 'lean', 7, true), clip20(T, 'wave', 9)];
+  const chars = [];
+  for (let c = 0; c < n; c++) {
+    const root = { name: 'char' + c, uuid: 'c' + c, children: [], isObject3D: true };
+    for (let b = 0; b < 20; b++) root.children.push({ name: 'bone' + b, uuid: c + 'b' + b, children: [], isObject3D: true, position: new T.Vector3(), quaternion: new T.Quaternion(), scale: new T.Vector3(1, 1, 1) });
+    root.children.push({ name: 'mesh', uuid: 'm' + c, children: [], isObject3D: true, geometry: { morphAttributes: { position: [] } }, morphTargetInfluences: [0, 0, 0, 0], morphTargetDictionary: {} });
+    const mixer = new T.AnimationMixer(root);
+    const acts = clips.map((clip) => mixer.clipAction(clip));
+    acts[1].setEffectiveWeight(0.4); acts[2].setEffectiveWeight(0.2); acts[3].setEffectiveWeight(0.5);
+    acts[4].setLoop(T.LoopPingPong, 3); acts[4].clampWhenFinished = true; acts[4].setEffectiveWeight(0.3);
+    for (const a of acts) a.play();
+    acts[1].time = c * 0.01;
+    chars.push({ root, mixer, acts });
+  }
+  return { chars, frame: 0 };
+}
+function crowdFrames(C, n) {
+  let s = 0;
+  for (let f = 0; f < n; f++) {
+    const k = C.frame++;
+    for (let c = 0; c < C.chars.length; c++) {
+      const x = C.chars[c];
+      if ((k + c) % 30 === 0) {
+        const a = x.acts[(k + c) % 2], b = x.acts[1 - ((k + c) % 2)];
+        a.crossFadeTo(b, 0.3, (c & 1) === 1);
+        if ((c % 3) === 0) x.acts[2].warp(1, 1.5, 0.4);
+        if (x.acts[4].paused) { x.acts[4].reset(); x.acts[4].play(); }
+        a.enabled = true;
+      }
+      x.mixer.update(1 / 60);
+    }
+  }
+  for (let c = 0; c < C.chars.length; c += 7) { const ch = C.chars[c].root.children; s += ch[3].position.x + ch[5].quaternion.w + ch[20].morphTargetInfluences[1] + C.chars[c].mixer.time; }
+  return s;
+}
 const sum = (clip) => { let s = clip.duration + clip.tracks.length; for (const t of clip.tracks) s += t.times.length + t.values[t.values.length - 1]; return s; };
 export const workloads = {
   'AnimationClip.parse (200 tracks)': (T) => {
@@ -87,6 +148,11 @@ export const workloads = {
   'PropertyBinding create + bind (1k)': (T) => {
     const R = rig(T); const paths = R.mixers.map((x) => x.m.binding.path);
     return () => { let s = 0; for (let i = 0; i < paths.length; i++) { const b = T.PropertyBinding.create(R.roots[i >> 6], paths[i]); b.bind(); s += b.setValue.name.length; } return s; };
+  },
+  'AnimationMixer.update: 1k actions x 4 frames': (T) => { const C = crowd(T, 200); return () => crowdFrames(C, 4); },
+  'AnimationMixer setup: 100 chars x 5 clipAction + play + uncacheRoot': (T) => {
+    const C = crowd(T, 1); const clips = C.chars[0].acts.map((a) => a.getClip());
+    return () => { const m = new T.AnimationMixer(C.chars[0].root); let s = 0; for (let c = 0; c < 100; c++) { const acts = clips.map((clip) => m.clipAction(clip).play()); m.update(0.01); s += acts.length + m.stats.bindings.inUse; m.stopAllAction(); m.uncacheRoot(C.chars[0].root); } return s; };
   },
   'tracks construct + validate': (T) => () => { const c = character(T); return sum(c) + (c.validate() ? 1 : 0); },
 };

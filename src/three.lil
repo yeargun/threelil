@@ -191,7 +191,9 @@ import { VectorKeyframeTrack } from "./animation/tracks/VectorKeyframeTrack.lil"
 import { AnimationClip } from "./animation/AnimationClip.lil";
 import { PropertyBinding } from "./animation/PropertyBinding.lil";
 import { PropertyMixer } from "./animation/PropertyMixer.lil";
-export { AnimationUtils, KeyframeTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, AnimationClip, PropertyBinding, PropertyMixer };
+import { AnimationAction, AnimationMixer } from "./animation/AnimationMixer.lil";
+import { AnimationObjectGroup } from "./animation/AnimationObjectGroup.lil";
+export { AnimationUtils, KeyframeTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, AnimationClip, PropertyBinding, PropertyMixer, AnimationAction, AnimationMixer, AnimationObjectGroup };
 export constructor AnimationUtils;
 export constructor KeyframeTrack;
 export constructor BooleanKeyframeTrack;
@@ -203,6 +205,9 @@ export constructor VectorKeyframeTrack;
 export constructor AnimationClip;
 export constructor PropertyBinding;
 export constructor PropertyMixer;
+export constructor AnimationAction;
+export constructor AnimationMixer;
+export constructor AnimationObjectGroup;
 // --- end lane animation ---
 // --- lane materials ---
 import { TextureSource, Source } from "./textures/TextureSource.lil";

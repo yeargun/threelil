@@ -89,6 +89,51 @@ accumulate → apply → setValue) 0.94 / 0.68 / 1.03 over three runs; `Property
 objects, which are the same work on both sides. The remaining per-frame overhead upstream is in
 AnimationAction/AnimationMixer (`_update`, weight/timeScale interpolants, `_lendBinding` bookkeeping): next.
 
+## Round 3: AnimationAction + AnimationMixer + AnimationObjectGroup
+
+**One module for action and mixer** (`src/animation/AnimationMixer.lil`): they call each other's internals every
+frame, and one module avoids an import cycle. Per frame, `AnimationMixer.update` loops over the active prefix of
+`_actions`. It calls `AnimationAction._update` statically, and in the same way `PropertyMixer.apply` on the active
+prefix of `_bindings` (static calls on our own classes). `_update` calls `PropertyMixer.accumulate/accumulateAdditive`
+statically; only `interpolant.evaluate` stays dynamic, because tracks' `createInterpolant` is a user/loader
+override point.
+Action scalar state is typed: `float time, timeScale, weight`, effective values, `_loopCount` (float, so a
+non-finite loop delta keeps JS semantics; parity via `toInt()` = ToInt32), `bool paused/enabled/clampWhenFinished/
+zeroSlope*`. Mixer: `float time, timeScale`, `int _accuIndex`, `_nActive*`.
+
+Kept as upstream, because it is observable: field names and own-key order; `null` for `_startTime`, `_cacheIndex`,
+`_byClipCacheIndex`, `_restoreTimeScale` and interpolant slots; the `_actions`/`_bindings`/`_controlInterpolants`
+arrays with their active-prefix swaps; `_actionsByClip`/`_bindingsByRootAndName` dictionaries; `stats` as enumerable
+configurable getters; event objects (`finished` with `direction`, `loop` with `loopDelta`, same keys); the
+`__THREE_DEVTOOLS__` `observe` event (probed through the global object, as Loader). Control interpolants stay
+`LinearInterpolant`s over Float32Array(2) writing one shared Float32Array(1): upstream rounds fade weights and
+warp factors to float32. Calls from the action into the mixer (`_activateAction`, `_deactivateAction`,
+`_isActiveAction`, `_lend/_takeBackControlInterpolant`, `dispatchEvent`) are dynamic: upstream tests patch
+`mixer._activateAction` on the instance, and these calls are cold.
+
+**AnimationObjectGroup** is cold (add/remove/uncache, `subscribe_`). Its methods take variadic arguments (`JsValue...`,
+`length` 0 as upstream). Every field is written through `self`: when declared, the prod build pre-fills them in its
+own order and `isAnimationObjectGroup`/`uuid` become the last own keys (A4; caught by the shape check of the
+differential test, not by the dev build).
+
+Verification: upstream 1334 tests, same list. `test/differential/AnimationMixer.diff.mjs` runs 1,200 sequences of
+24 steps over random clips (vector/quaternion/number/bool tracks, all interpolations, explicit and derived
+durations, normal/additive) on Object3D-shaped trees, two extra roots and a group root. It covers every public
+action and mixer method, groups, and `update` with any sign. Compared after every step: trees, every action's
+state, mixer layout and stats, control interpolant times/values, PropertyMixer buffers, events, console output.
+Result: 28,800 steps equal, plus shape and stats descriptors. Mutations caught: Float64 control buffer (seq 110),
+ping-pong ending (seq 910), loop event payload (seq 84).
+
+Size (prod, effort 16, whole package, same sources ± these modules): 63,784 → 67,410 brotli (+3,626), 76,688 →
+81,164 gzip, 326,130 → 341,203 raw. Upstream's three files minified alone (esbuild): 15,353 raw / 4,547 gzip /
+4,081 brotli.
+
+Speed (`node benchmarks/run.mjs animation`, threelil/upstream, shared machine under load): new workload
+`AnimationMixer.update: 1k actions x 4 frames` (200 characters, one mixer each, five 64-track clips with blends, an
+additive layer, a ping-pong clamp, cross-fades/warps re-armed every 30 frames): 0.90 / 0.94 / 0.62 / 0.98.
+`AnimationMixer setup: 100 x 5 clipAction + play + uncacheRoot`: 1.09 / 0.91 / 1.07 / 0.94. Parity or better
+within noise. The frame cost is the interpolants and the setters' writes into the scene objects.
+
 ## Plan: the per-frame path (next rounds)
 
 - PropertyBinding: parse once, binding kind (`Direct`, `EntireArray`, `ArrayElement`, `HasFromToArray`) ×
@@ -97,6 +142,7 @@ AnimationAction/AnimationMixer (`_update`, weight/timeScale interpolants, `_lend
   public `GetterByBindingType`/`SetterByBindingTypeAndVersioning` arrays stay on the prototype for ABI).
 - PropertyMixer: `buffer` stays a public Float64Array; mix function kind chosen once as an int (`_select`,
   `_slerp`, `_lerp`, additive variants).
-- AnimationAction: scalar fields typed (`float time, timeScale, weight`, `int loop`), no per-frame allocation.
-- AnimationMixer: `_actions`, `_bindings` arrays as upstream (their layout is read by tests), `_controlInterpolants`.
-- Benchmarks: `AnimationMixer.update` with 1k actions over skinned/morph clips.
+- Done in round 3: AnimationAction/AnimationMixer/AnimationObjectGroup, the `AnimationMixer.update` benchmark.
+- Next: switch node access to the converted Object3D when the core lane lands it, then the per-frame setters
+  (PropertyBinding writes into typed Object3D/Vector3/Quaternion fields) and interpolants typed in the closed world.
+  Then promote the slice to `verified` once the rendering suite's skinning/morph pages pass.

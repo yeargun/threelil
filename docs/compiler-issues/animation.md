@@ -26,3 +26,26 @@ it through `this as JsValue` (`KeyframeTrack.createInterpolant`).
 A JS-visible base class whose methods any subclass may replace (KeyframeTrack's `InterpolantFactoryMethod*`) cannot
 be `sealed`-free and still let a LilScript subclass override a member. Workaround: install the override on the
 subclass prototype with `defineMethod` (same descriptor as a class method).
+
+## A4. Prod build: declared-field pre-fill reorders an instance's own keys
+
+```lil
+export class G {
+  bool isG; string uuid; JsValue _objects; int n_;
+  init(JsValue... objects) { this.isG = true; this.uuid = "u"; this._objects = objects as JsValue; this.n_ = 0; }
+}
+export constructor G;
+// --dev:  Object.keys(new G()) = isG,uuid,_objects,n_   (declaration order, as upstream)
+// effort 16: _objects,n_,...,isG,uuid   (emitted: this._objects=a;this.n_=0;...nulls...;this.isG=!0;this.uuid=...)
+```
+
+The search moves the stores of the constant/call-initialised fields after the other pre-filled fields, so
+`Object.keys` (observable: JSON, for-in, spread) differs from upstream and from the dev build. Seen on
+AnimationObjectGroup (`isAnimationObjectGroup`, `uuid` moved last); workaround: every field undeclared, written
+through `self` (cold class). Same family as A1: no pre-fill for fields the constructor assigns unconditionally
+would fix both and save the null stores (8 for AnimationObjectGroup, 26 for AnimationAction).
+
+## A5. Missing globals/members met in AnimationAction/AnimationMixer
+
+- `Infinity` is an unknown identifier: `(1.0 / 0.0) as JsValue` instead.
+- `float` has no `sign()` (`floor()`/`abs()` exist): `Math.sign` through the `MathHost` extern.

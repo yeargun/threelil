@@ -19,10 +19,10 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/Three.Core.js` | 9,936 | todo |  |
 | `src/Three.Legacy.js` | 0 | todo |  |
 | `src/Three.js` | 561 | todo |  |
-| `src/animation/AnimationAction.js` | 19,860 | todo |  |
+| `src/animation/AnimationAction.js` | 19,860 | converted | AnimationMixer.lil (with AnimationMixer); AnimationAction.tests.js green (instance-patched mixer methods honoured); AnimationMixer.diff.mjs 28,800 steps equal (play/stop/reset, fades, cross-fades with warp, warp/halt, LoopOnce/Repeat/PingPong, repetitions, startAt, flags, events), shape + instance keys |
 | `src/animation/AnimationClip.js` | 11,686 | converted | AnimationClip.tests.js green; Animation.diff.mjs (parse/toJSON/clone/trim/optimize/validate/morph sequences/findByName), JS subclass parse/clone |
-| `src/animation/AnimationMixer.js` | 19,624 | todo |  |
-| `src/animation/AnimationObjectGroup.js` | 10,105 | todo |  |
+| `src/animation/AnimationMixer.js` | 19,624 | converted | AnimationMixer.lil; AnimationMixer.tests.js green; AnimationMixer.diff.mjs 28,800 steps equal (clipAction/existingAction by clip/name/root/blendMode, update/setTime any sign, stopAllAction, uncacheClip/Root/Action; _actions/_bindings/_controlInterpolants layout, stats descriptors, events), shape |
+| `src/animation/AnimationObjectGroup.js` | 10,105 | converted | AnimationObjectGroup.lil; AnimationObjectGroup.tests.js green; AnimationMixer.diff.mjs (group as mixer root via Composite, add/remove/uncache, subscribe_/unsubscribe_, stats descriptors), shape + instance keys |
 | `src/animation/AnimationUtils.js` | 12,715 | converted | AnimationUtils.lil; namespace-redirected; animation tests green; Animation.diff.mjs (subclip, makeClipAdditive, getKeyframeOrder, sortedArray, convertArray, flattenJSON via parse) 21,000 steps equal, static name/length |
 | `src/animation/KeyframeTrack.js` | 14,947 | converted | KeyframeTrack.tests.js green; Animation.diff.mjs 21,000 steps equal (all ops, console output, typed-array types, factory identity), shape + JS subclass static toJSON |
 | `src/animation/PropertyBinding.js` | 18,237 | converted | PropertyBinding.tests.js green; AnimationMixer/AnimationAction/AnimationObjectGroup tests green on it; PropertyBinding.diff.mjs 24,000 steps equal (parse/sanitize/findNode, create/bind/unbind/get/setValue over random trees incl. Composite, all binding types × versionings, console output), shape + table identity |

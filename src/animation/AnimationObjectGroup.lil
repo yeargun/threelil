@@ -1,0 +1,259 @@
+// Port of src/animation/AnimationObjectGroup.js (three r187).
+// Cold path (add/remove/uncache objects, subscribe paths); the mixer sees the group as one root and
+// PropertyBinding.Composite reads `nCachedObjects_` and the arrays returned by `subscribe_`. Shape kept as
+// upstream: own keys in upstream's order, `stats` with enumerable getters, variadic methods of length 0.
+import { PropertyBinding } from "./PropertyBinding.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { error } from "../utils.lil";
+import { Object } from "../host.lil";
+
+// `get total() {...}` in an object literal: an enumerable, configurable accessor.
+void defineGetter(JsValue target, string key, JsValue getter) {
+  Object.defineProperty(target, key, JS.object("get", getter, "enumerable", true, "configurable", true));
+}
+
+JsValue newBinding(JsValue object, JsValue path, JsValue parsedPath) {
+  return new PropertyBinding(object, path, parsedPath) as JsValue;
+}
+
+export class AnimationObjectGroup {
+  // Fields are written through `self`, undeclared: the prod build pre-fills declared fields with null ahead of the
+  // constructor body in its own order, which changes the instance's own-key order (A4) and costs bytes (A1).
+
+  init(JsValue... objects) {
+    JsValue self = this as JsValue;
+    self.isAnimationObjectGroup = true;
+    self.uuid = generateUUID();
+    // cached objects followed by the active ones
+    JsValue list = objects as JsValue;
+    self._objects = list;
+    self.nCachedObjects_ = 0; // threshold
+    JsValue indices = JS.object();
+    self._indicesByUUID = indices; // for bookkeeping
+    int n = JS.assume(list.length);
+    for (int i = 0; i != n; i++) indices[list[i].uuid] = i;
+    self._paths = JS.array(); // inside: string
+    self._parsedPaths = JS.array(); // inside: { we don't care, here }
+    self._bindings = JS.array(); // inside: Array< PropertyBinding >
+    self._bindingsIndicesByPath = JS.object(); // inside: indices in these arrays
+    JsValue scope = self;
+    JsValue objectsStats = JS.object();
+    defineGetter(objectsStats, "total", (() => scope._objects.length) as JsValue);
+    defineGetter(objectsStats, "inUse", ((this JsValue o) => o.total - scope.nCachedObjects_) as JsValue);
+    JsValue stats = JS.object("objects", objectsStats);
+    defineGetter(stats, "bindingsPerObject", (() => scope._bindings.length) as JsValue);
+    self.stats = stats;
+  }
+
+  void add(JsValue... args) {
+    JsValue self = this as JsValue;
+    JsValue list = args as JsValue;
+    JsValue objects = self._objects;
+    JsValue indicesByUUID = self._indicesByUUID;
+    JsValue paths = self._paths;
+    JsValue parsedPaths = self._parsedPaths;
+    JsValue bindings = self._bindings;
+    int nBindings = JS.assume(bindings.length);
+    JsValue knownObject = undefined;
+    int nObjects = JS.assume(objects.length);
+    int nCachedObjects = JS.assume(self.nCachedObjects_);
+    int n = JS.assume(list.length);
+    for (int i = 0; i != n; i++) {
+      JsValue object = list[i];
+      JsValue uuid = object.uuid;
+      JsValue index = indicesByUUID[uuid];
+      if (index === undefined) {
+        // unknown object -> add it to the ACTIVE region
+        index = nObjects;
+        nObjects = nObjects + 1;
+        indicesByUUID[uuid] = index;
+        objects.push(object);
+        // accounting is done, now do the same for all bindings
+        for (int j = 0; j != nBindings; j++) {
+          bindings[j].push(newBinding(object, paths[j], parsedPaths[j]));
+        }
+      } else if (index < nCachedObjects) {
+        knownObject = objects[index];
+        // move existing object to the ACTIVE region
+        nCachedObjects = nCachedObjects - 1;
+        int firstActiveIndex = nCachedObjects;
+        JsValue lastCachedObject = objects[firstActiveIndex];
+        indicesByUUID[lastCachedObject.uuid] = index;
+        objects[index] = lastCachedObject;
+        indicesByUUID[uuid] = firstActiveIndex;
+        objects[firstActiveIndex] = object;
+        // accounting is done, now do the same for all bindings
+        for (int j = 0; j != nBindings; j++) {
+          JsValue bindingsForPath = bindings[j];
+          JsValue lastCached = bindingsForPath[firstActiveIndex];
+          JsValue binding = bindingsForPath[index];
+          bindingsForPath[index] = lastCached;
+          if (binding === undefined) {
+            // since we do not bother to create new bindings
+            // for objects that are cached, the binding may
+            // or may not exist
+            binding = newBinding(object, paths[j], parsedPaths[j]);
+          }
+          bindingsForPath[firstActiveIndex] = binding;
+        }
+      } else if (objects[index] !== knownObject) {
+        error("AnimationObjectGroup: Different objects with the same UUID " +
+          "detected. Clean the caches or recreate your infrastructure when reloading scenes.");
+      } // else the object is already where we want it to be
+    } // for arguments
+    self.nCachedObjects_ = nCachedObjects;
+  }
+
+  void remove(JsValue... args) {
+    JsValue self = this as JsValue;
+    JsValue list = args as JsValue;
+    JsValue objects = self._objects;
+    JsValue indicesByUUID = self._indicesByUUID;
+    JsValue bindings = self._bindings;
+    int nBindings = JS.assume(bindings.length);
+    int nCachedObjects = JS.assume(self.nCachedObjects_);
+    int n = JS.assume(list.length);
+    for (int i = 0; i != n; i++) {
+      JsValue object = list[i];
+      JsValue uuid = object.uuid;
+      JsValue index = indicesByUUID[uuid];
+      if (index !== undefined && index >= nCachedObjects) {
+        // move existing object into the CACHED region
+        int lastCachedIndex = nCachedObjects;
+        nCachedObjects = nCachedObjects + 1;
+        JsValue firstActiveObject = objects[lastCachedIndex];
+        indicesByUUID[firstActiveObject.uuid] = index;
+        objects[index] = firstActiveObject;
+        indicesByUUID[uuid] = lastCachedIndex;
+        objects[lastCachedIndex] = object;
+        // accounting is done, now do the same for all bindings
+        for (int j = 0; j != nBindings; j++) {
+          JsValue bindingsForPath = bindings[j];
+          JsValue firstActive = bindingsForPath[lastCachedIndex];
+          JsValue binding = bindingsForPath[index];
+          bindingsForPath[index] = firstActive;
+          bindingsForPath[lastCachedIndex] = binding;
+        }
+      }
+    } // for arguments
+    self.nCachedObjects_ = nCachedObjects;
+  }
+
+  void uncache(JsValue... args) {
+    JsValue self = this as JsValue;
+    JsValue list = args as JsValue;
+    JsValue objects = self._objects;
+    JsValue indicesByUUID = self._indicesByUUID;
+    JsValue bindings = self._bindings;
+    int nBindings = JS.assume(bindings.length);
+    int nCachedObjects = JS.assume(self.nCachedObjects_);
+    int nObjects = JS.assume(objects.length);
+    int n = JS.assume(list.length);
+    for (int i = 0; i != n; i++) {
+      JsValue object = list[i];
+      JsValue uuid = object.uuid;
+      JsValue index = indicesByUUID[uuid];
+      if (index !== undefined) {
+        delete indicesByUUID[uuid];
+        if (index < nCachedObjects) {
+          // object is cached, shrink the CACHED region
+          nCachedObjects = nCachedObjects - 1;
+          int firstActiveIndex = nCachedObjects;
+          JsValue lastCachedObject = objects[firstActiveIndex];
+          nObjects = nObjects - 1;
+          int lastIndex = nObjects;
+          JsValue lastObject = objects[lastIndex];
+          if (index !== firstActiveIndex) {
+            // last cached object takes this object's place
+            indicesByUUID[lastCachedObject.uuid] = index;
+          }
+          objects[index] = lastCachedObject;
+          if (firstActiveIndex != lastIndex) {
+            // last object goes to the activated slot and pop
+            indicesByUUID[lastObject.uuid] = firstActiveIndex;
+          }
+          objects[firstActiveIndex] = lastObject;
+          objects.pop();
+          // accounting is done, now do the same for all bindings
+          for (int j = 0; j != nBindings; j++) {
+            JsValue bindingsForPath = bindings[j];
+            JsValue lastCached = bindingsForPath[firstActiveIndex];
+            JsValue last = bindingsForPath[lastIndex];
+            bindingsForPath[index] = lastCached;
+            bindingsForPath[firstActiveIndex] = last;
+            bindingsForPath.pop();
+          }
+        } else {
+          // object is active, just swap with the last and pop
+          nObjects = nObjects - 1;
+          int lastIndex = nObjects;
+          JsValue lastObject = objects[lastIndex];
+          if (index !== lastIndex) {
+            indicesByUUID[lastObject.uuid] = index;
+          }
+          objects[index] = lastObject;
+          objects.pop();
+          // accounting is done, now do the same for all bindings
+          for (int j = 0; j != nBindings; j++) {
+            JsValue bindingsForPath = bindings[j];
+            bindingsForPath[index] = bindingsForPath[lastIndex];
+            bindingsForPath.pop();
+          }
+        } // cached or active
+      } // if object is known
+    } // for arguments
+    self.nCachedObjects_ = nCachedObjects;
+  }
+
+  // Internal interface used by befriended PropertyBinding.Composite:
+
+  JsValue subscribe_(JsValue path, JsValue parsedPath) {
+    JsValue self = this as JsValue;
+    // returns an array of bindings for the given path that is changed
+    // according to the contained objects in the group
+    JsValue indicesByPath = self._bindingsIndicesByPath;
+    JsValue index = indicesByPath[path];
+    JsValue bindings = self._bindings;
+    if (index !== undefined) return bindings[index];
+    JsValue paths = self._paths;
+    JsValue parsedPaths = self._parsedPaths;
+    JsValue objects = self._objects;
+    int nObjects = JS.assume(objects.length);
+    int nCachedObjects = JS.assume(self.nCachedObjects_);
+    JsValue bindingsForPath = JS.array();
+    bindingsForPath.length = nObjects;
+    index = bindings.length;
+    indicesByPath[path] = index;
+    paths.push(path);
+    parsedPaths.push(parsedPath);
+    bindings.push(bindingsForPath);
+    for (int i = nCachedObjects; i != nObjects; i++) {
+      bindingsForPath[i] = newBinding(objects[i], path, parsedPath);
+    }
+    return bindingsForPath;
+  }
+
+  void unsubscribe_(JsValue path) {
+    JsValue self = this as JsValue;
+    // tells the group to forget about a property path and no longer
+    // update the array previously obtained with 'subscribe_'
+    JsValue indicesByPath = self._bindingsIndicesByPath;
+    JsValue index = indicesByPath[path];
+    if (index !== undefined) {
+      JsValue paths = self._paths;
+      JsValue parsedPaths = self._parsedPaths;
+      JsValue bindings = self._bindings;
+      JsValue lastBindingsIndex = bindings.length - 1;
+      JsValue lastBindings = bindings[lastBindingsIndex];
+      JsValue lastBindingsPath = paths[lastBindingsIndex];
+      indicesByPath[lastBindingsPath] = index;
+      bindings[index] = lastBindings;
+      bindings.pop();
+      parsedPaths[index] = parsedPaths[lastBindingsIndex];
+      parsedPaths.pop();
+      paths[index] = paths[lastBindingsIndex];
+      paths.pop();
+    }
+  }
+}
+export constructor AnimationObjectGroup;
