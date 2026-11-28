@@ -233,3 +233,14 @@ export void warn(JsValue... rest) {
 ```
 
 Triggered in `test/shaders/closed` once `src/utils.lil` dropped its `Matrix4` import and shrank to a single `warn` caller (1,151 B bundle). Workaround (`src/utils.lil`): `JsValue raw = rest as JsValue; JsValue params = raw.isArray() ? raw : ([raw] as JsValue);`.
+
+## 21. Escaping a class instance via `new C() as JsValue` still dissolves `C` and drops its prototype methods
+
+```lil
+export class L { float mask; init() { this.mask = 1.0; } bool test(L o) { return (this.mask.toInt() & o.mask.toInt()) != 0; } }
+export constructor L;
+// In closed-world app calling foreign JS `render(obj)` where `obj.layers = new L() as JsValue`:
+// emitted: `obj.layers = (a = { mask: 0 }, a.mask = 1, a)` -> `obj.layers.test is not a function`
+```
+
+Because `new L()` is cast to `JsValue` without escaping the constructor `L as JsValue`, the compiler dissolves `L` into a plain object literal and drops all methods on `L.prototype`, breaking foreign JS callers (`WebGLRenderer` calling `object.layers.test(camera.layers)` or `WebGLShadowMap` calling `light.shadow.updateMatrices(light)`). Workaround (`Object3D.lil`, `LightShadow.lil`): zero-byte dead branch `if (false) _._ = Layers as JsValue;`.

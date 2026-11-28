@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T20:29:12.879Z",
-  "sourceCommit": "e0f7b9aef256296a5ec4a85f494030d9c3977ed6",
+  "generatedAt": "2026-11-28T21:33:03.896Z",
+  "sourceCommit": "a4aaa701e1d077dfff83e556ef028a312a303aa7",
   "compiler": {
     "revision": "62a4d082d08a7602101d865c5e3a7dcf817161a6",
     "binaryModified": "2026-11-28T16:04:53.431Z"
@@ -17,9 +17,9 @@
   },
   "totals": {
     "threelil": {
-      "raw": 1123739,
-      "gzip9": 346848,
-      "brotli11": 281281
+      "raw": 1046095,
+      "gzip9": 317336,
+      "brotli11": 262646
     },
     "boundary": {
       "raw": 1096833,
@@ -33,7 +33,7 @@
     }
   },
   "wins": {
-    "raw": 1,
+    "raw": 8,
     "gzip9": 0,
     "brotli11": 0
   },
@@ -56,11 +56,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 128640,
-        "gzip9": 40218,
-        "brotli11": 32411,
-        "sha256": "fa3c382fbc34d68d8938c4971fadf504834c58d0ac4ba24a853520d9f36fea84",
-        "buildSeconds": 30.32,
+        "raw": 114702,
+        "gzip9": 35244,
+        "brotli11": 29227,
+        "sha256": "be0f704cb79c70cd51a3aa5318366f975ca2674d349d8fea0716f8912c4da1c7",
+        "buildSeconds": 35.51,
         "mode": "production"
       },
       "boundary": {
@@ -68,7 +68,7 @@
         "gzip9": 33947,
         "brotli11": 27379,
         "sha256": "9df34bab057f1bc3402ef1e106a61b16c41dca5edd69d154e307a32792f17cbd",
-        "buildSeconds": 0.04
+        "buildSeconds": 0.05
       },
       "full": {
         "raw": 525614,
@@ -101,11 +101,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 134496,
-        "gzip9": 42150,
-        "brotli11": 34034,
-        "sha256": "cfe73e3f5c6e885af438c45aee9e96822935adb23b50a418b82e00e508788554",
-        "buildSeconds": 45.91,
+        "raw": 129865,
+        "gzip9": 39666,
+        "brotli11": 32581,
+        "sha256": "be9ec3df19aee63d668b1a797862fbafc9c30f5b54074168d0d364eb4d0b5854",
+        "buildSeconds": 35.67,
         "mode": "production"
       },
       "boundary": {
@@ -113,14 +113,14 @@
         "gzip9": 36885,
         "brotli11": 29443,
         "sha256": "3596e09cc8ff900f37cbcdc0b05b12915545ab7458526daeaf3543a5f5aaa228",
-        "buildSeconds": 0.04
+        "buildSeconds": 0.05
       },
       "full": {
         "raw": 531609,
         "gzip9": 130030,
         "brotli11": 106808,
         "sha256": "8a877636a847ba302731d3a69de325a7eab78bf474176a736d4dd5a0b2385085",
-        "buildSeconds": 0.11
+        "buildSeconds": 0.19
       }
     },
     {
@@ -145,11 +145,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 147018,
-        "gzip9": 44967,
-        "brotli11": 36230,
-        "sha256": "1565177ab017b8528f0fad3ca0ada98b42abeba4673f634bbf149207cee97472",
-        "buildSeconds": 57.44,
+        "raw": 130567,
+        "gzip9": 39907,
+        "brotli11": 32968,
+        "sha256": "e80e7b3890e018e4bb4609ceef51b50a7e87cbe6b3175c67f603fc62cb570ac9",
+        "buildSeconds": 39.87,
         "mode": "production"
       },
       "boundary": {
@@ -157,14 +157,14 @@
         "gzip9": 37508,
         "brotli11": 30135,
         "sha256": "f2ff9b4dd991c3f8c9b8f4288261405b6840539f79d7236e3709dc8cc6dd2c9f",
-        "buildSeconds": 0.05
+        "buildSeconds": 0.06
       },
       "full": {
         "raw": 533019,
         "gzip9": 130271,
         "brotli11": 106985,
         "sha256": "e4f40d6ff168b6b4ce05ca632cfe92c51018296392ec2107312c208d2b3008fb",
-        "buildSeconds": 0.1
+        "buildSeconds": 0.15
       }
     },
     {
@@ -197,11 +197,11 @@
         "PlaneGeometry"
       ],
       "threelil": {
-        "raw": 167310,
-        "gzip9": 50326,
-        "brotli11": 41393,
-        "sha256": "365493791c8d47583fcecc6b6e30c5529f307b163e0654c6495a657eb86bd328",
-        "buildSeconds": 38.58,
+        "raw": 158688,
+        "gzip9": 47164,
+        "brotli11": 39222,
+        "sha256": "ce27b5fb352fa2ad45a96d050b853f718574e549f6c6debc140b2fd1d1bc1852",
+        "buildSeconds": 36.52,
         "mode": "production"
       },
       "boundary": {
@@ -209,14 +209,14 @@
         "gzip9": 45417,
         "brotli11": 37019,
         "sha256": "889222b9b2a168db1b05483d57340d6b353800e7edc20676b201f57017d6cf6e",
-        "buildSeconds": 0.06
+        "buildSeconds": 0.05
       },
       "full": {
         "raw": 633310,
         "gzip9": 156244,
         "brotli11": 128042,
         "sha256": "240494e88c1ec61d63db9f2431d8a96cda7d3d5a7f8cb424245bb996f4e5116c",
-        "buildSeconds": 0.16
+        "buildSeconds": 0.15
       }
     },
     {
@@ -241,11 +241,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 112552,
-        "gzip9": 34733,
-        "brotli11": 28423,
-        "sha256": "a173ef6ef0bbe667b7a0e6750a5728d472bbd020631026024a4640d67dc0a63c",
-        "buildSeconds": 51.47,
+        "raw": 107521,
+        "gzip9": 32717,
+        "brotli11": 27253,
+        "sha256": "7541e7f0736cc9f04f71d1cbcf4f4699dc30df58d055530d73d3dba1ef13ae67",
+        "buildSeconds": 48.38,
         "mode": "production"
       },
       "boundary": {
@@ -253,14 +253,14 @@
         "gzip9": 30254,
         "brotli11": 24879,
         "sha256": "144c5b1ae0b45640ccee2c30fcb26d35d04471d42fd5e99efecc1a5671ed18f6",
-        "buildSeconds": 0.05
+        "buildSeconds": 0.06
       },
       "full": {
         "raw": 527683,
         "gzip9": 128939,
         "brotli11": 106025,
         "sha256": "fcd8e5b17069d98dc4c602521c77b47624fb022f4f66d891a68279cc99a00abe",
-        "buildSeconds": 0.18
+        "buildSeconds": 0.13
       }
     },
     {
@@ -287,11 +287,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 135785,
-        "gzip9": 42030,
-        "brotli11": 33959,
-        "sha256": "1696abc2cc2718d3e26774f4f6db193332d5e4bccb54a1fe22c7ca38c5c6f80f",
-        "buildSeconds": 71.01,
+        "raw": 128780,
+        "gzip9": 38584,
+        "brotli11": 31786,
+        "sha256": "54fffa38597d71f0edac398154f6c02872dd0245f6d516e9bf488393eef7c938",
+        "buildSeconds": 33.29,
         "mode": "production"
       },
       "boundary": {
@@ -299,14 +299,14 @@
         "gzip9": 36719,
         "brotli11": 29394,
         "sha256": "6d60e0271818cd9c8382b38a487ee7845ec8e6e05f7c8a08d73376aea54cee13",
-        "buildSeconds": 0.06
+        "buildSeconds": 0.1
       },
       "full": {
         "raw": 531836,
         "gzip9": 130063,
         "brotli11": 106727,
         "sha256": "52b3320b66ffbd8fdf0b4761150e5213e8d51124b7586419a3d01a9ef9490d5e",
-        "buildSeconds": 0.1
+        "buildSeconds": 0.16
       }
     },
     {
@@ -332,11 +332,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 131467,
-        "gzip9": 40913,
-        "brotli11": 32941,
-        "sha256": "3c59406565caf94dc4e07ca60a3dd165c6ed87726022a9bedffa69eef2ae6af0",
-        "buildSeconds": 36.09,
+        "raw": 117318,
+        "gzip9": 36048,
+        "brotli11": 29765,
+        "sha256": "6ff2ec799a3cc5ac85f955f39f04f33b87ac2f76a2cba6b4cf873cf0552830bb",
+        "buildSeconds": 39.3,
         "mode": "production"
       },
       "boundary": {
@@ -344,14 +344,14 @@
         "gzip9": 34826,
         "brotli11": 27885,
         "sha256": "f087273f7b78369f6b478063b53025a7c64b3fbfa0d9b26ba16116b33a4cf201",
-        "buildSeconds": 0.06
+        "buildSeconds": 0.07
       },
       "full": {
         "raw": 526053,
         "gzip9": 128636,
         "brotli11": 105671,
         "sha256": "54830f0d35d6d65ab6238300f4bcf97ff3ae026ae39a220889df786a58ceb3de",
-        "buildSeconds": 0.16
+        "buildSeconds": 0.19
       }
     },
     {
@@ -385,11 +385,11 @@
       ],
       "staleExterns": [],
       "threelil": {
-        "raw": 166471,
-        "gzip9": 51511,
-        "brotli11": 41890,
-        "sha256": "f20f4ceffe0266fd15810cfb4b1129e7ae0b2497d276b1dc891fc81d5d5bc343",
-        "buildSeconds": 26.55,
+        "raw": 158654,
+        "gzip9": 48006,
+        "brotli11": 39844,
+        "sha256": "b4e986983d6667043e418d494f884526b10ab423f4b19136d745491d73ee763d",
+        "buildSeconds": 29.15,
         "mode": "production"
       },
       "boundary": {
@@ -397,14 +397,14 @@
         "gzip9": 45938,
         "brotli11": 37368,
         "sha256": "631c6a34bc1a7ef8a8c6cafb0a14c77dec9cf595bb6ce11446580082b6f566fe",
-        "buildSeconds": 0.19
+        "buildSeconds": 0.12
       },
       "full": {
         "raw": 549327,
         "gzip9": 134800,
         "brotli11": 110805,
         "sha256": "d5b67a3fbe6ea52eef44fda1faebf151f826da89e89134aa3ae06cf6e983ac89",
-        "buildSeconds": 0.17
+        "buildSeconds": 0.15
       }
     }
   ]

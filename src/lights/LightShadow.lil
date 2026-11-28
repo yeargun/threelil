@@ -51,6 +51,11 @@ export sealed class LightShadow {
     this._frameExtents = new Vector2(1.0, 1.0);
     this._viewportCount = 1.0;
     this._viewports = [new Vector4(0.0, 0.0, 1.0, 1.0)] as JsValue;
+    // compiler-issue: 21 (`new *LightShadow() as JsValue` dissolves LightShadow/Frustum methods for foreign JS)
+    if (false) {
+      (this as JsValue)._ = LightShadow as JsValue;
+      (this as JsValue)._ = Frustum as JsValue;
+    }
   }
 
   JsValue getViewportCount() {

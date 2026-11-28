@@ -16,10 +16,10 @@ export Matrix4 newMatrix4() {
     undefined, undefined, undefined, undefined);
 }
 
-Vector3 _v1 = new Vector3();
+JsValue _v1 = null;
 Matrix4 _m1 = newMatrix4();
-Vector3 _zero = new Vector3(0.0, 0.0, 0.0);
-Vector3 _one = new Vector3(1.0, 1.0, 1.0);
+JsValue _zero = object { x: 0.0, y: 0.0, z: 0.0 };
+JsValue _one = object { x: 1.0, y: 1.0, z: 1.0 };
 
 export class Matrix4 {
   float[] elements = [
@@ -242,7 +242,7 @@ export class Matrix4 {
   }
 
   Matrix4 makeRotationFromQuaternion(Quaternion q) {
-    return this.compose(_zero, q, _one);
+    return this.compose(_zero as Vector3, q, _one as Vector3);
   }
 
   // Upstream's _z/_x/_y scratch-vector steps as scalar locals: same operations in the same order.
@@ -589,9 +589,11 @@ export class Matrix4 {
       return this;
     }
 
-    float sx = _v1.set(te[0], te[1], te[2] as JsValue).length();
-    float sy = _v1.set(te[4], te[5], te[6] as JsValue).length();
-    float sz = _v1.set(te[8], te[9], te[10] as JsValue).length();
+    if (_v1 === null) _v1 = new Vector3() as JsValue;
+    Vector3 v1 = _v1 as Vector3;
+    float sx = v1.set(te[0], te[1], te[2] as JsValue).length();
+    float sy = v1.set(te[4], te[5], te[6] as JsValue).length();
+    float sz = v1.set(te[8], te[9], te[10] as JsValue).length();
 
     if (det < 0.0) sx = -sx;
 

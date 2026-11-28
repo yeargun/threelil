@@ -613,6 +613,8 @@ JsValue _O3 = Object3D as JsValue;
 _O3.DEFAULT_UP = new Vector3(0.0, 1.0, 0.0) as JsValue;
 _O3.DEFAULT_MATRIX_AUTO_UPDATE = true;
 _O3.DEFAULT_MATRIX_WORLD_AUTO_UPDATE = true;
+// compiler-issue: 21 (`new Layers() as JsValue` dissolves Layers, dropping .test() for foreign JS)
+if (false) _O3._ = Layers as JsValue;
 
 // position/rotation/quaternion/scale as upstream's defineProperties (enumerable, configurable, read-only), the
 // rotation<->quaternion sync closures, then the non-enumerable modelViewMatrix/normalMatrix.
