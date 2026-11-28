@@ -404,6 +404,21 @@ copies made for speed, and the reserve copies. Tried: a shared grow helper in `r
 cost +18 B brotli (the repeated lines compress well), so it was reverted. Next to try: float indices where `|0` is
 not needed, and one shared hit test if speed allows.
 
+**Round 9: one shared hit test, measured and rejected.** isEarHashed's four copies of the point-in-ear test can
+become one. The test is pure and the result is a boolean, so a single loop that picks the next node (p/n pairs
+while both are in z range, then the rest of p, then the rest of n) visits upstream's nodes in the same order.
+isEar can share the prologue too. Variants, size (raw / gz / br of the whole dist, all including the DataUtils
+change) and hashed-star ratio over three alternations (base = the four copies as before):
+- base: 559,076 / 142,679 / 117,571, hashed 0.81-0.92, holes 0.81-0.94.
+- one loop, one test, merged with isEar: 558,003 / 142,452 / 117,474 (-1,073 raw / -97 br), hashed 1.11-1.12.
+- merged prologue, pair loop with two copies, one merged tail loop: 558,654 / 142,510 / 117,561, hashed 0.93-1.07.
+- merged prologue, upstream's four copies: 558,837 / 142,481 / 117,500, hashed 0.91-1.02.
+- hit test as a module function (5 calls): 558,216 / 142,470 / 117,606, hashed 1.20-1.35. V8 does not inline
+  it (issue 4).
+Every variant is slower than base on the hashed and holes paths. The best brotli saving is 97 B, and it costs
+about 25% on hashed. Kept the four copies. The remaining Earcut size loss is the `|0` coercions (issue 4) and
+the reserve copies; typed-array indices must be `int`, so float indices are not an option.
+
 ## DataUtils (round 1, core's port, made fast here)
 
 The public statics `toHalfFloat`/`fromHalfFloat` are closures built by factory functions that take the lookup
@@ -411,6 +426,17 @@ tables as parameters. Before this they read the tables as module bindings, which
 slots (issue 4). A let→var probe on the dist showed that this was the whole loss. Ratios: toHalfFloat went from
 1.35-1.6 to 0.96, fromHalfFloat from 3.6-5.2 to 0.90. `MathUtils.clamp` is written inline. The typed module
 functions stay for BufferAttribute.lil.
+
+**Round 9: one table holder.** The typed module functions that `Float16BufferAttribute` calls still read the
+tables as module bindings, so `Float16 get/set` ran 1.46x and `Float16 applyMatrix4` 1.67x upstream while the
+statics were fast. Now the factories return `func(float)->float`, and the module exports
+`toHalfFloat`/`fromHalfFloat` are those closures; the statics install the same two function values. There is one
+body per direction, and both callers get the fast closure loads. A JS probe of the three shapes (direct module
+bindings, closure over parameters, one holder object in a module binding) gave 0.101 / 0.055 / 0.094 ms per
+30k conversions. After (prod, threelil/upstream): Float16 get/set 1.00, Float16 applyMatrix4 0.90,
+toHalf/fromHalf 0.88, toHalfFloat x10k 0.97, fromHalfFloat x10k 0.87. Size, same tree: -262 raw / -45 gz /
+-103 br. `export constructor DataUtils` stays in the leaf as well as in `three.lil`: without it the entry's
+re-export fails ("constructor re-export requires an imported constructor value", compiler issue 8).
 
 Compiler notes met here: no `do … while` (written as `while (true) { …; if (!(c)) break; }`, bodies have no
 `continue`); a module lambda value cannot be read by a function declared above it (inlined at the call).
