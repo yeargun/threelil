@@ -134,3 +134,16 @@ Asks: (1) a budget overrun should report itself (a warning or a manifest field s
 (budget)`), never change the output silently; (2) mangling is cheap and worth ~5 KB raw / 700 B brotli here, so it
 should be the last phase the budget drops, after search refinement (W5 is the same family: the budget changes
 what the build is).
+
+## W10. `typeof X` on an `extern` global reads the binding first, so an undeclared global throws (round 11)
+
+```lil
+extern JsValue VideoFrame;
+export bool isFrame(JsValue v) { return typeof VideoFrame !== "undefined" && v instanceof VideoFrame; }
+```
+
+This is emitted as `typeof (b = VideoFrame, b)`. Unlike a bare `typeof VideoFrame`, that throws `ReferenceError` when
+the global is not declared (Node has no `VideoFrame`). Upstream WebGLTextures relies on the bare form for
+`OffscreenCanvas`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`, `VideoFrame` and `navigator`.
+Workaround in `Textures.lil`: read them as `globalThis.X !== undefined` and `instanceof globalThis.X`. This is
+equivalent for globals that live on the global object, which all of these are.

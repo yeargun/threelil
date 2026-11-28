@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 202 | 685,504 |
-| converted | 152 | 1,163,524 |
-| todo | 33 | 378,182 |
+| converted | 153 | 1,235,725 |
+| todo | 32 | 305,981 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -375,7 +375,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | converted | native `src/renderers/webgl/Program.lil` (`ShaderCache`: `Map` by code, per-material `ShaderStage[]`); `test/differential/webgl-Program` (stage ids, codes, usedTimes, throws over 200 random update/remove/dispose scripts); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLShadowMap.js` | 17,630 | todo |  |
 | `src/renderers/webgl/WebGLState.js` | 27,216 | converted | native `src/renderers/webgl/State.lil` (typed fields + known-bitmask, typed texture units, GL enum constants `GL.lil`); `test/differential/webgl-State` (GL call streams on the recording fake context `test/webgl/fake-gl.mjs`, 400 scripts, 120,656 calls) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |
+| `src/renderers/webgl/WebGLTextures.js` | 72,201 | converted | native `src/renderers/webgl/Textures.lil` (`GLTextures` record, typed `TexEntry` shared-source cache instead of joined-string keys, GL enum constants, uploads through `State.lil` wrappers; `getByteLength` injected until TextureUtils lands); `test/differential/webgl-Textures` (1,500 cases, 30,543 steps, 179,866 GL calls, properties/console/memory identical; mutants 16/16); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLUniforms.js` | 22,126 | converted | native `src/renderers/webgl/Uniforms.lil` (one `GLUniform` kind-int node, typed caches, hand name scan); `test/differential/webgl-Uniforms` (500 programs, 80,073 location states) on the internal build `test/webgl`; bench 0.59-0.64; gzip +24 B / brotli +66 B open; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | converted | native `src/renderers/webgl/UniformsGroups.lil` (`GLUniformsGroups` record, id-indexed typed `UBORecord`s, nested-array change cache, std140 sizes in record fields); `test/differential/webgl-UniformsGroups` (600 cases, 10,554 steps, 9,003 bufferSubData calls, GL streams/warnings/layout identical; mutants 11/12, miss equivalent); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLUtils.js` | 10,058 | converted | native `src/renderers/webgl/Context.lil` (`convertFormat`: `match` over three constants, compressed families by range, ASTC names from one block table), public `WebGLUtils` in dist; `test/differential/webgl-Context` (every numeric three constant + odd inputs × 4 colour spaces × 4 extension sets), `exports` |

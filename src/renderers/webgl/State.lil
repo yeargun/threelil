@@ -113,7 +113,7 @@ export class GLState {
   // capabilities, pixel store, framebuffers
   Int8Array caps;
   Map<float, int> otherCaps;
-  Map<float, JsValue> parameters;
+  JsValue parameters; // plain object like upstream: a cached null is a hit
   JsValue fbDraw;
   JsValue fbRead;
   Map<float, JsValue> fbOther;
@@ -190,7 +190,7 @@ export class GLState {
     this.stencilClear = 0.0;
     this.caps = new Int8Array(7);
     this.otherCaps = new Map<float, int>();
-    this.parameters = new Map<float, JsValue>();
+    this.parameters = object {};
     this.fbDraw = undefined;
     this.fbRead = undefined;
     this.fbOther = new Map<float, JsValue>();
@@ -800,15 +800,15 @@ export void unbindTexture(GLState s) {
 }
 
 export JsValue getParameter(GLState s, float name) {
-  JsValue v = s.parameters.get(name) ?? undefined;
+  JsValue v = s.parameters[name];
   if (v !== undefined) return v;
   return s.gl.getParameter(name);
 }
 
 export void pixelStorei(GLState s, float name, JsValue value) {
-  if ((s.parameters.get(name) ?? undefined) !== value) {
+  if (s.parameters[name] !== value) {
     s.gl.pixelStorei(name, value);
-    s.parameters.set(name, value);
+    s.parameters[name] = value;
   }
 }
 
@@ -913,7 +913,7 @@ export void stReset(GLState s) {
   // reset internals
   for (int i = 0; i < 7; i++) s.caps[i] = 0;
   s.otherCaps.clear();
-  s.parameters.clear();
+  s.parameters = object {};
   s.known = 0;
   for (int i = 0; i < s.maxTextures; i++) {
     s.boundType[i] = 0;
@@ -952,6 +952,18 @@ export void stReset(GLState s) {
 void report(JsValue e) {
   error("WebGLState:", e);
 }
+
+// Native entry points for the texture module (same try/report as the public wrappers below).
+export void stTexImage2D(GLState s, JsValue... a) { try { s.gl.texImage2D(...a); } catch (JsValue e) { report(e); } }
+export void stTexImage3D(GLState s, JsValue... a) { try { s.gl.texImage3D(...a); } catch (JsValue e) { report(e); } }
+export void stTexStorage2D(GLState s, JsValue... a) { try { s.gl.texStorage2D(...a); } catch (JsValue e) { report(e); } }
+export void stTexStorage3D(GLState s, JsValue... a) { try { s.gl.texStorage3D(...a); } catch (JsValue e) { report(e); } }
+export void stTexSubImage2D(GLState s, JsValue... a) { try { s.gl.texSubImage2D(...a); } catch (JsValue e) { report(e); } }
+export void stTexSubImage3D(GLState s, JsValue... a) { try { s.gl.texSubImage3D(...a); } catch (JsValue e) { report(e); } }
+export void stCompressedTexImage2D(GLState s, JsValue... a) { try { s.gl.compressedTexImage2D(...a); } catch (JsValue e) { report(e); } }
+export void stCompressedTexImage3D(GLState s, JsValue... a) { try { s.gl.compressedTexImage3D(...a); } catch (JsValue e) { report(e); } }
+export void stCompressedTexSubImage2D(GLState s, JsValue... a) { try { s.gl.compressedTexSubImage2D(...a); } catch (JsValue e) { report(e); } }
+export void stCompressedTexSubImage3D(GLState s, JsValue... a) { try { s.gl.compressedTexSubImage3D(...a); } catch (JsValue e) { report(e); } }
 
 // --- the public object (`renderer.state`), upstream's keys in upstream's order
 

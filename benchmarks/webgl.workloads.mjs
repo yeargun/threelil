@@ -20,7 +20,12 @@ import { WebGLUniforms } from '../vendor/three/src/renderers/webgl/WebGLUniforms
 import { Matrix4 } from '../vendor/three/src/math/Matrix4.js';
 import { Matrix3 } from '../vendor/three/src/math/Matrix3.js';
 import { Vector3 } from '../vendor/three/src/math/Vector3.js';
-import { GL } from '../test/webgl/fake-gl.mjs';
+import { GL, createFakeGL } from '../test/webgl/fake-gl.mjs';
+import { WebGLUtils } from '../vendor/three/src/renderers/webgl/WebGLUtils.js';
+import { WebGLCapabilities } from '../vendor/three/src/renderers/webgl/WebGLCapabilities.js';
+import { WebGLTextures } from '../vendor/three/src/renderers/webgl/WebGLTextures.js';
+import { DataTexture } from '../vendor/three/src/textures/DataTexture.js';
+import { getByteLength } from '../vendor/three/src/extras/TextureUtils.js';
 import { WebGLProgram } from '../vendor/three/src/renderers/webgl/WebGLProgram.js';
 import { WebGLPrograms } from '../vendor/three/src/renderers/webgl/WebGLPrograms.js';
 import { WebGLRenderStates } from '../vendor/three/src/renderers/webgl/WebGLRenderStates.js';
@@ -370,7 +375,36 @@ const uboFrame = (T, n) => {
     return n;
   };
 };
+// Texture work per frame: units reset, n setTexture2D calls over 100 uploaded textures (half data, half image,
+// mixed filters), 10 data textures re-uploaded (needsUpdate) per frame; GL methods do nothing after setup.
+const textureFrame = (T, n) => {
+  const { gl } = createFakeGL();
+  const params = { logarithmicDepthBuffer: false, reversedDepthBuffer: false };
+  let tx;
+  if (T.texNew) tx = T.texNew(gl, params, getByteLength).textures;
+  else {
+    const ext = new WebGLExtensions(gl); ext.init();
+    const utils = new WebGLUtils(gl, ext);
+    tx = new WebGLTextures(gl, ext, new WebGLState(gl, ext), new WebGLProperties(), new WebGLCapabilities(gl, ext, params, utils), utils, new WebGLInfo(gl));
+  }
+  for (const k in gl) if (typeof gl[k] === 'function' && k !== 'getParameter' && k !== 'getExtension') gl[k] = k.startsWith('create') ? () => ({}) : () => {};
+  const texs = [];
+  for (let i = 0; i < 100; i++) {
+    const t = i % 2 ? new DataTexture(new Uint8Array(64), 4, 4) : new Texture({ width: 16, height: 16 });
+    if (i % 3 === 0) t.minFilter = 1003; if (i % 5 === 0) t.wrapS = 1001;
+    t.needsUpdate = true; texs.push(t);
+  }
+  let frame = 0;
+  return () => {
+    frame++;
+    for (let i = 0; i < 10; i++) texs[(frame * 10 + i * 2 + 1) % 100].needsUpdate = true;
+    tx.resetTextureUnits();
+    for (let i = 0; i < n; i++) { if (i % 8 === 0) tx.resetTextureUnits(); tx.setTexture2D(texs[(i * 7) % 100], tx.allocateTextureUnit()); }
+    return n;
+  };
+};
 export const workloads = {
+  'texture frame 1k': (T) => textureFrame(T, 1000),
   'morph frame 1k': (T) => morphFrame(T, 1000),
   'ubo frame 200': (T) => uboFrame(T, 200),
   'material refresh 1k': (T) => materialRefresh(T, 1000),

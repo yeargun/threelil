@@ -265,3 +265,29 @@ export JsValue ugNew(JsValue gl, JsValue extensions) {
   o.setFrame = ((float f) => { r.frame = f; }) as JsValue;
   return o;
 }
+
+import { GLTextures, newTextures, publicTextures } from "../../src/renderers/webgl/Textures.lil";
+import { GLProperties as TexProps, publicProperties as texPublicProperties } from "../../src/renderers/webgl/Context.lil";
+import { GLState as TexState } from "../../src/renderers/webgl/State.lil";
+// The renderer's texture module over a fresh context: { textures, properties, info, state, extensions, capabilities }
+// shaped like upstream's objects. `frame` sets info.render.frame (video textures update once per frame).
+export JsValue texNew(JsValue gl, JsValue parameters, JsValue getByteLength) {
+  GLExtensions e = new GLExtensions(gl);
+  JsValue extensions = publicExtensions(e);
+  extInit(e);
+  JsValue capabilities = newCapabilities(gl, e, parameters);
+  TexState st = newState(gl, extensions);
+  TexProps p = new TexProps();
+  InfoRender r = new InfoRender();
+  InfoMemory m = new InfoMemory();
+  GLTextures t = newTextures(gl, e, extensions, st, p, capabilities, r, m, getByteLength);
+  JsValue o = JS.object();
+  o.textures = publicTextures(t);
+  o.properties = texPublicProperties(p);
+  o.info = newInfo(r, m);
+  o.state = publicState(st);
+  o.extensions = extensions;
+  o.capabilities = capabilities;
+  o.frame = ((float f) => { r.frame = f; }) as JsValue;
+  return o;
+}

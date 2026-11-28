@@ -374,6 +374,28 @@ offsets stay doubles: an unsupported value (a texture, a string) warns and gives
 a fractional length throws as upstream. `__size`, `__offset` and `__data` stay on the user's objects with
 upstream's names; `__cache` stays too, holding the nested arrays.
 
+### Textures (round 11, `Textures.lil`)
+
+`GLTextures` is one typed record (gl, both extension views, `GLState`, `GLProperties`, capabilities, `InfoRender`,
+`InfoMemory`). The NPOT/size check writes into two float fields (`dimWidth`, `dimHeight`) instead of a `Vector2`.
+The video, HTML-texture and FinalizationRegistry sets are made once, and so are the two dispose listeners. GL
+enums are `GL.lil` constants; `wrapGL`, `filterGL` and `compareGL` are `match` and range checks instead of lookup
+objects. Upstream's shared-source cache is a WeakMap from source to an object keyed by a 15-field `array.join()`
+string, built on every `initTexture`. Here the WeakMap maps the source to a JS array of typed
+`TexEntry` records (the 15 fields plus `texture` and `usedTimes`), compared field by field with upstream's
+string-equality semantics (null equals undefined, NaN equals NaN). `__cacheKey` on the texture's properties
+holds the entry instead of the string. It is internal: nothing outside this module reads it. Upstream's call
+order is kept everywhere the GL or state sees it, including the redundant `state.pixelStorei` restores around
+update ranges and the unpack-parameter reads through the state cache. The ten `tex(Sub)Image`/`Storage`/
+`compressed*` uploads go through `State.lil` wrappers with upstream's try/catch-to-`console.error`.
+`getByteLength` (TextureUtils, geometry lane, still todo) is passed in by the caller until it is native.
+
+Two fixes outside the module came out of the differential. `GLState.parameters` was a `Map<float, JsValue>`,
+and its nullable `get` turned a cached `null` (fake GL's `getParameter` result for unpack values) into a miss:
+`getParameter` then read GL again and `pixelStorei` re-sent a null. It is now a plain object, as upstream. Also,
+`convertFormat` treats an `undefined` colour space as upstream's `NoColorSpace` default. And `typeof X` on an
+extern throws for an undeclared global (compiler issue W10), so the DOM classes are read off `globalThis`.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -648,3 +670,32 @@ test entry's upstream-shaped wrapper object.
   20 geometries × 4 position+normal targets). `ubo frame 200` 0.44 (six uniforms per group incl. a vec4[4] array,
   two programs, a quarter of groups changing per frame); at load 30 it was 0.30. The win is the string keys and
   dictionary-mode cache objects upstream builds per uniform per frame.
+
+### Round 11: textures
+
+- Differential `webgl-Textures`: 1,500 cases, 30,543 steps, 179,866 GL calls. Each case draws an extension set
+  (float-linear, anisotropic and colour-buffer-float off at random; fake `EXT_texture_norm16` and
+  `WEBGL_multisampled_render_to_texture`), texture/cube/sample limits small enough to force resizes, an
+  Oculus user agent (framebuffer invalidation) and HTML-in-canvas textures. The world has DOM-image, canvas,
+  bitmap, video, data (mipmaps, update ranges), array/compressed-array (layer updates), 3D, compressed,
+  cube (images, data faces, compressed faces), depth and framebuffer textures, plus clones sharing a source
+  (one differs only in a cache-key field). Render targets: 2D, cube, 3D, array, MRT, multisampled, with depth
+  textures and mipmaps, some XR. Compared after every step: the GL stream, console output, returns and throws
+  (1,769 identical), `info.memory.textures`, every property record (except `__cacheKey`), and the textures'
+  public state. Mutants 16/16 caught; the no-op control passes. Adding the one-field clone caught the cache-key
+  mutant, which survived without it.
+- Size: marginal bytes over the internal bundle without `texNew` (322,278 / 78,935 / 65,501, rebased tree),
+  both built at effort 16. Upstream is esbuild-minified WebGLTextures.js, imports external, appended to the same bundle.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +30,537 | +7,777 | +6,785 |
+| threelil | +25,936 | +7,773 | +6,113 |
+| ratio | 0.85 | 1.00 | 0.90 |
+
+  gzip wins by 4 bytes only. Before the property-key fold for numeric strings (`keyNumber`) and the rebase, it
+  was +25,807 / +7,698 / +6,086. Where the gzip bytes go is not yet measured.
+
+- Bench `texture frame 1k` (resets texture units, makes 1,000 `setTexture2D` calls over 100 textures and
+  re-uploads 10 data textures per frame; GL methods do nothing after setup): 0.0556 → 0.0313 ms, ratio 0.56,
+  load 14.

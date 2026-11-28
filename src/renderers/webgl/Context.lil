@@ -87,7 +87,7 @@ JsValue extConst(JsValue extensions, JsValue extName, JsValue constName) {
 
 // `extensions` is anything with upstream's `get(name)` (the renderer passes its public extensions object).
 export JsValue convertFormat(JsValue gl, JsValue extensions, JsValue p, JsValue colorSpace) {
-  bool srgb = ColorManagement.getTransfer(colorSpace) === "srgb";
+  bool srgb = colorSpace !== undefined && ColorManagement.getTransfer(colorSpace) === "srgb"; // undefined = upstream's NoColorSpace default
   if (typeof p === "number") {
     int i = p as int;
     int simple = match (i) {

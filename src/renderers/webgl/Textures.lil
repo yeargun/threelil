@@ -1,0 +1,1384 @@
+// Native redesign of three r187's WebGLTextures (docs/design/webgl.md §7, round 11).
+// One typed `GLTextures` record instead of the factory closure; the renderer's helpers are the native records
+// (`GLState`, `GLProperties`, `GLExtensions`, `InfoRender`/`InfoMemory`) called through module functions. The
+// per-object property records stay upstream's plain objects with upstream's `__webgl*` names (the renderer and
+// addons read them). The per-source cache of GL textures is a typed list of `TexEntry` records compared field by
+// field (upstream: an object keyed by a 15-value joined string built on every upload). Wrapping, filter and
+// compare tables are `match` over the three constants. Upload code keeps upstream's call order: it is the GL
+// call stream the differential test compares.
+import { Math, Object, Error, globalThis } from "../../host.lil";
+import { warn, error, createElementNS } from "../../utils.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import {
+  LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, NearestFilter, NearestMipmapLinearFilter,
+  NearestMipmapNearestFilter, RGBAFormat, DepthFormat, DepthStencilFormat, UnsignedIntType, FloatType,
+  MirroredRepeatWrapping, ClampToEdgeWrapping, RepeatWrapping, UnsignedByteType, NoColorSpace, LinearSRGBColorSpace,
+  SRGBTransfer, LinearTransfer, UnsignedShortType, UnsignedInt248Type
+} from "../../constants.lil";
+import {
+  GL_TEXTURE0, GL_TEXTURE_2D, GL_TEXTURE_3D, GL_TEXTURE_2D_ARRAY, GL_TEXTURE_CUBE_MAP, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+  GL_TEXTURE_CUBE_MAP_NEGATIVE_Z, GL_RED, GL_RED_INTEGER, GL_RG, GL_RG_INTEGER, GL_RGB, GL_RGB_INTEGER, GL_RGBA,
+  GL_RGBA_INTEGER, GL_FLOAT, GL_HALF_FLOAT, GL_UNSIGNED_BYTE, GL_UNSIGNED_SHORT, GL_SHORT, GL_UNSIGNED_INT, GL_BYTE,
+  GL_INT, GL_UNSIGNED_INT_5_9_9_9_REV, GL_UNSIGNED_INT_10F_11F_11F_REV, GL_UNSIGNED_SHORT_4_4_4_4,
+  GL_UNSIGNED_SHORT_5_5_5_1, GL_R32F, GL_R16F, GL_R8, GL_R8UI, GL_R16UI, GL_R32UI, GL_R8I, GL_R16I, GL_R32I,
+  GL_RG32F, GL_RG16F, GL_RG8, GL_RG8UI, GL_RG16UI, GL_RG32UI, GL_RG8I, GL_RG16I, GL_RG32I, GL_RGB8UI, GL_RGB16UI,
+  GL_RGB32UI, GL_RGB8I, GL_RGB16I, GL_RGB32I, GL_RGBA8UI, GL_RGBA16UI, GL_RGBA32UI, GL_RGBA8I, GL_RGBA16I,
+  GL_RGBA32I, GL_RGB9_E5, GL_R11F_G11F_B10F, GL_RGBA32F, GL_RGBA16F, GL_SRGB8_ALPHA8, GL_RGBA8, GL_RGBA4, GL_RGB5_A1,
+  GL_DEPTH24_STENCIL8, GL_DEPTH32F_STENCIL8, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT16,
+  GL_REPEAT, GL_CLAMP_TO_EDGE, GL_MIRRORED_REPEAT, GL_NEAREST, GL_LINEAR, GL_NEAREST_MIPMAP_NEAREST,
+  GL_NEAREST_MIPMAP_LINEAR, GL_LINEAR_MIPMAP_NEAREST, GL_LINEAR_MIPMAP_LINEAR, GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T,
+  GL_TEXTURE_WRAP_R, GL_TEXTURE_MAG_FILTER, GL_TEXTURE_MIN_FILTER, GL_TEXTURE_COMPARE_MODE, GL_TEXTURE_COMPARE_FUNC,
+  GL_COMPARE_REF_TO_TEXTURE, GL_TEXTURE_MAX_LEVEL, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS,
+  GL_UNPACK_FLIP_Y_WEBGL, GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL, GL_UNPACK_COLORSPACE_CONVERSION_WEBGL,
+  GL_UNPACK_ALIGNMENT, GL_NONE, GL_BROWSER_DEFAULT_WEBGL, GL_FRAMEBUFFER, GL_DRAW_FRAMEBUFFER, GL_READ_FRAMEBUFFER,
+  GL_RENDERBUFFER, GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT, GL_DEPTH_STENCIL_ATTACHMENT, GL_COLOR_BUFFER_BIT,
+  GL_DEPTH_BUFFER_BIT, GL_STENCIL_BUFFER_BIT
+} from "./GL.lil";
+import { GLExtensions, extHas, extRequire, convertFormat, InfoRender, InfoMemory, GLProperties, propsGet } from "./Context.lil";
+import {
+  GLState, bindTexture, unbindTexture, activeTexture, bindFramebuffer, getParameter, pixelStorei, stTexImage2D,
+  stTexImage3D, stTexStorage2D, stTexStorage3D, stTexSubImage2D, stTexSubImage3D, stCompressedTexImage2D,
+  stCompressedTexImage3D, stCompressedTexSubImage2D, stCompressedTexSubImage3D
+} from "./State.lil";
+
+extern JsValue WeakMap;
+extern JsValue WeakRef;
+
+extern JsValue FinalizationRegistry;
+extern JsValue RegExp;
+
+// One GL texture shared by the textures of one source whose upload parameters are equal (upstream's cache key).
+export class TexEntry {
+  JsValue texture;
+  int usedTimes = 0;
+  JsValue wrapS; JsValue wrapT; JsValue wrapR; JsValue magFilter; JsValue minFilter; JsValue anisotropy;
+  JsValue internalFormat; JsValue format; JsValue type; JsValue generateMipmaps; JsValue mipmapsAutoUpdate;
+  JsValue premultiplyAlpha; JsValue flipY; JsValue unpackAlignment; JsValue colorSpace;
+  init(JsValue texture) { this.texture = texture; }
+}
+
+export class GLTextures {
+  JsValue gl;
+  GLExtensions ext;
+  JsValue extensions;
+  GLState state;
+  GLProperties props;
+  JsValue capabilities;
+  InfoRender render;
+  InfoMemory memory;
+  JsValue msrtt = null;
+  bool invalidate = false;
+  bool offscreen = false;
+  JsValue dimWidth = 0;
+  JsValue dimHeight = 0;
+  JsValue videoTextures = new WeakMap();
+  JsValue htmlTextures = new Set<JsValue>() as JsValue;
+  JsValue canvas = undefined;
+  JsValue sources = new WeakMap();
+  JsValue tracked = new Set<JsValue>() as JsValue;
+  JsValue registry = null;
+  JsValue onTextureDispose = null;
+  JsValue onRenderTargetDispose = null;
+  JsValue invalidationArrayRead = [];
+  JsValue getByteLength;
+  int textureUnits = 0;
+  init(JsValue gl, GLExtensions ext, JsValue extensions, GLState state, GLProperties props, JsValue capabilities, InfoRender render, InfoMemory memory, JsValue getByteLength) {
+    this.gl = gl;
+    this.ext = ext;
+    this.extensions = extensions;
+    this.state = state;
+    this.props = props;
+    this.capabilities = capabilities;
+    this.render = render;
+    this.memory = memory;
+    this.getByteLength = getByteLength;
+  }
+}
+
+// `getByteLength` is TextureUtils' (geometry lane; passed in until TextureUtils.lil lands).
+export GLTextures newTextures(JsValue gl, GLExtensions ext, JsValue extensions, GLState state, GLProperties props, JsValue capabilities, InfoRender render, InfoMemory memory, JsValue getByteLength) {
+  GLTextures t = new GLTextures(gl, ext, extensions, state, props, capabilities, render, memory, getByteLength);
+  if (extHas(ext, "WEBGL_multisampled_render_to_texture")) t.msrtt = extRequire(ext, "WEBGL_multisampled_render_to_texture");
+  t.invalidate = if (globalThis.navigator === undefined) { false } else { (new RegExp("OculusBrowser", "g")).test(globalThis.navigator.userAgent) as bool };
+  JsValue tracked = t.tracked;
+  t.registry = new FinalizationRegistry(((JsValue ref) => { tracked.delete(ref); }) as JsValue);
+  try {
+    t.offscreen = globalThis.OffscreenCanvas !== undefined && (new globalThis.OffscreenCanvas(1, 1)).getContext("2d") !== null;
+  } catch (JsValue err) {
+  }
+  t.onTextureDispose = ((JsValue event) => { destroyTexture(t, event.target); }) as JsValue;
+  t.onRenderTargetDispose = ((JsValue event) => { destroyRenderTarget(t, event.target); }) as JsValue;
+  return t;
+}
+
+JsValue createCanvas(GLTextures t, JsValue width, JsValue height) {
+  if (t.offscreen) return new globalThis.OffscreenCanvas(width, height);
+  return createElementNS("canvas");
+}
+
+bool isDomImage(JsValue image) {
+  return (globalThis.HTMLImageElement !== undefined && image instanceof globalThis.HTMLImageElement) ||
+    (globalThis.HTMLCanvasElement !== undefined && image instanceof globalThis.HTMLCanvasElement) ||
+    (globalThis.ImageBitmap !== undefined && image instanceof globalThis.ImageBitmap) ||
+    (globalThis.VideoFrame !== undefined && image instanceof globalThis.VideoFrame);
+}
+
+JsValue resizeImage(GLTextures t, JsValue image, bool needsNewCanvas, JsValue maxSize) {
+  float scale = 1.0;
+  getDimensions(t, image);
+  JsValue dw = t.dimWidth;
+  JsValue dh = t.dimHeight;
+  float max = maxSize as float;
+  if (dw as float > max || dh as float > max) scale = max / (dw as float).max(dh as float);
+  if (scale < 1.0) {
+    if (isDomImage(image)) {
+      float width = (scale * (dw as float)).floor();
+      float height = (scale * (dh as float)).floor();
+      if (t.canvas === undefined) t.canvas = createCanvas(t, width, height);
+      JsValue canvas = if (needsNewCanvas) { createCanvas(t, width, height) } else { t.canvas };
+      canvas.width = width;
+      canvas.height = height;
+      JsValue context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0, width, height);
+      warn("WebGLRenderer: Texture has been resized from (" + dw + "x" + dh + ") to (" + width + "x" + height + ").");
+      return canvas;
+    }
+    if ("data" in image) warn("WebGLRenderer: Image in DataTexture is too big (" + dw + "x" + dh + ").");
+  }
+  return image;
+}
+
+int targetType(JsValue renderTarget) {
+  if (renderTarget.isWebGLCubeRenderTarget.truthy()) return GL_TEXTURE_CUBE_MAP;
+  if (renderTarget.isWebGL3DRenderTarget.truthy()) return GL_TEXTURE_3D;
+  if (renderTarget.isWebGLArrayRenderTarget.truthy() || renderTarget.isCompressedArrayTexture.truthy()) return GL_TEXTURE_2D_ARRAY;
+  return GL_TEXTURE_2D;
+}
+
+int numOr(JsValue v) {
+  if (typeof v === "number") return v as int;
+  return -1;
+}
+
+JsValue getInternalFormat(GLTextures t, JsValue internalFormatName, JsValue glFormat, JsValue glType, JsValue normalized, JsValue colorSpace, bool forceLinearTransfer) {
+  JsValue gl = t.gl;
+  if (internalFormatName !== null) {
+    if (gl[internalFormatName] !== undefined) return gl[internalFormatName];
+    warn("WebGLRenderer: Attempt to use non-existing WebGL internal format '" + internalFormatName + "'");
+  }
+  JsValue norm16 = undefined;
+  if (normalized.truthy()) {
+    norm16 = extRequire(t.ext, "EXT_texture_norm16");
+    if (!norm16.truthy()) warn("WebGLRenderer: Unable to use normalized textures without EXT_texture_norm16 extension");
+  }
+  bool n16 = norm16.truthy();
+  JsValue internalFormat = glFormat;
+  int f = numOr(glFormat);
+  int ty = numOr(glType);
+  if (f == GL_RED) {
+    if (ty == GL_FLOAT) internalFormat = GL_R32F;
+    else if (ty == GL_HALF_FLOAT) internalFormat = GL_R16F;
+    else if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_R8;
+    else if (ty == GL_UNSIGNED_SHORT && n16) internalFormat = norm16.R16_EXT;
+    else if (ty == GL_SHORT && n16) internalFormat = norm16.R16_SNORM_EXT;
+  } else if (f == GL_RED_INTEGER) {
+    if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_R8UI;
+    else if (ty == GL_UNSIGNED_SHORT) internalFormat = GL_R16UI;
+    else if (ty == GL_UNSIGNED_INT) internalFormat = GL_R32UI;
+    else if (ty == GL_BYTE) internalFormat = GL_R8I;
+    else if (ty == GL_SHORT) internalFormat = GL_R16I;
+    else if (ty == GL_INT) internalFormat = GL_R32I;
+  } else if (f == GL_RG) {
+    if (ty == GL_FLOAT) internalFormat = GL_RG32F;
+    else if (ty == GL_HALF_FLOAT) internalFormat = GL_RG16F;
+    else if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_RG8;
+    else if (ty == GL_UNSIGNED_SHORT && n16) internalFormat = norm16.RG16_EXT;
+    else if (ty == GL_SHORT && n16) internalFormat = norm16.RG16_SNORM_EXT;
+  } else if (f == GL_RG_INTEGER) {
+    if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_RG8UI;
+    else if (ty == GL_UNSIGNED_SHORT) internalFormat = GL_RG16UI;
+    else if (ty == GL_UNSIGNED_INT) internalFormat = GL_RG32UI;
+    else if (ty == GL_BYTE) internalFormat = GL_RG8I;
+    else if (ty == GL_SHORT) internalFormat = GL_RG16I;
+    else if (ty == GL_INT) internalFormat = GL_RG32I;
+  } else if (f == GL_RGB_INTEGER) {
+    if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_RGB8UI;
+    else if (ty == GL_UNSIGNED_SHORT) internalFormat = GL_RGB16UI;
+    else if (ty == GL_UNSIGNED_INT) internalFormat = GL_RGB32UI;
+    else if (ty == GL_BYTE) internalFormat = GL_RGB8I;
+    else if (ty == GL_SHORT) internalFormat = GL_RGB16I;
+    else if (ty == GL_INT) internalFormat = GL_RGB32I;
+  } else if (f == GL_RGBA_INTEGER) {
+    if (ty == GL_UNSIGNED_BYTE) internalFormat = GL_RGBA8UI;
+    else if (ty == GL_UNSIGNED_SHORT) internalFormat = GL_RGBA16UI;
+    else if (ty == GL_UNSIGNED_INT) internalFormat = GL_RGBA32UI;
+    else if (ty == GL_BYTE) internalFormat = GL_RGBA8I;
+    else if (ty == GL_SHORT) internalFormat = GL_RGBA16I;
+    else if (ty == GL_INT) internalFormat = GL_RGBA32I;
+  } else if (f == GL_RGB) {
+    if (ty == GL_UNSIGNED_SHORT && n16) internalFormat = norm16.RGB16_EXT;
+    else if (ty == GL_SHORT && n16) internalFormat = norm16.RGB16_SNORM_EXT;
+    else if (ty == GL_UNSIGNED_INT_5_9_9_9_REV) internalFormat = GL_RGB9_E5;
+    else if (ty == GL_UNSIGNED_INT_10F_11F_11F_REV) internalFormat = GL_R11F_G11F_B10F;
+  } else if (f == GL_RGBA) {
+    JsValue transfer = if (forceLinearTransfer) { LinearTransfer as JsValue } else { ColorManagement.getTransfer(colorSpace) };
+    if (ty == GL_FLOAT) internalFormat = GL_RGBA32F;
+    else if (ty == GL_HALF_FLOAT) internalFormat = GL_RGBA16F;
+    else if (ty == GL_UNSIGNED_BYTE) internalFormat = if (transfer === SRGBTransfer) { GL_SRGB8_ALPHA8 } else { GL_RGBA8 };
+    else if (ty == GL_UNSIGNED_SHORT && n16) internalFormat = norm16.RGBA16_EXT;
+    else if (ty == GL_SHORT && n16) internalFormat = norm16.RGBA16_SNORM_EXT;
+    else if (ty == GL_UNSIGNED_SHORT_4_4_4_4) internalFormat = GL_RGBA4;
+    else if (ty == GL_UNSIGNED_SHORT_5_5_5_1) internalFormat = GL_RGB5_A1;
+  }
+  int i = numOr(internalFormat);
+  if (i == GL_R16F || i == GL_R32F || i == GL_RG16F || i == GL_RG32F || i == GL_RGBA16F || i == GL_RGBA32F) {
+    extRequire(t.ext, "EXT_color_buffer_float");
+  }
+  return internalFormat;
+}
+
+JsValue getInternalDepthFormat(JsValue useStencil, JsValue depthType) {
+  bool plain = depthType === null || depthType === UnsignedIntType || depthType === UnsignedInt248Type;
+  if (useStencil.truthy()) {
+    if (plain) return GL_DEPTH24_STENCIL8;
+    if (depthType === FloatType) return GL_DEPTH32F_STENCIL8;
+    if (depthType === UnsignedShortType) {
+      warn("DepthTexture: 16 bit depth attachment is not supported with stencil. Using 24-bit attachment.");
+      return GL_DEPTH24_STENCIL8;
+    }
+    return undefined;
+  }
+  if (plain) return GL_DEPTH_COMPONENT24;
+  if (depthType === FloatType) return GL_DEPTH_COMPONENT32F;
+  if (depthType === UnsignedShortType) return GL_DEPTH_COMPONENT16;
+  return undefined;
+}
+
+JsValue getMipLevels(JsValue texture, JsValue image) {
+  JsValue minFilter = texture.minFilter;
+  if (texture.generateMipmaps === true || (texture.isFramebufferTexture.truthy() && minFilter !== NearestFilter && minFilter !== LinearFilter)) {
+    return Math.log2((image.width as float).max(image.height as float)) + 1.0;
+  }
+  if (texture.mipmaps.length > 0) return texture.mipmaps.length;
+  if (texture.isCompressedTexture.truthy() && texture.image.isArray()) return image.mipmaps.length;
+  return 1;
+}
+
+// --- lifetime
+
+void track(GLTextures t, JsValue object) {
+  JsValue ref = new WeakRef(object);
+  propsGet(t.props, object).__ref = ref;
+  t.tracked.add(ref);
+  t.registry.register(object, ref, ref);
+}
+
+void untrack(GLTextures t, JsValue object) {
+  JsValue ref = propsGet(t.props, object).__ref;
+  if (ref === undefined) return;
+  t.tracked.delete(ref);
+  t.registry.unregister(ref);
+}
+
+void destroyTexture(GLTextures t, JsValue texture) {
+  texture.removeEventListener("dispose", t.onTextureDispose);
+  untrack(t, texture);
+  deallocateTexture(t, texture);
+  if (texture.isVideoTexture.truthy()) t.videoTextures.delete(texture);
+  if (texture.isHTMLTexture.truthy()) t.htmlTextures.delete(texture);
+}
+
+void destroyRenderTarget(GLTextures t, JsValue renderTarget) {
+  renderTarget.removeEventListener("dispose", t.onRenderTargetDispose);
+  untrack(t, renderTarget);
+  deallocateRenderTarget(t, renderTarget);
+}
+
+export void texDispose(GLTextures t) {
+  t.tracked.forEach(((JsValue ref) => {
+    JsValue object = ref.deref();
+    if (object === undefined) return;
+    if (object.isRenderTarget === true) destroyRenderTarget(t, object);
+    else destroyTexture(t, object);
+  }) as JsValue);
+  t.tracked.clear();
+  t.htmlTextures.clear();
+}
+
+void removeEntry(JsValue list, JsValue entry) {
+  int n = list.length.toInt();
+  for (int i = 0; i < n; i++) {
+    if (list[i] === entry) {
+      list.splice(i, 1);
+      return;
+    }
+  }
+}
+
+void deallocateTexture(GLTextures t, JsValue texture) {
+  JsValue tp = propsGet(t.props, texture);
+  if (tp.__webglInit === undefined) return;
+  JsValue source = texture.source;
+  JsValue list = t.sources.get(source);
+  if (list.truthy()) {
+    TexEntry entry = tp.__cacheKey as TexEntry;
+    entry.usedTimes = entry.usedTimes - 1;
+    if (entry.usedTimes == 0) deleteTexture(t, texture);
+    if (list.length === 0) t.sources.delete(source);
+  }
+  t.props.map.delete(texture);
+}
+
+void deleteTexture(GLTextures t, JsValue texture) {
+  JsValue tp = propsGet(t.props, texture);
+  t.gl.deleteTexture(tp.__webglTexture);
+  removeEntry(t.sources.get(texture.source), tp.__cacheKey);
+  t.memory.textures = t.memory.textures - 1.0;
+}
+
+void deleteFramebuffers(JsValue gl, JsValue fb) {
+  if (fb.isArray()) {
+    for (int level = 0; level < fb.length.toInt(); level++) gl.deleteFramebuffer(fb[level]);
+  } else {
+    gl.deleteFramebuffer(fb);
+  }
+}
+
+void deallocateRenderTarget(GLTextures t, JsValue renderTarget) {
+  JsValue gl = t.gl;
+  JsValue rp = propsGet(t.props, renderTarget);
+  if (rp.__depthDisposeCallback.truthy()) rp.__depthDisposeCallback();
+  JsValue depthTexture = renderTarget.depthTexture;
+  if (depthTexture.truthy() && depthTexture.renderTarget === renderTarget) destroyTexture(t, depthTexture);
+  if (renderTarget.isWebGLCubeRenderTarget.truthy()) {
+    for (int i = 0; i < 6; i++) {
+      deleteFramebuffers(gl, rp.__webglFramebuffer[i]);
+      if (rp.__webglDepthbuffer.truthy()) gl.deleteRenderbuffer(rp.__webglDepthbuffer[i]);
+    }
+  } else {
+    deleteFramebuffers(gl, rp.__webglFramebuffer);
+    if (rp.__webglDepthbuffer.truthy()) gl.deleteRenderbuffer(rp.__webglDepthbuffer);
+    if (rp.__webglMultisampledFramebuffer.truthy()) gl.deleteFramebuffer(rp.__webglMultisampledFramebuffer);
+    JsValue color = rp.__webglColorRenderbuffer;
+    if (color.truthy()) {
+      for (int i = 0; i < color.length.toInt(); i++) {
+        if (color[i].truthy()) gl.deleteRenderbuffer(color[i]);
+      }
+    }
+    if (rp.__webglDepthRenderbuffer.truthy()) gl.deleteRenderbuffer(rp.__webglDepthRenderbuffer);
+  }
+  JsValue textures = renderTarget.textures;
+  int n = textures.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue ap = propsGet(t.props, textures[i]);
+    if (ap.__webglTexture.truthy()) {
+      gl.deleteTexture(ap.__webglTexture);
+      t.memory.textures = t.memory.textures - 1.0;
+    }
+    t.props.map.delete(textures[i]);
+  }
+  t.props.map.delete(renderTarget);
+}
+
+// --- texture units
+
+export void resetTextureUnits(GLTextures t) { t.textureUnits = 0; }
+
+export int allocateTextureUnit(GLTextures t) {
+  int unit = t.textureUnits;
+  if (unit >= (t.capabilities.maxTextures as int)) {
+    warn("WebGLTextures: Trying to use " + (unit + 1) + " texture units while this GPU supports only " + t.capabilities.maxTextures);
+  }
+  t.textureUnits = unit + 1;
+  return unit;
+}
+
+// --- binding
+
+export void setTexture2D(GLTextures t, JsValue texture, int slot) {
+  JsValue tp = propsGet(t.props, texture);
+  if (texture.isVideoTexture.truthy()) updateVideoTexture(t, texture);
+  if (texture.isRenderTargetTexture === false && texture.isExternalTexture !== true && texture.version > 0 && tp.__version !== texture.version) {
+    JsValue image = texture.image;
+    if (image === null) {
+      warn("WebGLRenderer: Texture marked for update but no image data found.");
+    } else if (image.complete === false) {
+      warn("WebGLRenderer: Texture marked for update but image is incomplete");
+    } else {
+      uploadTexture(t, tp, texture, slot);
+      return;
+    }
+  } else if (texture.isExternalTexture.truthy()) {
+    tp.__webglTexture = if (texture.sourceTexture.truthy()) { texture.sourceTexture } else { null };
+  }
+  bindTexture(t.state, GL_TEXTURE_2D, tp.__webglTexture, GL_TEXTURE0 + slot);
+}
+
+export void setTexture2DArray(GLTextures t, JsValue texture, int slot) {
+  JsValue tp = propsGet(t.props, texture);
+  if (texture.isRenderTargetTexture === false && texture.version > 0 && tp.__version !== texture.version) {
+    uploadTexture(t, tp, texture, slot);
+    return;
+  } else if (texture.isExternalTexture.truthy()) {
+    tp.__webglTexture = if (texture.sourceTexture.truthy()) { texture.sourceTexture } else { null };
+  }
+  bindTexture(t.state, GL_TEXTURE_2D_ARRAY, tp.__webglTexture, GL_TEXTURE0 + slot);
+}
+
+export void setTexture3D(GLTextures t, JsValue texture, int slot) {
+  JsValue tp = propsGet(t.props, texture);
+  if (texture.isRenderTargetTexture === false && texture.version > 0 && tp.__version !== texture.version) {
+    uploadTexture(t, tp, texture, slot);
+    return;
+  }
+  bindTexture(t.state, GL_TEXTURE_3D, tp.__webglTexture, GL_TEXTURE0 + slot);
+}
+
+export void setTextureCube(GLTextures t, JsValue texture, int slot) {
+  JsValue tp = propsGet(t.props, texture);
+  if (texture.version > 0 && tp.__version !== texture.version) {
+    uploadCubeTexture(t, tp, texture, slot);
+    return;
+  }
+  bindTexture(t.state, GL_TEXTURE_CUBE_MAP, tp.__webglTexture, GL_TEXTURE0 + slot);
+}
+
+// upstream's wrappingToGL / filterToGL / compareToGL objects (a missing key reads undefined). A property key is
+// String(v), so a canonical integer string ("1003") hits the same entry as the number; strings are folded first.
+JsValue keyNumber(JsValue v) {
+  if (typeof v !== "string") return v;
+  JsValue n = globalThis.Number(v);
+  return if (n + "" === v) { n } else { undefined };
+}
+
+JsValue wrapGL(JsValue key) {
+  JsValue v = keyNumber(key);
+  if (v === RepeatWrapping) return GL_REPEAT;
+  if (v === ClampToEdgeWrapping) return GL_CLAMP_TO_EDGE;
+  if (v === MirroredRepeatWrapping) return GL_MIRRORED_REPEAT;
+  return undefined;
+}
+
+JsValue filterGL(JsValue key) {
+  JsValue v = keyNumber(key);
+  if (typeof v !== "number") return undefined;
+  float f = v as float;
+  if (f == 1003.0) return GL_NEAREST;
+  if (f == 1004.0) return GL_NEAREST_MIPMAP_NEAREST;
+  if (f == 1005.0) return GL_NEAREST_MIPMAP_LINEAR;
+  if (f == 1006.0) return GL_LINEAR;
+  if (f == 1007.0) return GL_LINEAR_MIPMAP_NEAREST;
+  if (f == 1008.0) return GL_LINEAR_MIPMAP_LINEAR;
+  return undefined;
+}
+
+// three's compare constants 512..519 are the GL compare enums in the same order.
+JsValue compareGL(JsValue key) {
+  JsValue v = keyNumber(key);
+  if (typeof v === "number" && v >= 512 && v <= 519 && v % 1 === 0) return v;
+  return undefined;
+}
+
+bool linearFilter(JsValue f) {
+  return f === LinearFilter || f === LinearMipmapNearestFilter || f === NearestMipmapLinearFilter || f === LinearMipmapLinearFilter;
+}
+
+void setTextureParameters(GLTextures t, int textureType, JsValue texture) {
+  JsValue gl = t.gl;
+  GLExtensions e = t.ext;
+  JsValue magFilter = texture.magFilter;
+  JsValue minFilter = texture.minFilter;
+  if (texture.type === FloatType && extHas(e, "OES_texture_float_linear") == false && (linearFilter(magFilter) || linearFilter(minFilter))) {
+    warn("WebGLRenderer: Unable to use linear filtering with floating point textures. OES_texture_float_linear not supported on this device.");
+  }
+  gl.texParameteri(textureType, GL_TEXTURE_WRAP_S, wrapGL(texture.wrapS));
+  gl.texParameteri(textureType, GL_TEXTURE_WRAP_T, wrapGL(texture.wrapT));
+  if (textureType == GL_TEXTURE_3D || textureType == GL_TEXTURE_2D_ARRAY) {
+    gl.texParameteri(textureType, GL_TEXTURE_WRAP_R, wrapGL(texture.wrapR));
+  }
+  gl.texParameteri(textureType, GL_TEXTURE_MAG_FILTER, filterGL(texture.magFilter));
+  gl.texParameteri(textureType, GL_TEXTURE_MIN_FILTER, filterGL(texture.minFilter));
+  if (texture.compareFunction.truthy()) {
+    gl.texParameteri(textureType, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(textureType, GL_TEXTURE_COMPARE_FUNC, compareGL(texture.compareFunction));
+  }
+  if (extHas(e, "EXT_texture_filter_anisotropic")) {
+    if (texture.magFilter === NearestFilter) return;
+    if (texture.minFilter !== NearestMipmapLinearFilter && texture.minFilter !== LinearMipmapLinearFilter) return;
+    if (texture.type === FloatType && extHas(e, "OES_texture_float_linear") == false) return;
+    if (texture.anisotropy > 1 || propsGet(t.props, texture).__currentAnisotropy.truthy()) {
+      JsValue extension = extRequire(e, "EXT_texture_filter_anisotropic");
+      gl.texParameterf(textureType, extension.TEXTURE_MAX_ANISOTROPY_EXT, (texture.anisotropy as float).min(t.capabilities.getMaxAnisotropy() as float));
+      propsGet(t.props, texture).__currentAnisotropy = texture.anisotropy;
+    }
+  }
+}
+
+// Equal as upstream's joined key sees them: `undefined`/`null` both join to "", NaN joins equal to NaN.
+bool same(JsValue a, JsValue b) {
+  if (a === b) return true;
+  if (a === undefined || a === null) return b === undefined || b === null;
+  return a !== a && b !== b;
+}
+
+bool entryMatches(TexEntry k, JsValue texture, JsValue wrapR) {
+  return same(k.wrapS, texture.wrapS) && same(k.wrapT, texture.wrapT) && same(k.wrapR, wrapR) &&
+    same(k.magFilter, texture.magFilter) && same(k.minFilter, texture.minFilter) && same(k.anisotropy, texture.anisotropy) &&
+    same(k.internalFormat, texture.internalFormat) && same(k.format, texture.format) && same(k.type, texture.type) &&
+    same(k.generateMipmaps, texture.generateMipmaps) && same(k.mipmapsAutoUpdate, texture.mipmapsAutoUpdate) &&
+    same(k.premultiplyAlpha, texture.premultiplyAlpha) && same(k.flipY, texture.flipY) &&
+    same(k.unpackAlignment, texture.unpackAlignment) && same(k.colorSpace, texture.colorSpace);
+}
+
+bool initTexture(GLTextures t, JsValue tp, JsValue texture) {
+  bool forceUpload = false;
+  if (tp.__webglInit === undefined) {
+    tp.__webglInit = true;
+    texture.addEventListener("dispose", t.onTextureDispose);
+    track(t, texture);
+  }
+  JsValue source = texture.source;
+  JsValue list = t.sources.get(source);
+  if (list === undefined) {
+    list = [];
+    t.sources.set(source, list);
+  }
+  JsValue wrapR = texture.wrapR || 0;
+  JsValue current = tp.__cacheKey;
+  if (current !== undefined && entryMatches(current as TexEntry, texture, wrapR)) return false;
+  JsValue found = undefined;
+  int n = list.length.toInt();
+  for (int i = 0; i < n; i++) {
+    TexEntry k = list[i] as TexEntry;
+    if (entryMatches(k, texture, wrapR)) {
+      found = k as JsValue;
+      break;
+    }
+  }
+  if (found === undefined) {
+    TexEntry k = new TexEntry(t.gl.createTexture());
+    k.wrapS = texture.wrapS; k.wrapT = texture.wrapT; k.wrapR = wrapR; k.magFilter = texture.magFilter;
+    k.minFilter = texture.minFilter; k.anisotropy = texture.anisotropy; k.internalFormat = texture.internalFormat;
+    k.format = texture.format; k.type = texture.type; k.generateMipmaps = texture.generateMipmaps;
+    k.mipmapsAutoUpdate = texture.mipmapsAutoUpdate; k.premultiplyAlpha = texture.premultiplyAlpha;
+    k.flipY = texture.flipY; k.unpackAlignment = texture.unpackAlignment; k.colorSpace = texture.colorSpace;
+    list.push(k as JsValue);
+    t.memory.textures = t.memory.textures + 1.0;
+    forceUpload = true;
+    found = k as JsValue;
+  }
+  TexEntry entry = found as TexEntry;
+  entry.usedTimes = entry.usedTimes + 1;
+  if (current !== undefined) {
+    TexEntry old = current as TexEntry;
+    old.usedTimes = old.usedTimes - 1;
+    if (old.usedTimes == 0) deleteTexture(t, texture);
+  }
+  tp.__cacheKey = entry as JsValue;
+  tp.__webglTexture = entry.texture;
+  return forceUpload;
+}
+
+float getRow(float index, float rowLength, float componentStride) {
+  return ((index / componentStride).floor() / rowLength).floor();
+}
+
+void updateTexture(GLTextures t, JsValue texture, JsValue image, JsValue glFormat, JsValue glType) {
+  GLState s = t.state;
+  float componentStride = 4.0;
+  JsValue updateRanges = texture.updateRanges;
+  if (updateRanges.length === 0) {
+    stTexSubImage2D(s, GL_TEXTURE_2D, 0, 0, 0, image.width, image.height, glFormat, glType, image.data);
+    return;
+  }
+  updateRanges.sort(((JsValue a, JsValue b) => (a.start as float) - (b.start as float)) as JsValue);
+  float width = image.width as float;
+  int mergeIndex = 0;
+  int n = updateRanges.length.toInt();
+  for (int i = 1; i < n; i++) {
+    JsValue previousRange = updateRanges[mergeIndex];
+    JsValue range = updateRanges[i];
+    float start = range.start as float;
+    float count = range.count as float;
+    float previousStart = previousRange.start as float;
+    float previousEnd = previousStart + (previousRange.count as float);
+    float currentRow = getRow(start, width, componentStride);
+    float previousRow = getRow(previousStart, width, componentStride);
+    if (start <= previousEnd + 1.0 && currentRow == previousRow && getRow(start + count - 1.0, width, componentStride) == currentRow) {
+      previousRange.count = (previousRange.count as float).max(start + count - previousStart);
+    } else {
+      mergeIndex = mergeIndex + 1;
+      updateRanges[mergeIndex] = range;
+    }
+  }
+  updateRanges.length = mergeIndex + 1;
+  JsValue rowLen = getParameter(s, GL_UNPACK_ROW_LENGTH);
+  JsValue skipPixels = getParameter(s, GL_UNPACK_SKIP_PIXELS);
+  JsValue skipRows = getParameter(s, GL_UNPACK_SKIP_ROWS);
+  pixelStorei(s, GL_UNPACK_ROW_LENGTH, image.width);
+  int m = updateRanges.length.toInt();
+  for (int i = 0; i < m; i++) {
+    JsValue range = updateRanges[i];
+    float pixelStart = ((range.start as float) / componentStride).floor();
+    float pixelCount = ((range.count as float) / componentStride).ceil();
+    float x = pixelStart % width;
+    float y = (pixelStart / width).floor();
+    pixelStorei(s, GL_UNPACK_SKIP_PIXELS, x);
+    pixelStorei(s, GL_UNPACK_SKIP_ROWS, y);
+    stTexSubImage2D(s, GL_TEXTURE_2D, 0, x, y, pixelCount, 1, glFormat, glType, image.data);
+  }
+  texture.clearUpdateRanges();
+  pixelStorei(s, GL_UNPACK_ROW_LENGTH, rowLen);
+  pixelStorei(s, GL_UNPACK_SKIP_PIXELS, skipPixels);
+  pixelStorei(s, GL_UNPACK_SKIP_ROWS, skipRows);
+}
+
+JsValue unpackConversion(JsValue texture) {
+  JsValue cs = texture.colorSpace;
+  if (cs === NoColorSpace) return GL_NONE;
+  JsValue working = ColorManagement.getPrimaries(ColorManagement.workingColorSpace);
+  JsValue primaries = ColorManagement.getPrimaries(cs);
+  return if (working === primaries) { GL_NONE } else { GL_BROWSER_DEFAULT_WEBGL };
+}
+
+// One layer per entry of `texture.layerUpdates`, in insertion order.
+void uploadLayers(GLTextures t, JsValue texture, int level, JsValue width, JsValue height, JsValue data, JsValue glFormat, JsValue glType, bool compressed) {
+  GLState s = t.state;
+  JsValue layerByteLength = t.getByteLength(width, height, texture.format, texture.type);
+  texture.layerUpdates.forEach(((JsValue layerIndex) => {
+    float bpe = data.BYTES_PER_ELEMENT as float;
+    float index = layerIndex as float;
+    float bytes = layerByteLength as float;
+    JsValue layerData = data.subarray(index * bytes / bpe, (index + 1.0) * bytes / bpe);
+    if (compressed) stCompressedTexSubImage3D(s, GL_TEXTURE_2D_ARRAY, level, 0, 0, layerIndex, width, height, 1, glFormat, layerData);
+    else stTexSubImage3D(s, GL_TEXTURE_2D_ARRAY, level, 0, 0, layerIndex, width, height, 1, glFormat, glType, layerData);
+  }) as JsValue);
+}
+
+void uploadTexture(GLTextures t, JsValue tp, JsValue texture, int slot) {
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  int textureType = GL_TEXTURE_2D;
+  if (texture.isDataArrayTexture.truthy() || texture.isCompressedArrayTexture.truthy()) textureType = GL_TEXTURE_2D_ARRAY;
+  if (texture.isData3DTexture.truthy()) textureType = GL_TEXTURE_3D;
+  bool forceUpload = initTexture(t, tp, texture);
+  JsValue source = texture.source;
+  bindTexture(s, textureType, tp.__webglTexture, GL_TEXTURE0 + slot);
+  JsValue sp = propsGet(t.props, source);
+  if (source.version !== sp.__version || forceUpload) {
+    activeTexture(s, GL_TEXTURE0 + slot);
+    bool isImageBitmap = globalThis.ImageBitmap !== undefined && texture.image instanceof globalThis.ImageBitmap;
+    if (!isImageBitmap) {
+      JsValue conversion = unpackConversion(texture);
+      pixelStorei(s, GL_UNPACK_FLIP_Y_WEBGL, texture.flipY);
+      pixelStorei(s, GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL, texture.premultiplyAlpha);
+      pixelStorei(s, GL_UNPACK_COLORSPACE_CONVERSION_WEBGL, conversion);
+    }
+    pixelStorei(s, GL_UNPACK_ALIGNMENT, texture.unpackAlignment);
+    JsValue image = resizeImage(t, texture.image, false, t.capabilities.maxTextureSize);
+    image = verifyColorSpace(texture, image);
+    JsValue glFormat = convertFormat(gl, t.extensions, texture.format, texture.colorSpace);
+    JsValue glType = convertFormat(gl, t.extensions, texture.type, NoColorSpace);
+    JsValue glInternalFormat = getInternalFormat(t, texture.internalFormat, glFormat, glType, texture.normalized, texture.colorSpace, texture.isVideoTexture.truthy());
+    setTextureParameters(t, textureType, texture);
+    JsValue mipmaps = texture.mipmaps;
+    bool useTexStorage = texture.isVideoTexture !== true;
+    bool allocateMemory = sp.__version === undefined || forceUpload;
+    JsValue dataReady = source.dataReady;
+    bool ready = dataReady.truthy();
+    JsValue levels = getMipLevels(texture, image);
+    int nm = mipmaps.length.toInt();
+    bool notRGBA = texture.format !== RGBAFormat;
+    if (texture.isDepthTexture.truthy()) {
+      glInternalFormat = getInternalDepthFormat(texture.format === DepthStencilFormat, texture.type);
+      if (allocateMemory) {
+        if (useTexStorage) stTexStorage2D(s, GL_TEXTURE_2D, 1, glInternalFormat, image.width, image.height);
+        else stTexImage2D(s, GL_TEXTURE_2D, 0, glInternalFormat, image.width, image.height, 0, glFormat, glType, null);
+      }
+    } else if (texture.isDataTexture.truthy()) {
+      if (nm > 0) {
+        if (useTexStorage && allocateMemory) stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, mipmaps[0].width, mipmaps[0].height);
+        for (int i = 0; i < nm; i++) {
+          JsValue mipmap = mipmaps[i];
+          if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, GL_TEXTURE_2D, i, 0, 0, mipmap.width, mipmap.height, glFormat, glType, mipmap.data);
+          } else {
+            stTexImage2D(s, GL_TEXTURE_2D, i, glInternalFormat, mipmap.width, mipmap.height, 0, glFormat, glType, mipmap.data);
+          }
+        }
+        texture.generateMipmaps = false;
+      } else if (useTexStorage) {
+        if (allocateMemory) stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, image.width, image.height);
+        if (ready) updateTexture(t, texture, image, glFormat, glType);
+      } else {
+        stTexImage2D(s, GL_TEXTURE_2D, 0, glInternalFormat, image.width, image.height, 0, glFormat, glType, image.data);
+      }
+    } else if (texture.isCompressedTexture.truthy()) {
+      if (texture.isCompressedArrayTexture.truthy()) {
+        if (useTexStorage && allocateMemory) stTexStorage3D(s, GL_TEXTURE_2D_ARRAY, levels, glInternalFormat, mipmaps[0].width, mipmaps[0].height, image.depth);
+        for (int i = 0; i < nm; i++) {
+          JsValue mipmap = mipmaps[i];
+          if (notRGBA) {
+            if (glFormat !== null) {
+              if (useTexStorage) {
+                if (ready) {
+                  if (texture.layerUpdates.size > 0) uploadLayers(t, texture, i, mipmap.width, mipmap.height, mipmap.data, glFormat, glType, true);
+                  else stCompressedTexSubImage3D(s, GL_TEXTURE_2D_ARRAY, i, 0, 0, 0, mipmap.width, mipmap.height, image.depth, glFormat, mipmap.data);
+                }
+              } else {
+                stCompressedTexImage3D(s, GL_TEXTURE_2D_ARRAY, i, glInternalFormat, mipmap.width, mipmap.height, image.depth, 0, mipmap.data, 0, 0);
+              }
+            } else {
+              warn("WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()");
+            }
+          } else if (useTexStorage) {
+            if (ready) stTexSubImage3D(s, GL_TEXTURE_2D_ARRAY, i, 0, 0, 0, mipmap.width, mipmap.height, image.depth, glFormat, glType, mipmap.data);
+          } else {
+            stTexImage3D(s, GL_TEXTURE_2D_ARRAY, i, glInternalFormat, mipmap.width, mipmap.height, image.depth, 0, glFormat, glType, mipmap.data);
+          }
+        }
+        if (texture.layerUpdates.size > 0) texture.clearLayerUpdates();
+      } else {
+        if (useTexStorage && allocateMemory) stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, mipmaps[0].width, mipmaps[0].height);
+        for (int i = 0; i < nm; i++) {
+          JsValue mipmap = mipmaps[i];
+          if (notRGBA) {
+            if (glFormat !== null) {
+              if (useTexStorage) {
+                if (ready) stCompressedTexSubImage2D(s, GL_TEXTURE_2D, i, 0, 0, mipmap.width, mipmap.height, glFormat, mipmap.data);
+              } else {
+                stCompressedTexImage2D(s, GL_TEXTURE_2D, i, glInternalFormat, mipmap.width, mipmap.height, 0, mipmap.data);
+              }
+            } else {
+              warn("WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()");
+            }
+          } else if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, GL_TEXTURE_2D, i, 0, 0, mipmap.width, mipmap.height, glFormat, glType, mipmap.data);
+          } else {
+            stTexImage2D(s, GL_TEXTURE_2D, i, glInternalFormat, mipmap.width, mipmap.height, 0, glFormat, glType, mipmap.data);
+          }
+        }
+      }
+    } else if (texture.isDataArrayTexture.truthy()) {
+      if (useTexStorage) {
+        if (allocateMemory) stTexStorage3D(s, GL_TEXTURE_2D_ARRAY, levels, glInternalFormat, image.width, image.height, image.depth);
+        if (ready) {
+          if (texture.layerUpdates.size > 0) {
+            uploadLayers(t, texture, 0, image.width, image.height, image.data, glFormat, glType, false);
+            texture.clearLayerUpdates();
+          } else {
+            stTexSubImage3D(s, GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, image.width, image.height, image.depth, glFormat, glType, image.data);
+          }
+        }
+      } else {
+        stTexImage3D(s, GL_TEXTURE_2D_ARRAY, 0, glInternalFormat, image.width, image.height, image.depth, 0, glFormat, glType, image.data);
+      }
+    } else if (texture.isData3DTexture.truthy()) {
+      if (useTexStorage) {
+        if (allocateMemory) stTexStorage3D(s, GL_TEXTURE_3D, levels, glInternalFormat, image.width, image.height, image.depth);
+        if (ready) stTexSubImage3D(s, GL_TEXTURE_3D, 0, 0, 0, 0, image.width, image.height, image.depth, glFormat, glType, image.data);
+      } else {
+        stTexImage3D(s, GL_TEXTURE_3D, 0, glInternalFormat, image.width, image.height, image.depth, 0, glFormat, glType, image.data);
+      }
+    } else if (texture.isFramebufferTexture.truthy()) {
+      if (allocateMemory) {
+        if (useTexStorage) {
+          stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, image.width, image.height);
+        } else {
+          JsValue width = image.width;
+          JsValue height = image.height;
+          for (int i = 0; float(i) < (levels as float); i++) {
+            stTexImage2D(s, GL_TEXTURE_2D, i, glInternalFormat, width, height, 0, glFormat, glType, null);
+            width = (width as int) >> 1;
+            height = (height as int) >> 1;
+          }
+        }
+      }
+    } else if (texture.isHTMLTexture.truthy()) {
+      if ("texElementImage2D" in gl) {
+        JsValue canvas = gl.canvas;
+        if (!(canvas.hasAttribute("layoutsubtree") as bool)) canvas.setAttribute("layoutsubtree", "true");
+        if (image.parentNode !== canvas) {
+          canvas.appendChild(image);
+          JsValue html = t.htmlTextures;
+          html.add(texture);
+          canvas.onpaint = ((JsValue event) => {
+            JsValue changed = event.changedElements;
+            html.forEach(((JsValue tex) => {
+              if (changed.includes(tex.image).truthy()) tex.needsUpdate = true;
+            }) as JsValue);
+          }) as JsValue;
+          canvas.requestPaint();
+          return;
+        }
+        if (gl.texElementImage2D.length === 3) gl.texElementImage2D(GL_TEXTURE_2D, GL_RGBA8, image);
+        else gl.texElementImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GL_RGBA, GL_UNSIGNED_BYTE, image);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+      }
+    } else {
+      // regular Texture (image, video, canvas)
+      if (nm > 0) {
+        if (useTexStorage && allocateMemory) {
+          getDimensions(t, mipmaps[0]);
+          stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, t.dimWidth, t.dimHeight);
+        }
+        for (int i = 0; i < nm; i++) {
+          JsValue mipmap = mipmaps[i];
+          if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, GL_TEXTURE_2D, i, 0, 0, glFormat, glType, mipmap);
+          } else {
+            stTexImage2D(s, GL_TEXTURE_2D, i, glInternalFormat, glFormat, glType, mipmap);
+          }
+        }
+        texture.generateMipmaps = false;
+      } else if (useTexStorage) {
+        if (allocateMemory) {
+          getDimensions(t, image);
+          stTexStorage2D(s, GL_TEXTURE_2D, levels, glInternalFormat, t.dimWidth, t.dimHeight);
+        }
+        if (ready) stTexSubImage2D(s, GL_TEXTURE_2D, 0, 0, 0, glFormat, glType, image);
+      } else {
+        stTexImage2D(s, GL_TEXTURE_2D, 0, glInternalFormat, glFormat, glType, image);
+      }
+    }
+    if (texture.generateMipmaps.truthy() && texture.mipmapsAutoUpdate === true) gl.generateMipmap(textureType);
+    sp.__version = source.version;
+    if (texture.onUpdate.truthy()) texture.onUpdate(texture);
+  }
+  tp.__version = texture.version;
+}
+
+void uploadCubeTexture(GLTextures t, JsValue tp, JsValue texture, int slot) {
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  if (texture.image.length !== 6) return;
+  bool forceUpload = initTexture(t, tp, texture);
+  JsValue source = texture.source;
+  bindTexture(s, GL_TEXTURE_CUBE_MAP, tp.__webglTexture, GL_TEXTURE0 + slot);
+  JsValue sp = propsGet(t.props, source);
+  if (source.version !== sp.__version || forceUpload) {
+    activeTexture(s, GL_TEXTURE0 + slot);
+    JsValue conversion = unpackConversion(texture);
+    pixelStorei(s, GL_UNPACK_FLIP_Y_WEBGL, texture.flipY);
+    pixelStorei(s, GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL, texture.premultiplyAlpha);
+    pixelStorei(s, GL_UNPACK_ALIGNMENT, texture.unpackAlignment);
+    pixelStorei(s, GL_UNPACK_COLORSPACE_CONVERSION_WEBGL, conversion);
+    JsValue images = texture.image;
+    bool isCompressed = texture.isCompressedTexture.truthy() || images[0].isCompressedTexture.truthy();
+    bool isDataTexture = images[0].truthy() && images[0].isDataTexture.truthy();
+    JsValue cubeImage = [];
+    for (int i = 0; i < 6; i++) {
+      JsValue img = if (!isCompressed && !isDataTexture) {
+        resizeImage(t, images[i], true, t.capabilities.maxCubemapSize)
+      } else {
+        if (isDataTexture) { images[i].image } else { images[i] }
+      };
+      cubeImage[i] = verifyColorSpace(texture, img);
+    }
+    JsValue image = cubeImage[0];
+    JsValue glFormat = convertFormat(gl, t.extensions, texture.format, texture.colorSpace);
+    JsValue glType = convertFormat(gl, t.extensions, texture.type, NoColorSpace);
+    JsValue glInternalFormat = getInternalFormat(t, texture.internalFormat, glFormat, glType, texture.normalized, texture.colorSpace, false);
+    bool useTexStorage = texture.isVideoTexture !== true;
+    bool allocateMemory = sp.__version === undefined || forceUpload;
+    bool ready = source.dataReady.truthy();
+    JsValue levels = getMipLevels(texture, image);
+    setTextureParameters(t, GL_TEXTURE_CUBE_MAP, texture);
+    if (texture.isDepthTexture.truthy()) {
+      glInternalFormat = getInternalDepthFormat(texture.format === DepthStencilFormat, texture.type);
+      if (allocateMemory) {
+        if (useTexStorage) {
+          stTexStorage2D(s, GL_TEXTURE_CUBE_MAP, 1, glInternalFormat, image.width, image.height);
+        } else {
+          for (int i = 0; i < 6; i++) stTexImage2D(s, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, glInternalFormat, image.width, image.height, 0, glFormat, glType, null);
+        }
+      }
+    } else if (isCompressed) {
+      if (useTexStorage && allocateMemory) stTexStorage2D(s, GL_TEXTURE_CUBE_MAP, levels, glInternalFormat, image.width, image.height);
+      bool notRGBA = texture.format !== RGBAFormat;
+      for (int i = 0; i < 6; i++) {
+        JsValue mipmaps = cubeImage[i].mipmaps;
+        int face = GL_TEXTURE_CUBE_MAP_POSITIVE_X + i;
+        for (int j = 0; j < mipmaps.length.toInt(); j++) {
+          JsValue mipmap = mipmaps[j];
+          if (notRGBA) {
+            if (glFormat !== null) {
+              if (useTexStorage) {
+                if (ready) stCompressedTexSubImage2D(s, face, j, 0, 0, mipmap.width, mipmap.height, glFormat, mipmap.data);
+              } else {
+                stCompressedTexImage2D(s, face, j, glInternalFormat, mipmap.width, mipmap.height, 0, mipmap.data);
+              }
+            } else {
+              warn("WebGLRenderer: Attempt to load unsupported compressed texture format in .setTextureCube()");
+            }
+          } else if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, face, j, 0, 0, mipmap.width, mipmap.height, glFormat, glType, mipmap.data);
+          } else {
+            stTexImage2D(s, face, j, glInternalFormat, mipmap.width, mipmap.height, 0, glFormat, glType, mipmap.data);
+          }
+        }
+      }
+    } else {
+      JsValue mipmaps = texture.mipmaps;
+      int nm = mipmaps.length.toInt();
+      if (useTexStorage && allocateMemory) {
+        if (nm > 0) levels = (levels as float) + 1.0;
+        getDimensions(t, cubeImage[0]);
+        stTexStorage2D(s, GL_TEXTURE_CUBE_MAP, levels, glInternalFormat, t.dimWidth, t.dimHeight);
+      }
+      for (int i = 0; i < 6; i++) {
+        int face = GL_TEXTURE_CUBE_MAP_POSITIVE_X + i;
+        JsValue img = cubeImage[i];
+        if (isDataTexture) {
+          if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, face, 0, 0, 0, img.width, img.height, glFormat, glType, img.data);
+          } else {
+            stTexImage2D(s, face, 0, glInternalFormat, img.width, img.height, 0, glFormat, glType, img.data);
+          }
+          for (int j = 0; j < nm; j++) {
+            JsValue mipmapImage = mipmaps[j].image[i].image;
+            if (useTexStorage) {
+              if (ready) stTexSubImage2D(s, face, j + 1, 0, 0, mipmapImage.width, mipmapImage.height, glFormat, glType, mipmapImage.data);
+            } else {
+              stTexImage2D(s, face, j + 1, glInternalFormat, mipmapImage.width, mipmapImage.height, 0, glFormat, glType, mipmapImage.data);
+            }
+          }
+        } else {
+          if (useTexStorage) {
+            if (ready) stTexSubImage2D(s, face, 0, 0, 0, glFormat, glType, img);
+          } else {
+            stTexImage2D(s, face, 0, glInternalFormat, glFormat, glType, img);
+          }
+          for (int j = 0; j < nm; j++) {
+            JsValue mipmap = mipmaps[j];
+            if (useTexStorage) {
+              if (ready) stTexSubImage2D(s, face, j + 1, 0, 0, glFormat, glType, mipmap.image[i]);
+            } else {
+              stTexImage2D(s, face, j + 1, glInternalFormat, glFormat, glType, mipmap.image[i]);
+            }
+          }
+        }
+      }
+    }
+    if (texture.generateMipmaps.truthy() && texture.mipmapsAutoUpdate === true) gl.generateMipmap(GL_TEXTURE_CUBE_MAP);
+    sp.__version = source.version;
+    if (texture.onUpdate.truthy()) texture.onUpdate(texture);
+  }
+  tp.__version = texture.version;
+}
+
+// --- render targets
+
+JsValue samplesOf(GLTextures t, JsValue renderTarget) {
+  return (t.capabilities.maxSamples as float).min(renderTarget.samples as float);
+}
+
+export bool useMultisampledRTT(GLTextures t, JsValue renderTarget) {
+  JsValue rp = propsGet(t.props, renderTarget);
+  return renderTarget.samples > 0 && extHas(t.ext, "WEBGL_multisampled_render_to_texture") && rp.__useRenderToTexture !== false;
+}
+
+export void setupFrameBufferTexture(GLTextures t, JsValue framebuffer, JsValue renderTarget, JsValue texture, JsValue attachment, int textureTarget, int level) {
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  JsValue glFormat = convertFormat(gl, t.extensions, texture.format, texture.colorSpace);
+  JsValue glType = convertFormat(gl, t.extensions, texture.type, NoColorSpace);
+  JsValue glInternalFormat = getInternalFormat(t, texture.internalFormat, glFormat, glType, texture.normalized, texture.colorSpace, false);
+  JsValue rp = propsGet(t.props, renderTarget);
+  JsValue tp = propsGet(t.props, texture);
+  tp.__renderTarget = renderTarget;
+  if (!rp.__hasExternalTextures.truthy()) {
+    float width = (1.0).max(float((renderTarget.width as int) >> level));
+    float height = (1.0).max(float((renderTarget.height as int) >> level));
+    if (textureTarget == GL_TEXTURE_3D || textureTarget == GL_TEXTURE_2D_ARRAY) {
+      stTexImage3D(s, textureTarget, level, glInternalFormat, width, height, renderTarget.depth, 0, glFormat, glType, null);
+    } else {
+      stTexImage2D(s, textureTarget, level, glInternalFormat, width, height, 0, glFormat, glType, null);
+    }
+  }
+  bindFramebuffer(s, GL_FRAMEBUFFER, framebuffer);
+  if (useMultisampledRTT(t, renderTarget)) {
+    t.msrtt.framebufferTexture2DMultisampleEXT(GL_FRAMEBUFFER, attachment, textureTarget, tp.__webglTexture, 0, samplesOf(t, renderTarget));
+  } else if (textureTarget == GL_TEXTURE_2D || (textureTarget >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && textureTarget <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z)) {
+    gl.framebufferTexture2D(GL_FRAMEBUFFER, attachment, textureTarget, tp.__webglTexture, level);
+  }
+  bindFramebuffer(s, GL_FRAMEBUFFER, null);
+}
+
+void renderbufferStorage(GLTextures t, JsValue renderTarget, JsValue glInternalFormat, bool useMultisample) {
+  JsValue gl = t.gl;
+  if (useMultisampledRTT(t, renderTarget)) {
+    t.msrtt.renderbufferStorageMultisampleEXT(GL_RENDERBUFFER, samplesOf(t, renderTarget), glInternalFormat, renderTarget.width, renderTarget.height);
+  } else if (useMultisample) {
+    gl.renderbufferStorageMultisample(GL_RENDERBUFFER, samplesOf(t, renderTarget), glInternalFormat, renderTarget.width, renderTarget.height);
+  } else {
+    gl.renderbufferStorage(GL_RENDERBUFFER, glInternalFormat, renderTarget.width, renderTarget.height);
+  }
+}
+
+void setupRenderBufferStorage(GLTextures t, JsValue renderbuffer, JsValue renderTarget, bool useMultisample) {
+  JsValue gl = t.gl;
+  gl.bindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+  if (renderTarget.depthBuffer.truthy()) {
+    JsValue depthTexture = renderTarget.depthTexture;
+    JsValue depthType = if (depthTexture.truthy() && depthTexture.isDepthTexture.truthy()) { depthTexture.type } else { null };
+    JsValue glInternalFormat = getInternalDepthFormat(renderTarget.stencilBuffer, depthType);
+    int attachmentType = if (renderTarget.stencilBuffer.truthy()) { GL_DEPTH_STENCIL_ATTACHMENT } else { GL_DEPTH_ATTACHMENT };
+    renderbufferStorage(t, renderTarget, glInternalFormat, useMultisample);
+    gl.framebufferRenderbuffer(GL_FRAMEBUFFER, attachmentType, GL_RENDERBUFFER, renderbuffer);
+  } else {
+    JsValue textures = renderTarget.textures;
+    for (int i = 0; i < textures.length.toInt(); i++) {
+      JsValue texture = textures[i];
+      JsValue glFormat = convertFormat(gl, t.extensions, texture.format, texture.colorSpace);
+      JsValue glType = convertFormat(gl, t.extensions, texture.type, NoColorSpace);
+      JsValue glInternalFormat = getInternalFormat(t, texture.internalFormat, glFormat, glType, texture.normalized, texture.colorSpace, false);
+      renderbufferStorage(t, renderTarget, glInternalFormat, useMultisample);
+    }
+  }
+  gl.bindRenderbuffer(GL_RENDERBUFFER, null);
+}
+
+void setupDepthTexture(GLTextures t, JsValue framebuffer, JsValue renderTarget, int cubeFace) {
+  JsValue gl = t.gl;
+  bool isCube = renderTarget.isWebGLCubeRenderTarget === true;
+  bindFramebuffer(t.state, GL_FRAMEBUFFER, framebuffer);
+  JsValue depthTexture = renderTarget.depthTexture;
+  if (!(depthTexture.truthy() && depthTexture.isDepthTexture.truthy())) {
+    throw new Error("THREE.WebGLTextures: renderTarget.depthTexture must be an instance of THREE.DepthTexture.");
+  }
+  JsValue tp = propsGet(t.props, depthTexture);
+  tp.__renderTarget = renderTarget;
+  JsValue image = if (isCube) { depthTexture.image[0] } else { depthTexture.image };
+  if (!tp.__webglTexture.truthy() || image.width !== renderTarget.width || image.height !== renderTarget.height) {
+    image.width = renderTarget.width;
+    image.height = renderTarget.height;
+    depthTexture.needsUpdate = true;
+  }
+  if (isCube) setTextureCube(t, depthTexture, 0);
+  else setTexture2D(t, depthTexture, 0);
+  JsValue webglDepthTexture = tp.__webglTexture;
+  int textureType = if (isCube) { GL_TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace } else { GL_TEXTURE_2D };
+  JsValue format = depthTexture.format;
+  int attachmentType = if (format === DepthStencilFormat) { GL_DEPTH_STENCIL_ATTACHMENT } else { GL_DEPTH_ATTACHMENT };
+  if (format === DepthFormat || format === DepthStencilFormat) {
+    if (useMultisampledRTT(t, renderTarget)) {
+      t.msrtt.framebufferTexture2DMultisampleEXT(GL_FRAMEBUFFER, attachmentType, textureType, webglDepthTexture, 0, samplesOf(t, renderTarget));
+    } else {
+      gl.framebufferTexture2D(GL_FRAMEBUFFER, attachmentType, textureType, webglDepthTexture, 0);
+    }
+  } else {
+    throw new Error("THREE.WebGLTextures: Unknown depthTexture format.");
+  }
+}
+
+void attachDepthbuffer(GLTextures t, JsValue renderTarget, JsValue renderbuffer) {
+  JsValue gl = t.gl;
+  int attachmentType = if (renderTarget.stencilBuffer.truthy()) { GL_DEPTH_STENCIL_ATTACHMENT } else { GL_DEPTH_ATTACHMENT };
+  gl.bindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+  gl.framebufferRenderbuffer(GL_FRAMEBUFFER, attachmentType, GL_RENDERBUFFER, renderbuffer);
+}
+
+export void setupDepthRenderbuffer(GLTextures t, JsValue renderTarget) {
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  JsValue rp = propsGet(t.props, renderTarget);
+  bool isCube = renderTarget.isWebGLCubeRenderTarget === true;
+  if (rp.__boundDepthTexture !== renderTarget.depthTexture) {
+    JsValue depthTexture = renderTarget.depthTexture;
+    if (rp.__depthDisposeCallback.truthy()) rp.__depthDisposeCallback();
+    if (depthTexture.truthy()) {
+      JsValue disposeEvent = null;
+      disposeEvent = (() => {
+        delete rp.__boundDepthTexture;
+        delete rp.__depthDisposeCallback;
+        depthTexture.removeEventListener("dispose", disposeEvent);
+      }) as JsValue;
+      depthTexture.addEventListener("dispose", disposeEvent);
+      rp.__depthDisposeCallback = disposeEvent;
+    }
+    rp.__boundDepthTexture = depthTexture;
+  }
+  if (renderTarget.depthTexture.truthy() && !rp.__autoAllocateDepthBuffer.truthy()) {
+    if (isCube) {
+      for (int i = 0; i < 6; i++) setupDepthTexture(t, rp.__webglFramebuffer[i], renderTarget, i);
+    } else if (renderTarget.texture.mipmaps.length > 0) {
+      setupDepthTexture(t, rp.__webglFramebuffer[0], renderTarget, 0);
+    } else {
+      setupDepthTexture(t, rp.__webglFramebuffer, renderTarget, 0);
+    }
+  } else if (isCube) {
+    rp.__webglDepthbuffer = [];
+    for (int i = 0; i < 6; i++) {
+      bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglFramebuffer[i]);
+      if (rp.__webglDepthbuffer[i] === undefined) {
+        rp.__webglDepthbuffer[i] = gl.createRenderbuffer();
+        setupRenderBufferStorage(t, rp.__webglDepthbuffer[i], renderTarget, false);
+      } else {
+        attachDepthbuffer(t, renderTarget, rp.__webglDepthbuffer[i]);
+      }
+    }
+  } else {
+    if (renderTarget.texture.mipmaps.length > 0) bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglFramebuffer[0]);
+    else bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglFramebuffer);
+    if (rp.__webglDepthbuffer === undefined) {
+      rp.__webglDepthbuffer = gl.createRenderbuffer();
+      setupRenderBufferStorage(t, rp.__webglDepthbuffer, renderTarget, false);
+    } else {
+      attachDepthbuffer(t, renderTarget, rp.__webglDepthbuffer);
+    }
+  }
+  bindFramebuffer(s, GL_FRAMEBUFFER, null);
+}
+
+export void rebindTextures(GLTextures t, JsValue renderTarget, JsValue colorTexture, JsValue depthTexture) {
+  JsValue rp = propsGet(t.props, renderTarget);
+  if (colorTexture !== undefined) setupFrameBufferTexture(t, rp.__webglFramebuffer, renderTarget, renderTarget.texture, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0);
+  if (depthTexture !== undefined) setupDepthRenderbuffer(t, renderTarget);
+}
+
+int layeredType(JsValue renderTarget) {
+  if (renderTarget.isWebGL3DRenderTarget.truthy()) return GL_TEXTURE_3D;
+  if (renderTarget.isWebGLArrayRenderTarget.truthy()) return GL_TEXTURE_2D_ARRAY;
+  return GL_TEXTURE_2D;
+}
+
+JsValue framebufferList(JsValue gl, int levels) {
+  if (levels > 0) {
+    JsValue list = [];
+    for (int level = 0; level < levels; level++) list[level] = gl.createFramebuffer();
+    return list;
+  }
+  return gl.createFramebuffer();
+}
+
+export void setupRenderTarget(GLTextures t, JsValue renderTarget) {
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  JsValue texture = renderTarget.texture;
+  JsValue rp = propsGet(t.props, renderTarget);
+  JsValue tp = propsGet(t.props, texture);
+  renderTarget.addEventListener("dispose", t.onRenderTargetDispose);
+  track(t, renderTarget);
+  JsValue textures = renderTarget.textures;
+  int count = textures.length.toInt();
+  bool isCube = renderTarget.isWebGLCubeRenderTarget === true;
+  bool isMultiple = count > 1;
+  if (!isMultiple) {
+    if (tp.__webglTexture === undefined) tp.__webglTexture = gl.createTexture();
+    tp.__version = texture.version;
+    t.memory.textures = t.memory.textures + 1.0;
+  }
+  int mips = texture.mipmaps.length.toInt();
+  if (isCube) {
+    JsValue fbs = [];
+    rp.__webglFramebuffer = fbs;
+    for (int i = 0; i < 6; i++) fbs[i] = framebufferList(gl, mips);
+  } else {
+    rp.__webglFramebuffer = framebufferList(gl, mips);
+    if (isMultiple) {
+      for (int i = 0; i < count; i++) {
+        JsValue ap = propsGet(t.props, textures[i]);
+        if (ap.__webglTexture === undefined) {
+          ap.__webglTexture = gl.createTexture();
+          t.memory.textures = t.memory.textures + 1.0;
+        }
+      }
+    }
+    if (renderTarget.samples > 0 && useMultisampledRTT(t, renderTarget) == false) {
+      rp.__webglMultisampledFramebuffer = gl.createFramebuffer();
+      JsValue color = [];
+      rp.__webglColorRenderbuffer = color;
+      bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglMultisampledFramebuffer);
+      for (int i = 0; i < textures.length.toInt(); i++) {
+        JsValue tex = textures[i];
+        color[i] = gl.createRenderbuffer();
+        gl.bindRenderbuffer(GL_RENDERBUFFER, color[i]);
+        JsValue glFormat = convertFormat(gl, t.extensions, tex.format, tex.colorSpace);
+        JsValue glType = convertFormat(gl, t.extensions, tex.type, NoColorSpace);
+        JsValue glInternalFormat = getInternalFormat(t, tex.internalFormat, glFormat, glType, tex.normalized, tex.colorSpace, renderTarget.isXRRenderTarget === true);
+        gl.renderbufferStorageMultisample(GL_RENDERBUFFER, samplesOf(t, renderTarget), glInternalFormat, renderTarget.width, renderTarget.height);
+        gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_RENDERBUFFER, color[i]);
+      }
+      gl.bindRenderbuffer(GL_RENDERBUFFER, null);
+      if (renderTarget.depthBuffer.truthy()) {
+        rp.__webglDepthRenderbuffer = gl.createRenderbuffer();
+        setupRenderBufferStorage(t, rp.__webglDepthRenderbuffer, renderTarget, true);
+      }
+      bindFramebuffer(s, GL_FRAMEBUFFER, null);
+    }
+  }
+  if (isCube) {
+    bindTexture(s, GL_TEXTURE_CUBE_MAP, tp.__webglTexture, -1);
+    setTextureParameters(t, GL_TEXTURE_CUBE_MAP, texture);
+    for (int i = 0; i < 6; i++) {
+      if (mips > 0) {
+        for (int level = 0; level < mips; level++) setupFrameBufferTexture(t, rp.__webglFramebuffer[i][level], renderTarget, texture, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, level);
+      } else {
+        setupFrameBufferTexture(t, rp.__webglFramebuffer[i], renderTarget, texture, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0);
+      }
+    }
+    if (texture.generateMipmaps.truthy()) gl.generateMipmap(GL_TEXTURE_CUBE_MAP);
+    else if (texture.mipmaps.length > 0) gl.texParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, texture.mipmaps.length.toInt() - 1);
+    unbindTexture(s);
+  } else if (isMultiple) {
+    int type = layeredType(renderTarget);
+    for (int i = 0; i < count; i++) {
+      JsValue attachment = textures[i];
+      JsValue ap = propsGet(t.props, attachment);
+      bindTexture(s, type, ap.__webglTexture, -1);
+      setTextureParameters(t, type, attachment);
+      setupFrameBufferTexture(t, rp.__webglFramebuffer, renderTarget, attachment, GL_COLOR_ATTACHMENT0 + i, type, 0);
+      if (attachment.generateMipmaps.truthy()) gl.generateMipmap(type);
+    }
+    unbindTexture(s);
+  } else {
+    int type = layeredType(renderTarget);
+    bindTexture(s, type, tp.__webglTexture, -1);
+    setTextureParameters(t, type, texture);
+    if (mips > 0) {
+      for (int level = 0; level < mips; level++) setupFrameBufferTexture(t, rp.__webglFramebuffer[level], renderTarget, texture, GL_COLOR_ATTACHMENT0, type, level);
+    } else {
+      setupFrameBufferTexture(t, rp.__webglFramebuffer, renderTarget, texture, GL_COLOR_ATTACHMENT0, type, 0);
+    }
+    if (texture.generateMipmaps.truthy()) gl.generateMipmap(type);
+    else if (texture.mipmaps.length > 0) gl.texParameteri(type, GL_TEXTURE_MAX_LEVEL, texture.mipmaps.length.toInt() - 1);
+    unbindTexture(s);
+  }
+  if (renderTarget.depthBuffer.truthy()) setupDepthRenderbuffer(t, renderTarget);
+}
+
+export void updateRenderTargetMipmap(GLTextures t, JsValue renderTarget) {
+  JsValue textures = renderTarget.textures;
+  int n = textures.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue texture = textures[i];
+    if (texture.generateMipmaps.truthy() && texture.mipmapsAutoUpdate === true) {
+      int type = targetType(renderTarget);
+      bindTexture(t.state, type, propsGet(t.props, texture).__webglTexture, -1);
+      t.gl.generateMipmap(type);
+      unbindTexture(t.state);
+    }
+  }
+}
+
+export void updateMultisampleRenderTarget(GLTextures t, JsValue renderTarget) {
+  if (!(renderTarget.samples > 0)) return;
+  JsValue gl = t.gl;
+  GLState s = t.state;
+  int depthStyle = if (renderTarget.stencilBuffer.truthy()) { GL_DEPTH_STENCIL_ATTACHMENT } else { GL_DEPTH_ATTACHMENT };
+  if (useMultisampledRTT(t, renderTarget)) {
+    if (renderTarget.depthBuffer.truthy() && renderTarget.storeMultisampledDepthBuffer === false && t.invalidate) {
+      gl.invalidateFramebuffer(GL_DRAW_FRAMEBUFFER, [depthStyle]);
+    }
+    return;
+  }
+  JsValue textures = renderTarget.textures;
+  JsValue width = renderTarget.width;
+  JsValue height = renderTarget.height;
+  int mask = GL_COLOR_BUFFER_BIT;
+  JsValue rp = propsGet(t.props, renderTarget);
+  bool isMultiple = textures.length > 1;
+  JsValue msfb = rp.__webglMultisampledFramebuffer;
+  if (isMultiple) {
+    for (int i = 0; i < textures.length.toInt(); i++) {
+      bindFramebuffer(s, GL_FRAMEBUFFER, msfb);
+      gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_RENDERBUFFER, null);
+      bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglFramebuffer);
+      gl.framebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, null, 0);
+    }
+  }
+  bindFramebuffer(s, GL_READ_FRAMEBUFFER, msfb);
+  if (renderTarget.texture.mipmaps.length > 0) bindFramebuffer(s, GL_DRAW_FRAMEBUFFER, rp.__webglFramebuffer[0]);
+  else bindFramebuffer(s, GL_DRAW_FRAMEBUFFER, rp.__webglFramebuffer);
+  for (int i = 0; i < textures.length.toInt(); i++) {
+    if (renderTarget.resolveDepthBuffer.truthy()) {
+      if (renderTarget.depthBuffer.truthy()) mask = mask | GL_DEPTH_BUFFER_BIT;
+      if (renderTarget.stencilBuffer.truthy() && renderTarget.resolveStencilBuffer.truthy()) mask = mask | GL_STENCIL_BUFFER_BIT;
+    }
+    if (isMultiple) {
+      gl.framebufferRenderbuffer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rp.__webglColorRenderbuffer[i]);
+      gl.framebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, propsGet(t.props, textures[i]).__webglTexture, 0);
+    }
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, mask, GL_NEAREST);
+    if (t.invalidate) {
+      JsValue read = t.invalidationArrayRead;
+      read.length = 0;
+      read.push(GL_COLOR_ATTACHMENT0 + i);
+      if (renderTarget.depthBuffer.truthy() && renderTarget.storeMultisampledDepthBuffer === false) read.push(depthStyle);
+      gl.invalidateFramebuffer(GL_READ_FRAMEBUFFER, read);
+    }
+  }
+  bindFramebuffer(s, GL_READ_FRAMEBUFFER, null);
+  bindFramebuffer(s, GL_DRAW_FRAMEBUFFER, null);
+  if (isMultiple) {
+    for (int i = 0; i < textures.length.toInt(); i++) {
+      bindFramebuffer(s, GL_FRAMEBUFFER, msfb);
+      gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_RENDERBUFFER, rp.__webglColorRenderbuffer[i]);
+      JsValue webglTexture = propsGet(t.props, textures[i]).__webglTexture;
+      bindFramebuffer(s, GL_FRAMEBUFFER, rp.__webglFramebuffer);
+      gl.framebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, webglTexture, 0);
+    }
+  }
+  bindFramebuffer(s, GL_DRAW_FRAMEBUFFER, msfb);
+}
+
+void updateVideoTexture(GLTextures t, JsValue texture) {
+  float frame = t.render.frame;
+  if (t.videoTextures.get(texture) !== frame) {
+    t.videoTextures.set(texture, frame);
+    texture.update();
+  }
+}
+
+JsValue verifyColorSpace(JsValue texture, JsValue image) {
+  JsValue colorSpace = texture.colorSpace;
+  if (texture.isCompressedTexture === true || texture.isVideoTexture === true) return image;
+  if (colorSpace !== LinearSRGBColorSpace && colorSpace !== NoColorSpace) {
+    if (ColorManagement.getTransfer(colorSpace) === SRGBTransfer) {
+      if (texture.format !== RGBAFormat || texture.type !== UnsignedByteType) {
+        warn("WebGLTextures: sRGB encoded textures have to use RGBAFormat and UnsignedByteType.");
+      }
+    } else {
+      error("WebGLTextures: Unsupported texture color space:", colorSpace);
+    }
+  }
+  return image;
+}
+
+void getDimensions(GLTextures t, JsValue image) {
+  if (globalThis.HTMLImageElement !== undefined && image instanceof globalThis.HTMLImageElement) {
+    t.dimWidth = image.naturalWidth || image.width;
+    t.dimHeight = image.naturalHeight || image.height;
+  } else if (globalThis.VideoFrame !== undefined && image instanceof globalThis.VideoFrame) {
+    t.dimWidth = image.displayWidth;
+    t.dimHeight = image.displayHeight;
+  } else {
+    t.dimWidth = image.width;
+    t.dimHeight = image.height;
+  }
+}
+
+// Upstream's WebGLTextures object (the keys the renderer, WebGLUniforms and WebGLMorphtargets call), built once.
+export JsValue publicTextures(GLTextures t) {
+  JsValue o = JS.object();
+  o.allocateTextureUnit = (() => allocateTextureUnit(t)) as JsValue;
+  o.resetTextureUnits = (() => { resetTextureUnits(t); }) as JsValue;
+  o.getTextureUnits = (() => t.textureUnits) as JsValue;
+  o.setTextureUnits = ((int v) => { t.textureUnits = v; }) as JsValue;
+  o.setTexture2D = ((JsValue tex, int slot) => { setTexture2D(t, tex, slot); }) as JsValue;
+  o.setTexture2DArray = ((JsValue tex, int slot) => { setTexture2DArray(t, tex, slot); }) as JsValue;
+  o.setTexture3D = ((JsValue tex, int slot) => { setTexture3D(t, tex, slot); }) as JsValue;
+  o.setTextureCube = ((JsValue tex, int slot) => { setTextureCube(t, tex, slot); }) as JsValue;
+  o.rebindTextures = ((JsValue rt, JsValue c, JsValue d) => { rebindTextures(t, rt, c, d); }) as JsValue;
+  o.setupRenderTarget = ((JsValue rt) => { setupRenderTarget(t, rt); }) as JsValue;
+  o.updateRenderTargetMipmap = ((JsValue rt) => { updateRenderTargetMipmap(t, rt); }) as JsValue;
+  o.updateMultisampleRenderTarget = ((JsValue rt) => { updateMultisampleRenderTarget(t, rt); }) as JsValue;
+  o.setupDepthRenderbuffer = ((JsValue rt) => { setupDepthRenderbuffer(t, rt); }) as JsValue;
+  o.setupFrameBufferTexture = ((JsValue fb, JsValue rt, JsValue tex, JsValue a, int target, int level) => { setupFrameBufferTexture(t, fb, rt, tex, a, target, level); }) as JsValue;
+  o.useMultisampledRTT = ((JsValue rt) => useMultisampledRTT(t, rt)) as JsValue;
+  o.dispose = (() => { texDispose(t); }) as JsValue;
+  return o;
+}
