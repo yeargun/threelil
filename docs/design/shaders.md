@@ -430,3 +430,21 @@ ShaderChunk equals upstream's build. The upstream rows match round 6 byte for by
   UniformsUtils, internals and closed world equal. ShaderChunk-program now runs on main (webgl landed Program.lil
   and `progChunks`, 80288ab): 1000 patched programs, 29,814 lines identical (159 threw, patch reached the source in
   501, deleted-chunk throws 100). Dist after rebasing onto geometry round 6: 546,403 / 138,897 / 113,415.
+
+## Round 15: `Array.isArray` through the `JsValue.isArray()` intrinsic
+
+The slice script re-run at compiler 02035fd0 gives round 14's numbers again (LilScript slice 169,609 / 29,348 /
+24,289 vs Oxc 159,098 / 28,638 / 24,044). Most of the slice app's code gap is compiler issue 5 (34 inlined
+`new l(void 0 ×9)`, ~1.7 kB raw); the full dist emits `{value:p()}` at those sites. Reading the UniformsUtils output
+of the full dist against Oxc's left two avoidable costs:
+
+- `rc=Object.getPrototypeOf([]).constructor` and `rc.isArray(b)`: replaced by `property.isArray()`, the zero-argument
+  `JsValue` intrinsic, which emits `Array.isArray(b)`. The host.lil `Object` import goes too. Full dist
+  546,403 / 138,897 / 113,415 → 546,278 / 138,880 / 113,399 (−125 / −17 / −16). Same call as upstream
+  (`Array.isArray`, looked up per call as upstream does).
+- `!!` on the nine operands of `isThreeObject` (18 B raw): filed as shaders compiler issue 6; no source change
+  (an `any`-returning helper would need `JsValue` `&&`/`||`, which the language does not have).
+- Speed after the change (`benchmarks/run.mjs uniforms --runs 9`, threelil / upstream): 0.901 / 0.916 / 0.889 /
+  0.899 / 0.904 (round 14: 0.915 / 0.896 / 0.890 / 0.886 / 0.880; run-to-run noise of ±0.02).
+- npm test: upstream 1331/1334, same list; ShaderChunk 141 equal, ShaderLib/UniformsLib 1442 lines, UniformsUtils
+  3000, internals 4000, closed world 3000 + warn path, ShaderChunk-program 1000 programs: all equal.

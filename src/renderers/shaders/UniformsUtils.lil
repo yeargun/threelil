@@ -2,11 +2,9 @@
 // Uniform definitions are user data (plain objects of `{ value, ... }`), so they stay JsValue; the walk keeps
 // upstream's for…in order, truthiness tests and clone()/slice() calls, which JS subclasses and textures observe.
 import { warn } from "../../utils.lil";
-import { Object } from "../../host.lil";
 
-// `Array` is already declared as an extern by src/core/UniformsGroup.lil and a second contract conflicts
-// (docs/compiler-issues.md 5), so Array is reached through an array literal's prototype, as BufferAttribute does.
-JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+// `Array.isArray` through the JsValue `isArray()` intrinsic: no second `Array` extern (compiler issue 2) and no
+// `Object.getPrototypeOf([]).constructor` binding.
 
 bool isThreeObject(JsValue p) {
   return p.truthy() && (p.isColor.truthy() || p.isMatrix3.truthy() || p.isMatrix4.truthy() ||
@@ -29,7 +27,7 @@ export JsValue cloneUniforms(JsValue src) {
         } else {
           d[p] = property.clone();
         }
-      } else if (_Array["isArray"](property) as bool) {
+      } else if (property.isArray()) {
         if (isThreeObject(property[0])) {
           JsValue cloned = [];
           float l = property.length;

@@ -43,6 +43,13 @@ loaders, textures) imports it too. Dist today has 9 mangled `X=Object.getPrototy
 `Array` at their 17 uses: 511,970 / 126,356 / 104,044 → 511,652 / 126,293 / 104,060 (**−318 raw / −63 gz / +16 br**).
 Small, but it also removes glue the brief forbids.
 
+Round 15 (compiler 02035fd0): for `isArray` alone no extern is needed. The zero-argument `JsValue` intrinsic
+`p.isArray()` (src/primitive.rs `JsIsArray`) emits `Array.isArray(p)`; round 1's refusal was for the one-argument
+spelling. UniformsUtils now uses it and drops its `_Array` binding: full dist 546,403 / 138,897 / 113,415 →
+546,278 / 138,880 / 113,399 (−125 / −17 / −16). Other lanes' files whose `_Array` only serves `isArray`:
+src/materials/Material.lil, src/animation/AnimationClip.lil, src/loaders/CompressedTextureLoader.lil (BufferAttribute
+and AnimationUtils also use `_Array.from` / `_Array.prototype`, so they still need the shared extern).
+
 ## 3. A nested shape value imported from another module is never pruned (closed world)
 
 ```lil
@@ -122,3 +129,13 @@ smaller: 539,394 / 136,643 / 111,580 → 539,241 / 136,618 / 111,507.
 Expected: inlining a call whose body is larger than the call (here a 9-argument `new` with `void 0` padding,
 compiler issue 7 of the core lane) is never chosen when the callee stays shared, whatever else changed in the
 module. The `void 0` padding itself is core issue 7 (optional parameters without defaults).
+
+## 6. A `bool` helper whose every caller is a condition keeps `!!` on each operand (size)
+
+Compiler 02035fd0, effort 16. `bool isThreeObject(JsValue p) { return p.truthy() && (p.isColor.truthy() || … ); }`
+(UniformsUtils.lil, 8 flags) is called only as `if (isThreeObject(x))`. The dist emits
+`Io=a=>!!a&&(!!a.isColor||!!a.isMatrix3||…||!!a.isQuaternion)`: nine `!!` (18 B raw) that the callers never
+observe, since each call sits in a boolean context. Oxc keeps upstream's `e&&(e.isColor||…)`. Expected: when a
+non-exported `bool` function is only used in conditions (or its result only reaches `if`/`&&`/`||`/`!`), the
+coercions inside its return expression are dropped. Cost here 18 B raw; the pattern (truthy flags folded into a
+`bool` helper) recurs in other lanes' `isX` checks.
