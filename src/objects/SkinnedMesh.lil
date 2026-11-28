@@ -1,0 +1,255 @@
+// Port of src/objects/SkinnedMesh.js (three r187).
+// No declared fields: matches Object3D/Mesh so derived init writes each property once in upstream's order.
+// `copy` (arity 2) and `raycast` (arity 2) are installed via defineMethod to preserve upstream arity.
+// `normalizeSkinWeights` and `applyBoneTransform` run on scalar locals with upstream's exact IEEE-754
+// operation order (including `(matrixWorld * boneInverse) * baseVector`), avoiding unused scratch Vector4s.
+import { defineMethod } from "../host.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Ray } from "../math/Ray.lil";
+import { AttachedBindMode, DetachedBindMode } from "../constants.lil";
+import { warn } from "../utils.lil";
+import { object3DUpdateMatrixWorld } from "../core/Object3D.lil";
+import { Mesh, meshCopy, meshGetVertexPosition } from "./Mesh.lil";
+
+Matrix4 _matrix4 = newMatrix4();
+Vector3 _vertex = new Vector3();
+
+Sphere _sphere = new Sphere();
+Matrix4 _inverseMatrix = newMatrix4();
+Ray _ray = new Ray();
+
+export class SkinnedMesh extends Mesh {
+  init(JsValue geometry, JsValue material) {
+    super(geometry, material);
+    JsValue self = this as JsValue;
+    self.isSkinnedMesh = true;
+    self.type = "SkinnedMesh";
+    self.bindMode = AttachedBindMode;
+    self.bindMatrix = newMatrix4() as JsValue;
+    self.bindMatrixInverse = newMatrix4() as JsValue;
+    self.boundingBox = null;
+    self.boundingSphere = null;
+  }
+
+  void computeBoundingBox() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    if (self.boundingBox === null) {
+      self.boundingBox = new Box3() as JsValue;
+    }
+    Box3 box = self.boundingBox as Box3;
+    box.makeEmpty();
+    JsValue positionAttribute = geometry.getAttribute("position");
+    float count = positionAttribute.count as float;
+    for (float i = 0.0; i < count; i += 1.0) {
+      self.getVertexPosition(i, _vertex);
+      box.expandByPoint(_vertex);
+    }
+  }
+
+  void computeBoundingSphere() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    if (self.boundingSphere === null) {
+      self.boundingSphere = new Sphere() as JsValue;
+    }
+    Sphere sphere = self.boundingSphere as Sphere;
+    sphere.makeEmpty();
+    JsValue positionAttribute = geometry.getAttribute("position");
+    float count = positionAttribute.count as float;
+    for (float i = 0.0; i < count; i += 1.0) {
+      self.getVertexPosition(i, _vertex);
+      sphere.expandByPoint(_vertex);
+    }
+  }
+
+  override Vector3 getVertexPosition(float index, Vector3 target) {
+    meshGetVertexPosition(this, index, target);
+    (this as JsValue).applyBoneTransform(index, target);
+    return target;
+  }
+
+  void bind(JsValue skeleton, JsValue bindMatrix) {
+    JsValue self = this as JsValue;
+    self.skeleton = skeleton;
+    if (bindMatrix === undefined) {
+      self.updateMatrixWorld(true);
+      self.skeleton.calculateInverses();
+      bindMatrix = self.matrixWorld;
+    }
+    (self.bindMatrix as Matrix4).copy(bindMatrix as Matrix4);
+    (self.bindMatrixInverse as Matrix4).copy(bindMatrix as Matrix4).invert();
+  }
+
+  void pose() {
+    (this as JsValue).skeleton.pose();
+  }
+
+  void normalizeSkinWeights() {
+    JsValue skinWeight = (this as JsValue).geometry.attributes.skinWeight;
+    float inf = 1.0 / 0.0;
+    float l = skinWeight.count as float;
+    for (float i = 0.0; i < l; i += 1.0) {
+      float x = skinWeight.getX(i) as float;
+      float y = skinWeight.getY(i) as float;
+      float z = skinWeight.getZ(i) as float;
+      float w = skinWeight.getW(i) as float;
+      float scale = 1.0 / (x.abs() + y.abs() + z.abs() + w.abs());
+      if (scale != inf) {
+        x *= scale;
+        y *= scale;
+        z *= scale;
+        w *= scale;
+      } else {
+        x = 1.0;
+        y = 0.0;
+        z = 0.0;
+        w = 0.0;
+      }
+      skinWeight.setXYZW(i, x, y, z, w);
+    }
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    object3DUpdateMatrixWorld(this, force);
+    JsValue self = this as JsValue;
+    if (self.bindMode === AttachedBindMode) {
+      (self.bindMatrixInverse as Matrix4).copy(self.matrixWorld as Matrix4).invert();
+    } else if (self.bindMode === DetachedBindMode) {
+      (self.bindMatrixInverse as Matrix4).copy(self.bindMatrix as Matrix4).invert();
+    } else {
+      warn("SkinnedMesh: Unrecognized bindMode: " + self.bindMode);
+    }
+  }
+
+  JsValue applyBoneTransform(float index, JsValue target) {
+    JsValue self = this as JsValue;
+    JsValue skeleton = self.skeleton;
+    JsValue attrs = self.geometry.attributes;
+    JsValue skinIndex = attrs.skinIndex;
+    JsValue skinWeight = attrs.skinWeight;
+
+    float si0 = skinIndex.getX(index) as float;
+    float si1 = skinIndex.getY(index) as float;
+    float si2 = skinIndex.getZ(index) as float;
+    float si3 = skinIndex.getW(index) as float;
+
+    float sw0 = skinWeight.getX(index) as float;
+    float sw1 = skinWeight.getY(index) as float;
+    float sw2 = skinWeight.getZ(index) as float;
+    float sw3 = skinWeight.getW(index) as float;
+
+    bool isV4 = target.isVector4.truthy();
+    float bx = target.x as float;
+    float by = target.y as float;
+    float bz = target.z as float;
+    float bw = 1.0;
+
+    if (isV4) {
+      JsValue tw = target.w;
+      if (tw !== undefined) bw = tw as float;
+      target.set(0.0, 0.0, 0.0, 0.0);
+    } else {
+      target.set(0.0, 0.0, 0.0);
+    }
+
+    float[] bm = (self.bindMatrix as Matrix4).elements;
+    float bvx = bm[0] * bx + bm[4] * by + bm[8] * bz + bm[12] * bw;
+    float bvy = bm[1] * bx + bm[5] * by + bm[9] * bz + bm[13] * bw;
+    float bvz = bm[2] * bx + bm[6] * by + bm[10] * bz + bm[14] * bw;
+    float bvw = bm[3] * bx + bm[7] * by + bm[11] * bz + bm[15] * bw;
+
+    JsValue bones = skeleton.bones;
+    JsValue boneInverses = skeleton.boneInverses;
+    float tx = 0.0;
+    float ty = 0.0;
+    float tz = 0.0;
+
+    for (int i = 0; i < 4; i += 1) {
+      float weight = 0.0;
+      float boneIndex = 0.0;
+      if (i == 0) {
+        weight = sw0;
+        boneIndex = si0;
+      } else if (i == 1) {
+        weight = sw1;
+        boneIndex = si1;
+      } else if (i == 2) {
+        weight = sw2;
+        boneIndex = si2;
+      } else {
+        weight = sw3;
+        boneIndex = si3;
+      }
+      if (weight != 0.0) {
+        _matrix4.multiplyMatrices(bones[boneIndex].matrixWorld as Matrix4, boneInverses[boneIndex] as Matrix4);
+        float[] me = _matrix4.elements;
+        tx += (me[0] * bvx + me[4] * bvy + me[8] * bvz + me[12] * bvw) * weight;
+        ty += (me[1] * bvx + me[5] * bvy + me[9] * bvz + me[13] * bvw) * weight;
+        tz += (me[2] * bvx + me[6] * bvy + me[10] * bvz + me[14] * bvw) * weight;
+      }
+    }
+
+    target.x = tx;
+    target.y = ty;
+    target.z = tz;
+    if (isV4) {
+      // ensure the homogenous coordinate remains unchanged after vector operations
+      target.w = bvw;
+    }
+
+    return target.applyMatrix4(self.bindMatrixInverse);
+  }
+}
+export constructor SkinnedMesh;
+
+JsValue _skinnedProto = (SkinnedMesh as JsValue).prototype;
+
+defineMethod(_skinnedProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  meshCopy(self as Mesh, source, recursive);
+  self.bindMode = source.bindMode;
+  (self.bindMatrix as Matrix4).copy(source.bindMatrix as Matrix4);
+  (self.bindMatrixInverse as Matrix4).copy(source.bindMatrixInverse as Matrix4);
+  self.skeleton = source.skeleton;
+  if (source.boundingBox !== null) {
+    self.boundingBox = source.boundingBox.clone();
+  } else {
+    self.boundingBox = null;
+  }
+  if (source.boundingSphere !== null) {
+    self.boundingSphere = source.boundingSphere.clone();
+  } else {
+    self.boundingSphere = null;
+  }
+  return self;
+}) as JsValue);
+
+defineMethod(_skinnedProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  JsValue material = self.material;
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+
+  if (material === undefined) return;
+
+  // test with bounding sphere in world space
+  if (self.boundingSphere === null) self.computeBoundingSphere();
+
+  _sphere.copy(self.boundingSphere as Sphere);
+  _sphere.applyMatrix4(matrixWorld);
+
+  if (!(raycaster.ray as Ray).intersectsSphere(_sphere)) return;
+
+  // convert ray to local space of skinned mesh
+  _inverseMatrix.copy(matrixWorld).invert();
+  _ray.copy(raycaster.ray as Ray).applyMatrix4(_inverseMatrix);
+
+  // test with bounding box in local space
+  if (self.boundingBox !== null) {
+    if (!_ray.intersectsBox(self.boundingBox as Box3)) return;
+  }
+
+  // test for intersections with geometry
+  self._computeIntersections(raycaster, intersects, _ray);
+}) as JsValue);

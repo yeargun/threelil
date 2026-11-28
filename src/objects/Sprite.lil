@@ -1,0 +1,176 @@
+// Port of src/objects/Sprite.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+// `intersectsFrustum` (arity 1), `raycast` (arity 2), and `copy` (arity 2) are installed on Sprite.prototype
+// via defineMethod to keep upstream's exact arities against Object3D's virtual signatures.
+import { defineMethod } from "../host.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Ray } from "../math/Ray.lil";
+import { triangleGetInterpolation } from "../math/Triangle.lil";
+import { Object3D, object3DCopy, object3DToJSON } from "../core/Object3D.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { InterleavedBuffer } from "../core/InterleavedBuffer.lil";
+import { InterleavedBufferAttribute } from "../core/InterleavedBufferAttribute.lil";
+import { SpriteMaterial } from "../materials/Materials.lil";
+import { error } from "../utils.lil";
+
+JsValue _geometry = undefined;
+
+Vector3 _intersectPoint = new Vector3();
+Vector3 _worldScale = new Vector3();
+Vector3 _mvPosition = new Vector3();
+
+Matrix4 _viewWorldMatrix = newMatrix4();
+
+Vector3 _vA = new Vector3();
+Vector3 _vB = new Vector3();
+Vector3 _vC = new Vector3();
+
+Vector2 _uvA = new Vector2();
+Vector2 _uvB = new Vector2();
+Vector2 _uvC = new Vector2();
+
+export class Sprite extends Object3D {
+  init(JsValue material = new SpriteMaterial(undefined) as JsValue) {
+    super();
+    JsValue self = this as JsValue;
+    self.isSprite = true;
+    self.type = "Sprite";
+
+    if (_geometry === undefined) {
+      BufferGeometry geom = new BufferGeometry();
+      JsValue float32Array = new Float32Array(20) as JsValue;
+      float32Array.set([
+        -0.5, -0.5, 0.0, 0.0, 0.0,
+        0.5, -0.5, 0.0, 1.0, 0.0,
+        0.5, 0.5, 0.0, 1.0, 1.0,
+        -0.5, 0.5, 0.0, 0.0, 1.0
+      ]);
+
+      InterleavedBuffer interleavedBuffer = new InterleavedBuffer(float32Array, 5.0);
+
+      geom.setIndex([0, 1, 2, 0, 2, 3] as JsValue);
+      geom.setAttribute("position", new InterleavedBufferAttribute(interleavedBuffer as JsValue, 3.0, 0.0, false) as JsValue);
+      geom.setAttribute("uv", new InterleavedBufferAttribute(interleavedBuffer as JsValue, 2.0, 3.0, false) as JsValue);
+
+      _geometry = geom as JsValue;
+    }
+
+    self.geometry = _geometry;
+    self.material = material;
+    self.center = new Vector2(0.5, 0.5) as JsValue;
+    self.count = 1.0;
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = object3DToJSON(self, meta);
+    data.object.center = self.center.toArray();
+    return data;
+  }
+}
+export constructor Sprite;
+
+void transformVertex(Vector3 out, float vx, float vy, Vector3 mvPosition, Vector2 center, Vector3 scale, bool hasRotation, float sin, float cos) {
+  // compute position in camera space
+  float ax = (vx - center.x + 0.5) * scale.x;
+  float ay = (vy - center.y + 0.5) * scale.y;
+
+  float rx = ax;
+  float ry = ay;
+
+  if (hasRotation) {
+    rx = (cos * ax) - (sin * ay);
+    ry = (sin * ax) + (cos * ay);
+  }
+
+  out.x = mvPosition.x + rx;
+  out.y = mvPosition.y + ry;
+  out.z = mvPosition.z;
+
+  // transform to world space
+  out.applyMatrix4(_viewWorldMatrix);
+}
+
+JsValue _spriteProto = (Sprite as JsValue).prototype;
+
+defineMethod(_spriteProto, "intersectsFrustum", ((this JsValue self, JsValue frustum) =>
+  frustum.intersectsSprite(self)) as JsValue);
+
+defineMethod(_spriteProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  if (raycaster.camera === null) {
+    error("Sprite: \"Raycaster.camera\" needs to be set in order to raycast against sprites.");
+  }
+
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+  _worldScale.setFromMatrixScale(matrixWorld);
+
+  _viewWorldMatrix.copy(raycaster.camera.matrixWorld as Matrix4);
+  Matrix4 modelViewMatrix = self.modelViewMatrix as Matrix4;
+  modelViewMatrix.multiplyMatrices(raycaster.camera.matrixWorldInverse as Matrix4, matrixWorld);
+
+  _mvPosition.setFromMatrixPosition(modelViewMatrix);
+
+  if ((raycaster.camera.isPerspectiveCamera as bool) && self.material.sizeAttenuation === false) {
+    _worldScale.multiplyScalar(-_mvPosition.z);
+  }
+
+  JsValue rotVal = self.material.rotation;
+  bool hasRotation = rotVal !== 0;
+  float sin = 0.0;
+  float cos = 0.0;
+
+  if (hasRotation) {
+    float rot = rotVal as float;
+    cos = rot.cos();
+    sin = rot.sin();
+  }
+
+  Vector2 center = self.center as Vector2;
+
+  transformVertex(_vA, -0.5, -0.5, _mvPosition, center, _worldScale, hasRotation, sin, cos);
+  transformVertex(_vB, 0.5, -0.5, _mvPosition, center, _worldScale, hasRotation, sin, cos);
+  transformVertex(_vC, 0.5, 0.5, _mvPosition, center, _worldScale, hasRotation, sin, cos);
+
+  _uvA.set(0.0, 0.0);
+  _uvB.set(1.0, 0.0);
+  _uvC.set(1.0, 1.0);
+
+  // check first triangle
+  Ray ray = raycaster.ray as Ray;
+  JsValue intersect = ray.intersectTriangle(_vA, _vB, _vC, false, _intersectPoint);
+
+  if (intersect === null) {
+    // check second triangle
+    transformVertex(_vB, -0.5, 0.5, _mvPosition, center, _worldScale, hasRotation, sin, cos);
+    _uvB.set(0.0, 1.0);
+
+    intersect = ray.intersectTriangle(_vA, _vC, _vB, false, _intersectPoint);
+    if (intersect === null) {
+      return;
+    }
+  }
+
+  float distance = ray.origin.distanceTo(_intersectPoint);
+
+  if (distance < (raycaster.near as float) || distance > (raycaster.far as float)) return;
+
+  intersects.push(object {
+    distance: distance,
+    point: _intersectPoint.clone() as JsValue,
+    uv: triangleGetInterpolation(_intersectPoint, _vA, _vB, _vC, _uvA as JsValue, _uvB as JsValue, _uvC as JsValue, new Vector2() as JsValue),
+    face: null,
+    object: self
+  });
+}) as JsValue);
+
+defineMethod(_spriteProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  object3DCopy(self as Object3D, source, recursive);
+
+  if (source.center !== undefined) self.center.copy(source.center);
+
+  self.material = source.material;
+
+  return self;
+}) as JsValue);

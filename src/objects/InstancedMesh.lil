@@ -1,0 +1,274 @@
+// Port of src/objects/InstancedMesh.js (three r187).
+// No declared fields: matches Object3D/Mesh so derived init writes each property once in upstream's order.
+// `copy` (arity 2) and `raycast` (arity 2) are installed via defineMethod to preserve upstream arity.
+// `_mesh` used by `raycast` is lazily created via `Object.create(Mesh.prototype)` so module load allocates
+// no unused BufferGeometry/MeshBasicMaterial/Object3D and raycast has zero UUID/id side effects, while
+// still dispatching through `Mesh.prototype.raycast` (supporting patches such as three-mesh-bvh).
+import { Object, defineMethod } from "../host.lil";
+import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
+import { object3DDispose } from "../core/Object3D.lil";
+import { Mesh, meshCopy } from "./Mesh.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Ray } from "../math/Ray.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { DataTexture } from "../textures/DataTexture.lil";
+import { FloatType, RedFormat } from "../constants.lil";
+
+JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+
+Matrix4 _instanceLocalMatrix = newMatrix4();
+Matrix4 _instanceWorldMatrix = newMatrix4();
+
+JsValue _instanceIntersects = [] as JsValue;
+
+Box3 _box3 = new Box3();
+Matrix4 _identity = newMatrix4();
+JsValue _mesh = null;
+Sphere _sphere = new Sphere();
+JsValue _instancedSetMatrixAt = undefined;
+JsValue _instancedGetMatrixAt = undefined;
+
+export class InstancedMesh extends Mesh {
+  init(JsValue geometry, JsValue material, JsValue count) {
+    super(geometry, material);
+    JsValue self = this as JsValue;
+    self.isInstancedMesh = true;
+    JsValue matrixArray = new _Float32Array((count as float) * 16.0);
+    self.instanceMatrix = new InstancedBufferAttribute(matrixArray, 16.0, undefined) as JsValue;
+    self.instanceColor = null;
+    self.morphTexture = null;
+    self.count = count;
+    self.boundingBox = null;
+    self.boundingSphere = null;
+    float c = count as float;
+    if (self.setMatrixAt === _instancedSetMatrixAt) {
+      for (float i = 0.0; i < c; i += 1.0) {
+        float o = i * 16.0;
+        matrixArray[o] = 1.0;
+        matrixArray[o + 5.0] = 1.0;
+        matrixArray[o + 10.0] = 1.0;
+        matrixArray[o + 15.0] = 1.0;
+      }
+    } else {
+      for (float i = 0.0; i < c; i += 1.0) {
+        self.setMatrixAt(i, _identity);
+      }
+    }
+  }
+
+  void computeBoundingBox() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    float count = self.count as float;
+    if (self.boundingBox === null) {
+      self.boundingBox = new Box3() as JsValue;
+    }
+    if (geometry.boundingBox === null) {
+      geometry.computeBoundingBox();
+    }
+    Box3 bbox = self.boundingBox as Box3;
+    Box3 gbox = geometry.boundingBox as Box3;
+    bbox.makeEmpty();
+    bool fast = self.getMatrixAt === _instancedGetMatrixAt;
+    JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+    for (float i = 0.0; i < count; i += 1.0) {
+      if (fast) {
+        _instanceLocalMatrix.fromArray(matArray, i * 16.0);
+      } else {
+        self.getMatrixAt(i, _instanceLocalMatrix);
+      }
+      _box3.copy(gbox).applyMatrix4(_instanceLocalMatrix);
+      bbox.union(_box3);
+    }
+  }
+
+  void computeBoundingSphere() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    float count = self.count as float;
+    if (self.boundingSphere === null) {
+      self.boundingSphere = new Sphere() as JsValue;
+    }
+    if (geometry.boundingSphere === null) {
+      geometry.computeBoundingSphere();
+    }
+    Sphere bsphere = self.boundingSphere as Sphere;
+    Sphere gsphere = geometry.boundingSphere as Sphere;
+    bsphere.makeEmpty();
+    bool fast = self.getMatrixAt === _instancedGetMatrixAt;
+    JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+    for (float i = 0.0; i < count; i += 1.0) {
+      if (fast) {
+        _instanceLocalMatrix.fromArray(matArray, i * 16.0);
+      } else {
+        self.getMatrixAt(i, _instanceLocalMatrix);
+      }
+      _sphere.copy(gsphere).applyMatrix4(_instanceLocalMatrix);
+      bsphere.union(_sphere);
+    }
+  }
+
+  JsValue getColorAt(float index, JsValue color) {
+    JsValue instanceColor = (this as JsValue).instanceColor;
+    if (instanceColor === null) {
+      return color.setRGB(1.0, 1.0, 1.0);
+    }
+    return color.fromArray(instanceColor.array, index * 3.0);
+  }
+
+  Matrix4 getMatrixAt(float index, Matrix4 matrix) {
+    return matrix.fromArray((this as JsValue).instanceMatrix.array, index * 16.0);
+  }
+
+  void getMorphAt(float index, JsValue obj) {
+    JsValue objectInfluences = obj.morphTargetInfluences;
+    JsValue array = (this as JsValue).morphTexture.source.data.data;
+    float objLen = objectInfluences.length;
+    float len = objLen + 1.0; // All influences + the baseInfluenceSum
+    float dataIndex = index * len + 1.0; // Skip the baseInfluenceSum at the beginning
+    for (float i = 0.0; i < objLen; i += 1.0) {
+      objectInfluences[i] = array[dataIndex + i];
+    }
+  }
+
+  InstancedMesh setColorAt(float index, JsValue color) {
+    JsValue self = this as JsValue;
+    if (self.instanceColor === null) {
+      JsValue arr = new _Float32Array((self.instanceMatrix.count as float) * 3.0);
+      arr.fill(1.0);
+      self.instanceColor = new InstancedBufferAttribute(arr, 3.0, undefined) as JsValue;
+    }
+    color.toArray(self.instanceColor.array, index * 3.0);
+    return this;
+  }
+
+  InstancedMesh setMatrixAt(float index, Matrix4 matrix) {
+    matrix.toArray((this as JsValue).instanceMatrix.array, index * 16.0);
+    return this;
+  }
+
+  InstancedMesh setMorphAt(float index, JsValue obj) {
+    JsValue self = this as JsValue;
+    JsValue objectInfluences = obj.morphTargetInfluences;
+    float objLen = objectInfluences.length;
+    float len = objLen + 1.0; // morphBaseInfluence + all influences
+    if (self.morphTexture === null) {
+      self.morphTexture = new DataTexture(new _Float32Array(len * (self.count as float)), len, self.count, RedFormat, FloatType) as JsValue;
+    }
+    JsValue array = self.morphTexture.source.data.data;
+    float morphInfluencesSum = 0.0;
+    for (float i = 0.0; i < objLen; i += 1.0) {
+      morphInfluencesSum += objectInfluences[i] as float;
+    }
+    float morphBaseInfluence = if (self.geometry.morphTargetsRelative.truthy()) { 1.0 } else { 1.0 - morphInfluencesSum };
+    float dataIndex = len * index;
+    array[dataIndex] = morphBaseInfluence;
+    array.set(objectInfluences, dataIndex + 1.0);
+    return this;
+  }
+
+  override void updateMorphTargets() {
+  }
+
+  override void dispose() {
+    object3DDispose(this);
+    JsValue self = this as JsValue;
+    self.instanceMatrix.dispose();
+    if (self.instanceColor !== null) {
+      self.instanceColor.dispose();
+    }
+    if (self.morphTexture !== null) {
+      self.morphTexture.dispose();
+      self.morphTexture = null;
+    }
+  }
+}
+export constructor InstancedMesh;
+
+JsValue _instancedProto = (InstancedMesh as JsValue).prototype;
+_instancedSetMatrixAt = _instancedProto.setMatrixAt;
+_instancedGetMatrixAt = _instancedProto.getMatrixAt;
+
+defineMethod(_instancedProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  meshCopy(self as Mesh, source, recursive);
+  self.instanceMatrix.copy(source.instanceMatrix);
+  if (source.morphTexture !== null) {
+    self.morphTexture = source.morphTexture.clone();
+  } else {
+    self.morphTexture = null;
+  }
+  if (source.instanceColor !== null) {
+    self.instanceColor = source.instanceColor.clone();
+  } else {
+    self.instanceColor = null;
+  }
+  self.count = source.count;
+  if (source.boundingBox !== null) {
+    self.boundingBox = source.boundingBox.clone();
+  } else {
+    self.boundingBox = null;
+  }
+  if (source.boundingSphere !== null) {
+    self.boundingSphere = source.boundingSphere.clone();
+  } else {
+    self.boundingSphere = null;
+  }
+  return self;
+}) as JsValue);
+
+defineMethod(_instancedProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+  float raycastTimes = self.count as float;
+  JsValue material = self.material;
+
+  if (material === undefined) return;
+
+  // test with bounding sphere first
+  if (self.boundingSphere === null) self.computeBoundingSphere();
+
+  _sphere.copy(self.boundingSphere as Sphere);
+  _sphere.applyMatrix4(matrixWorld);
+
+  if (!(raycaster.ray as Ray).intersectsSphere(_sphere)) return;
+
+  if (_mesh === null) {
+    _mesh = Object.create((Mesh as JsValue).prototype);
+    _mesh.isObject3D = true;
+    _mesh.isMesh = true;
+    _mesh.type = "Mesh";
+    _mesh.morphTargetDictionary = undefined;
+    _mesh.morphTargetInfluences = undefined;
+    _mesh.count = 1.0;
+  }
+  _mesh.geometry = self.geometry;
+  _mesh.material = material;
+
+  // now test each instance
+  bool fast = self.getMatrixAt === _instancedGetMatrixAt;
+  JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+  for (float instanceId = 0.0; instanceId < raycastTimes; instanceId += 1.0) {
+    // calculate the world matrix for each instance
+    if (fast) {
+      _instanceLocalMatrix.fromArray(matArray, instanceId * 16.0);
+    } else {
+      self.getMatrixAt(instanceId, _instanceLocalMatrix);
+    }
+    _instanceWorldMatrix.multiplyMatrices(matrixWorld, _instanceLocalMatrix);
+
+    // the mesh represents this single instance
+    _mesh.matrixWorld = _instanceWorldMatrix as JsValue;
+    _mesh.raycast(raycaster, _instanceIntersects);
+
+    // process the result of raycast
+    float l = _instanceIntersects.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue intersect = _instanceIntersects[i];
+      intersect.instanceId = instanceId;
+      intersect.object = self;
+      intersects.push(intersect);
+    }
+
+    _instanceIntersects.length = 0.0;
+  }
+}) as JsValue);

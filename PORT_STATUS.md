@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 171 | 1,214,487 |
-| todo | 85 | 803,953 |
+| converted | 180 | 1,324,048 |
+| todo | 76 | 694,392 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -199,19 +199,19 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/math/interpolants/DiscreteInterpolant.js` | 831 | converted | 1334 upstream unit tests, same list as upstream (DiscreteInterpolant.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/interpolants/LinearInterpolant.js` | 1,094 | converted | 1334 upstream unit tests, same list as upstream (LinearInterpolant.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/interpolants/QuaternionLinearInterpolant.js` | 1,138 | converted | 1334 upstream unit tests, same list as upstream (QuaternionLinearInterpolant.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
-| `src/objects/BatchedMesh.js` | 52,251 | todo |  |
+| `src/objects/BatchedMesh.js` | 52,251 | converted | BatchedMesh.lil; BatchedMesh.tests.js green; BatchedMesh.diff.mjs 5,900 steps + unit/raycast/WebGPU/subclass equal, shape |
 | `src/objects/Bone.js` | 612 | converted | Bone.lil; Bone.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal, shape |
 | `src/objects/Group.js` | 702 | converted | Group.lil; Group.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal, shape |
-| `src/objects/InstancedMesh.js` | 10,820 | todo |  |
+| `src/objects/InstancedMesh.js` | 10,820 | converted | InstancedMesh.lil; InstancedMesh.tests.js green; ObjectsMesh.diff.mjs 7,000 steps equal, shape; computeBoundingBox 3.00x faster |
 | `src/objects/LOD.js` | 6,460 | converted | LOD.lil; LOD.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal (levels descriptor, hysteresis, raycast, copy/toJSON), shape |
-| `src/objects/Line.js` | 9,020 | todo |  |
-| `src/objects/LineLoop.js` | 730 | todo |  |
-| `src/objects/LineSegments.js` | 1,651 | todo |  |
-| `src/objects/Mesh.js` | 12,782 | todo |  |
-| `src/objects/Points.js` | 6,419 | todo |  |
+| `src/objects/Line.js` | 9,020 | converted | Line.lil; Line.tests.js green; ObjectsLinePointsSprite.diff.mjs 9,600 steps equal, shape |
+| `src/objects/LineLoop.js` | 730 | converted | LineLoop.lil; LineLoop.tests.js green; ObjectsLinePointsSprite.diff.mjs 9,600 steps equal, shape |
+| `src/objects/LineSegments.js` | 1,651 | converted | LineSegments.lil; LineSegments.tests.js green; ObjectsLinePointsSprite.diff.mjs 9,600 steps equal, shape |
+| `src/objects/Mesh.js` | 12,782 | converted | Mesh.lil; Mesh.tests.js green; ObjectsMesh.diff.mjs 8,400 steps equal, shape; Mesh.raycast 2.27x faster than upstream |
+| `src/objects/Points.js` | 6,419 | converted | Points.lil; Points.tests.js green; ObjectsLinePointsSprite.diff.mjs 7,200 steps equal, shape |
 | `src/objects/Skeleton.js` | 8,434 | converted | Skeleton.lil; Skeleton.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal (Skeleton.update 0.57x upstream), shape |
-| `src/objects/SkinnedMesh.js` | 9,101 | todo |  |
-| `src/objects/Sprite.js` | 6,787 | todo |  |
+| `src/objects/SkinnedMesh.js` | 9,101 | converted | SkinnedMesh.lil; SkinnedMesh.tests.js green; ObjectsMesh.diff.mjs 7,000 steps equal, shape; computeBoundingBox 1.23x faster |
+| `src/objects/Sprite.js` | 6,787 | converted | Sprite.lil; Sprite.tests.js green; ObjectsLinePointsSprite.diff.mjs 9,600 steps equal, shape |
 | `src/renderers/WebGL3DRenderTarget.js` | 1,166 | todo |  |
 | `src/renderers/WebGLArrayRenderTarget.js` | 1,194 | todo |  |
 | `src/renderers/WebGLCubeRenderTarget.js` | 4,932 | todo |  |

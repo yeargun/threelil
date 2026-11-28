@@ -1,0 +1,369 @@
+// Port of src/objects/Mesh.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+// `copy` (arity 2), `intersectsFrustum` (arity 1) and `raycast` (arity 2) are installed via defineMethod
+// because Object3D declares them virtual with different arities (1, 0 and 0).
+// `_computeIntersections` deduplicates the four indexed/non-indexed x array/single-material loops into
+// `testRange`, using direct TypedArray reads when `getVertexPosition` and `BufferAttribute.getX/Y/Z` are
+// unpatched and there are no active morph targets (falling back to dynamic dispatch otherwise).
+import { Object, defineMethod } from "../host.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { Ray } from "../math/Ray.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Triangle } from "../math/Triangle.lil";
+import { BackSide, FrontSide } from "../constants.lil";
+import { Object3D, object3DCopy } from "../core/Object3D.lil";
+import { BufferAttribute } from "../core/BufferAttribute.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { MeshBasicMaterial } from "../materials/Materials.lil";
+
+JsValue _Array = ([] as JsValue).constructor;
+
+Matrix4 _inverseMatrix = newMatrix4();
+Ray _ray = new Ray();
+Sphere _sphere = new Sphere();
+Vector3 _sphereHitAt = new Vector3();
+
+Vector3 _vA = new Vector3();
+Vector3 _vB = new Vector3();
+Vector3 _vC = new Vector3();
+
+Vector3 _intersectionPoint = new Vector3();
+Vector3 _intersectionPointWorld = new Vector3();
+
+JsValue _baProto = (BufferAttribute as JsValue).prototype;
+JsValue _baGetX = _baProto.getX;
+JsValue _baGetY = _baProto.getY;
+JsValue _baGetZ = _baProto.getZ;
+
+export sealed class Mesh extends Object3D {
+  init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new MeshBasicMaterial(undefined) as JsValue) {
+    super();
+    JsValue self = this as JsValue;
+    self.isMesh = true;
+    self.type = "Mesh";
+    self.geometry = geometry;
+    self.material = material;
+    self.morphTargetDictionary = undefined;
+    self.morphTargetInfluences = undefined;
+    self.count = 1.0;
+    self.updateMorphTargets();
+  }
+
+  virtual void updateMorphTargets() {
+    meshUpdateMorphTargets(this);
+  }
+
+  virtual Vector3 getVertexPosition(float index, Vector3 target) {
+    return meshGetVertexPosition(this, index, target);
+  }
+
+  virtual void _computeIntersections(JsValue raycaster, JsValue intersects, Ray rayLocalSpace) {
+    meshComputeIntersections(this, raycaster, intersects, rayLocalSpace);
+  }
+}
+export constructor Mesh;
+
+JsValue _meshProto = (Mesh as JsValue).prototype;
+JsValue _meshGetVertexPosition = _meshProto.getVertexPosition;
+
+export Mesh meshCopy(Mesh obj, JsValue source, JsValue recursive) {
+  object3DCopy(obj, source, recursive);
+  JsValue self = obj as JsValue;
+  if (source.morphTargetInfluences !== undefined) {
+    self.morphTargetInfluences = source.morphTargetInfluences.slice();
+  } else {
+    self.morphTargetInfluences = undefined;
+  }
+  if (source.morphTargetDictionary !== undefined) {
+    self.morphTargetDictionary = Object.assign(object {}, source.morphTargetDictionary);
+  } else {
+    self.morphTargetDictionary = undefined;
+  }
+  if (_Array["isArray"](source.material) as bool) {
+    self.material = source.material.slice();
+  } else {
+    self.material = source.material;
+  }
+  self.geometry = source.geometry;
+  return obj;
+}
+
+export void meshUpdateMorphTargets(Mesh obj) {
+  JsValue self = obj as JsValue;
+  JsValue geometry = self.geometry;
+  JsValue morphAttributes = geometry.morphAttributes;
+  JsValue keys = Object.keys(morphAttributes);
+  if (keys.length > 0.0) {
+    JsValue morphAttribute = morphAttributes[keys[0]];
+    if (morphAttribute !== undefined) {
+      JsValue influences = [] as JsValue;
+      JsValue dictionary = object {};
+      self.morphTargetInfluences = influences;
+      self.morphTargetDictionary = dictionary;
+      float ml = morphAttribute.length;
+      for (float m = 0.0; m < ml; m += 1.0) {
+        JsValue rawName = morphAttribute[m].name;
+        JsValue name = if (rawName.truthy()) { rawName } else { ("" + m) as JsValue };
+        influences.push(0.0);
+        dictionary[name] = m;
+      }
+    }
+  }
+}
+
+export Vector3 meshGetVertexPosition(Mesh obj, float index, Vector3 target) {
+  JsValue self = obj as JsValue;
+  JsValue geometry = self.geometry;
+  JsValue position = geometry.attributes.position;
+  JsValue morphPosition = geometry.morphAttributes.position;
+  JsValue morphTargetsRelative = geometry.morphTargetsRelative;
+
+  target.fromBufferAttribute(position, index);
+
+  JsValue morphInfluences = self.morphTargetInfluences;
+
+  if (morphPosition.truthy() && morphInfluences.truthy()) {
+    float tx = target.x;
+    float ty = target.y;
+    float tz = target.z;
+    float mx = 0.0;
+    float my = 0.0;
+    float mz = 0.0;
+    bool relative = morphTargetsRelative.truthy();
+    float il = morphPosition.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue rawInfluence = morphInfluences[i];
+      JsValue morphAttribute = morphPosition[i];
+      if (rawInfluence === 0) continue;
+      float influence = rawInfluence as float;
+      float ax = morphAttribute.getX(index) as float;
+      float ay = morphAttribute.getY(index) as float;
+      float az = morphAttribute.getZ(index) as float;
+      if (relative) {
+        mx += ax * influence;
+        my += ay * influence;
+        mz += az * influence;
+      } else {
+        mx += (ax - tx) * influence;
+        my += (ay - ty) * influence;
+        mz += (az - tz) * influence;
+      }
+    }
+    target.x = tx + mx;
+    target.y = ty + my;
+    target.z = tz + mz;
+  }
+
+  return target;
+}
+
+void testRange(
+  JsValue obj, JsValue material, JsValue raycaster, Ray ray,
+  JsValue index, bool fastIdx, JsValue idxArr, float idxStride,
+  bool fastPos, JsValue posArr, float posStride,
+  JsValue uv, JsValue uv1, JsValue normal,
+  float start, float end, JsValue materialIndex, bool hasMaterialIndex, JsValue intersects
+) {
+  if (!(start < end)) return;
+
+  JsValue side = material.side;
+  bool isBack = side === BackSide;
+  bool isFront = side === FrontSide;
+  JsValue tri = Triangle as JsValue;
+  bool hasIndex = index !== null;
+
+  for (float j = start; j < end; j += 3.0) {
+    float a = 0.0;
+    float b = 0.0;
+    float c = 0.0;
+
+    if (fastIdx) {
+      float oi = j * idxStride;
+      a = idxArr[oi] as float;
+      b = idxArr[oi + idxStride] as float;
+      c = idxArr[oi + idxStride * 2.0] as float;
+    } else if (hasIndex) {
+      a = index.getX(j) as float;
+      b = index.getX(j + 1.0) as float;
+      c = index.getX(j + 2.0) as float;
+    } else {
+      a = j;
+      b = j + 1.0;
+      c = j + 2.0;
+    }
+
+    if (fastPos) {
+      float oa = a * posStride;
+      _vA.x = posArr[oa] as float;
+      _vA.y = posArr[oa + 1.0] as float;
+      _vA.z = posArr[oa + 2.0] as float;
+      float ob = b * posStride;
+      _vB.x = posArr[ob] as float;
+      _vB.y = posArr[ob + 1.0] as float;
+      _vB.z = posArr[ob + 2.0] as float;
+      float oc = c * posStride;
+      _vC.x = posArr[oc] as float;
+      _vC.y = posArr[oc + 1.0] as float;
+      _vC.z = posArr[oc + 2.0] as float;
+    } else {
+      obj.getVertexPosition(a, _vA);
+      obj.getVertexPosition(b, _vB);
+      obj.getVertexPosition(c, _vC);
+    }
+
+    JsValue hit = if (isBack) {
+      ray.intersectTriangle(_vC, _vB, _vA, true, _intersectionPoint)
+    } else {
+      ray.intersectTriangle(_vA, _vB, _vC, isFront, _intersectionPoint)
+    };
+
+    if (hit === null) continue;
+
+    _intersectionPointWorld.copy(_intersectionPoint);
+    _intersectionPointWorld.applyMatrix4(obj.matrixWorld as Matrix4);
+
+    float distance = (raycaster.ray as Ray).origin.distanceTo(_intersectionPointWorld);
+    if (distance < (raycaster.near as float) || distance > (raycaster.far as float)) continue;
+
+    JsValue intersection = object {
+      distance: distance,
+      point: _intersectionPointWorld.clone() as JsValue,
+      object: obj
+    };
+
+    Vector3 barycoord = new Vector3();
+    tri.getBarycoord(_intersectionPoint, _vA, _vB, _vC, barycoord);
+
+    if (uv.truthy()) {
+      intersection.uv = tri.getInterpolatedAttribute(uv, a, b, c, barycoord, new Vector2());
+    }
+
+    if (uv1.truthy()) {
+      intersection.uv1 = tri.getInterpolatedAttribute(uv1, a, b, c, barycoord, new Vector2());
+    }
+
+    if (normal.truthy()) {
+      JsValue interpNormal = tri.getInterpolatedAttribute(normal, a, b, c, barycoord, new Vector3());
+      intersection.normal = interpNormal;
+      if ((interpNormal.dot(ray.direction) as float) > 0.0) {
+        interpNormal.multiplyScalar(-1.0);
+      }
+    }
+
+    Vector3 faceNormal = new Vector3();
+    tri.getNormal(_vA, _vB, _vC, faceNormal);
+
+    JsValue face = object {
+      a: a,
+      b: b,
+      c: c,
+      normal: faceNormal as JsValue,
+      materialIndex: if (hasMaterialIndex) { materialIndex } else { 0.0 as JsValue }
+    };
+
+    intersection.face = face;
+    intersection.barycoord = barycoord as JsValue;
+    intersection.faceIndex = (j / 3.0).floor();
+    intersects.push(intersection);
+  }
+}
+
+export void meshComputeIntersections(Mesh obj, JsValue raycaster, JsValue intersects, Ray rayLocalSpace) {
+  JsValue self = obj as JsValue;
+  JsValue geometry = self.geometry;
+  JsValue material = self.material;
+
+  JsValue index = geometry.index;
+  JsValue attrs = geometry.attributes;
+  JsValue position = attrs.position;
+  JsValue uv = attrs.uv;
+  JsValue uv1 = attrs.uv1;
+  JsValue normal = attrs.normal;
+  JsValue groups = geometry.groups;
+  JsValue drawRange = geometry.drawRange;
+
+  if (index === null && position === undefined) return;
+
+  bool hasMorph = geometry.morphAttributes.position.truthy() && self.morphTargetInfluences.truthy();
+  bool fastPos = !hasMorph &&
+    self.getVertexPosition === _meshGetVertexPosition &&
+    position !== undefined && position !== null &&
+    position.getX === _baGetX && position.getY === _baGetY && position.getZ === _baGetZ &&
+    !position.normalized.truthy();
+  JsValue posArr = if (fastPos) { position.array } else { undefined };
+  float posStride = if (fastPos) { position.itemSize as float } else { 0.0 };
+
+  bool fastIdx = index !== null && index.getX === _baGetX && !index.normalized.truthy();
+  JsValue idxArr = if (fastIdx) { index.array } else { undefined };
+  float idxStride = if (fastIdx) { index.itemSize as float } else { 0.0 };
+
+  float count = if (index !== null) { index.count as float } else { position.count as float };
+  float drawStart = drawRange.start as float;
+  float drawEnd = drawStart + (drawRange.count as float);
+
+  if (_Array["isArray"](material) as bool) {
+    float il = groups.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue group = groups[i];
+      JsValue materialIndex = group.materialIndex;
+      JsValue groupMaterial = material[materialIndex];
+      float groupStart = group.start as float;
+      float start = groupStart.max(drawStart);
+      float end = count.min((groupStart + (group.count as float)).min(drawEnd));
+      testRange(self, groupMaterial, raycaster, rayLocalSpace,
+        index, fastIdx, idxArr, idxStride, fastPos, posArr, posStride,
+        uv, uv1, normal, start, end, materialIndex, true, intersects);
+    }
+  } else {
+    float start = (0.0).max(drawStart);
+    float end = count.min(drawEnd);
+    testRange(self, material, raycaster, rayLocalSpace,
+      index, fastIdx, idxArr, idxStride, fastPos, posArr, posStride,
+      uv, uv1, normal, start, end, 0.0, false, intersects);
+  }
+}
+
+defineMethod(_meshProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) =>
+  meshCopy(self as Mesh, source, recursive) as JsValue) as JsValue);
+
+defineMethod(_meshProto, "intersectsFrustum", ((this JsValue self, JsValue frustum) =>
+  frustum.intersectsObject(self)) as JsValue);
+
+defineMethod(_meshProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  JsValue geometry = self.geometry;
+  JsValue material = self.material;
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+
+  if (material === undefined) return;
+
+  // test with bounding sphere in world space
+  if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+
+  _sphere.copy(geometry.boundingSphere as Sphere);
+  _sphere.applyMatrix4(matrixWorld);
+
+  // check distance from ray origin to bounding sphere
+  float near = raycaster.near as float;
+  _ray.copy(raycaster.ray as Ray).recast(near);
+
+  if (!_sphere.containsPoint(_ray.origin)) {
+    if (_ray.intersectSphere(_sphere, _sphereHitAt) === null) return;
+    float range = (raycaster.far as float) - near;
+    if (_ray.origin.distanceToSquared(_sphereHitAt) > range * range) return;
+  }
+
+  // convert ray to local space of mesh
+  _inverseMatrix.copy(matrixWorld).invert();
+  _ray.copy(raycaster.ray as Ray).applyMatrix4(_inverseMatrix);
+
+  // test with bounding box in local space
+  if (geometry.boundingBox !== null) {
+    if (!_ray.intersectsBox(geometry.boundingBox as Box3)) return;
+  }
+
+  // test for intersections with geometry
+  self._computeIntersections(raycaster, intersects, _ray);
+}) as JsValue);

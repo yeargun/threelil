@@ -1,0 +1,231 @@
+// Port of src/objects/Line.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+// `copy` (arity 2), `intersectsFrustum` (arity 1), and `raycast` (arity 2) are installed on Line.prototype
+// via defineMethod to keep upstream's exact arities against Object3D's virtual signatures.
+import { Object, defineMethod } from "../host.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { Ray } from "../math/Ray.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Object3D, object3DCopy } from "../core/Object3D.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { Float32BufferAttribute } from "../core/BufferAttribute.lil";
+import { LineBasicMaterial } from "../materials/Materials.lil";
+import { warn } from "../utils.lil";
+
+Vector3 _vStart = new Vector3();
+Vector3 _vEnd = new Vector3();
+
+Matrix4 _inverseMatrix = newMatrix4();
+Ray _ray = new Ray();
+Sphere _sphere = new Sphere();
+
+Vector3 _intersectPointOnRay = new Vector3();
+Vector3 _intersectPointOnSegment = new Vector3();
+
+export sealed class Line extends Object3D {
+  init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new LineBasicMaterial(undefined) as JsValue) {
+    super();
+    JsValue self = this as JsValue;
+    self.isLine = true;
+    self.type = "Line";
+    self.geometry = geometry;
+    self.material = material;
+    self.morphTargetDictionary = undefined;
+    self.morphTargetInfluences = undefined;
+    self.updateMorphTargets();
+  }
+
+  virtual Line computeLineDistances() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+
+    // we assume non-indexed geometry
+    if (geometry.index === null) {
+      JsValue positionAttribute = geometry.attributes.position;
+      float l = positionAttribute.count as float;
+      int len = 1;
+      if (l > 1.0) len = l.ceil().toInt();
+      JsValue lineDistances = new Float32Array(len) as JsValue;
+      float dist = 0.0;
+
+      for (float i = 1.0; i < l; i += 1.0) {
+        _vStart.fromBufferAttribute(positionAttribute, i - 1.0);
+        _vEnd.fromBufferAttribute(positionAttribute, i);
+        dist += _vStart.distanceTo(_vEnd);
+        lineDistances[i] = dist;
+      }
+
+      geometry.setAttribute("lineDistance", new Float32BufferAttribute(lineDistances, 1.0, undefined) as JsValue);
+    } else {
+      warn("Line.computeLineDistances(): Computation only possible with non-indexed BufferGeometry.");
+    }
+
+    return this;
+  }
+
+  void updateMorphTargets() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    JsValue morphAttributes = geometry.morphAttributes;
+    JsValue keys = Object.keys(morphAttributes);
+
+    if (keys.length > 0.0) {
+      JsValue morphAttribute = morphAttributes[keys[0]];
+      if (morphAttribute !== undefined) {
+        JsValue influences = [] as JsValue;
+        JsValue dictionary = object {};
+        self.morphTargetInfluences = influences;
+        self.morphTargetDictionary = dictionary;
+
+        float ml = morphAttribute.length;
+        for (float m = 0.0; m < ml; m += 1.0) {
+          JsValue name = morphAttribute[m].name;
+          if (!(name as bool)) name = "" + (m as JsValue);
+          influences.push(0.0);
+          dictionary[name] = m;
+        }
+      }
+    }
+  }
+}
+export constructor Line;
+
+export Line lineCopy(Line line, JsValue source, JsValue recursive) {
+  object3DCopy(line, source, recursive);
+  JsValue self = line as JsValue;
+
+  if (source.morphTargetInfluences !== undefined) {
+    self.morphTargetInfluences = source.morphTargetInfluences.slice();
+  } else {
+    self.morphTargetInfluences = undefined;
+  }
+
+  if (source.morphTargetDictionary !== undefined) {
+    self.morphTargetDictionary = Object.assign(object {}, source.morphTargetDictionary);
+  } else {
+    self.morphTargetDictionary = undefined;
+  }
+
+  if (source.material.isArray()) {
+    self.material = source.material.slice();
+  } else {
+    self.material = source.material;
+  }
+
+  self.geometry = source.geometry;
+
+  return line;
+}
+
+JsValue checkIntersection(JsValue obj, JsValue raycaster, Ray ray, float thresholdSq, JsValue a, JsValue b, float i) {
+  JsValue positionAttribute = obj.geometry.attributes.position;
+
+  _vStart.fromBufferAttribute(positionAttribute, a);
+  _vEnd.fromBufferAttribute(positionAttribute, b);
+
+  float distSq = ray.distanceSqToSegment(_vStart, _vEnd, _intersectPointOnRay as JsValue, _intersectPointOnSegment as JsValue);
+
+  if (distSq > thresholdSq) return undefined;
+
+  Matrix4 matrixWorld = obj.matrixWorld as Matrix4;
+  _intersectPointOnRay.applyMatrix4(matrixWorld); // Move back to world space for distance calculation
+
+  float distance = (raycaster.ray as Ray).origin.distanceTo(_intersectPointOnRay);
+
+  if (distance < (raycaster.near as float) || distance > (raycaster.far as float)) return undefined;
+
+  return object {
+    distance: distance,
+    point: _intersectPointOnSegment.clone().applyMatrix4(matrixWorld) as JsValue,
+    index: i,
+    face: null,
+    faceIndex: null,
+    barycoord: null,
+    object: obj
+  };
+}
+
+JsValue _lineProto = (Line as JsValue).prototype;
+
+defineMethod(_lineProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) =>
+  lineCopy(self as Line, source, recursive) as JsValue) as JsValue);
+
+defineMethod(_lineProto, "intersectsFrustum", ((this JsValue self, JsValue frustum) =>
+  frustum.intersectsObject(self)) as JsValue);
+
+defineMethod(_lineProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  JsValue geometry = self.geometry;
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+  float threshold = raycaster.params.Line.threshold as float;
+  JsValue drawRange = geometry.drawRange;
+
+  // Checking boundingSphere distance to ray
+  if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+
+  _sphere.copy(geometry.boundingSphere as Sphere);
+  _sphere.applyMatrix4(matrixWorld);
+  _sphere.radius += threshold;
+
+  Ray raycasterRay = raycaster.ray as Ray;
+  if (!raycasterRay.intersectsSphere(_sphere)) return;
+
+  _inverseMatrix.copy(matrixWorld).invert();
+  _ray.copy(raycasterRay).applyMatrix4(_inverseMatrix);
+
+  Vector3 scale = self.scale as Vector3;
+  float localThreshold = threshold / ((scale.x + scale.y + scale.z) / 3.0);
+  float localThresholdSq = localThreshold * localThreshold;
+
+  float step = 1.0;
+  if (self.isLineSegments as bool) step = 2.0;
+
+  JsValue index = geometry.index;
+  JsValue attributes = geometry.attributes;
+  JsValue positionAttribute = attributes.position;
+
+  float zero = 0.0;
+  float drStart = drawRange.start as float;
+  float drCount = drawRange.count as float;
+  float start = zero.max(drStart);
+
+  if (index !== null) {
+    float end = (index.count as float).min(drStart + drCount);
+    float l = end - 1.0;
+
+    for (float i = start; i < l; i += step) {
+      JsValue a = index.getX(i);
+      JsValue b = index.getX(i + 1.0);
+      JsValue intersect = checkIntersection(self, raycaster, _ray, localThresholdSq, a, b, i);
+      if (intersect !== undefined) {
+        intersects.push(intersect);
+      }
+    }
+
+    if (self.isLineLoop as bool) {
+      JsValue a = index.getX(end - 1.0);
+      JsValue b = index.getX(start);
+      JsValue intersect = checkIntersection(self, raycaster, _ray, localThresholdSq, a, b, end - 1.0);
+      if (intersect !== undefined) {
+        intersects.push(intersect);
+      }
+    }
+  } else {
+    float end = (positionAttribute.count as float).min(drStart + drCount);
+    float l = end - 1.0;
+
+    for (float i = start; i < l; i += step) {
+      JsValue intersect = checkIntersection(self, raycaster, _ray, localThresholdSq, i as JsValue, (i + 1.0) as JsValue, i);
+      if (intersect !== undefined) {
+        intersects.push(intersect);
+      }
+    }
+
+    if (self.isLineLoop as bool) {
+      JsValue intersect = checkIntersection(self, raycaster, _ray, localThresholdSq, (end - 1.0) as JsValue, start as JsValue, end - 1.0);
+      if (intersect !== undefined) {
+        intersects.push(intersect);
+      }
+    }
+  }
+}) as JsValue);

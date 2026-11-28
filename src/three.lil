@@ -234,6 +234,27 @@ export constructor Bone;
 export constructor LOD;
 export constructor Skeleton;
 // --- end core J ---
+// --- core K (Mesh, SkinnedMesh, InstancedMesh, Line, LineSegments, LineLoop, Points, Sprite, BatchedMesh) ---
+import { Mesh } from "./objects/Mesh.lil";
+import { SkinnedMesh } from "./objects/SkinnedMesh.lil";
+import { InstancedMesh } from "./objects/InstancedMesh.lil";
+import { Line } from "./objects/Line.lil";
+import { LineSegments } from "./objects/LineSegments.lil";
+import { LineLoop } from "./objects/LineLoop.lil";
+import { Points } from "./objects/Points.lil";
+import { Sprite } from "./objects/Sprite.lil";
+import { BatchedMesh } from "./objects/BatchedMesh.lil";
+export { Mesh, SkinnedMesh, InstancedMesh, Line, LineSegments, LineLoop, Points, Sprite, BatchedMesh };
+export constructor Mesh;
+export constructor SkinnedMesh;
+export constructor InstancedMesh;
+export constructor Line;
+export constructor LineSegments;
+export constructor LineLoop;
+export constructor Points;
+export constructor Sprite;
+export constructor BatchedMesh;
+// --- end core K ---
 // --- end lane core ---
 // --- lane animation ---
 import { AnimationUtils } from "./animation/AnimationUtils.lil";

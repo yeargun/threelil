@@ -1,0 +1,48 @@
+// Port of src/objects/LineSegments.js (three r187).
+// No declared fields: avoids derived-class pre-fill and keeps own-key order identical to upstream.
+import { Line } from "./Line.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Float32BufferAttribute } from "../core/BufferAttribute.lil";
+import { warn } from "../utils.lil";
+
+Vector3 _start = new Vector3();
+Vector3 _end = new Vector3();
+
+export sealed class LineSegments extends Line {
+  init(JsValue geometry, JsValue material) {
+    super(geometry, material);
+    JsValue self = this as JsValue;
+    self.isLineSegments = true;
+    self.type = "LineSegments";
+  }
+
+  override Line computeLineDistances() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+
+    // we assume non-indexed geometry
+    if (geometry.index === null) {
+      JsValue positionAttribute = geometry.attributes.position;
+      float l = positionAttribute.count as float;
+      int len = 0;
+      if (l > 0.0) len = ((l * 0.5).ceil() * 2.0).toInt();
+      JsValue lineDistances = new Float32Array(len) as JsValue;
+      float dist = 0.0;
+
+      for (float i = 0.0; i < l; i += 2.0) {
+        _start.fromBufferAttribute(positionAttribute, i);
+        _end.fromBufferAttribute(positionAttribute, i + 1.0);
+        lineDistances[i] = dist;
+        dist += _start.distanceTo(_end);
+        lineDistances[i + 1.0] = dist;
+      }
+
+      geometry.setAttribute("lineDistance", new Float32BufferAttribute(lineDistances, 1.0, undefined) as JsValue);
+    } else {
+      warn("LineSegments.computeLineDistances(): Computation only possible with non-indexed BufferGeometry.");
+    }
+
+    return this;
+  }
+}
+export constructor LineSegments;
