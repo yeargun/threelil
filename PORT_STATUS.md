@@ -136,14 +136,14 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/lights/SpotLight.js` | 5,014 | todo |  |
 | `src/lights/SpotLightShadow.js` | 1,825 | todo |  |
 | `src/loaders/AnimationLoader.js` | 2,247 | todo |  |
-| `src/loaders/AudioLoader.js` | 2,571 | todo |  |
+| `src/loaders/AudioLoader.js` | 2,571 | converted | upstream AudioLoader.tests; loaders-bitmap-audio.diff (mocked fetch + decodeAudioData: sync/async decode errors, HttpError, console.error fallback) |
 | `src/loaders/BufferGeometryLoader.js` | 6,806 | todo |  |
 | `src/loaders/Cache.js` | 2,194 | converted | upstream Cache.tests; loaders-base.diff (random ops, method names/arity) |
 | `src/loaders/CompressedTextureLoader.js` | 4,338 | todo |  |
 | `src/loaders/CubeTextureLoader.js` | 3,138 | todo |  |
 | `src/loaders/DataTextureLoader.js` | 5,584 | todo |  |
 | `src/loaders/FileLoader.js` | 7,901 | converted | upstream FileLoader.tests; loaders-base.diff (mocked fetch: progress, HttpError, status 0, JSON errors, Cache, dedup, abort) |
-| `src/loaders/ImageBitmapLoader.js` | 5,745 | todo |  |
+| `src/loaders/ImageBitmapLoader.js` | 5,745 | converted | upstream ImageBitmapLoader.tests; loaders-bitmap-audio.diff (mocked fetch + createImageBitmap: cached promise/bitmap, error map, abort, credentials) |
 | `src/loaders/ImageLoader.js` | 3,587 | converted | upstream ImageLoader.tests; loaders-base.diff (mocked document: listeners, Cache, pending callbacks) |
 | `src/loaders/Loader.js` | 6,460 | converted | upstream Loader.tests; loaders-base.diff (shape, setters, loadAsync dispatch) |
 | `src/loaders/LoaderUtils.js` | 1,286 | converted | upstream LoaderUtils.tests; loaders-base.diff (20k random URLs) |

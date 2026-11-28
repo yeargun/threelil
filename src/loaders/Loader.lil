@@ -7,10 +7,28 @@ import { DefaultLoadingManager } from "./LoadingManager.lil";
 extern JsValue Promise;
 extern JsValue CustomEvent;
 extern JsValue __THREE_DEVTOOLS__;
+extern JsValue self;
+extern JsValue global;
 
-// `typeof __THREE_DEVTOOLS__` on an undeclared global throws in the emitted code (compiler issue 9); a
-// throw while reading the binding means "undefined". Only the read is guarded, as upstream's typeof is.
+// Upstream probes `typeof __THREE_DEVTOOLS__` in every Loader constructor (the devtools extension sets it
+// on the global object). `typeof` of an undeclared global throws in the emitted code (compiler issue 9),
+// and a try/catch around the bare read throws a ReferenceError on every construction when devtools are
+// absent: 75x slower construction (round 2). So the global object is found once at load (`self` in
+// browsers and workers, `global` in Node; `globalThis` is taken by MathUtils' typed extern, issue 5) and
+// the probe reads its property, which never throws and sees the same value at the same time.
+JsValue findGlobal() {
+  try {
+    return self;
+  } catch (auto e) {}
+  try {
+    return global;
+  } catch (auto e) {}
+  return undefined;
+}
+export JsValue _global = findGlobal();
+
 JsValue devtools() {
+  if (_global !== undefined) return _global.__THREE_DEVTOOLS__;
   try {
     return __THREE_DEVTOOLS__;
   } catch (auto e) {

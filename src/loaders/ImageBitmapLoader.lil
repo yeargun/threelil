@@ -1,0 +1,133 @@
+// Port of src/loaders/ImageBitmapLoader.js (three r187).
+// fetch -> blob -> createImageBitmap, with the pending promise cached under `image-bitmap:<url>`; a failed
+// promise is remembered in `_errorMap` (WeakMap keyed by the cached promise, as upstream) so later loads of
+// the same URL that found the promise in the cache report the error too.
+import { Object } from "../host.lil";
+import { Cache } from "./Cache.lil";
+import { Loader, _global } from "./Loader.lil";
+import { warn } from "../utils.lil";
+
+extern JsValue WeakMap;
+extern JsValue setTimeout;
+extern JsValue AbortController;
+extern JsValue AbortSignal;
+extern JsValue fetch;
+extern JsValue createImageBitmap;
+
+JsValue _errorMap = new WeakMap();
+
+// Upstream's `typeof X === 'undefined'`: read off the global object (see Loader.lil); without one, a throw
+// of the bare read (compiler issue 9) means "undefined".
+bool noCreateImageBitmap() {
+  if (_global !== undefined) return typeof _global.createImageBitmap === "undefined";
+  try {
+    return typeof createImageBitmap === "undefined";
+  } catch (auto e) {
+    return true;
+  }
+}
+
+bool noFetch() {
+  if (_global !== undefined) return typeof _global.fetch === "undefined";
+  try {
+    return typeof fetch === "undefined";
+  } catch (auto e) {
+    return true;
+  }
+}
+
+export class ImageBitmapLoader extends Loader {
+  bool isImageBitmapLoader;
+  JsValue options;
+  JsValue _abortController;
+
+  init(JsValue manager) {
+    super(manager);
+    this.isImageBitmapLoader = true;
+    if (noCreateImageBitmap()) warn("ImageBitmapLoader: createImageBitmap() not supported.");
+    if (noFetch()) warn("ImageBitmapLoader: fetch() not supported.");
+    this.options = JS.object("premultiplyAlpha", "none");
+    this._abortController = new AbortController();
+  }
+
+  ImageBitmapLoader setOptions(JsValue options) {
+    this.options = options;
+    return this;
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue u = url;
+    if (u === undefined) u = "";
+    if (this.path !== undefined) u = this.path + u;
+    u = this.manager.resolveURL(u);
+    JsValue scope = this as JsValue;
+
+    JsValue cached = Cache.get(`image-bitmap:${u}`);
+    if (cached !== undefined) {
+      scope.manager.itemStart(u);
+      if (cached.then as bool) {
+        cached.then((JsValue imageBitmap) => {
+          if (_errorMap.has(cached) === true) {
+            if (onError as bool) onError(_errorMap.get(cached));
+            scope.manager.itemError(u);
+            scope.manager.itemEnd(u);
+          } else {
+            if (onLoad as bool) onLoad(imageBitmap);
+            scope.manager.itemEnd(u);
+          }
+          return undefined;
+        });
+        return undefined;
+      }
+      setTimeout(() => {
+        if (onLoad as bool) onLoad(cached);
+        scope.manager.itemEnd(u);
+        return undefined;
+      }, 0);
+      return undefined;
+    }
+
+    JsValue fetchOptions = JS.object();
+    if ((this.withCredentials as bool) || this.crossOrigin !== "anonymous") {
+      fetchOptions.credentials = "include";
+    } else {
+      fetchOptions.credentials = "same-origin";
+    }
+    fetchOptions.headers = this.requestHeader;
+    fetchOptions.priority = this.priority;
+    fetchOptions.cache = this.cache;
+    if (typeof AbortSignal.any === "function") {
+      fetchOptions.signal = AbortSignal.any([this._abortController.signal, this.manager.abortController.signal]);
+    } else {
+      fetchOptions.signal = this._abortController.signal;
+    }
+
+    JsValue promise = undefined;
+    promise = fetch(u, fetchOptions).then((JsValue res) => res.blob()).then((JsValue blob) => {
+      return createImageBitmap(blob, Object.assign(JS.object(), scope.options, JS.object("colorSpaceConversion", "none")));
+    }).then((JsValue imageBitmap) => {
+      Cache.add(`image-bitmap:${u}`, imageBitmap);
+      if (onLoad as bool) onLoad(imageBitmap);
+      scope.manager.itemEnd(u);
+      return imageBitmap;
+    }).catch((JsValue e) => {
+      if (onError as bool) onError(e);
+      _errorMap.set(promise, e);
+      Cache.remove(`image-bitmap:${u}`);
+      scope.manager.itemError(u);
+      scope.manager.itemEnd(u);
+      return undefined;
+    });
+
+    Cache.add(`image-bitmap:${u}`, promise);
+    scope.manager.itemStart(u);
+    return undefined;
+  }
+
+  ImageBitmapLoader abort() {
+    this._abortController.abort();
+    this._abortController = new AbortController();
+    return this;
+  }
+}
+export constructor ImageBitmapLoader;

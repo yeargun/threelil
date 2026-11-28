@@ -55,3 +55,42 @@ on/off, abort) comparing the full event log and console output; 150 ImageLoader 
 
 Size (prod, effort 16, whole bundle): 116,007 / 35,303 / 29,213 B (round 5 of core) -> 123,958 / 38,399 / 31,471
 raw/gzip/brotli with the seven files (+7,951 / +3,096 / +2,258; 29,578 B of upstream source). Build 10.7 s.
+
+## Round 2: ImageBitmapLoader, AudioLoader; loader benchmarks
+
+Texture/CubeTexture/DataTexture/CompressedTexture (materials lane) and AnimationClip (animation lane) are not on
+`main` yet, so the loaders over them wait; the two loaders that need only converted classes went in:
+
+- **AudioLoader**: a FileLoader (`arraybuffer`) plus the shared context from AudioContext.lil's module
+  `getContext()` (called directly, not through the static). The inner `load` call on the FileLoader stays
+  dynamic (`(loader as JsValue).load`) so a patched `FileLoader.prototype.load` is seen as upstream.
+- **ImageBitmapLoader**: `_errorMap` stays a `WeakMap` keyed by the cached promise (GC semantics); the promise
+  chain is upstream's (its `.catch` result is what `Cache` holds, so later loads see the same object).
+
+**Benchmarks** (`benchmarks/loaders.workloads.mjs`, `node benchmarks/run.mjs loaders`, Node 26, median of 5
+alternating runs; dist at effort 16 before the fixes below):
+
+| workload | upstream ms | threelil ms | ratio |
+| --- | --- | --- | --- |
+| LoaderUtils.resolveURL (20k) | 1.187 | 0.895 | 0.75 |
+| LoaderUtils.extractUrlBase (20k) | 0.371 | 0.637 | 1.72 |
+| Cache add/get/remove (5k) | 16.42 | 17.34 | 1.06 |
+| LoadingManager items (5k) | 0.298 | 0.276 | 0.93 |
+| Loader construct + setters (3k) | 0.046 | 3.456 | **75.2** |
+
+Two fixes, measured after the rebuild (table "after" in the next entry):
+
+- **Devtools probe.** Upstream's `typeof __THREE_DEVTOOLS__` became a `try { return __THREE_DEVTOOLS__ }` in
+  round 1 (compiler issue 9), which throws and catches a ReferenceError on every Loader construction when the
+  extension is absent. Now the global object is found once at module load (`self`, else `global`; `globalThis`
+  cannot be declared again, issue 5) and the probe reads `_global.__THREE_DEVTOOLS__`: same value at the same
+  moment (the extension sets a property on `window`), never throws. Differential test: devtools defined after
+  load, then removed, events equal. ImageBitmapLoader's `createImageBitmap`/`fetch` checks use the same object.
+- **Static wrappers.** `LoaderUtils.extractUrlBase` was published as `a => (a => {...})(a)` (the compiler
+  inlined the module function into the wrapper lambda as an IIFE: one closure per call). The statics are now
+  the module functions themselves (`extractUrlBase as JsValue`), named by `defineProperty` as before.
+
+After both fixes (prod build at effort 16, 7 alternating runs): resolveURL 0.840 -> 0.675 ms (0.80),
+extractUrlBase 0.407 -> 0.366 (0.90), Cache 14.70 -> 14.62 (0.99), LoadingManager 0.280 -> 0.278 (0.99), Loader
+construct + setters 0.047 -> 0.052 (1.11; was 75.2). The remaining 11% is the devtools property read on Node's
+`global` plus one extra call frame; open.

@@ -45,5 +45,5 @@ void defineStatic(JsValue ctor, string key, JsValue fn) {
   defineMethod(ctor, key, fn);
 }
 JsValue _ctor = LoaderUtils as JsValue;
-defineStatic(_ctor, "extractUrlBase", ((JsValue url) => extractUrlBase(url)) as JsValue);
-defineStatic(_ctor, "resolveURL", ((JsValue url, JsValue path) => resolveURL(url, path)) as JsValue);
+defineStatic(_ctor, "extractUrlBase", extractUrlBase as JsValue);
+defineStatic(_ctor, "resolveURL", resolveURL as JsValue);
