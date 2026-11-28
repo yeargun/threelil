@@ -1,0 +1,114 @@
+// Ports of the DOM-fed textures of three r187: VideoTexture, VideoFrameTexture, HTMLTexture.
+import { Texture } from "./Texture.lil";
+import { LinearFilter } from "../constants.lil";
+
+JsValue _texBase = (Texture as JsValue).prototype;
+
+// Upstream's `function updateVideo()` closure: re-arms itself on every frame.
+JsValue videoUpdater(JsValue scope, JsValue video) {
+  JsValue updateVideo = undefined;
+  updateVideo = () => {
+    scope.needsUpdate = true;
+    scope._requestVideoFrameCallbackId = video.requestVideoFrameCallback(updateVideo);
+  };
+  return updateVideo;
+}
+
+export sealed class VideoTexture extends Texture {
+  bool isVideoTexture;
+  JsValue _requestVideoFrameCallbackId;
+
+  init(JsValue video, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter = LinearFilter,
+       JsValue minFilter = LinearFilter, JsValue format = undefined, JsValue type = undefined, JsValue anisotropy = undefined) {
+    super(video, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    this.isVideoTexture = true;
+    this.generateMipmaps = false;
+    this._requestVideoFrameCallbackId = 0;
+    JsValue updateVideo = videoUpdater(this as JsValue, video);
+    if ("requestVideoFrameCallback" in video) {
+      this._requestVideoFrameCallbackId = video.requestVideoFrameCallback(updateVideo);
+    }
+  }
+
+  override JsValue clone() {
+    JsValue self = this as JsValue;
+    return new self.constructor(self.image).copy(self);
+  }
+
+  virtual void update() {
+    JsValue video = (this as JsValue).image;
+    bool hasVideoFrameCallback = "requestVideoFrameCallback" in video;
+    if (hasVideoFrameCallback === false && video.readyState >= video.HAVE_CURRENT_DATA) {
+      (this as JsValue).needsUpdate = true;
+    }
+  }
+
+  override void dispose() {
+    if (this._requestVideoFrameCallbackId !== 0) {
+      this.source.data.cancelVideoFrameCallback(this._requestVideoFrameCallbackId);
+      this._requestVideoFrameCallbackId = 0;
+    }
+    _texBase.dispose.call(this);
+  }
+}
+export constructor VideoTexture;
+
+JsValue _videoBase = (VideoTexture as JsValue).prototype;
+
+export class VideoFrameTexture extends VideoTexture {
+  bool isVideoFrameTexture;
+
+  init(JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format, JsValue type,
+       JsValue anisotropy) {
+    super(JS.object(), mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    this.isVideoFrameTexture = true;
+  }
+
+  override void update() {}
+
+  override JsValue clone() {
+    JsValue self = this as JsValue;
+    return new self.constructor().copy(self); // restoring Texture.clone()
+  }
+
+  void setFrame(JsValue frame) {
+    JsValue self = this as JsValue;
+    self.image = frame;
+    self.needsUpdate = true;
+  }
+}
+export constructor VideoFrameTexture;
+
+JsValue parentOf(JsValue element) {
+  if (element.truthy()) return element.parentNode;
+  return null;
+}
+
+export class HTMLTexture extends Texture {
+  bool isHTMLTexture;
+
+  init(JsValue element, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format,
+       JsValue type, JsValue anisotropy) {
+    super(element, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    this.isHTMLTexture = true;
+    this.generateMipmaps = false;
+    JsValue self = this as JsValue;
+    self.needsUpdate = true;
+    JsValue parent = parentOf(element);
+    if (parent !== null && "requestPaint" in parent) {
+      parent.onpaint = () => {
+        self.needsUpdate = true;
+      };
+      parent.requestPaint();
+    }
+  }
+
+  override void dispose() {
+    JsValue parent = parentOf((this as JsValue).image);
+    if (parent !== null && "onpaint" in parent) {
+      parent.onpaint = null;
+    }
+    _texBase.dispose.call(this);
+  }
+}
+export constructor HTMLTexture;

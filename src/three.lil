@@ -173,3 +173,32 @@ export constructor StringKeyframeTrack;
 export constructor VectorKeyframeTrack;
 export constructor AnimationClip;
 // --- end lane animation ---
+// --- lane materials ---
+import { TextureSource, Source } from "./textures/TextureSource.lil";
+import { Texture } from "./textures/Texture.lil";
+export { TextureSource, Source, Texture };
+export constructor TextureSource;
+export constructor Source;
+export constructor Texture;
+import { DataTexture, Data3DTexture, DataArrayTexture } from "./textures/DataTexture.lil";
+import { CompressedTexture, CompressedArrayTexture, CompressedCubeTexture } from "./textures/CompressedTexture.lil";
+import { DepthTexture, CubeDepthTexture } from "./textures/DepthTexture.lil";
+import { CubeTexture, CanvasTexture, FramebufferTexture, ExternalTexture } from "./textures/CubeTexture.lil";
+import { VideoTexture, VideoFrameTexture, HTMLTexture } from "./textures/VideoTexture.lil";
+export { DataTexture, Data3DTexture, DataArrayTexture, CompressedTexture, CompressedArrayTexture, CompressedCubeTexture, DepthTexture, CubeDepthTexture, CubeTexture, CanvasTexture, FramebufferTexture, ExternalTexture, VideoTexture, VideoFrameTexture, HTMLTexture };
+export constructor DataTexture;
+export constructor Data3DTexture;
+export constructor DataArrayTexture;
+export constructor CompressedTexture;
+export constructor CompressedArrayTexture;
+export constructor CompressedCubeTexture;
+export constructor DepthTexture;
+export constructor CubeDepthTexture;
+export constructor CubeTexture;
+export constructor CanvasTexture;
+export constructor FramebufferTexture;
+export constructor ExternalTexture;
+export constructor VideoTexture;
+export constructor VideoFrameTexture;
+export constructor HTMLTexture;
+// --- end lane materials ---

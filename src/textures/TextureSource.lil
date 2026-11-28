@@ -1,0 +1,108 @@
+// Port of src/textures/TextureSource.js (three r187): TextureSource and the deprecated Source.
+import { Object, defineAccessor } from "../host.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { warn, warnOnce } from "../utils.lil";
+import { isVideoElement, isVideoFrame, isDefaultImage, getDataURL } from "./dom.lil";
+
+JsValue _ArrayCtor = ([] as JsValue).constructor;
+float _sourceId = 0.0;
+
+export class TextureSource {
+  bool isTextureSource;
+  string uuid;
+  JsValue data;
+  bool dataReady;
+  float version;
+
+  init(JsValue data = null) {
+    this.isTextureSource = true;
+    this.uuid = generateUUID();
+    this.data = data;
+    this.dataReady = true;
+    this.version = 0.0;
+    // Last, so the fields are not pre-filled (see Texture); `id` is non-enumerable, last in Reflect.ownKeys.
+    Object.defineProperty(this as JsValue, "id", JS.object("value", _sourceId, "writable", false, "enumerable", false, "configurable", false));
+    _sourceId += 1.0;
+  }
+
+  JsValue getSize(JsValue target) {
+    JsValue data = this.data;
+    if (isVideoElement(data)) {
+      target.set(data.videoWidth, data.videoHeight, 0);
+    } else if (isVideoFrame(data)) {
+      target.set(data.displayWidth, data.displayHeight, 0);
+    } else if (data !== null) {
+      target.set(data.width || 0, data.height || 0, data.depth || 0);
+    } else {
+      target.set(0, 0, 0);
+    }
+    return target;
+  }
+
+  JsValue toJSON(JsValue meta) {
+    bool isRootObject = meta === undefined || typeof meta === "string";
+    if (!isRootObject && meta.images[this.uuid] !== undefined) {
+      return meta.images[this.uuid];
+    }
+    JsValue output = JS.object("uuid", this.uuid, "url", "");
+    JsValue data = this.data;
+    if (data !== null) {
+      JsValue url = undefined;
+      if (_ArrayCtor["isArray"](data) as bool) {
+        // cube texture
+        url = [] as JsValue;
+        float l = data.length;
+        for (float i = 0.0; i < l; i += 1.0) {
+          if (data[i].isDataTexture.truthy()) {
+            url.push(serializeImage(data[i].image));
+          } else {
+            url.push(serializeImage(data[i]));
+          }
+        }
+      } else {
+        // texture
+        url = serializeImage(data);
+      }
+      output.url = url;
+    }
+    if (!isRootObject) {
+      meta.images[this.uuid] = output;
+    }
+    return output;
+  }
+}
+export constructor TextureSource;
+
+JsValue serializeImage(JsValue image) {
+  if (isDefaultImage(image)) {
+    // default images
+    return getDataURL(image);
+  }
+  if (image.data.truthy()) {
+    // images of DataTexture
+    return JS.object("data", _ArrayCtor["from"](image.data), "width", image.width, "height", image.height,
+      "type", image.data.constructor.name);
+  }
+  warn("Texture: Unable to serialize Texture.");
+  return JS.object();
+}
+
+defineAccessor((TextureSource as JsValue).prototype, "needsUpdate", undefined,
+  ((this TextureSource self, JsValue value) => { if (value === true) self.version = self.version + 1.0; }) as JsValue);
+
+// Upstream warns before `super(data)`; statements cannot precede `super` here, so the warning runs while
+// the argument is evaluated: same order of effects.
+JsValue warnRenamed(JsValue data) {
+  warnOnce("Source: \"Source\" has been renamed to \"TextureSource\". Please update your code to use \"THREE.TextureSource\" instead.");
+  return data;
+}
+
+export class Source extends TextureSource {
+  bool isSource;
+
+  init(JsValue data = null) {
+    super(warnRenamed(data));
+    this.isSource = true;
+  }
+}
+export constructor Source;

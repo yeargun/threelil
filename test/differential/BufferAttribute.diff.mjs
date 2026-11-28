@@ -83,6 +83,15 @@ ops.push(
   { name: 'subclassLog', run: (L, s) => s.a.log },
 );
 
+// A NaN's payload after a Float32Array store depends on V8's JIT tier (upstream's own toHalfFloat gives 65501 or
+// 65535 for the same NaN input depending on warm-up), so NaN halves are canonicalized after every op on both sides.
+const canonNaN16 = (a) => {
+  if (!a || !a.isFloat16BufferAttribute) return;
+  const x = a.array;
+  for (let i = 0; i < x.length; i++) if ((x[i] & 0x7c00) === 0x7c00 && (x[i] & 0x3ff)) x[i] = 0x7e00;
+};
+for (const op of ops) { const run = op.run; op.run = (L, s, r) => { try { return run(L, s, r); } finally { canonNaN16(s.a); canonNaN16(s.b); } }; }
+
 const steps = differential({
   title: 'BufferAttribute', upstream: UL, threelil: LL, ops, length: 14,
   setup: (L, r) => { const s = { a: make(L, r), b: make(L, r) }; s.objects = [s.a, s.b]; return s; },

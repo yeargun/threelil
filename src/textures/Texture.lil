@@ -1,0 +1,301 @@
+// Port of src/textures/Texture.js (three r187).
+// The fields the renderer reads per upload (mapping, wraps, filters, format, type, anisotropy, flags,
+// version) are typed, so WebGLTextures can read them without dynamic checks; their names and values stay
+// upstream's (users assign the same constants). `copy`/`clone`/`toJSON`/`dispose` are virtual (subclasses
+// override them in LilScript and JS); everything that upstream reaches through an accessor (`image`,
+// `needsUpdate`) is reached through the prototype too.
+import { Object, defineAccessor } from "../host.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Matrix3, newMatrix3 } from "../math/Matrix3.lil";
+import { MirroredRepeatWrapping, ClampToEdgeWrapping, RepeatWrapping, UnsignedByteType, RGBAFormat, LinearMipmapLinearFilter, LinearFilter, UVMapping, NoColorSpace } from "../constants.lil";
+import { EventDispatcher } from "../core/EventDispatcher.lil";
+import { warn } from "../utils.lil";
+import { TextureSource } from "./TextureSource.lil";
+import { JSON } from "./dom.lil";
+
+float _textureId = 0.0;
+Vector3 _tempVec3 = new Vector3();
+
+// Texture is a LilScript base class whose JS prototype chain is linked to EventDispatcher after the class
+// (bottom of file): `extends` makes the compiler pre-fill every declared field before `super()` and write it
+// twice (2.1x slower construction, docs/compiler-issues/materials.md). EventDispatcher's constructor has no
+// effect, so skipping it is not observable; `instanceof`, `Object.getPrototypeOf(Texture)` and inherited
+// methods are upstream's.
+export sealed class Texture {
+  bool isTexture;
+  string uuid;
+  string name;
+  TextureSource source;
+  JsValue mipmaps;
+  int mapping;
+  int channel;
+  int wrapS;
+  int wrapT;
+  int magFilter;
+  int minFilter;
+  float anisotropy;
+  int format;
+  JsValue internalFormat;
+  int type;
+  Vector2 offset;
+  Vector2 repeat;
+  Vector2 center;
+  float rotation;
+  bool matrixAutoUpdate;
+  Matrix3 matrix;
+  bool generateMipmaps;
+  bool mipmapsAutoUpdate;
+  bool premultiplyAlpha;
+  bool flipY;
+  int unpackAlignment;
+  string colorSpace;
+  JsValue userData;
+  JsValue updateRanges;
+  float version;
+  JsValue onUpdate;
+  JsValue renderTarget;
+  bool isRenderTargetTexture;
+  bool isArrayTexture;
+  float pmremVersion;
+  bool isPMREMTexture;
+  bool normalized;
+
+  init(JsValue image = (Texture as JsValue).DEFAULT_IMAGE, JsValue mapping = (Texture as JsValue).DEFAULT_MAPPING,
+       JsValue wrapS = ClampToEdgeWrapping, JsValue wrapT = ClampToEdgeWrapping, JsValue magFilter = LinearFilter,
+       JsValue minFilter = LinearMipmapLinearFilter, JsValue format = RGBAFormat, JsValue type = UnsignedByteType,
+       JsValue anisotropy = (Texture as JsValue).DEFAULT_ANISOTROPY, JsValue colorSpace = NoColorSpace) {
+    this.isTexture = true;
+    float id = _textureId;
+    _textureId += 1.0;
+    this.uuid = generateUUID();
+    this.name = "";
+    this.source = new TextureSource(image);
+    this.mipmaps = [] as JsValue;
+    this.mapping = mapping as int;
+    this.channel = 0;
+    this.wrapS = wrapS as int;
+    this.wrapT = wrapT as int;
+    this.magFilter = magFilter as int;
+    this.minFilter = minFilter as int;
+    this.anisotropy = anisotropy as float;
+    this.format = format as int;
+    this.internalFormat = null;
+    this.type = type as int;
+    this.offset = new Vector2(0.0, 0.0);
+    this.repeat = new Vector2(1.0, 1.0);
+    this.center = new Vector2(0.0, 0.0);
+    this.rotation = 0.0;
+    this.matrixAutoUpdate = true;
+    this.matrix = newMatrix3();
+    this.generateMipmaps = true;
+    this.mipmapsAutoUpdate = true;
+    this.premultiplyAlpha = false;
+    this.flipY = true;
+    this.unpackAlignment = 4; // valid values: 1, 2, 4, 8 (see http://www.khronos.org/opengles/sdk/docs/man/xhtml/glPixelStorei.xml)
+    this.colorSpace = colorSpace as string;
+    this.userData = JS.object();
+    this.updateRanges = [] as JsValue;
+    this.version = 0.0;
+    this.onUpdate = null;
+    this.renderTarget = null;
+    this.isRenderTargetTexture = false;
+    this.isArrayTexture = (image && image.depth && image.depth > 1).truthy();
+    this.pmremVersion = 0.0;
+    this.isPMREMTexture = false;
+    this.normalized = false;
+    // Last, so no call escapes `this` before the fields are written (a mid-init call makes the compiler
+    // pre-fill them). Deviation: `id` comes last in Reflect.ownKeys (upstream: second); it is non-enumerable,
+    // so Object.keys, for-in, JSON and spread are unchanged.
+    Object.defineProperty(this as JsValue, "id", JS.object("value", id, "writable", false, "enumerable", false, "configurable", false));
+  }
+
+  void updateMatrix() {
+    JsValue self = this as JsValue;
+    self.matrix.setUvTransform(self.offset.x, self.offset.y, self.repeat.x, self.repeat.y, self.rotation, self.center.x, self.center.y);
+  }
+
+  void addUpdateRange(JsValue start, JsValue count) {
+    this.updateRanges.push(JS.object("start", start, "count", count));
+  }
+
+  void clearUpdateRanges() {
+    this.updateRanges.length = 0.0;
+  }
+
+  virtual JsValue clone() {
+    JsValue self = this as JsValue;
+    return new self.constructor().copy(self);
+  }
+
+  // Members a user may have replaced (offset, matrix...) are called through the value, as upstream does.
+  virtual Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
+    this.name = source.name as string;
+    this.source = source.source as TextureSource;
+    this.mipmaps = source.mipmaps.slice(0);
+    this.mapping = source.mapping as int;
+    this.channel = source.channel as int;
+    this.wrapS = source.wrapS as int;
+    this.wrapT = source.wrapT as int;
+    this.magFilter = source.magFilter as int;
+    this.minFilter = source.minFilter as int;
+    this.anisotropy = source.anisotropy as float;
+    this.format = source.format as int;
+    this.internalFormat = source.internalFormat;
+    this.type = source.type as int;
+    this.normalized = source.normalized as bool;
+    self.offset.copy(source.offset);
+    self.repeat.copy(source.repeat);
+    self.center.copy(source.center);
+    this.rotation = source.rotation as float;
+    this.matrixAutoUpdate = source.matrixAutoUpdate as bool;
+    self.matrix.copy(source.matrix);
+    this.generateMipmaps = source.generateMipmaps as bool;
+    this.mipmapsAutoUpdate = source.mipmapsAutoUpdate as bool;
+    this.premultiplyAlpha = source.premultiplyAlpha as bool;
+    this.flipY = source.flipY as bool;
+    this.unpackAlignment = source.unpackAlignment as int;
+    this.colorSpace = source.colorSpace as string;
+    this.renderTarget = source.renderTarget;
+    this.isRenderTargetTexture = source.isRenderTargetTexture as bool;
+    this.isPMREMTexture = source.isPMREMTexture as bool;
+    this.isArrayTexture = source.isArrayTexture as bool;
+    this.userData = JSON.parse(JSON.stringify(source.userData));
+    self.needsUpdate = true;
+    return this;
+  }
+
+  void setValues(JsValue values) {
+    JsValue self = this as JsValue;
+    for (string key in values) {
+      JsValue newValue = values[key];
+      if (newValue === undefined) {
+        warn("Texture.setValues(): parameter '" + key + "' has value of undefined.");
+        continue;
+      }
+      JsValue currentValue = self[key];
+      if (currentValue === undefined) {
+        warn("Texture.setValues(): property '" + key + "' does not exist.");
+        continue;
+      }
+      if (((currentValue && newValue) && (currentValue.isVector2 && newValue.isVector2)).truthy()) {
+        currentValue.copy(newValue);
+      } else if (((currentValue && newValue) && (currentValue.isVector3 && newValue.isVector3)).truthy()) {
+        currentValue.copy(newValue);
+      } else if (((currentValue && newValue) && (currentValue.isMatrix3 && newValue.isMatrix3)).truthy()) {
+        currentValue.copy(newValue);
+      } else {
+        self[key] = newValue;
+      }
+    }
+  }
+
+  virtual JsValue toJSON(JsValue meta) {
+    bool isRootObject = meta === undefined || typeof meta === "string";
+    if (!isRootObject && meta.textures[this.uuid] !== undefined) {
+      return meta.textures[this.uuid];
+    }
+    JsValue self = this as JsValue;
+    JsValue output = JS.object(
+      "metadata", JS.object("version", 4.7, "type", "Texture", "generator", "Texture.toJSON"),
+      "uuid", self.uuid,
+      "name", self.name,
+      "image", self.source.toJSON(meta).uuid,
+      "mapping", self.mapping,
+      "channel", self.channel,
+      "repeat", [self.repeat.x, self.repeat.y],
+      "offset", [self.offset.x, self.offset.y],
+      "center", [self.center.x, self.center.y],
+      "rotation", self.rotation,
+      "wrap", [self.wrapS, self.wrapT],
+      "format", self.format,
+      "internalFormat", self.internalFormat,
+      "type", self.type,
+      "normalized", self.normalized,
+      "colorSpace", self.colorSpace,
+      "minFilter", self.minFilter,
+      "magFilter", self.magFilter,
+      "anisotropy", self.anisotropy,
+      "flipY", self.flipY,
+      "generateMipmaps", self.generateMipmaps,
+      "mipmapsAutoUpdate", self.mipmapsAutoUpdate,
+      "premultiplyAlpha", self.premultiplyAlpha,
+      "unpackAlignment", self.unpackAlignment);
+    if (Object.keys(self.userData).length > 0) output.userData = self.userData;
+    if (!isRootObject) {
+      meta.textures[this.uuid] = output;
+    }
+    return output;
+  }
+
+  virtual void dispose() {
+    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  }
+
+  JsValue transformUv(JsValue uv) {
+    if (this.mapping !== UVMapping) return uv;
+    uv.applyMatrix3(this.matrix);
+    float x = uv.x as float;
+    if (x < 0.0 || x > 1.0) {
+      int w = this.wrapS;
+      if (w === RepeatWrapping) {
+        uv.x = x - x.floor();
+      } else if (w === ClampToEdgeWrapping) {
+        if (x < 0.0) { uv.x = 0; } else { uv.x = 1; }
+      } else if (w === MirroredRepeatWrapping) {
+        if ((x.floor() % 2.0).abs() == 1.0) {
+          uv.x = x.ceil() - x;
+        } else {
+          uv.x = x - x.floor();
+        }
+      }
+    }
+    float y = uv.y as float;
+    if (y < 0.0 || y > 1.0) {
+      int w = this.wrapT;
+      if (w === RepeatWrapping) {
+        uv.y = y - y.floor();
+      } else if (w === ClampToEdgeWrapping) {
+        if (y < 0.0) { uv.y = 0; } else { uv.y = 1; }
+      } else if (w === MirroredRepeatWrapping) {
+        if ((y.floor() % 2.0).abs() == 1.0) {
+          uv.y = y.ceil() - y;
+        } else {
+          uv.y = y - y.floor();
+        }
+      }
+    }
+    if (this.flipY) {
+      uv.y = 1 - uv.y;
+    }
+    return uv;
+  }
+}
+export constructor Texture;
+
+JsValue _proto = (Texture as JsValue).prototype;
+Object.setPrototypeOf(_proto, (EventDispatcher as JsValue).prototype);
+Object.setPrototypeOf(Texture as JsValue, EventDispatcher as JsValue);
+defineAccessor(_proto, "width", ((this JsValue self) => self.source.getSize(_tempVec3).x) as JsValue, undefined);
+defineAccessor(_proto, "height", ((this JsValue self) => self.source.getSize(_tempVec3).y) as JsValue, undefined);
+defineAccessor(_proto, "depth", ((this JsValue self) => self.source.getSize(_tempVec3).z) as JsValue, undefined);
+defineAccessor(_proto, "image", ((this JsValue self) => self.source.data) as JsValue,
+  ((this JsValue self, JsValue value) => { self.source.data = value; }) as JsValue);
+defineAccessor(_proto, "needsUpdate", undefined,
+  ((this JsValue self, JsValue value) => {
+    if (value === true) {
+      self.version = self.version + 1;
+      self.source.needsUpdate = true;
+    }
+  }) as JsValue);
+defineAccessor(_proto, "needsPMREMUpdate", undefined,
+  ((this JsValue self, JsValue value) => {
+    if (value === true) {
+      self.pmremVersion = self.pmremVersion + 1;
+    }
+  }) as JsValue);
+(Texture as JsValue).DEFAULT_IMAGE = null;
+(Texture as JsValue).DEFAULT_MAPPING = UVMapping;
+(Texture as JsValue).DEFAULT_ANISOTROPY = 1;

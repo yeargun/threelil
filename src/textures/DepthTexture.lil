@@ -1,0 +1,69 @@
+// Ports of DepthTexture and CubeDepthTexture (three r187).
+import { Object, defineAccessor } from "../host.lil";
+import { Texture } from "./Texture.lil";
+import { TextureSource } from "./TextureSource.lil";
+import { NearestFilter, UnsignedIntType, DepthFormat, DepthStencilFormat, CubeReflectionMapping } from "../constants.lil";
+import { Error } from "../host.lil";
+
+JsValue _texBase = (Texture as JsValue).prototype;
+
+// Upstream validates `format` and builds the image before `super(...)`; statements cannot precede `super`,
+// so both happen while its first argument is evaluated (same order of effects).
+JsValue depthImage(JsValue width, JsValue height, JsValue format, JsValue depth) {
+  if (format !== DepthFormat && format !== DepthStencilFormat) {
+    throw new Error("THREE.DepthTexture: format must be either THREE.DepthFormat or THREE.DepthStencilFormat");
+  }
+  return JS.object("width", width, "height", height, "depth", depth);
+}
+
+export class DepthTexture extends Texture {
+  bool isDepthTexture;
+  JsValue compareFunction;
+
+  init(JsValue width, JsValue height, JsValue type = UnsignedIntType, JsValue mapping = undefined, JsValue wrapS = undefined,
+       JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
+       JsValue anisotropy = undefined, JsValue format = DepthFormat, JsValue depth = 1) {
+    super(depthImage(width, height, format, depth), mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    this.isDepthTexture = true;
+    this.flipY = false;
+    this.generateMipmaps = false;
+    this.compareFunction = null;
+  }
+
+  override Texture copy(JsValue source) {
+    _texBase.copy.call(this, source);
+    this.source = new TextureSource(Object.assign(JS.object(), source.image)); // see #30540
+    this.compareFunction = source.compareFunction;
+    return this;
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue data = _texBase.toJSON.call(this, meta);
+    data.compareFunction = this.compareFunction;
+    return data;
+  }
+}
+export constructor DepthTexture;
+
+JsValue cubeImages(JsValue size) {
+  JsValue image = JS.object("width", size, "height", size, "depth", 1);
+  return [image, image, image, image, image, image] as JsValue;
+}
+
+export class CubeDepthTexture extends DepthTexture {
+  bool isCubeDepthTexture;
+  bool isCubeTexture;
+
+  init(JsValue size, JsValue type = UnsignedIntType, JsValue mapping = CubeReflectionMapping, JsValue wrapS = undefined,
+       JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
+       JsValue anisotropy = undefined, JsValue format = DepthFormat) {
+    super(size, size, type, mapping, wrapS, wrapT, magFilter, minFilter, anisotropy, format);
+    (this as JsValue).image = cubeImages(size);
+    this.isCubeDepthTexture = true;
+    this.isCubeTexture = true;
+  }
+}
+export constructor CubeDepthTexture;
+
+defineAccessor((CubeDepthTexture as JsValue).prototype, "images", ((this JsValue self) => self.image) as JsValue,
+  ((this JsValue self, JsValue value) => { self.image = value; }) as JsValue);

@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 192 | 745,813 |
-| todo | 195 | 1,481,397 |
+| converted | 208 | 801,618 |
+| todo | 179 | 1,425,592 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -369,7 +369,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | todo |  |
 | `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
 | `src/renderers/webgl/WebGLProperties.js` | 639 | todo |  |
-| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | converted | native `src/renderers/webgl/RenderLists.lil` (SoA + key sort); `test/differential/webgl-RenderLists` (30,650 items over 600 cases, incl. NaN and custom-sort paths) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
+| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | todo |  |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |
 | `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
 | `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | todo |  |
@@ -385,21 +385,21 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/scenes/Fog.js` | 1,950 | todo |  |
 | `src/scenes/FogExp2.js` | 1,607 | todo |  |
 | `src/scenes/Scene.js` | 4,138 | todo |  |
-| `src/textures/CanvasTexture.js` | 1,417 | todo |  |
-| `src/textures/CompressedArrayTexture.js` | 2,701 | todo |  |
-| `src/textures/CompressedCubeTexture.js` | 1,123 | todo |  |
-| `src/textures/CompressedTexture.js` | 2,607 | todo |  |
-| `src/textures/CubeDepthTexture.js` | 2,211 | todo |  |
-| `src/textures/CubeTexture.js` | 2,143 | todo |  |
-| `src/textures/Data3DTexture.js` | 3,215 | todo |  |
-| `src/textures/DataArrayTexture.js` | 3,678 | todo |  |
-| `src/textures/DataTexture.js` | 2,639 | todo |  |
-| `src/textures/DepthTexture.js` | 2,872 | todo |  |
-| `src/textures/ExternalTexture.js` | 939 | todo |  |
-| `src/textures/FramebufferTexture.js` | 2,604 | todo |  |
-| `src/textures/HTMLTexture.js` | 1,841 | todo |  |
-| `src/textures/Texture.js` | 19,665 | todo |  |
-| `src/textures/TextureSource.js` | 5,318 | todo |  |
-| `src/textures/VideoFrameTexture.js` | 2,062 | todo |  |
-| `src/textures/VideoTexture.js` | 3,329 | todo |  |
+| `src/textures/CanvasTexture.js` | 1,417 | converted | `src/textures/CubeTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/CompressedArrayTexture.js` | 2,701 | converted | `src/textures/CompressedTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/CompressedCubeTexture.js` | 1,123 | converted | `src/textures/CompressedTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/CompressedTexture.js` | 2,607 | converted | `src/textures/CompressedTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/CubeDepthTexture.js` | 2,211 | converted | `src/textures/DepthTexture.lil`; upstream tests green; textures.diff.mjs (format check throw, copy, toJSON) + class shape |
+| `src/textures/CubeTexture.js` | 2,143 | converted | `src/textures/CubeTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/Data3DTexture.js` | 3,215 | converted | `src/textures/DataTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/DataArrayTexture.js` | 3,678 | converted | `src/textures/DataTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/DataTexture.js` | 2,639 | converted | `src/textures/DataTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/DepthTexture.js` | 2,872 | converted | `src/textures/DepthTexture.lil`; upstream tests green; textures.diff.mjs (format check throw, copy, toJSON) + class shape |
+| `src/textures/ExternalTexture.js` | 939 | converted | `src/textures/CubeTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/FramebufferTexture.js` | 2,604 | converted | `src/textures/CubeTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
+| `src/textures/HTMLTexture.js` | 1,841 | converted | `src/textures/VideoTexture.lil`; upstream tests green; textures.diff.mjs with fake video/parent elements (rVFC re-arm, cancel, onpaint) + class shape; real DOM in rendering suite |
+| `src/textures/Texture.js` | 19,665 | converted | `src/textures/Texture.lil`; Texture.tests.js green; textures.diff.mjs 21,000 steps (construct all arg patterns, copy/clone across classes, toJSON, setValues + warnings, transformUv, accessors, updateMatrix, ranges, dispose) + class shape; typed renderer fields; base class linked to EventDispatcher by setPrototypeOf (pre-fill workaround) |
+| `src/textures/TextureSource.js` | 5,318 | converted | `src/textures/TextureSource.lil` (+ `dom.lil`); TextureSource.tests.js green; textures.diff.mjs (getSize, toJSON root/meta, DataTexture/cube serialization, needsUpdate, Source warning); `id` last in Reflect.ownKeys (non-enumerable) |
+| `src/textures/VideoFrameTexture.js` | 2,062 | converted | `src/textures/VideoTexture.lil`; upstream tests green; textures.diff.mjs with fake video/parent elements (rVFC re-arm, cancel, onpaint) + class shape; real DOM in rendering suite |
+| `src/textures/VideoTexture.js` | 3,329 | converted | `src/textures/VideoTexture.lil`; upstream tests green; textures.diff.mjs with fake video/parent elements (rVFC re-arm, cancel, onpaint) + class shape; real DOM in rendering suite |
 | `src/utils.js` | 12,516 | converted | 1334 upstream unit tests, same list as upstream (utils.tests.js green; setConsoleFunction routing differential, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |

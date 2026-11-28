@@ -1,0 +1,65 @@
+// Ports of the compressed textures of three r187: CompressedTexture, CompressedArrayTexture,
+// CompressedCubeTexture.
+import { Texture } from "./Texture.lil";
+import { ClampToEdgeWrapping, CubeReflectionMapping } from "../constants.lil";
+
+JsValue _texBase = (Texture as JsValue).prototype;
+JsValue _SetCtor = (new Set<JsValue>() as JsValue).constructor;
+
+export class CompressedTexture extends Texture {
+  bool isCompressedTexture;
+
+  init(JsValue mipmaps = [] as JsValue, JsValue width = undefined, JsValue height = undefined, JsValue format = undefined,
+       JsValue type = undefined, JsValue mapping = undefined, JsValue wrapS = undefined, JsValue wrapT = undefined,
+       JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
+    super(null, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
+    this.isCompressedTexture = true;
+    (this as JsValue).image = JS.object("width", width, "height", height);
+    this.mipmaps = mipmaps;
+    this.flipY = false;
+    this.generateMipmaps = false;
+  }
+}
+export constructor CompressedTexture;
+
+export class CompressedArrayTexture extends CompressedTexture {
+  bool isCompressedArrayTexture;
+  int wrapR;
+  JsValue layerUpdates;
+
+  init(JsValue mipmaps, JsValue width, JsValue height, JsValue depth, JsValue format, JsValue type) {
+    super(mipmaps, width, height, format, type);
+    this.isCompressedArrayTexture = true;
+    (this as JsValue).image.depth = depth;
+    this.wrapR = ClampToEdgeWrapping;
+    this.layerUpdates = new _SetCtor();
+  }
+
+  override Texture copy(JsValue source) {
+    _texBase.copy.call(this, source);
+    this.wrapR = source.wrapR as int;
+    return this;
+  }
+
+  void addLayerUpdate(JsValue layerIndex) {
+    this.layerUpdates.add(layerIndex);
+  }
+
+  void clearLayerUpdates() {
+    this.layerUpdates.clear();
+  }
+}
+export constructor CompressedArrayTexture;
+
+export class CompressedCubeTexture extends CompressedTexture {
+  bool isCompressedCubeTexture;
+  bool isCubeTexture;
+
+  init(JsValue images, JsValue format, JsValue type) {
+    super(undefined, images[0].width, images[0].height, format, type, CubeReflectionMapping);
+    this.isCompressedCubeTexture = true;
+    this.isCubeTexture = true;
+    (this as JsValue).image = images;
+  }
+}
+export constructor CompressedCubeTexture;

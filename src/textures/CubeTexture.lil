@@ -1,0 +1,73 @@
+// Ports of CubeTexture, CanvasTexture, FramebufferTexture and ExternalTexture (three r187).
+import { Object, defineAccessor } from "../host.lil";
+import { Texture } from "./Texture.lil";
+import { TextureSource } from "./TextureSource.lil";
+import { CubeReflectionMapping, NearestFilter } from "../constants.lil";
+
+JsValue _texBase = (Texture as JsValue).prototype;
+
+export class CubeTexture extends Texture {
+  bool isCubeTexture;
+
+  init(JsValue images = [] as JsValue, JsValue mapping = CubeReflectionMapping, JsValue wrapS = undefined, JsValue wrapT = undefined,
+       JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue format = undefined, JsValue type = undefined,
+       JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
+    super(images, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
+    this.isCubeTexture = true;
+    this.flipY = false;
+  }
+}
+export constructor CubeTexture;
+
+defineAccessor((CubeTexture as JsValue).prototype, "images", ((this JsValue self) => self.image) as JsValue,
+  ((this JsValue self, JsValue value) => { self.image = value; }) as JsValue);
+
+export class CanvasTexture extends Texture {
+  bool isCanvasTexture;
+
+  init(JsValue canvas, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format,
+       JsValue type, JsValue anisotropy) {
+    super(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
+    this.isCanvasTexture = true;
+    (this as JsValue).needsUpdate = true;
+  }
+}
+export constructor CanvasTexture;
+
+export class FramebufferTexture extends Texture {
+  bool isFramebufferTexture;
+
+  init(JsValue width, JsValue height) {
+    super(JS.object("width", width, "height", height));
+    this.isFramebufferTexture = true;
+    this.magFilter = NearestFilter;
+    this.minFilter = NearestFilter;
+    this.generateMipmaps = false;
+    (this as JsValue).needsUpdate = true;
+  }
+
+  override Texture copy(JsValue source) {
+    _texBase.copy.call(this, source);
+    this.source = new TextureSource(Object.assign(JS.object(), source.image));
+    return this;
+  }
+}
+export constructor FramebufferTexture;
+
+export class ExternalTexture extends Texture {
+  JsValue sourceTexture;
+  bool isExternalTexture;
+
+  init(JsValue sourceTexture = null) {
+    super();
+    this.sourceTexture = sourceTexture;
+    this.isExternalTexture = true;
+  }
+
+  override Texture copy(JsValue source) {
+    _texBase.copy.call(this, source);
+    this.sourceTexture = source.sourceTexture;
+    return this;
+  }
+}
+export constructor ExternalTexture;

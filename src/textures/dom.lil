@@ -1,0 +1,63 @@
+// DOM edge shared by the texture classes (three r187 reads these globals with `typeof X !== 'undefined'`
+// at call time). An extern global that does not exist throws on read (compiler issue 9), so each test
+// catches that and reads it as "undefined", which is what upstream's `typeof` guard gives.
+import { createElementNS } from "../utils.lil";
+
+extern JsValue HTMLVideoElement;
+extern JsValue VideoFrame;
+extern JsValue HTMLImageElement;
+extern JsValue HTMLCanvasElement;
+extern JsValue ImageBitmap;
+extern JsValue ImageData;
+
+export bool isVideoElement(JsValue v) {
+  try { return typeof HTMLVideoElement !== "undefined" && v instanceof HTMLVideoElement; } catch (auto e) { return false; }
+}
+export bool isVideoFrame(JsValue v) {
+  try { return typeof VideoFrame !== "undefined" && v instanceof VideoFrame; } catch (auto e) { return false; }
+}
+bool hasCanvasElement() {
+  try { return typeof HTMLCanvasElement !== "undefined"; } catch (auto e) { return false; }
+}
+bool isImageElement(JsValue v) {
+  try { return typeof HTMLImageElement !== "undefined" && v instanceof HTMLImageElement; } catch (auto e) { return false; }
+}
+bool isCanvasElement(JsValue v) {
+  try { return typeof HTMLCanvasElement !== "undefined" && v instanceof HTMLCanvasElement; } catch (auto e) { return false; }
+}
+bool isImageBitmap(JsValue v) {
+  try { return typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap; } catch (auto e) { return false; }
+}
+
+// Upstream's "default images" test in TextureSource.serializeImage / ImageUtils.sRGBToLinear.
+export bool isDefaultImage(JsValue image) {
+  return isImageElement(image) || isCanvasElement(image) || isImageBitmap(image);
+}
+
+// ImageUtils.getDataURL (src/extras/ImageUtils.js, geometry lane): private copy until that file is converted,
+// then TextureSource calls the converted one.
+JsValue _canvas = undefined;
+export JsValue getDataURL(JsValue image) {
+  JsValue src = image.src;
+  // `/^data:/i.test(src)` (no regex literals in LilScript): same string conversion, same test.
+  if ((("" as JsValue) + src).slice(0, 5).toLowerCase() === "data:") return src;
+  if (!hasCanvasElement()) return src;
+  JsValue canvas = undefined;
+  if (image instanceof HTMLCanvasElement) {
+    canvas = image;
+  } else {
+    if (_canvas === undefined) _canvas = createElementNS("canvas");
+    _canvas.width = image.width;
+    _canvas.height = image.height;
+    JsValue context = _canvas.getContext("2d");
+    if (image instanceof ImageData) {
+      context.putImageData(image, 0, 0);
+    } else {
+      context.drawImage(image, 0, 0, image.width, image.height);
+    }
+    canvas = _canvas;
+  }
+  return canvas.toDataURL("image/png");
+}
+
+export extern JsValue JSON;
