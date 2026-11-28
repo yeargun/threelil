@@ -285,7 +285,7 @@ import { NumberKeyframeTrack } from "./animation/tracks/NumberKeyframeTrack.lil"
 import { QuaternionKeyframeTrack } from "./animation/tracks/QuaternionKeyframeTrack.lil";
 import { StringKeyframeTrack } from "./animation/tracks/StringKeyframeTrack.lil";
 import { VectorKeyframeTrack } from "./animation/tracks/VectorKeyframeTrack.lil";
-import { AnimationClip } from "./animation/AnimationClip.lil";
+import { AnimationClip, initAnimationClipABI } from "./animation/AnimationClip.lil";
 import { PropertyBinding } from "./animation/PropertyBinding.lil";
 import { PropertyMixer } from "./animation/PropertyMixer.lil";
 import { AnimationAction, AnimationMixer } from "./animation/AnimationMixer.lil";
@@ -306,6 +306,7 @@ export constructor AnimationAction;
 export constructor AnimationMixer;
 export constructor AnimationObjectGroup;
 initAnimationUtilsABI();
+initAnimationClipABI();
 // --- end lane animation ---
 // --- lane materials ---
 import { TextureSource, Source } from "./textures/TextureSource.lil";

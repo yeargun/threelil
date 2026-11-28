@@ -148,3 +148,28 @@ about 15 B of arrow header each (≈1.7 KB raw in all). That is most of the slic
 Oxc (+1,089 raw / +891 gzip / +692 brotli). AnimationAction alone has 14 of them (`_update`, `_updateWeight`,
 `_updateTime`, `_scheduleFading`, `stop`/`reset`, `fadeIn`, `stopFading`, `warp`, ...). The rest of the gap is the
 declared-field pre-fill (A1/A4, 32 `this.x=null;` stores, 713 B raw).
+
+## A8. Closed world: prototype data on a class nobody constructs keeps the class (size, low priority)
+
+```lil
+export class Unused { init() {} }
+export constructor Unused;
+JsValue proto = (Unused as JsValue).prototype;
+proto.ValueTypeName = "color";   // the class and this store stay in a closed app that never names Unused
+```
+
+The track subclasses install `ValueTypeName` / buffer types / default interpolation on their prototypes at top level
+(upstream's prototype data, read dynamically by PropertyMixer, KeyframeTrack and user subclasses). A closed app that
+uses only Vector and Quaternion tracks still carries Boolean/Color/Number/String classes. Measured round 14
+(test/animation/closed, 02035fd0, effort 16): moving those four installs out of top level drops the four classes,
+−972 raw, +51 gzip, +5 brotli. Raw only, so low priority. The ask: a store into the prototype of a class that is never
+constructed, extended or published in the closed program is dead, and so is the class.
+
+## A9. A static that reads `this` can only be spelled `JS.method*`, which emits a constructible `function`
+
+`defineMethod(Ctor, "parse", JS.method1((JsValue self, JsValue json) => …))` emits `function(a){…this…}`. Upstream's
+`static parse(json)` is a method: `"prototype" in AnimationClip.parse` is false, and `new AnimationClip.parse()` throws.
+In the threelil dist it is true and does not throw (AnimationClip `parse`, `CreateFromMorphTargetSequence`,
+`CreateClipsFromMorphTargetSequences`, `KeyframeTrack.toJSON`, the PropertyBinding statics). It is reflection only
+and no upstream test sees it. The ask: a spelling for a `this`-receiving static, such as `static` members on an
+exported class, or `JS.method*` emitting a method shorthand (`{m(a){…}}.m`) when the name is installed anyway.

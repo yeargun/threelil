@@ -6,7 +6,7 @@ import { NumberKeyframeTrack } from "../../../src/animation/tracks/NumberKeyfram
 import { QuaternionKeyframeTrack } from "../../../src/animation/tracks/QuaternionKeyframeTrack.lil";
 import { StringKeyframeTrack } from "../../../src/animation/tracks/StringKeyframeTrack.lil";
 import { VectorKeyframeTrack } from "../../../src/animation/tracks/VectorKeyframeTrack.lil";
-import { AnimationClip } from "../../../src/animation/AnimationClip.lil";
+import { AnimationClip, initAnimationClipABI } from "../../../src/animation/AnimationClip.lil";
 import { PropertyBinding } from "../../../src/animation/PropertyBinding.lil";
 import { PropertyMixer } from "../../../src/animation/PropertyMixer.lil";
 import { AnimationAction, AnimationMixer } from "../../../src/animation/AnimationMixer.lil";
@@ -27,3 +27,4 @@ export constructor AnimationAction;
 export constructor AnimationMixer;
 export constructor AnimationObjectGroup;
 initAnimationUtilsABI();
+initAnimationClipABI();

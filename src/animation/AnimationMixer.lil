@@ -11,7 +11,7 @@ import { EventDispatcher } from "../core/EventDispatcher.lil";
 import { LinearInterpolant } from "../math/interpolants/LinearInterpolant.lil";
 import { PropertyBinding } from "./PropertyBinding.lil";
 import { PropertyMixer } from "./PropertyMixer.lil";
-import { AnimationClip } from "./AnimationClip.lil";
+import { AnimationClip, findClipByName } from "./AnimationClip.lil";
 import { Object, Math } from "../host.lil";
 import { WrapAroundEnding, ZeroCurvatureEnding, ZeroSlopeEnding, LoopPingPong, LoopOnce, LoopRepeat, NormalAnimationBlendMode, AdditiveAnimationBlendMode } from "../constants.lil";
 
@@ -19,7 +19,6 @@ extern JsValue CustomEvent;
 extern JsValue __THREE_DEVTOOLS__;
 
 JsValue _controlInterpolantsResultBuffer = new Float32Array(1) as JsValue;
-JsValue _AnimationClip = AnimationClip as JsValue;
 JsValue _PropertyBinding = PropertyBinding as JsValue;
 
 // `get total() {...}` in an object literal: an enumerable, configurable accessor.
@@ -798,7 +797,7 @@ export class AnimationMixer extends EventDispatcher {
   AnimationAction? clipAction(JsValue clip, JsValue optionalRoot, JsValue blendMode) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
-    JsValue clipObject = typeof clip === "string" ? _AnimationClip.findByName(root, clip) : clip;
+    JsValue clipObject = typeof clip === "string" ? findClipByName(root, clip) : clip;
     JsValue clipUuid = clipObject !== null ? clipObject.uuid : clip;
     JsValue actionsForClip = this._actionsByClip[clipUuid];
     JsValue prototypeAction = null;
@@ -829,7 +828,7 @@ export class AnimationMixer extends EventDispatcher {
   AnimationAction? existingAction(JsValue clip, JsValue optionalRoot) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
-    JsValue clipObject = typeof clip === "string" ? _AnimationClip.findByName(root, clip) : clip;
+    JsValue clipObject = typeof clip === "string" ? findClipByName(root, clip) : clip;
     JsValue clipUuid = clipObject as bool ? clipObject.uuid : clip;
     JsValue actionsForClip = this._actionsByClip[clipUuid];
     if (actionsForClip !== undefined) {

@@ -446,3 +446,32 @@ so no benchmarks were run. A6 was rechecked on the compiler lane's 23:16 binary 
 instead of `as JsValue`. It was rejected. Language R8 gives unsealed classes static dispatch, and upstream's
 AnimationAction tests replace `mixer._activateAction` / `_deactivateAction` on the instance, so these calls are a real
 dynamic override point. The repro was sent to the compiler lane session directly.
+
+## Round 14: AnimationClip's pure-API statics behind `initAnimationClipABI()` (closed world)
+
+Installed binary 02035fd0, effort 16. Upper-bound probes on the closed app (`test/animation/closed`, one Object3D,
+position + quaternion clip, 60 updates; raw / gzip -9 / brotli 11). A6 still blocks running the app, so these are size only.
+
+| probe | closed app | delta |
+| --- | --- | --- |
+| baseline (origin/main 73e1311) | 70,195 / 21,929 / 18,669 | |
+| P1: all 5 clip statics + Boolean/Color/Number/String proto data out of top level | 66,553 / 20,916 / 17,786 | −3,642 / −1,013 / −883 |
+| P2: all 5 clip statics only | 67,525 / 20,865 / 17,781 | −2,670 / −1,064 / −888 |
+| **P3 (landed)**: `CreateFromMorphTargetSequence`, `findByName`, `CreateClipsFromMorphTargetSequences` | 68,897 / 21,412 / 18,258 | −1,298 / −517 / −411 |
+
+- P1 and P2 are not behaviour-preserving. `parse` is read through the class by AnimationLoader/ObjectLoader (users
+  patch it). Instance `toJSON` dispatches through `this.constructor.toJSON`. Track prototype data is read by
+  PropertyMixer and by user subclasses. They show where the bytes are. The track classes cost raw only
+  (P1 vs P2: −972 / +51 / +5), filed as compiler issue A8.
+- P3: the three statics have no internal caller once the mixer calls the module function `findClipByName`
+  directly instead of `AnimationClip.findByName` (no upstream test or addon patches that static). They come after
+  `parse`/`toJSON` in upstream's key order, so installing them from `src/three.lil` keeps the own-key order. Own-key
+  order, names, `length` and descriptors match upstream's dist (checked); `clipAction("Walk")` by name works.
+  Pre-existing and unchanged: the statics written with `JS.method*` (`parse` and the two `Create*`) are emitted as
+  `function`, so they have a `prototype` and are constructible, while upstream's static methods are not (compiler issue A9).
+- Passing `findClipByName as JsValue` directly instead of the arrow forwarder emits a plain `function`, which is
+  constructible and has a `prototype`, unlike upstream's static method. Not used (public dist would have been −89 / +20 / +24).
+- Public `dist/three.module.js`: 555,696 / 142,378 / 116,912 → 555,584 / 142,380 / 116,965 (−112 / +2 / +53).
+  The emitted bodies are the same. The mixer drops a property load (`zw.findByName(…)` → `Mm(…)`) and the static
+  becomes `(a,b)=>Mm(a,b)`, so the brotli +53 is the search placing the relocated install differently (the same kind of
+  move gave −51 in round 7). The closed-world win (−2.2% brotli) is kept for it.

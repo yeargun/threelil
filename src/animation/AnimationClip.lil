@@ -174,7 +174,7 @@ JsValue createFromMorphTargetSequence(JsValue self, JsValue name, JsValue morphT
   return new self(name, -1, tracks);
 }
 
-JsValue findByName(JsValue objectOrClipArray, JsValue name) {
+export JsValue findClipByName(JsValue objectOrClipArray, JsValue name) {
   JsValue clipArray = objectOrClipArray;
   if (!objectOrClipArray.isArray()) {
     JsValue o = objectOrClipArray;
@@ -217,8 +217,12 @@ void defineStatic(JsValue ctor, string key, JsValue fn) {
 JsValue _ctor = AnimationClip as JsValue;
 defineStatic(_ctor, "parse", JS.method1((JsValue self, JsValue json) => parse(self, json)));
 defineStatic(_ctor, "toJSON", ((JsValue clip) => toJSON(clip)) as JsValue);
+// Pure public API (no internal caller reads them through the class): installed from src/three.lil only,
+// after parse/toJSON above, so the class's own-key order stays upstream's.
+export void initAnimationClipABI() {
 defineStatic(_ctor, "CreateFromMorphTargetSequence", JS.method4((JsValue self, JsValue name, JsValue seq, JsValue fps, JsValue noLoop) =>
   createFromMorphTargetSequence(self, name, seq, fps, noLoop)));
-defineStatic(_ctor, "findByName", ((JsValue objectOrClipArray, JsValue name) => findByName(objectOrClipArray, name)) as JsValue);
+defineStatic(_ctor, "findByName", ((JsValue objectOrClipArray, JsValue name) => findClipByName(objectOrClipArray, name)) as JsValue);
 defineStatic(_ctor, "CreateClipsFromMorphTargetSequences", JS.method3((JsValue self, JsValue morphTargets, JsValue fps, JsValue noLoop) =>
   createClipsFromMorphTargetSequences(self, morphTargets, fps, noLoop)));
+}
