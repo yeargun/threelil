@@ -27,6 +27,19 @@ function smallGeometryJSON(i) {
   return { uuid: 's' + i, type: 'BufferGeometry', name: 'g' + i, data };
 }
 const urls = Array.from({ length: 64 }, (_, i) => (i % 4 === 0 ? `data:x${i}` : i % 4 === 1 ? `//cdn.test/a${i}/b.png` : i % 4 === 2 ? `https://h.test/m/${i}.bin` : `tex/${i}.jpg`));
+// A minimal WebAudio context for the audio rows: nodes with no-op methods, AudioParams counting ramps.
+function audioMock() {
+  const ctx = { currentTime: 0, ramps: 0 };
+  const param = () => ({ value: 1, setTargetAtTime() {}, linearRampToValueAtTime() { ctx.ramps++; } });
+  const node = () => ({ connect() {}, disconnect() {}, start() {}, stop() {}, setPosition() {}, setOrientation() {} });
+  ctx.destination = node();
+  ctx.createGain = () => Object.assign(node(), { gain: param() });
+  ctx.createBufferSource = () => Object.assign(node(), { detune: param(), playbackRate: param() });
+  ctx.createPanner = () => Object.assign(node(), { positionX: param(), positionY: param(), positionZ: param(), orientationX: param(), orientationY: param(), orientationZ: param() });
+  ctx.listener = Object.assign(node(), Object.fromEntries(['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].map((k) => [k, param()])));
+  return ctx;
+}
+
 export const workloads = {
   'LoaderUtils.resolveURL': (T) => () => { let s = 0; for (let i = 0; i < 20000; i++) s += T.LoaderUtils.resolveURL(urls[i & 63], 'models/scene/').length; return s; },
   'LoaderUtils.extractUrlBase': (T) => () => { let s = 0; for (let i = 0; i < 20000; i++) s += T.LoaderUtils.extractUrlBase(urls[i & 63]).length; return s; },
@@ -66,5 +79,17 @@ export const workloads = {
     const jsons = seq(2000, (i) => { const m = new T[kinds[i % 6]](); m.color.setHex(i * 77); m.opacity = (i % 10) / 10; m.transparent = i % 3 === 0; if (i % 2) m.map = tex; m.name = 'm' + i; const j = m.toJSON(); delete j.textures; delete j.images; return j; });
     const l = new T.MaterialLoader().setTextures({ [tex.uuid]: tex });
     return () => { let s = 0; for (const j of jsons) { const m = l.parse(j); s += m.opacity + (m.map ? 1 : 0); } return s; };
+  },
+  // Per-frame audio: a listener and 200 playing PositionalAudio under one root, updateMatrixWorld (mock WebAudio).
+  'Audio: listener + 200 PositionalAudio updateMatrixWorld': (T) => {
+    const ctx = audioMock(); T.AudioContext.setContext(ctx);
+    const root = new T.Object3D(); const listener = new T.AudioListener(); root.add(listener);
+    for (let i = 0; i < 200; i++) { const a = new T.PositionalAudio(listener); a.setBuffer({ duration: 3 }); a.play(); a.position.set(i, i & 7, -i); root.add(a); }
+    let f = 0;
+    return () => { let s = 0; for (let k = 0; k < 20; k++) { root.rotation.y = (f++) * 0.01; root.updateMatrixWorld(); s += ctx.ramps; } return s; };
+  },
+  'Audio: construct + play/pause/stop 1k': (T) => {
+    const ctx = audioMock(); T.AudioContext.setContext(ctx); const listener = new T.AudioListener(); const buf = { duration: 2 };
+    return () => { let s = 0; for (let i = 0; i < 1000; i++) { const a = i & 1 ? new T.Audio(listener) : new T.PositionalAudio(listener); a.setBuffer(buf); a.setLoop(true); a.play(); ctx.currentTime += 0.1; a.pause(); a.setPlaybackRate(1.5); a.stop(); s += a._progress + a.filters.length; } return s; };
   },
 };

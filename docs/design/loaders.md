@@ -211,3 +211,52 @@ search landed elsewhere).
 After rebasing on main 20f6fed: 426,329 / 102,573 / 84,692 -> 427,113 / 102,978 / 85,044 (+784 / +405 / +352).
 On 418793c, with vs without: 439,235 / 106,288 / 87,764 -> 442,882 / 106,773 / 87,876 (+3,647 / +485 / +112),
 about 2.6 KB of it longer mangled names elsewhere in the bundle (compiler issue L6).
+
+## Round 6: Audio, PositionalAudio, AudioListener, AudioAnalyser
+
+ObjectLoader still waits on Mesh, Line, Points, Sprite, SkinnedMesh, InstancedMesh, BatchedMesh (core lane) and
+the geometries (geometry lane), so this round converts the audio classes over the core lane's Object3D and Timer.
+
+- **Host edge.** The WebAudio context, nodes and AudioParams are `JsValue`; everything the classes do to them is
+  a direct member call (R12 syntax), no glue. `AudioContext.getContext()` is called through the class, as
+  upstream (a patched static is seen).
+- **Shape.** No declared fields, as Object3D and its other subclasses: init writes each own property once, in
+  upstream's order (own keys compare equal). `Audio` is `sealed` (a class that introduces virtuals must be);
+  `connect`, `disconnect`, `getOutput` are virtual so PositionalAudio and JS subclasses override them (the
+  base calls them through `this`, a JS subclass's `getOutput` is seen by `connect`/`disconnect`).
+- **`super.m()`** (compiler issue 16): PositionalAudio's `connect`/`disconnect` call Audio's bodies as module
+  functions (`audioConnect`, `audioDisconnect`) instead of a prototype lookup; `updateMatrixWorld` calls
+  `object3DUpdateMatrixWorld`, as Camera does. A user patch of `Audio.prototype.connect` is therefore not seen by
+  PositionalAudio's override (upstream's `super.connect()` would see it); no addon does that.
+- **Arity.** `copy(source, recursive)` has length 2 upstream; Object3D's virtual is `copy(source, recursive =
+  true)` (length 1) and an override cannot change the signature, so `copy` is installed with `defineMethod`
+  (class-method descriptor), as Camera does. Same behaviour: `recursive` undefined takes Object3D's default.
+- **Typed where it pays.** AudioListener/PositionalAudio per-frame work (decompose, applyQuaternion) is on the
+  typed math scratch objects; `AudioAnalyser.getAverageFrequency` sums a typed `Uint8Array` with an int loop.
+
+Verification: `test/differential/audio.diff.mjs`, 16,000 steps (400 sequences x 40 ops) over a recording mock of
+the WebAudio graph (node ids, every connect/disconnect target, AudioParam setTargetAtTime/linearRamp calls,
+source start/stop arguments, panner writes; Chrome-style AudioParam listener/panner and the legacy
+setPosition/setOrientation path), `performance.now()` as a counter so the listener's Timer delta is
+deterministic. Ops: Audio and PositionalAudio construction, setBuffer with autoplay, play/pause/stop with and
+without delay (loop modulo path), onended, node/media-element/media-stream sources (no playback control
+warnings), filters (set/get, connected and not), detune, playback rate, loop, loop start/end, volume, panner
+setters, listener filter/remove/master volume, movement and updateMatrixWorld on listener and sources, copy
+(buffer and non-buffer source warning), clone, AudioAnalyser with default and given fftSize. Each step
+compares the result, warnings, the host-call log and the public state of every object. Class shapes (prototype
+members, arity, descriptors, instance keys) and a plain-JS subclass overriding `getOutput` are checked.
+
+Benchmarks (prod effort 16, machine at load average 46-76 on 12 cores, so only rough): `Audio: listener + 200
+PositionalAudio updateMatrixWorld` 0.99 and 1.04 in two runs; `Audio: construct + play/pause/stop 1k` 1.06 and
+1.01 (construction is Object3D's constructor). Other rows in the same noisy run: BGL 2k small 1.96 (L4), Loader
+construct 1.25, extractUrlBase 1.17, createDataTexture 1.16; re-measure on a quiet machine.
+
+Size (prod effort 16, whole bundle vs main's dist at a2e93e3): 466,963 / 114,183 / 93,999 -> 474,986 / 116,231 /
+95,679 raw/gzip/brotli (+8,023 / +2,048 / +1,680). Upstream's four files minified one by one with esbuild:
+4,713 + 1,675 + 1,933 + 416 = 8,737 B. The emitted classes read like hand-minified code apart from a `let a=this`
+alias per method (from the `JsValue self = this as JsValue` spelling).
+After rebasing on main d8c582a: 474,701 / 116,228 / 95,854 -> 482,261 / 118,434 / 97,551 (+7,560 / +2,206 / +1,697).
+After rebasing on main 0cdfabd (core's Mesh/Line/Points/Sprite/...): 511,014 / 126,316 / 104,001 -> 519,085 /
+128,477 / 105,687 (+8,071 / +2,161 / +1,686). That build first failed with `WorkExhausted(Baseline)` at
+`logical_work = 4e9`; raised to 8e9 in `lilscript.toml` (compile work only; the webgl lane raised it from 2e9 the
+same way). On main 807d3bb: 511,970 / 126,356 / 104,044 -> 520,221 / 128,505 / 105,676 (+8,251 / +2,149 / +1,632).

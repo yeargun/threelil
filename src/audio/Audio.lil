@@ -1,0 +1,321 @@
+// Port of src/audio/Audio.js (three r187). WebAudio nodes are host values (JsValue).
+// No declared fields (as Object3D): init writes each own property once, in upstream's order.
+// connect/disconnect/getOutput are virtual (PositionalAudio overrides them); PositionalAudio reaches the
+// base bodies through the module functions below instead of `super.m()` (compiler issue 16).
+import { defineMethod } from "../host.lil";
+import { warn } from "../utils.lil";
+import { Object3D, object3DCopy } from "../core/Object3D.lil";
+
+void noControl() {
+  warn("Audio: this Audio has no playback control.");
+}
+
+export sealed class Audio extends Object3D {
+  init(JsValue listener) {
+    super();
+    JsValue self = this as JsValue;
+    self.type = "Audio";
+    self.listener = listener;
+    JsValue context = listener.context;
+    self.context = context;
+    JsValue gain = context.createGain();
+    self.gain = gain;
+    gain.connect(listener.getInput());
+    self.autoplay = false;
+    self.buffer = null;
+    self.detune = 0.0;
+    self.loop = false;
+    self.loopStart = 0.0;
+    self.loopEnd = 0.0;
+    self.offset = 0.0;
+    self.duration = undefined;
+    self.playbackRate = 1.0;
+    self.isPlaying = false;
+    self.hasPlaybackControl = true;
+    self.source = null;
+    self.sourceType = "empty";
+    self._startedAt = 0.0;
+    self._progress = 0.0;
+    self._connected = false;
+    self.filters = [] as JsValue;
+  }
+
+  virtual JsValue getOutput() {
+    return (this as JsValue).gain;
+  }
+
+  JsValue setNodeSource(JsValue audioNode) {
+    JsValue self = this as JsValue;
+    self.hasPlaybackControl = false;
+    self.sourceType = "audioNode";
+    self.source = audioNode;
+    self.connect();
+    return self;
+  }
+
+  JsValue setMediaElementSource(JsValue mediaElement) {
+    JsValue self = this as JsValue;
+    self.hasPlaybackControl = false;
+    self.sourceType = "mediaNode";
+    self.source = self.context.createMediaElementSource(mediaElement);
+    self.connect();
+    return self;
+  }
+
+  JsValue setMediaStreamSource(JsValue mediaStream) {
+    JsValue self = this as JsValue;
+    self.hasPlaybackControl = false;
+    self.sourceType = "mediaStreamNode";
+    self.source = self.context.createMediaStreamSource(mediaStream);
+    self.connect();
+    return self;
+  }
+
+  JsValue setBuffer(JsValue audioBuffer) {
+    JsValue self = this as JsValue;
+    self.buffer = audioBuffer;
+    self.sourceType = "buffer";
+    if (self.autoplay.truthy()) self.play();
+    return self;
+  }
+
+  JsValue play(JsValue delay = 0.0) {
+    JsValue self = this as JsValue;
+    if (self.isPlaying === true) {
+      warn("Audio: Audio is already playing.");
+      return undefined;
+    }
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return undefined;
+    }
+    JsValue context = self.context;
+    JsValue startedAt = context.currentTime + delay;
+    self._startedAt = startedAt;
+    JsValue source = context.createBufferSource();
+    source.buffer = self.buffer;
+    source.loop = self.loop;
+    source.loopStart = self.loopStart;
+    source.loopEnd = self.loopEnd;
+    source.onended = self.onEnded.bind(self);
+    source.start(startedAt, self._progress + self.offset, self.duration);
+    self.isPlaying = true;
+    self.source = source;
+    self.setDetune(self.detune);
+    self.setPlaybackRate(self.playbackRate);
+    return self.connect();
+  }
+
+  JsValue pause() {
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return undefined;
+    }
+    if (self.isPlaying === true) {
+      // update current progress
+      float elapsed = ((self.context.currentTime - self._startedAt) as float).max(0.0);
+      self._progress = self._progress + elapsed * (self.playbackRate as float);
+      if (self.loop === true) {
+        // ensure _progress does not exceed duration with looped audios
+        self._progress = self._progress % (self.duration || self.buffer.duration);
+      }
+      self.source.stop();
+      self.source.onended = null;
+      self.isPlaying = false;
+    }
+    return self;
+  }
+
+  JsValue stop(JsValue delay = 0.0) {
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return undefined;
+    }
+    self._progress = 0.0;
+    JsValue source = self.source;
+    if (source !== null) {
+      source.stop(self.context.currentTime + delay);
+      source.onended = null;
+    }
+    self.isPlaying = false;
+    return self;
+  }
+
+  virtual JsValue connect() {
+    return audioConnect(this as JsValue);
+  }
+
+  virtual JsValue disconnect() {
+    return audioDisconnect(this as JsValue);
+  }
+
+  JsValue getFilters() {
+    return (this as JsValue).filters;
+  }
+
+  JsValue setFilters(JsValue value) {
+    JsValue self = this as JsValue;
+    JsValue v = value || [] as JsValue;
+    if (self._connected === true) {
+      self.disconnect();
+      self.filters = v.slice();
+      self.connect();
+    } else {
+      self.filters = v.slice();
+    }
+    return self;
+  }
+
+  JsValue setDetune(JsValue value) {
+    JsValue self = this as JsValue;
+    self.detune = value;
+    if (self.isPlaying === true && self.source.detune !== undefined) {
+      self.source.detune.setTargetAtTime(value, self.context.currentTime, 0.01);
+    }
+    return self;
+  }
+
+  JsValue getDetune() {
+    return (this as JsValue).detune;
+  }
+
+  JsValue getFilter() {
+    return (this as JsValue).getFilters()[0];
+  }
+
+  JsValue setFilter(JsValue filter) {
+    return (this as JsValue).setFilters(filter.truthy() ? [filter] as JsValue : [] as JsValue);
+  }
+
+  JsValue setPlaybackRate(JsValue value) {
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return undefined;
+    }
+    self.playbackRate = value;
+    if (self.isPlaying === true) {
+      self.source.playbackRate.setTargetAtTime(value, self.context.currentTime, 0.01);
+    }
+    return self;
+  }
+
+  JsValue getPlaybackRate() {
+    return (this as JsValue).playbackRate;
+  }
+
+  void onEnded() {
+    JsValue self = this as JsValue;
+    self.isPlaying = false;
+    self._progress = 0.0;
+  }
+
+  JsValue getLoop() {
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return false;
+    }
+    return self.loop;
+  }
+
+  JsValue setLoop(JsValue value) {
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === false) {
+      noControl();
+      return undefined;
+    }
+    self.loop = value;
+    if (self.isPlaying === true) {
+      self.source.loop = value;
+    }
+    return self;
+  }
+
+  JsValue setLoopStart(JsValue value) {
+    (this as JsValue).loopStart = value;
+    return this as JsValue;
+  }
+
+  JsValue setLoopEnd(JsValue value) {
+    (this as JsValue).loopEnd = value;
+    return this as JsValue;
+  }
+
+  JsValue getVolume() {
+    return (this as JsValue).gain.gain.value;
+  }
+
+  JsValue setVolume(JsValue value) {
+    JsValue self = this as JsValue;
+    self.gain.gain.setTargetAtTime(value, self.context.currentTime, 0.01);
+    return self;
+  }
+
+  override JsValue clone(JsValue recursive) {
+    JsValue self = this as JsValue;
+    JsValue C = self.constructor;
+    return new C(self.listener).copy(self, recursive);
+  }
+}
+export constructor Audio;
+
+// `copy(source, recursive)` has arity 2 upstream; Object3D's virtual `copy` has arity 1 (`recursive = true`),
+// so it is installed on the prototype with a class-method descriptor, as Camera does.
+defineMethod((Audio as JsValue).prototype, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  object3DCopy(self as Object3D, source, recursive);
+  if (source.sourceType !== "buffer") {
+    warn("Audio: Audio source type cannot be copied.");
+    return self;
+  }
+  self.autoplay = source.autoplay;
+  self.buffer = source.buffer;
+  self.detune = source.detune;
+  self.loop = source.loop;
+  self.loopStart = source.loopStart;
+  self.loopEnd = source.loopEnd;
+  self.offset = source.offset;
+  self.duration = source.duration;
+  self.playbackRate = source.playbackRate;
+  self.hasPlaybackControl = source.hasPlaybackControl;
+  self.sourceType = source.sourceType;
+  self.filters = source.filters.slice();
+  return self;
+}) as JsValue);
+
+export JsValue audioConnect(JsValue self) {
+  JsValue filters = self.filters;
+  float l = filters.length;
+  if (l > 0.0) {
+    self.source.connect(filters[0]);
+    for (float i = 1.0; i < l; i += 1.0) {
+      filters[i - 1.0].connect(filters[i]);
+    }
+    filters[l - 1.0].connect(self.getOutput());
+  } else {
+    self.source.connect(self.getOutput());
+  }
+  self._connected = true;
+  return self;
+}
+
+export JsValue audioDisconnect(JsValue self) {
+  if (self._connected === false) {
+    return undefined;
+  }
+  JsValue filters = self.filters;
+  float l = filters.length;
+  if (l > 0.0) {
+    self.source.disconnect(filters[0]);
+    for (float i = 1.0; i < l; i += 1.0) {
+      filters[i - 1.0].disconnect(filters[i]);
+    }
+    filters[l - 1.0].disconnect(self.getOutput());
+  } else {
+    self.source.disconnect(self.getOutput());
+  }
+  self._connected = false;
+  return self;
+}

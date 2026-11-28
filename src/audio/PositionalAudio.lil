@@ -1,0 +1,108 @@
+// Port of src/audio/PositionalAudio.js (three r187). The panner is a host value (JsValue).
+// `super.connect()`/`super.disconnect()` go to Audio's module functions (compiler issue 16).
+import { Vector3 } from "../math/Vector3.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+import { object3DUpdateMatrixWorld } from "../core/Object3D.lil";
+import { Audio, audioConnect, audioDisconnect } from "./Audio.lil";
+
+Vector3 _position = new Vector3();
+Quaternion _quaternion = new Quaternion();
+Vector3 _scale = new Vector3();
+Vector3 _orientation = new Vector3();
+
+export class PositionalAudio extends Audio {
+  init(JsValue listener) {
+    super(listener);
+    JsValue self = this as JsValue;
+    JsValue panner = self.context.createPanner();
+    self.panner = panner;
+    panner.panningModel = "HRTF";
+    panner.connect(self.gain);
+  }
+
+  override JsValue connect() {
+    JsValue self = this as JsValue;
+    audioConnect(self);
+    self.panner.connect(self.gain);
+    return self;
+  }
+
+  override JsValue disconnect() {
+    JsValue self = this as JsValue;
+    audioDisconnect(self);
+    self.panner.disconnect(self.gain);
+    return self;
+  }
+
+  override JsValue getOutput() {
+    return (this as JsValue).panner;
+  }
+
+  JsValue getRefDistance() {
+    return (this as JsValue).panner.refDistance;
+  }
+
+  JsValue setRefDistance(JsValue value) {
+    (this as JsValue).panner.refDistance = value;
+    return this as JsValue;
+  }
+
+  JsValue getRolloffFactor() {
+    return (this as JsValue).panner.rolloffFactor;
+  }
+
+  JsValue setRolloffFactor(JsValue value) {
+    (this as JsValue).panner.rolloffFactor = value;
+    return this as JsValue;
+  }
+
+  JsValue getDistanceModel() {
+    return (this as JsValue).panner.distanceModel;
+  }
+
+  JsValue setDistanceModel(JsValue value) {
+    (this as JsValue).panner.distanceModel = value;
+    return this as JsValue;
+  }
+
+  JsValue getMaxDistance() {
+    return (this as JsValue).panner.maxDistance;
+  }
+
+  JsValue setMaxDistance(JsValue value) {
+    (this as JsValue).panner.maxDistance = value;
+    return this as JsValue;
+  }
+
+  JsValue setDirectionalCone(JsValue coneInnerAngle, JsValue coneOuterAngle, JsValue coneOuterGain) {
+    JsValue panner = (this as JsValue).panner;
+    panner.coneInnerAngle = coneInnerAngle;
+    panner.coneOuterAngle = coneOuterAngle;
+    panner.coneOuterGain = coneOuterGain;
+    return this as JsValue;
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    object3DUpdateMatrixWorld(this, force);
+    JsValue self = this as JsValue;
+    if (self.hasPlaybackControl === true && self.isPlaying === false) return;
+    (self.matrixWorld as Matrix4).decompose(_position, _quaternion, _scale);
+    _orientation.set(0.0, 0.0, 1.0).applyQuaternion(_quaternion);
+    JsValue panner = self.panner;
+    if (panner.positionX.truthy()) {
+      // code path for Chrome and Firefox (see #14393)
+      JsValue endTime = self.context.currentTime + self.listener.timeDelta;
+      panner.positionX.linearRampToValueAtTime(_position.x, endTime);
+      panner.positionY.linearRampToValueAtTime(_position.y, endTime);
+      panner.positionZ.linearRampToValueAtTime(_position.z, endTime);
+      panner.orientationX.linearRampToValueAtTime(_orientation.x, endTime);
+      panner.orientationY.linearRampToValueAtTime(_orientation.y, endTime);
+      panner.orientationZ.linearRampToValueAtTime(_orientation.z, endTime);
+    } else {
+      panner.setPosition(_position.x, _position.y, _position.z);
+      panner.setOrientation(_orientation.x, _orientation.y, _orientation.z);
+    }
+  }
+}
+export constructor PositionalAudio;

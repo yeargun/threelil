@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 185 | 1,353,641 |
-| todo | 71 | 664,799 |
+| converted | 189 | 1,382,237 |
+| todo | 67 | 636,203 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -33,11 +33,11 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/animation/tracks/QuaternionKeyframeTrack.js` | 1,440 | converted | tracks/QuaternionKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
 | `src/animation/tracks/StringKeyframeTrack.js` | 1,401 | converted | tracks/StringKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
 | `src/animation/tracks/VectorKeyframeTrack.js` | 872 | converted | tracks/VectorKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
-| `src/audio/Audio.js` | 15,238 | todo |  |
-| `src/audio/AudioAnalyser.js` | 2,328 | todo |  |
+| `src/audio/Audio.js` | 15,238 | converted | upstream Audio.tests; audio.diff (16,000 steps) |
+| `src/audio/AudioAnalyser.js` | 2,328 | converted | audio.diff (no upstream test) |
 | `src/audio/AudioContext.js` | 631 | converted | upstream AudioContext.tests; loaders-base.diff |
-| `src/audio/AudioListener.js` | 4,904 | todo |  |
-| `src/audio/PositionalAudio.js` | 6,126 | todo |  |
+| `src/audio/AudioListener.js` | 4,904 | converted | upstream AudioListener.tests; audio.diff |
+| `src/audio/PositionalAudio.js` | 6,126 | converted | upstream PositionalAudio.tests; audio.diff |
 | `src/cameras/ArrayCamera.js` | 1,584 | converted | ArrayCamera.lil; ArrayCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal, shape |
 | `src/cameras/Camera.js` | 3,459 | converted | Camera.lil; Camera.tests.js green; Cameras.diff.mjs 16,000 steps equal (reversedDepth, getWorldDirection, updateMatrixWorld/updateWorldMatrix, copy/clone), shape |
 | `src/cameras/CubeCamera.js` | 7,184 | converted | CubeCamera.lil; CubeCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal (WebGL/WebGPU coord systems, update w/ mock renderer), shape |

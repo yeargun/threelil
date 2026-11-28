@@ -1,0 +1,109 @@
+// Port of src/audio/AudioListener.js (three r187). The context, gain and filter are host values.
+import { Vector3 } from "../math/Vector3.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+import { Timer } from "../core/Timer.lil";
+import { Object3D, object3DUpdateMatrixWorld } from "../core/Object3D.lil";
+import { AudioContext } from "./AudioContext.lil";
+
+Vector3 _position = new Vector3();
+Quaternion _quaternion = new Quaternion();
+Vector3 _scale = new Vector3();
+Vector3 _forward = new Vector3();
+Vector3 _up = new Vector3();
+
+export class AudioListener extends Object3D {
+  init() {
+    super();
+    JsValue self = this as JsValue;
+    self.type = "AudioListener";
+    JsValue context = (AudioContext as JsValue).getContext();
+    self.context = context;
+    JsValue gain = context.createGain();
+    self.gain = gain;
+    gain.connect(context.destination);
+    self.filter = null;
+    self.timeDelta = 0.0;
+    // private
+    self._timer = new Timer() as JsValue;
+  }
+
+  JsValue getInput() {
+    return (this as JsValue).gain;
+  }
+
+  JsValue removeFilter() {
+    JsValue self = this as JsValue;
+    JsValue filter = self.filter;
+    if (filter !== null) {
+      JsValue gain = self.gain;
+      JsValue destination = self.context.destination;
+      gain.disconnect(filter);
+      filter.disconnect(destination);
+      gain.connect(destination);
+      self.filter = null;
+    }
+    return self;
+  }
+
+  JsValue getFilter() {
+    return (this as JsValue).filter;
+  }
+
+  JsValue setFilter(JsValue value) {
+    JsValue self = this as JsValue;
+    JsValue gain = self.gain;
+    JsValue filter = self.filter;
+    if (filter !== null) {
+      gain.disconnect(filter);
+      filter.disconnect(self.context.destination);
+    } else {
+      gain.disconnect(self.context.destination);
+    }
+    self.filter = value;
+    gain.connect(value);
+    value.connect(self.context.destination);
+    return self;
+  }
+
+  JsValue getMasterVolume() {
+    return (this as JsValue).gain.gain.value;
+  }
+
+  JsValue setMasterVolume(JsValue value) {
+    JsValue self = this as JsValue;
+    self.gain.gain.setTargetAtTime(value, self.context.currentTime, 0.01);
+    return self;
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    object3DUpdateMatrixWorld(this, force);
+    JsValue self = this as JsValue;
+    Timer timer = self._timer as Timer;
+    timer.update(undefined);
+    JsValue listener = self.context.listener;
+    float timeDelta = timer.getDelta();
+    self.timeDelta = timeDelta;
+    (self.matrixWorld as Matrix4).decompose(_position, _quaternion, _scale);
+    // the initial forward and up directions must be orthogonal
+    _forward.set(0.0, 0.0, -1.0).applyQuaternion(_quaternion);
+    _up.set(0.0, 1.0, 0.0).applyQuaternion(_quaternion);
+    if (listener.positionX.truthy()) {
+      // code path for Chrome (see #14393)
+      JsValue endTime = self.context.currentTime + timeDelta;
+      listener.positionX.linearRampToValueAtTime(_position.x, endTime);
+      listener.positionY.linearRampToValueAtTime(_position.y, endTime);
+      listener.positionZ.linearRampToValueAtTime(_position.z, endTime);
+      listener.forwardX.linearRampToValueAtTime(_forward.x, endTime);
+      listener.forwardY.linearRampToValueAtTime(_forward.y, endTime);
+      listener.forwardZ.linearRampToValueAtTime(_forward.z, endTime);
+      listener.upX.linearRampToValueAtTime(_up.x, endTime);
+      listener.upY.linearRampToValueAtTime(_up.y, endTime);
+      listener.upZ.linearRampToValueAtTime(_up.z, endTime);
+    } else {
+      listener.setPosition(_position.x, _position.y, _position.z);
+      listener.setOrientation(_forward.x, _forward.y, _forward.z, _up.x, _up.y, _up.z);
+    }
+  }
+}
+export constructor AudioListener;

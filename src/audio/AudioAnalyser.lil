@@ -1,0 +1,29 @@
+// Port of src/audio/AudioAnalyser.js (three r187). The analyser node is a host value.
+// No declared fields: own keys `analyser`, `data` in upstream's order, no pre-fill.
+export class AudioAnalyser {
+  init(JsValue audio, JsValue fftSize = 2048.0) {
+    JsValue self = this as JsValue;
+    JsValue analyser = audio.context.createAnalyser();
+    self.analyser = analyser;
+    analyser.fftSize = fftSize;
+    self.data = new Uint8Array(analyser.frequencyBinCount as int) as JsValue;
+    audio.getOutput().connect(analyser);
+  }
+
+  JsValue getFrequencyData() {
+    JsValue self = this as JsValue;
+    self.analyser.getByteFrequencyData(self.data);
+    return self.data;
+  }
+
+  float getAverageFrequency() {
+    float value = 0.0;
+    Uint8Array data = (this as JsValue).getFrequencyData() as Uint8Array;
+    int l = data.length;
+    for (int i = 0; i < l; i += 1) {
+      value += float(data[i]);
+    }
+    return value / float(l);
+  }
+}
+export constructor AudioAnalyser;
