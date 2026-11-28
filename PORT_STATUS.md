@@ -9,8 +9,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
-| verified | 196 | 653,706 |
-| converted | 155 | 1,179,464 |
+| verified | 202 | 685,504 |
+| converted | 149 | 1,147,666 |
 | todo | 36 | 394,040 |
 | total | 387 | 2,227,210 |
 
@@ -33,11 +33,11 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/animation/tracks/QuaternionKeyframeTrack.js` | 1,440 | verified | tracks/QuaternionKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal; browser: test/animation/render-frames.mjs, 15 animation/morph/skinning pages x 4 frames (clock running) pixel-equal to upstream, webgl_instancing_morph with core's 28 module-load randoms restored (reports/animation-frames.json, docs/design/animation.md round 4) |
 | `src/animation/tracks/StringKeyframeTrack.js` | 1,401 | verified | tracks/StringKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal; browser: test/animation/render-frames.mjs, 15 animation/morph/skinning pages x 4 frames (clock running) pixel-equal to upstream, webgl_instancing_morph with core's 28 module-load randoms restored (reports/animation-frames.json, docs/design/animation.md round 4) |
 | `src/animation/tracks/VectorKeyframeTrack.js` | 872 | verified | tracks/VectorKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal; browser: test/animation/render-frames.mjs, 15 animation/morph/skinning pages x 4 frames (clock running) pixel-equal to upstream, webgl_instancing_morph with core's 28 module-load randoms restored (reports/animation-frames.json, docs/design/animation.md round 4) |
-| `src/audio/Audio.js` | 15,238 | converted | upstream Audio.tests; audio.diff (16,000 steps) |
-| `src/audio/AudioAnalyser.js` | 2,328 | converted | audio.diff (no upstream test) |
-| `src/audio/AudioContext.js` | 631 | converted | upstream AudioContext.tests; loaders-base.diff |
-| `src/audio/AudioListener.js` | 4,904 | converted | upstream AudioListener.tests; audio.diff |
-| `src/audio/PositionalAudio.js` | 6,126 | converted | upstream PositionalAudio.tests; audio.diff |
+| `src/audio/Audio.js` | 15,238 | verified | upstream Audio.tests; audio.diff (16,000 steps); render-audio (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
+| `src/audio/AudioAnalyser.js` | 2,328 | verified | audio.diff (no upstream test); render-audio (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
+| `src/audio/AudioContext.js` | 631 | verified | upstream AudioContext.tests; loaders-base.diff; render-audio (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
+| `src/audio/AudioListener.js` | 4,904 | verified | upstream AudioListener.tests; audio.diff; render-audio (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
+| `src/audio/PositionalAudio.js` | 6,126 | verified | upstream PositionalAudio.tests; audio.diff; render-audio (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
 | `src/cameras/ArrayCamera.js` | 1,584 | converted | ArrayCamera.lil; ArrayCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal, shape |
 | `src/cameras/Camera.js` | 3,459 | converted | Camera.lil; Camera.tests.js green; Cameras.diff.mjs 16,000 steps equal (reversedDepth, getWorldDirection, updateMatrixWorld/updateWorldMatrix, copy/clone), shape |
 | `src/cameras/CubeCamera.js` | 7,184 | converted | CubeCamera.lil; CubeCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal (WebGL/WebGPU coord systems, update w/ mock renderer), shape |
@@ -136,7 +136,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/lights/SpotLight.js` | 5,014 | converted | SpotLight.lil; SpotLight.tests.js green; Lights.diff.mjs 12,800 steps equal (power accessor, dispose/copy/toJSON), shape |
 | `src/lights/SpotLightShadow.js` | 1,825 | converted | SpotLightShadow.lil; SpotLightShadow.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
 | `src/loaders/AnimationLoader.js` | 2,247 | verified | upstream AnimationLoader.tests; loaders-file.diff (mocked fetch: random clip JSON of all track types, parse, bad JSON, bad track, 404, console fallback); render-objectloader (parsed clips sampled by AnimationMixer at 3 times, 0 px differ) |
-| `src/loaders/AudioLoader.js` | 2,571 | converted | upstream AudioLoader.tests; loaders-file.diff (mocked fetch + decodeAudioData: sync/async decode errors, HttpError, console.error fallback) |
+| `src/loaders/AudioLoader.js` | 2,571 | verified | upstream AudioLoader.tests; loaders-file.diff (mocked fetch + decodeAudioData: sync/async decode errors, HttpError, console.error fallback); render-audio (decodes each scene's seeded WAV files) (120 seeded WebAudio scenes on an OfflineAudioContext, built, moved and driven through each side's classes: 105-106 bit-identical samples, the rest within upstream's own run-to-run variation; records and console equal) |
 | `src/loaders/BufferGeometryLoader.js` | 6,806 | verified | upstream BufferGeometryLoader.tests; loaders-geometry.diff (1,250 steps: random upstream toJSON of every attribute kind, legacy drawcalls/offsets, malformed JSON, round trips both ways, load via mocked fetch); render-objectloader (suzanne/WaltHeadLo/QRCode via load and all scene geometries, 0 px differ); render suite webgl_materials_wireframe equal |
 | `src/loaders/Cache.js` | 2,194 | verified | upstream Cache.tests; loaders-base.diff (random ops, method names/arity); render-aligned webgl_geometry_text (Cache.enabled) 0 px differ |
 | `src/loaders/CompressedTextureLoader.js` | 4,338 | verified | upstream CompressedTextureLoader.tests; loaders-texture.diff (JS subclass parse: six face files, single-file cubemap and 2D, mipmapCount 1); render suite webgl_loader_texture_dds, _ktx equal |

@@ -402,3 +402,40 @@ pixel bar the other lanes use; all runs are chrome-headless-shell 151 on SwiftSh
   ObjectLoader, AnimationLoader and LoaderUtils are now `verified` (15 of 16 loader files). AudioLoader and the
   five `src/audio` files stay `converted`: they produce sound, not pixels. Their bar is next: render an
   OfflineAudioContext graph through each side and compare the samples.
+
+## Round 12: audio evidence (src/audio, AudioLoader verified)
+
+What a user hears is the judge for the audio classes, so `scripts/loaders/render-audio.mjs` renders sound and
+compares samples. Each view (/upstream = r187, /threelil = mixed mode as the rendering suite serves it) runs the
+same seeded scenes with its own three:
+- A real `OfflineAudioContext` (2 ch, 22,050 Hz, 1.2 s) installed with `AudioContext.setContext`.
+- Two seeded WAV files (mono and stereo, 8-48 kHz) decoded through the view's `AudioLoader` (`loadAsync` and
+  `load`) from blob URLs.
+- A camera with an `AudioListener` (master volume, listener filter), 1-4 `Audio`/`PositionalAudio` sources under
+  rotated holders: ref/rolloff/max distance, the three distance models, directional cones, loops with loop
+  start/end, playback rate, detune, offset, duration, volume, `setFilters` with 1-2 biquads or `setFilter`,
+  `play(delay)`, and a node source (`setNodeSource`, no playback control). One `AudioAnalyser`.
+- The context suspends every 0.1 s. Like an app's frame loop, each step moves the camera and sources, calls
+  `scene.updateMatrixWorld()` (the listener and panner AudioParam ramps), then applies a random action: play,
+  pause, stop, volume, rate, detune, loop, filters, disconnect/connect, cone, master volume, listener filter. Every
+  getter, `timeDelta`, the listener matrix, `getFrequencyData`/`getAverageFrequency` and the warnings are recorded.
+- `performance.now` is a fixed 60 fps clock, so AudioListener's Timer deltas (and the ramp end times) are exact.
+
+What WebAudio itself does not reproduce, measured upstream against upstream:
+- **HRTF panning** (PositionalAudio's default) loads its database off the main thread: the first frames differ by
+  up to 0.1 between two upstream runs. The scenes record the default `panningModel` and then use `equalpower`.
+- **OscillatorNode** output varied by 1 ulp between runs; the node source is a looping buffer source instead.
+- **Several sources into one node**: the sum's order varies, 1-2 ulp (max 1.19e-7) in about 1 of 8 scenes.
+  Rarely (1 of 60) a scene differs by 2e-2 between upstream runs.
+- `onended` reaches the main thread at a varying time, and upstream's `onEnded` flips `isPlaying`, so a later
+  `play()` would warn or not. The scenes override `onEnded` on the instance and call `Audio.prototype.onEnded`
+  once rendering is over.
+
+So upstream renders four times. A scene's samples pass when threelil equals one upstream run, or when its distance
+to the nearest run is within upstream's own noise (that scene's upstream-vs-upstream distance; for multi-source
+scenes also the run's largest summing-order distance). Main-thread records and the console must be equal.
+
+Result, two runs of 120 scenes (6.35 M samples, 7,718 records each): 105 and 106 scenes bit-identical; the other
+15 and 14 are within noise, and in every one of them threelil's distance to the nearest upstream run (max 5.96e-8)
+is no larger than that scene's own upstream-vs-upstream distance. Records and console (217 lines) are equal, with
+0 failures. AudioLoader and the five `src/audio` files are now `verified`, so all 21 files of the slice are.
