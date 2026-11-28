@@ -58,7 +58,7 @@ export void flattenJSON(JsValue jsonKeys, JsValue times, JsValue values, JsValue
   JsValue value = key[valuePropertyName];
   if (value === undefined) return; // no data
 
-  if (_Array["isArray"](value) as bool) {
+  if (value.isArray()) {
     while (true) {
       value = key[valuePropertyName];
       if (value !== undefined) {

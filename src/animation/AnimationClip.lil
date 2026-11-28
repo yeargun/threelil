@@ -14,7 +14,6 @@ import { generateUUID } from "../math/MathUtils.lil";
 import { NormalAnimationBlendMode } from "../constants.lil";
 
 extern JsValue JSON;
-JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
 JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
 extern JsValue RegExp;
 JsValue _pattern = new RegExp("^([\\w-]*?)([\\d]+)$");
@@ -177,7 +176,7 @@ JsValue createFromMorphTargetSequence(JsValue self, JsValue name, JsValue morphT
 
 JsValue findByName(JsValue objectOrClipArray, JsValue name) {
   JsValue clipArray = objectOrClipArray;
-  if (!(_Array["isArray"](objectOrClipArray) as bool)) {
+  if (!objectOrClipArray.isArray()) {
     JsValue o = objectOrClipArray;
     clipArray = o.geometry && o.geometry.animations || o.animations;
   }

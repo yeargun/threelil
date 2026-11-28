@@ -14,8 +14,8 @@ it through `this as JsValue` (`KeyframeTrack.createInterpolant`).
 
 - ~~No conditional expression `a ? b : c`~~: available since compiler d985d6ff; the slice uses it (animation round 8).
 - A regex literal is not an expression; `extern JsValue RegExp; new RegExp("...")` instead.
-- `JsValue x; x.isArray(v)` is refused ("function expects 0 to 0 arguments, found 1"): a method name that is a
-  builtin of some typed receiver seems to be resolved on `JsValue` too; `x["isArray"](v)` works.
+- ~~`JsValue x; x.isArray(v)` is refused~~: the intended spelling is the JsValue intrinsic `v.isArray()`, which
+  emits `Array.isArray(v)`; the slice uses it since animation round 9 (AnimationClip.findByName, flattenJSON).
 - `for (JsValue k in obj)` is refused (keys must be `string`): fine, `string k` works.
 - No multiple declarators in a `for` init (`for (JsValue i = a, n = b.length; ...)`: "expected `;`"); hoisted `n`.
 - `int o = JS.assume(x) * stride;` is refused ("cannot infer `JS.assume` result type"); `int ai = JS.assume(x);`
@@ -49,6 +49,8 @@ would fix both and save the null stores (8 for AnimationObjectGroup, 26 for Anim
 
 - `Infinity` is an unknown identifier: `(1.0 / 0.0) as JsValue` instead.
 - `float` has no `sign()` (`floor()`/`abs()` exist): `Math.sign` through the `MathHost` extern.
+- Re-probed on 02035fd0 (round 9): `return Infinity;` → "unknown identifier `Infinity`"; `x.sign()` → "float has
+  no member `sign`". Both still open.
 
 ## A6. Closed world: a class instance converted with `as JsValue` loses its methods (soundness)
 
