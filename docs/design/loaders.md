@@ -94,3 +94,14 @@ After both fixes (prod build at effort 16, 7 alternating runs): resolveURL 0.840
 extractUrlBase 0.407 -> 0.366 (0.90), Cache 14.70 -> 14.62 (0.99), LoadingManager 0.280 -> 0.278 (0.99), Loader
 construct + setters 0.047 -> 0.052 (1.11; was 75.2). The remaining 11% is the devtools property read on Node's
 `global` plus one extra call frame; open.
+
+**AnimationLoader** (after the animation lane landed AnimationClip): JSON text from a FileLoader, then
+`AnimationClip.parse` per entry, called through the published static (users patch it) and `this.parse` through
+the instance (subclasses override it). `loaders-file.diff` (was `loaders-bitmap-audio`): random clip JSON of all
+six track types with random interpolations, `parse` direct, invalid JSON, a track without type (throws), 404,
+`console.error` fallback, warnings compared. 601 steps + the devtools probe, all equal.
+
+Size: the whole prod bundle after rebasing on main (ShaderChunk, animation data layer, 192 converted files) is
+296,746 / 69,368 / 57,590 B raw/gzip/brotli (main's committed dist: 301,619 / 70,555 / 58,139). The three
+loaders in isolation, measured before the rebase: 123,958 / 38,399 / 31,471 -> 126,433 / 38,910 / 32,026 for
+AudioLoader + ImageBitmapLoader + the probe/static fixes (+2,475 / +511 / +555; 8,316 B of upstream source).

@@ -1,0 +1,49 @@
+// Port of src/loaders/AnimationLoader.js (three r187).
+// JSON text through a FileLoader, then `AnimationClip.parse` per entry. Both `this.parse` and the static
+// `AnimationClip.parse` are called through their objects, as upstream (users override or patch them).
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { AnimationClip } from "../animation/AnimationClip.lil";
+import { error } from "../utils.lil";
+
+extern JsValue JSON;
+
+export class AnimationLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setPath(this.path);
+    loader.setRequestHeader(this.requestHeader);
+    loader.setWithCredentials(this.withCredentials);
+    (loader as JsValue).load(url, (JsValue text) => {
+      try {
+        onLoad(scope.parse(JSON.parse(text)));
+      } catch (auto e) {
+        if (onError as bool) {
+          onError(e);
+        } else {
+          error(e);
+        }
+        scope.manager.itemError(url);
+      }
+      return undefined;
+    }, onProgress, onError);
+    return undefined;
+  }
+
+  JsValue parse(JsValue json) {
+    JsValue animations = [];
+    JsValue Clip = AnimationClip as JsValue;
+    for (float i = 0.0; i < json.length; i += 1.0) {
+      animations.push(Clip.parse(json[i]));
+    }
+    return animations;
+  }
+}
+export constructor AnimationLoader;
