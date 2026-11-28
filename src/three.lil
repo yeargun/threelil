@@ -56,8 +56,8 @@ export constructor Frustum;
 export constructor FrustumArray;
 // --- end group B ---
 // --- group C (Color, ColorManagement, utils, Spherical, Cylindrical, Matrix2, SphericalHarmonics3) ---
-import { arrayMin, arrayMax, arrayNeedsUint32, getTypedArray, createElementNS, createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce, probeAsync, yieldToMain, toNormalizedProjectionMatrix, toReversedProjectionMatrix, isTypedArray, ReversedDepthFuncs } from "./utils.lil";
-export { arrayMin, arrayMax, arrayNeedsUint32, getTypedArray, createElementNS, createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce, probeAsync, yieldToMain, toNormalizedProjectionMatrix, toReversedProjectionMatrix, isTypedArray, ReversedDepthFuncs };
+import { createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce } from "./utils.lil";
+export { createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce };
 import { Spherical } from "./math/Spherical.lil";
 import { Cylindrical } from "./math/Cylindrical.lil";
 import { Matrix2 } from "./math/Matrix2.lil";
@@ -68,8 +68,8 @@ export constructor Cylindrical;
 export constructor Matrix2;
 export constructor SphericalHarmonics3;
 import { Color } from "./math/Color.lil";
-import { ColorManagement, SRGBToLinear, LinearToSRGB } from "./math/ColorManagement.lil";
-export { Color, ColorManagement, SRGBToLinear, LinearToSRGB };
+import { ColorManagement } from "./math/ColorManagement.lil";
+export { Color, ColorManagement };
 export constructor Color;
 // --- end group C ---
 // --- constants (generated: scripts/gen/constants.mjs) ---
@@ -139,6 +139,14 @@ export constructor AudioContext;
 // --- end lane loaders ---
 // --- lane shaders ---
 import { ShaderChunk } from "./renderers/shaders/ShaderChunk.lil";
-import { UniformsUtils, cloneUniforms, mergeUniforms, cloneUniformsGroups, getUnlitUniformColorSpace } from "./renderers/shaders/UniformsUtils.lil";
-export { ShaderChunk, UniformsUtils, cloneUniforms, mergeUniforms, cloneUniformsGroups, getUnlitUniformColorSpace };
+import { UniformsUtils } from "./renderers/shaders/UniformsUtils.lil";
+export { ShaderChunk, UniformsUtils };
 // --- end lane shaders ---
+// --- lane core ---
+// --- core G (Object3D) ---
+// --- end core G ---
+// --- core H (BufferGeometry, InstancedBufferGeometry) ---
+// --- end core H ---
+// --- core I (Raycaster) ---
+// --- end core I ---
+// --- end lane core ---

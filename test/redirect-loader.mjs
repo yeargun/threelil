@@ -14,16 +14,22 @@ const provided = new Set();
 for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
   for (const part of m[1].split(',')) { const n = part.trim().split(/\s+as\s+/).pop(); if (n) provided.add(n); }
 }
+// `three`'s public export list (the shipped build). threelil's public entry exports exactly these names, so an
+// upstream module is redirected once threelil provides all of its *public* names; its internal helpers (utils.js
+// `arrayMin`, ColorManagement.js `SRGBToLinear`...: stateless functions and constants that `three` does not
+// export) keep coming from upstream's own file.
+const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils' };
+const threePublic = new Set(Object.keys(await import(pathToFileURL(resolvePath(root, 'vendor/three/build/three.module.js')).href)));
 const redirected = new Map();
 for (const [file, names] of Object.entries(upstreamExports)) {
-  if (names.length && names.every((n) => provided.has(n)) && !/^src\/Three(\.Core)?\.js$/.test(file)) {
-    redirected.set(pathToFileURL(resolvePath(root, 'vendor/three', file)).href, names);
+  const pub = names.filter((n) => threePublic.has(n));
+  if (pub.length && pub.every((n) => provided.has(n)) && !/^src\/Three(\.Core)?\.js$/.test(file) && !(file in namespaces)) {
+    redirected.set(pathToFileURL(resolvePath(root, 'vendor/three', file)).href, { pub, own: names.filter((n) => !threePublic.has(n)) });
   }
 }
 // Namespace modules: upstream exports functions both by name and as one object (`MathUtils`). threelil
 // publishes the object only (as `three` does); the named exports resolve to its properties, and names
 // the object lacks (internal helpers such as getNormalizationScale) come from upstream's own file.
-const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils' };
 const namespaced = new Map();
 for (const [file, ns] of Object.entries(namespaces)) {
   if (provided.has(ns) && !redirected.has(pathToFileURL(resolvePath(root, 'vendor/three', file)).href)) {
@@ -50,8 +56,11 @@ export async function load(url, context, nextLoad) {
     return { format: 'module', shortCircuit: true, source: lines.join('\n') };
   }
   if (url.startsWith('threelil-shim:')) {
-    const names = redirected.get(url.slice('threelil-shim:'.length));
-    return { format: 'module', shortCircuit: true, source: `export { ${names.join(', ')} } from ${JSON.stringify(artifactUrl)};` };
+    const original = url.slice('threelil-shim:'.length);
+    const { pub, own } = redirected.get(original);
+    let source = `export { ${pub.join(', ')} } from ${JSON.stringify(artifactUrl)};`;
+    if (own.length) source += `\nexport { ${own.join(', ')} } from ${JSON.stringify(original + '?upstream')};`;
+    return { format: 'module', shortCircuit: true, source };
   }
   return nextLoad(url, context);
 }

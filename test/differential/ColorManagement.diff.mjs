@@ -6,13 +6,12 @@ import * as upV from '../../vendor/three/src/math/Vector3.js';
 import * as upM from '../../vendor/three/src/math/Matrix3.js';
 import * as lil from '../../dist/three.module.js';
 
-const UL = { CM: upCM.ColorManagement, S2L: upCM.SRGBToLinear, L2S: upCM.LinearToSRGB, C: upC.Color, V3: upV.Vector3, M3: upM.Matrix3 };
-const LL = { CM: lil.ColorManagement, S2L: lil.SRGBToLinear, L2S: lil.LinearToSRGB, C: lil.Color, V3: lil.Vector3, M3: lil.Matrix3 };
+const UL = { CM: upCM.ColorManagement, C: upC.Color, V3: upV.Vector3, M3: upM.Matrix3 };
+const LL = { CM: lil.ColorManagement, C: lil.Color, V3: lil.Vector3, M3: lil.Matrix3 };
 
 // Object shape: keys in order, value kinds, method arity.
 const kinds = (o) => Object.keys(o).map((k) => `${k}:${typeof o[k]}${typeof o[k] === 'function' ? o[k].length : ''}`).join();
 if (kinds(UL.CM) !== kinds(LL.CM)) throw new Error(`ColorManagement keys\n${kinds(UL.CM)}\n${kinds(LL.CM)}`);
-if (UL.S2L.length !== LL.S2L.length || UL.L2S.length !== LL.L2S.length) throw new Error('arity');
 
 const con = captureConsole();
 const spaces = ['srgb', 'srgb-linear', 'srgb', 'srgb-linear', '', undefined, null, 'custom', 'custom-srgb', 'display-p3'];
@@ -36,8 +35,6 @@ const ops = [
   { name: 'enabled', run: (L, s, r) => { L.CM.enabled = r.pick([true, false, true, 0, undefined]); } },
   { name: 'workingColorSpace', run: (L, s, r) => { L.CM.workingColorSpace = r.pick(['srgb-linear', 'srgb-linear', 'srgb', 'custom']); } },
   { name: 'colorSetters', run: (L, s, r) => { const c = new L.C(); c.setRGB(r.num(), r.num(), r.num(), r.pick(spaces)); c.setHex(r.int(0x1000000)); return [c, c.getHex(r.pick(spaces)), c.getStyle()]; } },
-  { name: 'SRGBToLinear', run: (L, s, r) => L.S2L(r.next() < 0.5 ? r.next() : r.num()) },
-  { name: 'LinearToSRGB', run: (L, s, r) => L.L2S(r.next() < 0.5 ? r.next() : r.num()) },
   { name: 'newColor', run: (L, s, r) => { s.c = new L.C(r.num(), r.num(), r.num()); s.objects[0] = s.c; } },
 ];
 for (const op of ops) { const run = op.run; op.run = (L, s, r) => con.run(s.warnings, () => run(L, s, r)); }

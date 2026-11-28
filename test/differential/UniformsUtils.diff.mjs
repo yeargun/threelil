@@ -1,4 +1,4 @@
-// UniformsUtils: cloneUniforms/mergeUniforms/cloneUniformsGroups/getUnlitUniformColorSpace through upstream
+// UniformsUtils: clone/merge (cloneUniforms/mergeUniforms) through upstream
 // (src, with upstream math classes) and threelil (dist, with threelil classes) on the same random uniform sets:
 // same keys and order (inherited enumerable keys included), same numbers, same identity pattern (cloned vs shared),
 // same warnings, same thrown errors.
@@ -11,7 +11,9 @@ import * as lil from '../../dist/three.module.js';
 
 const side = (U, M, setConsole, CM) => ({ U, M, CM, log: [], setConsole });
 const A = side(UU, { Color, Vector2, Vector3, Vector4, Matrix3, Matrix4, Quaternion }, upSetConsole, upCM);
-const B = side(lil, lil, lil.setConsoleFunction, lil.ColorManagement);
+// threelil's public entry exports only `UniformsUtils` (as `three` does); clone/merge are the same functions.
+const lilU = { cloneUniforms: lil.UniformsUtils.clone, mergeUniforms: lil.UniformsUtils.merge, UniformsUtils: lil.UniformsUtils };
+const B = side(lilU, lil, lil.setConsoleFunction, lil.ColorManagement);
 for (const S of [A, B]) S.setConsole((level, ...args) => S.log.push([level, ...args]));
 
 let tex = 0;
@@ -75,10 +77,6 @@ for (let s = 0; s < 3000; s++) {
     const m = run(() => S.U.mergeUniforms([u1, u2, u3]));
     res.push(m.err ?? [m.ok, Object.keys(m.ok), shared(collect(u1), m.ok)]);
     res.push(run(() => S.U.UniformsUtils.merge([u3])).ok ?? 'err');
-    const groups = [{ clone() { return { g: 1 }; } }, { clone() { return { g: 2 }; } }];
-    res.push(S.U.cloneUniformsGroups(groups));
-    const rt = r.pick([null, { isXRRenderTarget: true, texture: { colorSpace: 'xr-space' } }, { isXRRenderTarget: 1, texture: {} }]);
-    res.push(S.U.getUnlitUniformColorSpace({ getRenderTarget: () => rt, outputColorSpace: 'out-space' }));
     res.push(S.log.map((l) => l.join('|')));
     if (S === A) { warned += S.log.length > 0; threw += !!(c.err || m.err); inherited += 'inherited' in u1 && !!c.ok; }
     out.push(res);
