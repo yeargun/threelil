@@ -242,7 +242,7 @@ Method: attribute every output byte to a source file through source maps, on bot
 boundary.
 - threelil: the root `lilscript.toml` (effort 16, entry `src/three.lil`) plus `source_maps = "external"`,
   `sources_content = false`, built in `.tmp/size-breakdown/lil`. Map bytes enter the objective, so this build can
-  differ from `dist`. Measured, it doesn't by much: 546,083 / 139,377 / 113,804 against 546,123 / 138,886 / 113,417.
+  differ from `dist`. Measured, it doesn't by much: 545,760 / 139,303 / 113,944 against 545,301 / 138,999 / 113,394.
 - upstream: Rolldown (Oxc minifier) with a map on `.tmp/original-src/converted-entry.js`, 535,654 / 127,237 /
   103,474. It is within 1% of the best lane (Oxc raw 530,787, gzip 126,773; Vite brotli 103,360).
 - A segment runs until the next one, across line breaks. Upstream's multi-line GLSL template strings need this:
@@ -259,17 +259,17 @@ boundary.
 - threelil merges some upstream files (Materials.lil, Curves.lil, Radial.lil, Paths.lil, Primitives.lil…), so per-file
   rows show `x vs 0` / `0 vs y` pairs. The lane rows are the fair comparison.
 
-Measured 28 Nov 2026 on f8a98e3 (boundary 415 exports), compiler 02035fd0. Ratio is threelil / upstream with each lane
+Measured 28 Nov 2026 on 2c9593d (boundary 415 exports), compiler 02035fd0. Ratio is threelil / upstream with each lane
 compressed alone:
 
 | Lane | Files | threelil raw / br | upstream raw / br | ratio raw / gz / br |
 | --- | --- | --- | --- | --- |
-| core | 84 | 187,215 / 47,588 | 184,486 / 39,640 | 1.015 / 1.224 / 1.201 |
-| shaders | 7 | 167,462 / 24,245 | 160,202 / 24,073 | 1.045 / 1.009 / 1.007 |
-| geometry | 49 | 48,516 / 13,881 | 54,458 / 14,483 | 0.891 / 0.969 / 0.958 |
-| materials | 37 | 47,639 / 8,838 | 50,170 / 8,007 | 0.950 / 1.102 / 1.104 |
-| loaders | 21 | 37,863 / 10,386 | 37,312 / 9,087 | 1.015 / 1.137 / 1.143 |
-| animation | 14 | 34,762 / 9,378 | 35,064 / 8,652 | 0.991 / 1.092 / 1.084 |
+| core | 84 | 187,123 / 47,575 | 184,486 / 39,640 | 1.014 / 1.223 / 1.200 |
+| shaders | 7 | 167,324 / 24,228 | 160,202 / 24,073 | 1.044 / 1.008 / 1.006 |
+| geometry | 49 | 48,516 / 13,889 | 54,458 / 14,483 | 0.891 / 0.970 / 0.959 |
+| materials | 37 | 47,622 / 8,815 | 50,170 / 8,007 | 0.949 / 1.102 / 1.101 |
+| loaders | 21 | 37,787 / 10,386 | 37,312 / 9,087 | 1.013 / 1.135 / 1.143 |
+| animation | 14 | 34,762 / 9,377 | 35,064 / 8,652 | 0.991 / 1.092 / 1.084 |
 | webgl | 2 | 2,323 / 726 | 4,683 / 803 | 0.496 / 0.874 / 0.904 |
 | (method shells) | | 11,220 / 2,398 | 0 | |
 | (export facade) | | 9,067 / 2,632 | 9,069 / 2,762 | |
@@ -286,7 +286,7 @@ Reading:
   +1,411, MathUtils +766, the texture subclasses (DataTexture, CubeTexture, VideoTexture, CompressedTexture,
   DepthTexture: +400..+840 each), ShaderChunk table +7,923 raw but +146 br.
 
-Comparison data refreshed the same round (f8a98e3, 415 of 443 exports, compiler 02035fd0). Drop-in raw 541,829 vs Oxc
-530,787 (+2.1%), gzip 138,807 vs Oxc 126,773 (+9.5%), brotli 113,417 vs Vite 103,360 (+9.7%). Native 532,596 /
-135,947 / 111,147 (+0.3 / +7.2 / +7.5%). Round 7 measured +0.9 / +7.7 / +8.0% on 408 exports, so the loss grew as
+Comparison data refreshed the same round (2c9593d, 415 of 443 exports, compiler 02035fd0). Drop-in raw 541,698 vs Oxc
+530,787 (+2.1%), gzip 138,934 vs Oxc 126,773 (+9.6%), brotli 113,394 vs Vite 103,360 (+9.7%). Native 532,461 /
+136,128 / 111,162 (+0.3 / +7.4 / +7.5%). Round 7 measured +0.9 / +7.7 / +8.0% on 408 exports, so the loss grew as
 loaders, animation and geometry landed. Upstream tests 1331/1334 on all 3 LilScript and 5 original artifacts.

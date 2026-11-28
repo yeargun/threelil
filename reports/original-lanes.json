@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T17:59:06.826Z",
+ "measuredAt": "2026-11-28T18:20:49.168Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -459,6 +459,7 @@
     "src/renderers/webgl/WebGLInfo.js",
     "src/renderers/webgl/WebGLObjects.js",
     "src/renderers/webgl/WebGLProgram.js",
+    "src/renderers/webgl/WebGLPrograms.js",
     "src/renderers/webgl/WebGLProperties.js",
     "src/renderers/webgl/WebGLRenderLists.js",
     "src/renderers/webgl/WebGLShader.js",
@@ -503,7 +504,7 @@
       "brotli11": 103360
      },
      "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
-     "buildSeconds": 0.313,
+     "buildSeconds": 0.198,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -522,7 +523,7 @@
       "brotli11": 103474
      },
      "sha256": "1ffe2d0540baa946af2b1c039ce3a7a175338a21dffaaa5c745cd427ded49a26",
-     "buildSeconds": 0.144,
+     "buildSeconds": 0.101,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -541,7 +542,7 @@
       "brotli11": 105831
      },
      "sha256": "8010a6e71c1916a0a031174d99e6ac17382e159f496da7d70df6c10cfac10624",
-     "buildSeconds": 0.09,
+     "buildSeconds": 0.071,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -560,7 +561,7 @@
       "brotli11": 103646
      },
      "sha256": "e0127a887c900322a04285607a724d3ad664b44f14f92272b91995794a430149",
-     "buildSeconds": 2.311,
+     "buildSeconds": 1.287,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -579,7 +580,7 @@
       "brotli11": 103376
      },
      "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-     "buildSeconds": 0.091,
+     "buildSeconds": 0.071,
      "minified": true,
      "exports": 415,
      "missingExports": [],

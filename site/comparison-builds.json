@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T18:09:56.034Z",
+ "measuredAt": "2026-11-28T18:18:49.016Z",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -28,7 +28,7 @@
     "--out-dir",
     ".tmp/comparison/raw"
    ],
-   "buildSeconds": 19.540565,
+   "buildSeconds": 19.716120958,
    "config": "./comparison-artifacts/lilscript-raw.toml"
   },
   {
@@ -46,7 +46,7 @@
     "--out-dir",
     ".tmp/comparison/gzip"
    ],
-   "buildSeconds": 17.947820917,
+   "buildSeconds": 16.310455,
    "config": "./comparison-artifacts/lilscript-gzip.toml"
   },
   {
@@ -64,7 +64,7 @@
     "--out-dir",
     ".tmp/comparison/brotli"
    ],
-   "buildSeconds": 24.280623125,
+   "buildSeconds": 30.018893291,
    "config": "./comparison-artifacts/lilscript-brotli.toml"
   }
  ],
@@ -86,7 +86,7 @@
     "--out-dir",
     ".tmp/comparison/native-raw"
    ],
-   "buildSeconds": 21.378366917,
+   "buildSeconds": 23.984389958,
    "config": "./comparison-artifacts/lilscript-native-raw.toml"
   },
   {
@@ -106,7 +106,7 @@
     "--out-dir",
     ".tmp/comparison/native-gzip"
    ],
-   "buildSeconds": 16.268011,
+   "buildSeconds": 22.4103595,
    "config": "./comparison-artifacts/lilscript-native-gzip.toml"
   },
   {
@@ -126,7 +126,7 @@
     "--out-dir",
     ".tmp/comparison/native-brotli"
    ],
-   "buildSeconds": 26.59326925,
+   "buildSeconds": 27.54159975,
    "config": "./comparison-artifacts/lilscript-native-brotli.toml"
   }
  ],
@@ -453,6 +453,7 @@
     "src/renderers/webgl/WebGLInfo.js",
     "src/renderers/webgl/WebGLObjects.js",
     "src/renderers/webgl/WebGLProgram.js",
+    "src/renderers/webgl/WebGLPrograms.js",
     "src/renderers/webgl/WebGLProperties.js",
     "src/renderers/webgl/WebGLRenderLists.js",
     "src/renderers/webgl/WebGLShader.js",
@@ -497,7 +498,7 @@
       "brotli11": 103360
      },
      "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
-     "buildSeconds": 0.313,
+     "buildSeconds": 0.224,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -516,7 +517,7 @@
       "brotli11": 103474
      },
      "sha256": "1ffe2d0540baa946af2b1c039ce3a7a175338a21dffaaa5c745cd427ded49a26",
-     "buildSeconds": 0.144,
+     "buildSeconds": 0.104,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -535,7 +536,7 @@
       "brotli11": 105831
      },
      "sha256": "8010a6e71c1916a0a031174d99e6ac17382e159f496da7d70df6c10cfac10624",
-     "buildSeconds": 0.09,
+     "buildSeconds": 0.107,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -554,7 +555,7 @@
       "brotli11": 103646
      },
      "sha256": "e0127a887c900322a04285607a724d3ad664b44f14f92272b91995794a430149",
-     "buildSeconds": 2.311,
+     "buildSeconds": 1.379,
      "minified": true,
      "exports": 415,
      "missingExports": [],
@@ -573,7 +574,7 @@
       "brotli11": 103376
      },
      "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-     "buildSeconds": 0.091,
+     "buildSeconds": 0.07,
      "minified": true,
      "exports": 415,
      "missingExports": [],

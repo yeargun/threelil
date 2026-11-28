@@ -2,7 +2,7 @@
  "schemaVersion": 4,
  "name": "threelil",
  "package": "threelil",
- "measuredAt": "2026-11-28T18:09:56.034Z",
+ "measuredAt": "2026-11-28T18:18:49.016Z",
  "compiler": {
   "baseRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
   "binarySha256": "9fc7abec6a9b07b1c5fa9485ca3b540574a2752d8b371d7efc669545f955cd4c",
@@ -475,7 +475,7 @@
    "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped"
   }
  },
- "scope": "Converted part of three r187: the 341 upstream files PORT_STATUS.md marks converted (415 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
+ "scope": "Converted part of three r187: the 342 upstream files PORT_STATUS.md marks converted (415 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -490,12 +490,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-raw.mjs",
     "sizes": {
-     "raw": 541829,
-     "gzip9": 140728,
-     "brotli11": 115271
+     "raw": 541698,
+     "gzip9": 140842,
+     "brotli11": 115140
     },
-    "sha256": "b801260996c8459ae81143d9557c97b568c790c67339ccea1189bee7828e88a3",
-    "buildSeconds": 19.540565,
+    "sha256": "0cd1216f14ad01b575a8b63e4aaf8021416caacd1f9e380b4f636b71895e54b0",
+    "buildSeconds": 19.716120958,
     "config": "./comparison-artifacts/lilscript-raw.toml",
     "configSha256": "be5ac061d9fd705b43247fb5b9aabcf3e2952076cd5c1b1d1c68297e9d640bc8"
    },
@@ -509,9 +509,9 @@
      "brotli11": 103376
     },
     "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-    "buildSeconds": 0.091
+    "buildSeconds": 0.07
    },
-   "ratio": 1.0208030716652818
+   "ratio": 1.0205562683336253
   },
   {
    "objective": "gzip",
@@ -519,12 +519,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-gzip.mjs",
     "sizes": {
-     "raw": 545893,
-     "gzip9": 138807,
-     "brotli11": 113557
+     "raw": 545738,
+     "gzip9": 138934,
+     "brotli11": 113436
     },
-    "sha256": "eccac31142d173c6ce64766397aeea561f3c7d26e6ad7f5427ce56100c274caa",
-    "buildSeconds": 17.947820917,
+    "sha256": "6fdd9b9de3870610a597eb7f26c51481dfc2ce53aa11f8888c75fe2fba11e285",
+    "buildSeconds": 16.310455,
     "config": "./comparison-artifacts/lilscript-gzip.toml",
     "configSha256": "6fb3521628236ed0acf3e06a29118360abccfdca75562df9da544587006ee778"
    },
@@ -538,9 +538,9 @@
      "brotli11": 103376
     },
     "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-    "buildSeconds": 0.091
+    "buildSeconds": 0.07
    },
-   "ratio": 1.0949255756351906
+   "ratio": 1.0959273662372904
   },
   {
    "objective": "brotli",
@@ -548,12 +548,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-brotli.mjs",
     "sizes": {
-     "raw": 546123,
-     "gzip9": 138886,
-     "brotli11": 113417
+     "raw": 545301,
+     "gzip9": 138999,
+     "brotli11": 113394
     },
-    "sha256": "d76d802c08698a046413c452fc1eb74ab5cb20a9aab7bc1664c9a9b93d8c74cd",
-    "buildSeconds": 24.280623125,
+    "sha256": "bb33c3440f4824e740efb1e5a23547d21eeb641d9d68e8e2b830f53e6c1c23fd",
+    "buildSeconds": 30.018893291,
     "config": "./comparison-artifacts/lilscript-brotli.toml",
     "configSha256": "53a497d9ae343023f9e8eb0d2932c706ca2a4b56ef0b96788ff7722a4d24b9fc"
    },
@@ -567,9 +567,9 @@
      "brotli11": 103360
     },
     "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
-    "buildSeconds": 0.313
+    "buildSeconds": 0.224
    },
-   "ratio": 1.0973006965944272
+   "ratio": 1.097078173374613
   }
  ],
  "minifiers": [
@@ -583,7 +583,7 @@
     "brotli11": 103360
    },
    "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
-   "buildSeconds": 0.313
+   "buildSeconds": 0.224
   },
   {
    "tool": "Rolldown",
@@ -595,7 +595,7 @@
     "brotli11": 103474
    },
    "sha256": "1ffe2d0540baa946af2b1c039ce3a7a175338a21dffaaa5c745cd427ded49a26",
-   "buildSeconds": 0.144
+   "buildSeconds": 0.104
   },
   {
    "tool": "esbuild",
@@ -607,7 +607,7 @@
     "brotli11": 105831
    },
    "sha256": "8010a6e71c1916a0a031174d99e6ac17382e159f496da7d70df6c10cfac10624",
-   "buildSeconds": 0.09
+   "buildSeconds": 0.107
   },
   {
    "tool": "Terser",
@@ -619,7 +619,7 @@
     "brotli11": 103646
    },
    "sha256": "e0127a887c900322a04285607a724d3ad664b44f14f92272b91995794a430149",
-   "buildSeconds": 2.311
+   "buildSeconds": 1.379
   },
   {
    "tool": "Oxc",
@@ -631,7 +631,7 @@
     "brotli11": 103376
    },
    "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-   "buildSeconds": 0.091
+   "buildSeconds": 0.07
   }
  ],
  "validation": {
@@ -767,16 +767,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-raw.mjs",
       "sizes": {
-       "raw": 532596,
-       "gzip9": 137729,
-       "brotli11": 112800
+       "raw": 532461,
+       "gzip9": 137861,
+       "brotli11": 112832
       },
-      "sha256": "8eebd69cc18f5b555a6925d7696fddb6ea20a51a4785b5ab8a2d5ad3d2b10b35",
-      "buildSeconds": 21.378366917,
+      "sha256": "7183a377af1321643c48576bc1a5f82088608f20e4023dbe97a654211cbe75b1",
+      "buildSeconds": 23.984389958,
       "config": "./comparison-artifacts/lilscript-native-raw.toml",
       "configSha256": "b6a9b19090326f3b2a7cd51009f1ea19b798cbc6e5efebd36741ea830383dceb"
      },
-     "ratio": 1.0034081467707385
+     "ratio": 1.0031538074594895
     },
     {
      "objective": "gzip",
@@ -784,16 +784,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-gzip.mjs",
       "sizes": {
-       "raw": 536577,
-       "gzip9": 135947,
-       "brotli11": 111078
+       "raw": 535981,
+       "gzip9": 136128,
+       "brotli11": 111347
       },
-      "sha256": "766cc9e51724ab4208c318e7a3b4d83c0d05838162408523e9d1833c48c3e984",
-      "buildSeconds": 16.268011,
+      "sha256": "b6fa41549ab8d4d133d425d7078f0cd2dfc1366d950c03610a975c028a5073ba",
+      "buildSeconds": 22.4103595,
       "config": "./comparison-artifacts/lilscript-native-gzip.toml",
       "configSha256": "fc7ffae2d03f057744c92a55e6dde0e2bb523634e585f9214b7423a91091eea8"
      },
-     "ratio": 1.0723655668005017
+     "ratio": 1.0737933156113684
     },
     {
      "objective": "brotli",
@@ -801,16 +801,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-brotli.mjs",
       "sizes": {
-       "raw": 536567,
-       "gzip9": 135971,
-       "brotli11": 111147
+       "raw": 536714,
+       "gzip9": 136138,
+       "brotli11": 111162
       },
-      "sha256": "b431f8c96f890b3615a30ac138dcef411d84bd32c8f3de01cde2ae2321953d71",
-      "buildSeconds": 26.59326925,
+      "sha256": "2a3a2d4c30e3a92e886970d532e06a68459301e7919f2a52cafec2b00976ad00",
+      "buildSeconds": 27.54159975,
       "config": "./comparison-artifacts/lilscript-native-brotli.toml",
       "configSha256": "35f1be3d8811802840f55d19809f9a439faecf785f7f79fc24c11913b75ed9d9"
      },
-     "ratio": 1.0753386222910217
+     "ratio": 1.075483746130031
     }
    ]
   }
