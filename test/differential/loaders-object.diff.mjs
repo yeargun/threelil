@@ -7,15 +7,14 @@
 // compare: the parsed tree (classes, own keys, every serialized field via each side's own toJSON, light targets,
 // skeleton bindings, LOD levels), warnings, thrown errors, onLoad timing, ImageLoader traffic through a mocked
 // document, and `load`/`loadAsync` through a mocked fetch. Round trips both ways.
-// Box/Plane/Sphere and Circle/Ring/Cylinder/Cone/Torus/TorusKnot, Lathe/Capsule and Polyhedron/Tetra/Octa/Icosa/DodecahedronGeometry are threelil's own (geometry lane); primitives not converted yet (ShapeGeometry) reach
-// threelil through the public `ObjectLoader.registerGeometry` with upstream's class.
+// Every Geometries.js class (all 21) is threelil's own (geometry lane); Edges/Wireframe have no fromJSON, so both
+// sides throw the same TypeError.
 import { shape } from './class-shape.mjs';
 import { assertSame, rng } from './harness.mjs';
 import * as U from '../../vendor/three/build/three.module.js';
 import * as lil from '../../dist/three.module.js';
 
 shape('ObjectLoader', U.ObjectLoader, lil.ObjectLoader);
-lil.ObjectLoader.registerGeometry('ShapeGeometry', U.ShapeGeometry);
 // A registered class never shadows a built-in one (upstream checks Geometries first).
 U.ObjectLoader.registerGeometry('BoxGeometry', U.ShapeGeometry); lil.ObjectLoader.registerGeometry('BoxGeometry', U.ShapeGeometry);
 // Sprite builds its shared geometry on first construction (uuids drawn once): warm both sides up.
@@ -81,6 +80,16 @@ function buildSource(r) {
     else if (k < 0.42) g = new U.CapsuleGeometry(0.5 + r.next(), r.next() * 2, 1 + r.int(4), 3 + r.int(6), 1 + r.int(3));
     else if (k < 0.44) g = new U.PolyhedronGeometry([1, 1, 1, -1, -1, 1, -1, 1, -1, 1, -1, -1], [2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1], 0.5 + r.next(), r.int(3));
     else if (k < 0.46) g = new (r.pick([U.TetrahedronGeometry, U.OctahedronGeometry, U.IcosahedronGeometry, U.DodecahedronGeometry]))(0.5 + r.next(), r.int(3));
+    else if (k < 0.48) {
+      const pts = Array.from({ length: 2 + r.int(4) }, () => new U.Vector3(...nums(r, 3)));
+      const path = r.next() < 0.5 ? new U.CatmullRomCurve3(pts, r.next() < 0.3, r.pick(['centripetal', 'chordal', 'catmullrom']), r.next())
+        : r.next() < 0.5 ? new U.QuadraticBezierCurve3(pts[0], pts[1], pts[0].clone().add(pts[1])) : new U.LineCurve3(pts[0], pts[1]);
+      g = new U.TubeGeometry(path, 2 + r.int(8), 0.1 + r.next(), 3 + r.int(4), r.next() < 0.3);
+    } else if (k < 0.50) {
+      const opts = { depth: 0.5 + r.next(), steps: 1 + r.int(3), bevelEnabled: r.next() < 0.5, bevelSegments: 1 + r.int(3), curveSegments: 2 + r.int(6) };
+      if (r.next() < 0.3) opts.extrudePath = new U.CatmullRomCurve3([new U.Vector3(0, 0, 0), new U.Vector3(1, 1, 0), new U.Vector3(2, 0, 1)]);
+      g = new U.ExtrudeGeometry(r.next() < 0.5 ? heart() : [heart(), heart()], opts);
+    } else if (k < 0.505) g = new (r.pick([U.EdgesGeometry, U.WireframeGeometry]))(new U.BoxGeometry());
     else {
       g = r.next() < 0.15 ? new U.InstancedBufferGeometry() : new U.BufferGeometry();
       const n = 3 + r.int(6);
@@ -486,6 +495,7 @@ const need = ['parse:sync', 'parse:onLoad', 'parseAsync', 'onLoad', 'roundtrip',
   'geo:BufferGeometry', 'geo:InstancedBufferGeometry', 'geo:BoxGeometry', 'geo:ShapeGeometry', 'geo:SphereGeometry', 'geo:PlaneGeometry',
   'geo:CircleGeometry', 'geo:RingGeometry', 'geo:CylinderGeometry', 'geo:ConeGeometry', 'geo:TorusGeometry', 'geo:TorusKnotGeometry',
   'geo:LatheGeometry', 'geo:CapsuleGeometry', 'geo:PolyhedronGeometry', 'geo:TetrahedronGeometry', 'geo:OctahedronGeometry', 'geo:IcosahedronGeometry', 'geo:DodecahedronGeometry',
+  'geo:TubeGeometry', 'geo:EdgesGeometry', 'geo:WireframeGeometry', 'geo:ExtrudeGeometry',
   'load:onLoad', 'load:onError:SyntaxError', 'load:onError:Error', 'load:onError:HttpError', 'loadAsync:ok', 'loadAsync:reject:Error', 'loadAsync:reject:HttpError', 'console'];
 for (const k of need) if (!seen.has(k)) throw new Error(`path not covered: ${k} (${[...seen].sort()})`);
 delete globalThis.document; delete globalThis.HTMLImageElement;

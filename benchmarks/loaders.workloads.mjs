@@ -116,7 +116,7 @@ export const workloads = {
     return () => { const o = l.parse(json); let s = 0; o.traverse((c) => { s += c.position.x; }); return s + o.children.length; };
   },
   // Parametric geometries rebuilt from parameters (Box/Sphere/Plane/Circle/Ring/Cylinder/Cone/Torus/TorusKnot/Lathe/
-  // Capsule/Icosahedron/Dodecahedron):
+  // Capsule/Icosahedron/Dodecahedron/Tube):
   // 500 geometries, 2k meshes sharing them.
   'ObjectLoader.parse 500 parametric geometries': (T) => {
     const kinds = [
@@ -133,6 +133,8 @@ export const workloads = {
       (i) => ({ type: 'CapsuleGeometry', radius: 1, height: 1, capSegments: 4, radialSegments: 8 + (i % 8), heightSegments: 1 }),
       (i) => ({ type: 'IcosahedronGeometry', radius: 1, detail: i % 3 }),
       (i) => ({ type: 'DodecahedronGeometry', radius: 1, detail: i % 2 }),
+      (i) => ({ type: 'TubeGeometry', path: { metadata: { version: 4.7, type: 'Curve', generator: 'Curve.toJSON' }, arcLengthDivisions: 200, type: 'CatmullRomCurve3',
+        points: seq(6, (k) => [k, Math.sin(k + i), Math.cos(k)]), closed: false, curveType: 'centripetal', tension: 0.5 }, tubularSegments: 32 + (i % 8), radius: 0.2, radialSegments: 8, closed: false }),
     ];
     const geometries = seq(500, (i) => ({ uuid: 'pg' + i, ...kinds[i % kinds.length](i) }));
     const json = { metadata: { version: 4.7, type: 'Object' }, geometries, materials: [{ uuid: 'm', type: 'MeshBasicMaterial', color: 0xffffff }],

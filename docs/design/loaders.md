@@ -343,3 +343,22 @@ On main 131f4fd: 518,283 / 129,680 / 106,743 -> 532,591 / 134,118 / 109,762 (+14
 - Size (prod effort 16, whole bundle vs main a50dd70's dist): 546,403 / 138,897 / 113,415 -> 546,311 / 138,514 /
   113,343 raw/gzip/brotli (-92 / -383 / -72). The Radial-only step measured against a rebuilt base, which
   matched main's dist byte for byte: -619 / -302 / +3.
+
+## Round 10: all 21 Geometries.js classes in ObjectLoader
+
+- **builtinGeometry** now returns every Geometries.js class. The geometry lane's dfcbb22 added Edges, Wireframe,
+  Tube, Shape and Extrude, and this round's own change for Edges/Wireframe/Tube merged into it. Upstream's Edges and
+  Wireframe classes have no static `fromJSON`, so loading either type throws a TypeError. Ours finds the class and
+  throws the same TypeError at the same point. With the barrel fully provided, the redirected upstream suite runs
+  ObjectLoader.tests against threelil's ObjectLoader.
+- `loaders-object.diff.mjs` no longer registers upstream's ShapeGeometry on threelil. It adds random upstream Tube
+  geometries (CatmullRom with all three curve types, quadratic Bézier and line paths, closed or open) and Extrude
+  geometries (one or two shapes with holes, bevels, an optional extrude path), plus rare Edges/Wireframe scenes.
+  It requires a `geo:` path for all 21 types.
+- Benchmark row `ObjectLoader.parse 500 parametric geometries` now has 14 kinds (adds Tube with a 6-point
+  CatmullRom path): upstream 14.57 ms, threelil 10.13 ms (0.70; load avg 49, 9 runs).
+- Size against a rebuilt base (which matched main's dist byte for byte): 550,716 / 139,636 / 114,802 ->
+  550,361 / 139,513 / 114,980 raw/gzip/brotli (-355 / -123 / +178). The source change is a few lines.
+  Most of the difference is the effort-16 search picking another layout: FileLoader's stream-state fields
+  (`reader`, `controller`, `loaded`, `callbacks`) stay unmangled, and the string-table decoder changes shape.
+  Raw is smaller, so this fits a raw-first objective. Brotli pays for it.

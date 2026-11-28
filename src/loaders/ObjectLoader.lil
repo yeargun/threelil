@@ -88,6 +88,7 @@ JsValue builtinGeometry(JsValue type) {
   if (type === "OctahedronGeometry") return OctahedronGeometry as JsValue;
   if (type === "IcosahedronGeometry") return IcosahedronGeometry as JsValue;
   if (type === "DodecahedronGeometry") return DodecahedronGeometry as JsValue;
+  // Edges and Wireframe have no static fromJSON upstream either: the same TypeError at the same point.
   if (type === "EdgesGeometry") return EdgesGeometry as JsValue;
   if (type === "WireframeGeometry") return WireframeGeometry as JsValue;
   if (type === "TubeGeometry") return TubeGeometry as JsValue;
