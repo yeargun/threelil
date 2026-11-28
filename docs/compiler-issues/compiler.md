@@ -61,3 +61,17 @@ not the cost of `~`. On mobxlil the same change is −196 B Brotli. Monaco and P
     - object3d timings were too noisy on a loaded machine to call.
     - The other ports: mobxlil is byte-identical, and playcanvaslil is −637 B Brotli.
   - Issue 4's var/let half (top-level `let` instead of `var`/`function`) is still open.
+
+## Round 5, lilscript `e07d89fd`
+
+- **shaders #1 fixed: strings with newlines or tabs print as template literals.** A string literal that holds a
+  newline or tab prints between backticks wherever that is shorter. Inside the backticks a newline or tab is one raw
+  byte instead of a two-byte escape, and the delimiter quote needs no escape. A backtick and the `{` of `${` cost one
+  byte each, `\r` stays escaped, and a tie keeps `"`. Strings without a newline or tab keep the quote family's choice.
+  Authored templates also print their newlines and tabs raw. No port change is needed: `ShaderChunk`/`ShaderLib`
+  strings pick this up as they are.
+  - Measured on threelil fb2e0de, same source (Brotli objective, effort 16): dist raw 554,512 → 546,808 (−7,704),
+    gzip 138,340 → 138,058 (−282), Brotli 112,499 → 112,336 (−163). `npm test` (upstream tests and all
+    differentials) is green.
+  - The other ports: mobxlil is byte-identical, and playcanvaslil's two shader-processing files are 15–21 B smaller
+    on gzip and Brotli.
