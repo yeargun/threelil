@@ -537,3 +537,33 @@ script for per-file rows (`--dump <src/x/Y.js>` writes both sides' fragments).
 Two compiler issues came out of this round (docs/compiler-issues/loaders.md). L8: source maps change the emitted
 code, and the mapped closed build hits a TDZ error. L9: an instance stored in a `JsValue` field is dissolved, so a
 dynamic call on it fails.
+
+## Round 16: ObjectLoader helpers in upstream's compact shapes; what anchors the closed app
+
+Closed app = `.tmp/loaders-closed/nomap` (app.lil + `initPrimitivesABI()`, no source maps), binary 3cbdfd53,
+raw / gzip -9 / brotli 11. Base 290,224/84,499/69,669, prints `2 4 3 0.5 100`.
+
+- **Built-in geometry table.** The 21-way `type === "BoxGeometry" ? … :` chain is now an object literal with a null
+  prototype, built on first `builtinGeometry` call (module-level, so a closed app without ObjectLoader drops it).
+  A null prototype keeps upstream's `type in Geometries` result for prototype keys (`"toString"` is not built in
+  and falls through to the registered table). **Absolute URLs** use upstream's regex as a `Regex` literal
+  (`/^(\/\/)|([a-z]+:(\/\/)?)/i`) instead of the hand-written char loop.
+  App: 289,980/84,480/69,668 (−244/−19/−1). Public build vs a fresh base of 44ae4e5 (equal to the committed
+  dist): 559,440/143,857/118,135 → 559,182/143,802/117,935 (−258/−55/−200).
+- **FileLoader charset** pattern is a `Regex` literal (no `extern RegExp`): byte-identical in the closed app (the
+  compiler already emitted the literal).
+- Measured and not taken:
+  - `typeof globalThis.ReadableStream` in FileLoader instead of the try/catch IIFE: app +350/+31/+73. The emitted
+    code changes far from the edit (StreamRead's fields stop being mangled, two string-pool decoders go), so this
+    is the size search choosing a different plan (as L6), not the cost of the expression.
+  - `ObjectLoader self = this` (static `this.parseX` calls) in parse/parseAsync: −220/−8/+100. Brotli is the
+    objective, so it stays `JsValue self`.
+  - Leaf `export constructor ObjectLoader;` removed (L7's question): byte-identical app. The class is not kept by
+    the leaf ABI line. Every class in this app stays a real class (all geometries, materials, lights) because the
+    JSON drives construction through `JsValue`, and a class whose instance escapes is kept whole, `load`,
+    `loadAsync` and FileLoader included. The same is true of the twin, so this is not where the gzip loss is.
+  - The three Loader prototype stubs moved into `initLoaderABI()`: app +479 raw (on the typed-self variant), FileLoader still present.
+
+npm test on this tree: upstream 1331 pass / 2 fail (upstream's list), every differential equal (loaders-object
+1400 steps, incl. registerGeometry with a prototype key). Bench at load avg 18 (5 runs), noise level: OL 10k 1.00,
+100k 1.088, 500 parametric 0.72, BGL 2k small 1.27 (code untouched). Not a measurement; rerun quiet.

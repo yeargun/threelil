@@ -70,31 +70,35 @@ extern JsValue HTMLImageElement;
 
 // Geometry classes by type. Upstream checks `type in Geometries` (the geometries module namespace, no prototype
 // keys) first, then the registered classes (a plain object, so `in` sees prototype keys as upstream's `{}` does).
-// The built-in table is the whole Geometries.js barrel (all 21 classes are LilScript since geometry round 8).
+// The built-in table is the whole Geometries.js barrel (all 21 classes are LilScript since geometry round 8), built
+// on first use with a null prototype like a namespace object. Edges and Wireframe have no static fromJSON upstream
+// either: the same TypeError at the same point.
+JsValue _builtinGeometries = undefined;
 JsValue builtinGeometry(JsValue type) {
-  if (type === "BoxGeometry") return BoxGeometry as JsValue;
-  if (type === "PlaneGeometry") return PlaneGeometry as JsValue;
-  if (type === "SphereGeometry") return SphereGeometry as JsValue;
-  if (type === "CircleGeometry") return CircleGeometry as JsValue;
-  if (type === "RingGeometry") return RingGeometry as JsValue;
-  if (type === "CylinderGeometry") return CylinderGeometry as JsValue;
-  if (type === "ConeGeometry") return ConeGeometry as JsValue;
-  if (type === "TorusGeometry") return TorusGeometry as JsValue;
-  if (type === "TorusKnotGeometry") return TorusKnotGeometry as JsValue;
-  if (type === "LatheGeometry") return LatheGeometry as JsValue;
-  if (type === "CapsuleGeometry") return CapsuleGeometry as JsValue;
-  if (type === "PolyhedronGeometry") return PolyhedronGeometry as JsValue;
-  if (type === "TetrahedronGeometry") return TetrahedronGeometry as JsValue;
-  if (type === "OctahedronGeometry") return OctahedronGeometry as JsValue;
-  if (type === "IcosahedronGeometry") return IcosahedronGeometry as JsValue;
-  if (type === "DodecahedronGeometry") return DodecahedronGeometry as JsValue;
-  // Edges and Wireframe have no static fromJSON upstream either: the same TypeError at the same point.
-  if (type === "EdgesGeometry") return EdgesGeometry as JsValue;
-  if (type === "WireframeGeometry") return WireframeGeometry as JsValue;
-  if (type === "TubeGeometry") return TubeGeometry as JsValue;
-  if (type === "ShapeGeometry") return ShapeGeometry as JsValue;
-  if (type === "ExtrudeGeometry") return ExtrudeGeometry as JsValue;
-  return undefined;
+  if (_builtinGeometries === undefined) _builtinGeometries = Object.setPrototypeOf(object {
+    BoxGeometry: BoxGeometry as JsValue,
+    PlaneGeometry: PlaneGeometry as JsValue,
+    SphereGeometry: SphereGeometry as JsValue,
+    CircleGeometry: CircleGeometry as JsValue,
+    RingGeometry: RingGeometry as JsValue,
+    CylinderGeometry: CylinderGeometry as JsValue,
+    ConeGeometry: ConeGeometry as JsValue,
+    TorusGeometry: TorusGeometry as JsValue,
+    TorusKnotGeometry: TorusKnotGeometry as JsValue,
+    LatheGeometry: LatheGeometry as JsValue,
+    CapsuleGeometry: CapsuleGeometry as JsValue,
+    PolyhedronGeometry: PolyhedronGeometry as JsValue,
+    TetrahedronGeometry: TetrahedronGeometry as JsValue,
+    OctahedronGeometry: OctahedronGeometry as JsValue,
+    IcosahedronGeometry: IcosahedronGeometry as JsValue,
+    DodecahedronGeometry: DodecahedronGeometry as JsValue,
+    EdgesGeometry: EdgesGeometry as JsValue,
+    WireframeGeometry: WireframeGeometry as JsValue,
+    TubeGeometry: TubeGeometry as JsValue,
+    ShapeGeometry: ShapeGeometry as JsValue,
+    ExtrudeGeometry: ExtrudeGeometry as JsValue
+  }, null);
+  return _builtinGeometries[type];
 }
 JsValue _customGeometries = JS.object();
 
@@ -102,19 +106,7 @@ export void registerGeometry(JsValue type, JsValue geometryClass) {
   _customGeometries[type] = geometryClass;
 }
 
-// `/^(\/\/)|([a-z]+:(\/\/)?)/i.test(url)`: starts with "//", or an ASCII letter followed by ":" anywhere
-// (the second alternative is unanchored; without the `u` flag `i` folds no non-ASCII letter to ASCII).
-bool isAbsoluteURL(string url) {
-  int n = url.length;
-  if (n >= 2 && url.charCodeAt(0) == 47 && url.charCodeAt(1) == 47) return true;
-  for (int k = 1; k < n; k++) {
-    if (url.charCodeAt(k) == 58) {
-      int c = url.charCodeAt(k - 1) | 32;
-      if (c >= 97 && c <= 122) return true;
-    }
-  }
-  return false;
-}
+Regex _absoluteURL = new Regex("^(\\/\\/)|([a-z]+:(\\/\\/)?)", "i");
 
 // `Number.isInteger` for a number (a second `extern Number` contract conflicts with MathUtils', issue 5).
 bool isInteger(float v) {
@@ -129,7 +121,7 @@ JsValue imageData(JsValue image) {
 }
 
 JsValue imagePath(JsValue scope, JsValue url) {
-  if (isAbsoluteURL(url as string)) return url;
+  if (_absoluteURL.test(url as string)) return url;
   return scope.resourcePath + url;
 }
 

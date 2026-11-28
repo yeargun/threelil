@@ -14,7 +14,6 @@ extern JsValue Response;
 extern JsValue ProgressEvent;
 extern JsValue TextDecoder;
 extern JsValue DOMParser;
-extern JsValue RegExp;
 extern JsValue fetch;
 extern JsValue parseInt;
 extern JsValue setTimeout;
@@ -36,7 +35,7 @@ class HttpError extends Error {
 // url -> waiting callbacks ({onLoad, onProgress, onError} objects, as upstream).
 JsValue loading = JS.object();
 
-JsValue _charset = new RegExp("charset=\"?([^;\"\\s]*)\"?", "i");
+Regex _charset = new Regex("charset=\"?([^;\"\\s]*)\"?", "i");
 
 // `typeof ReadableStream === 'undefined'` (the typeof of an undeclared global throws in emitted code,
 // compiler issue 9).
@@ -128,7 +127,7 @@ JsValue readBody(JsValue response, JsValue responseType, JsValue mimeType) {
   if (mimeType === "") {
     return response.text();
   }
-  JsValue exec = _charset.exec(mimeType);
+  JsValue exec = (_charset as JsValue).exec(mimeType);
   JsValue label = undefined;
   if ((exec as bool) && (exec[1] as bool)) label = exec[1].toLowerCase();
   JsValue decoder = new TextDecoder(label);
