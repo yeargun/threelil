@@ -42,5 +42,29 @@ inputs compared with `Object.is`. V8 coverage of upstream earcut over the run: e
 Upstream unit suite: same pass list, with `src/extras/ShapeUtils.js` redirected (upstream ShapeGeometry and
 ExtrudeGeometry tests run on threelil's ShapeUtils).
 
+**Speed** (`node benchmarks/run.mjs geometry`, prod effort 16, threelil time / upstream time, machine noise
+about ±0.1): 40-gon x100 0.72-0.76, 2000-pt star (hashed path) 0.91-1.0, 600 pts + 24 holes 0.89-0.99,
+area/isClockWise 0.97-0.99. Path to get there: the first plain SoA port ran at 1.16 / 1.58 / 1.44. The point test in
+`isEar`/`isEarHashed` (pointInTriangleExceptFirst + area) is written out inline in each loop, and so are
+`sign`/`area` in `intersectsPolygon` and `equals` in `findHoleBridge`. That brought it to 0.75 / 1.03 / 0.87 and
+then to the current numbers. V8 does not inline calls through the module-level `let` bindings (compiler issue 4).
+Rejected: an interleaved AoS layout (float stride 2, int stride 8) made the holes case 1.30.
+
+**Size, still a loss.** The dist grows by +9.7 KB raw / +3.1 KB brotli over main. Upstream ShapeUtils+earcut,
+esbuild-minified, is 6.6 KB raw / 2.5 KB brotli. Earcut's emitted declarators add up to 7.6 KB raw. The biggest are
+isEarHashed (1.3 KB, three inlined hit tests), earcutLinked 0.96, earcut+eliminateHoles 0.87, findHoleBridge 0.6,
+intersectsPolygon 0.58, reserve 0.54 (nine array copies). The causes are `|0` on every int expression, the inline
+copies made for speed, and the reserve copies. Tried: a shared grow helper in `reserve`, which saved 200 B raw but
+cost +18 B brotli (the repeated lines compress well), so it was reverted. Next to try: float indices where `|0` is
+not needed, and one shared hit test if speed allows.
+
+## DataUtils (round 1, core's port, made fast here)
+
+The public statics `toHalfFloat`/`fromHalfFloat` are closures built by factory functions that take the lookup
+tables as parameters. Before this they read the tables as module bindings, which V8 reads through checked context
+slots (issue 4). A let→var probe on the dist showed that this was the whole loss. Ratios: toHalfFloat went from
+1.35-1.6 to 0.96, fromHalfFloat from 3.6-5.2 to 0.90. `MathUtils.clamp` is written inline. The typed module
+functions stay for BufferAttribute.lil.
+
 Compiler notes met here: no `do … while` (written as `while (true) { …; if (!(c)) break; }`, bodies have no
 `continue`); a module lambda value cannot be read by a function declared above it (inlined at the call).

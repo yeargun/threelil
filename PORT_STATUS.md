@@ -64,7 +64,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/core/Uniform.js` | 976 | converted | Uniform.tests.js green; Uniform.diff.mjs 24,000 steps |
 | `src/core/UniformsGroup.js` | 3,640 | converted | UniformsGroup.tests.js green; UniformsGroup.diff.mjs 24,000 steps (id descriptor, key order) |
 | `src/extras/Controls.js` | 2,522 | todo |  |
-| `src/extras/DataUtils.js` | 4,553 | converted | DataUtils.tests.js green (namespace redirect); DataUtils.diff.mjs 335,220 conversions equal |
+| `src/extras/DataUtils.js` | 4,553 | converted | DataUtils.tests.js green (namespace redirect); DataUtils.diff.mjs 335,220 conversions equal; bench toHalfFloat 0.96x, fromHalfFloat 0.90x of upstream (geometry workloads) |
 | `src/extras/Earcut.js` | 850 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/extras/ImageUtils.js` | 2,850 | todo |  |
 | `src/extras/PMREMGenerator.js` | 21,072 | todo |  |

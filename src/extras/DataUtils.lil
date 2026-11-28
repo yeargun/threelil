@@ -4,7 +4,6 @@
 // fields are read on every call; here they are module bindings). `DataUtils` is upstream's public class
 // with the two static methods; `toHalfFloat`/`fromHalfFloat` are the typed functions for static calls.
 import { Object, defineMethod } from "../host.lil";
-import { clamp } from "../math/MathUtils.lil";
 import { warn } from "../utils.lil";
 
 ArrayBuffer _buffer = new ArrayBuffer(4);
@@ -92,7 +91,7 @@ generateTables();
 
 export float toHalfFloat(float val) {
   if (val.abs() > 65504.0) warn("DataUtils.toHalfFloat(): Value out of range.");
-  _floatView[0] = clamp(val, -65504.0, 65504.0);
+  _floatView[0] = (-65504.0).max((65504.0).min(val)); // MathUtils.clamp, inline
   int f = _uint32View[0];
   int e = (f >> 23) & 0x1ff;
   return float(_baseTable[e] + ((f & 0x007fffff) >> _shiftTable[e]));
@@ -117,6 +116,25 @@ void defineStatic(JsValue ctor, string key, JsValue fn) {
   Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
   defineMethod(ctor, key, fn);
 }
+// The public statics are closures over the tables passed as parameters: module-level bindings are emitted as
+// `let`, and V8 reads those through checked context slots on every call (compiler issue 4, 3.7x slower here).
+JsValue makeToHalfFloat(Float32Array floatView, Uint32Array uint32View, Uint32Array baseTable, Uint32Array shiftTable) {
+  return ((float val) => {
+    if (val.abs() > 65504.0) warn("DataUtils.toHalfFloat(): Value out of range.");
+    floatView[0] = (-65504.0).max((65504.0).min(val)); // MathUtils.clamp, inline
+    int f = uint32View[0];
+    int e = (f >> 23) & 0x1ff;
+    return float(baseTable[e] + ((f & 0x007fffff) >> shiftTable[e]));
+  }) as JsValue;
+}
+JsValue makeFromHalfFloat(Float32Array floatView, Uint32Array uint32View, Uint32Array mantissaTable, Uint32Array exponentTable, Uint32Array offsetTable) {
+  return ((float val) => {
+    int m = val >> 10;
+    if (m < 0 || m > 63) return 0.0;
+    uint32View[0] = mantissaTable[offsetTable[m] + (val & 0x3ff)] + exponentTable[m];
+    return floatView[0];
+  }) as JsValue;
+}
 JsValue _ctor = DataUtils as JsValue;
-defineStatic(_ctor, "toHalfFloat", ((float val) => toHalfFloat(val)) as JsValue);
-defineStatic(_ctor, "fromHalfFloat", ((float val) => fromHalfFloat(val)) as JsValue);
+defineStatic(_ctor, "toHalfFloat", makeToHalfFloat(_floatView, _uint32View, _baseTable, _shiftTable));
+defineStatic(_ctor, "fromHalfFloat", makeFromHalfFloat(_floatView, _uint32View, _mantissaTable, _exponentTable, _offsetTable));
