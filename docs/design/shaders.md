@@ -367,3 +367,32 @@ Compiler 02035fd0, raw / gzip / brotli:
 So the test covers both sides of the core change: once the compiler fixes issue 4 and core moves the projection
 helpers out of utils.lil, this test confirms the warn path and `load.mjs` gives the new closed-world size.
 Oxc's twin is still 4,369 / 1,801 / 1,538.
+
+## Round 13: ShaderChunk patches through webgl's Program.lil
+
+The webgl lane's `Program.lil` (branch `lane/webgl`, a8280d6, not on main yet) resolves `#include <x>` as
+`(ShaderChunk as JsValue)[include]` on every call and reads `tonemapping_pars_fragment` /
+`colorspace_pars_fragment` the same way, as upstream does. It does not use this module's `shaderChunk(name)`
+helper; that is fine, both are a dynamic read of the live object.
+
+`test/differential/ShaderChunk-program.diff.mjs` (new, harness copied from `webgl-Program.diff.mjs`) applies the
+same user patch to upstream's and threelil's ShaderChunk before each program: append to a chunk, replace it, add a
+new chunk included from the source, a new chunk that includes a patched one, delete an included chunk (upstream's
+throw), patch the two directly-read chunks (tone mapping forced on), an onBeforeCompile-style rewrite of the
+source, or nothing. Patches are undone after each case, and the test checks that every chunk is restored.
+
+Run in a scratch worktree of a8280d6 plus the one-line export (compiler 02035fd0, effort 16): 3000 programs
+equal (482 threw, the patch reached shader source in 1547, deleted-chunk throws 302). Two ways to make it fail, both
+caught: patching only upstream's object (`ONLY_UP=1`), which fails at the first delete case; and a Program.lil
+that caches `colorspace_pars_fragment` at module load, which fails at the first colorspace case.
+
+On main the test skips until `test/webgl/entry.lil` has `progNew` and this export. **Webgl lane, when you land
+Program.lil, add this to `test/webgl/entry.lil`:**
+
+```
+import { ShaderChunk } from "../../src/renderers/shaders/ShaderChunk.lil";
+export JsValue progChunks() { return ShaderChunk as JsValue; }
+```
+
+Exporting the object keeps it observable in the internal build the same way the public `ShaderChunk` export
+does in `dist`, so the test covers what users can patch.
