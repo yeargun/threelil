@@ -557,3 +557,22 @@ lacks e07d89fd, so the committed dist keeps the double-quoted ShaderChunk table 
   `Dk=(a,c,d)=>{`), plus issue 6's nine `!!`. No source shape left to try in this slice until issues 6/7 land.
 - Next: when `~/lilscript` main has e07d89fd, rebuild the dist and close issue 1; run the checker after every
   compiler update.
+
+## Round 20: re-measure on main 73e1311; ShaderChunk key encoding is the Brotli objective's pick
+
+No `src` or dist change. Both compiler binaries are unchanged since round 19 (`~/lilscript` 62a4d082 with the
+19:04 binary; compiler lane e07d89fd + dirty src, 23:16). `check-shaders-issues.mjs`: issues 1/3/4/6 open on
+`~/lilscript`; on the compiler lane 1 fixed, 3/4/6 open (same evidence as round 19).
+- Fresh `npm run build` of 73e1311 is byte-identical to the committed `dist/three.module.js` (555,696 B; only the
+  manifest's worktree paths differ).
+- Breakdown (maps build 555,556/143,321/117,378 vs Rolldown 535,720/127,063/103,692), shaders lane
+  167,307/28,886/24,248 vs 160,202/28,683/24,105 (+7,105/+203/+143, all of it issue 1 per round 18).
+  ShaderChunk 158,574/27,053/22,562 vs 150,651/26,843/22,439; ShaderLib 4,869/1,024/944 vs 5,247/990/901;
+  UniformsLib 3,054/736/658 vs 3,385/762/686; UniformsUtils 810/431/390 vs 748/388/352.
+- ShaderChunk is +567 raw over round 17 because its key table is plain again
+  (`wx("alphahash_fragment|alphahash_pars_fragment|…")`, materials issue 8). Measured on the 141 keys alone:
+  plain 2,738/637/576, prefix-delta (`0key~9suffix`) 2,167/643/598. Prefix-delta is −571 raw but +6 gzip / +22
+  Brotli, so the size search under `priority = "size-first"` (Brotli objective) is right to pick plain keys; not a
+  regression and nothing to file.
+- Next unchanged: when `~/lilscript` main has e07d89fd, rebuild, size-breakdown, npm test, close issue 1. Issue 4
+  blocks UniformsUtils-closed; DFGLUTData waits on WebGLRenderer.
