@@ -1,0 +1,9 @@
+// Closed-world app: clone and merge uniforms from LilScript, warnings through setConsoleFunction. The differential
+// (test/differential/UniformsUtils-closed.diff.mjs) runs it against upstream, render-target textures included,
+// so a miscompile of the inlined warn path (compiler issue 4) fails the suite instead of shipping.
+import { cloneUniforms, mergeUniforms } from "../../../src/renderers/shaders/UniformsUtils.lil";
+import { setConsoleFunction } from "../../../src/utils.lil";
+
+export void setConsole(JsValue fn) { setConsoleFunction(fn); }
+export JsValue clone(JsValue src) { return cloneUniforms(src); }
+export JsValue merge(JsValue list) { return mergeUniforms(list); }

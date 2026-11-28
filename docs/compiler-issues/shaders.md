@@ -101,3 +101,8 @@ texture throws `e.shift is not a function` where upstream warns
 `THREE.UniformsUtils: Textures of render targets cannot be cloned…`. The public `dist/three.module.js` is not
 affected (exported `warn` is not inlined; checked: no inlined `"THREE."+x.shift()` copies). No workaround in
 the port.
+
+Regression guard (shaders round 12): `test/differential/UniformsUtils-closed.diff.mjs` builds the closed-world app
+`test/shaders/closed` (cloneUniforms/mergeUniforms called from LilScript) and compares it with upstream, render-target
+textures included. On main it passes. With round 11's `utils.lil` counterfactual applied, it fails (the app emits
+`let i="THREE."+a.shift()`), so the compiler fix can be checked by running it on that counterfactual.

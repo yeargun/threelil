@@ -348,3 +348,22 @@ the same module makes the inlined call bind `rest` to the bare string. Main's bu
 `warn` as a function), and neither is the public bundle. So the core change and the compiler fix have to land
 together, or the fix first. The 1,190 B figure comes from the miscompiled output; the correct one is a few bytes
 larger (the `["…"]` array literal).
+
+## Round 12: closed-world UniformsUtils app in the test suite
+
+The round-10/11 clone+merge app used to live in scratch directories. It is now `test/shaders/closed` (entry exports
+`setConsole`, `clone`, `merge`; same `lilscript.toml` options as `test/shaders`, effort 16), built on demand by
+`test/shaders/load.mjs` (`loadShadersClosed`). `test/differential/UniformsUtils-closed.diff.mjs` runs it against
+upstream on the same 3000 random uniform sets as `UniformsUtils.diff.mjs` (results, key order, identity pattern,
+warnings, errors) plus a render-target texture through clone and merge (two warnings, `null` values).
+
+Compiler 02035fd0, raw / gzip / brotli:
+
+| App build | Size | Differential |
+| --- | --- | --- |
+| main's `src` | 30,372 / 9,823 / 8,028 | 3000 equal (1072 warned, 1406 threw) |
+| round-11 counterfactual (utils.lil without Matrix4 and the projection helpers) | 1,239 / 649 / 576 | fails: inlined `"THREE."+a.shift()` (issue 4) |
+
+So the test covers both sides of the core change: once the compiler fixes issue 4 and core moves the projection
+helpers out of utils.lil, this test confirms the warn path and `load.mjs` gives the new closed-world size.
+Oxc's twin is still 4,369 / 1,801 / 1,538.
