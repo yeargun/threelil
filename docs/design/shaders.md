@@ -427,5 +427,6 @@ ShaderChunk equals upstream's build. The upstream rows match round 6 byte for by
 - Speed after the change (`benchmarks/run.mjs uniforms --runs 9`, ratio threelil / upstream): clone physical-shaped
   0.915, basic-shaped 0.896, merge 0.890, own ShaderLib.physical 0.886, own ShaderLib.lambert 0.880.
 - npm test: same pass/fail list as upstream; ShaderChunk 141 equal; ShaderLib/UniformsLib 1442 graph lines equal;
-  UniformsUtils, internals and closed world equal; ShaderChunk-program still skipped (webgl's Program.lil is on
-  `lane/webgl` efb7285, not on main, and its entry has `progNew` but no `progChunks`).
+  UniformsUtils, internals and closed world equal. ShaderChunk-program now runs on main (webgl landed Program.lil
+  and `progChunks`, 80288ab): 1000 patched programs, 29,814 lines identical (159 threw, patch reached the source in
+  501, deleted-chunk throws 100). Dist after rebasing onto geometry round 6: 546,403 / 138,897 / 113,415.
