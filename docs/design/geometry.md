@@ -2,6 +2,50 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Edges, Wireframe, Tube (round 7)
+
+**Edges and Wireframe** (`src/geometries/Derived.lil`): upstream builds strings for every edge (Wireframe: two
+12-coordinate strings `${x},${y},${z}-${x},${y},${z}` per edge visit into a Set; Edges: three vertex hashes per
+triangle plus two joined edge strings per edge into a Map of `{index0, index1, normal}` objects). Here every
+vertex is looked up once per attribute index: `corner` reads getX/getY/getZ through the attribute (any attribute
+class), interns the vertex hash string (Wireframe: `String()` of the raw values, so `undefined` from an
+out-of-range index stays distinct from NaN; Edges: of `Math.round(v * 1e4)`) to an integer id, and caches id and
+coordinates per integer in-range index (fractional, NaN or out-of-range indices are read every time, as upstream
+does). Two hash strings are equal exactly when the ids are, so an edge is the number `id0 * 2^26 + id1` (ordered for
+Edges, min/max for Wireframe's two-sided Set): no edge strings, no per-edge objects. Edges keeps its slots (the
+two attribute indices and the face normal) in three JS arrays in upstream's Map insertion order, `-1` stands for
+upstream's `null` (matched) entry, so the remaining unmatched edges come out in upstream's order, re-read at their
+attribute indices. Emitted coordinates are always those of the attribute index upstream reads at that point (two
+indices with the same hash can differ, e.g. `0` and `-0`, or below Edges' rounding). Output: one Float32Array grown
+by doubling, sliced once at the end (upstream's JS array + Float32Array copy). Limit: ids below 2^26 (67M distinct
+vertices; the position array would be > 800 MB).
+
+**Tube**: Primitives' pattern. Vertex rows: `ceil(tubularSegments)` segments + the last row (open: the path's
+end, closed: a copy of segment 0 with its own frame read); uv rows `floor(ts) + 1` (they differ for a fractional
+count, as upstream's arrays do). The path stays a dynamic object: `computeFrenetFrames(tubularSegments, closed)`
+gets the raw arguments, `getPointAt(u, P)` the previous result as target, and the frame vectors and `P` are read
+once per row only when the radial loop runs (upstream throws the same `reading 'x'` TypeError for a fractional
+segment count). The index row stride is upstream's `radialSegments + 1` evaluated on the raw value, so a string
+`radialSegments` concatenates as upstream does (`"2.5" + 1` = 2.51): no deviation. `fromJSON` resolves
+`data.path.type` in a plain object of the ten curve classes built at ABI init (an unknown type throws a TypeError
+as upstream, with a different message for prototype keys such as `"constructor"`).
+
+**Tests.** `geometries-derived.diff.mjs`: 2,403 cases bit-equal (82 throwing), built-in sources (indexed,
+non-indexed, groups) and random soups (exact, -0 and sub-1e-4 repeats, NaN/Infinity/1e21 coordinates,
+out-of-range indices, index counts not a multiple of 3, groups past the end), threshold angles 0/90/180/NaN/'45',
+Tube on each side's CatmullRom/Bezier/line curves, the default path and a JS `Curve` subclass, string/fractional/
+NaN/negative segments, `closed` variants; clone/copy/toJSON/fromJSON, JS subclasses, statics. Upstream suite same
+list with all three files redirected.
+
+**Speed** (prod, load 20-36, noisy): Edges(TorusKnot 256x32) 0.40, Edges(Box) x50 0.45, Wireframe(Sphere
+128x64) 0.29, Wireframe(non-indexed Icosahedron(1, 8)) 0.69, Tube(CatmullRom, 256, 16) 0.36, Tube() default x20 0.53.
+
+**Size: LOSS.** Bundle delta of the three exports (prod, with vs without): +4,757 raw / +1,760 gzip / +1,423
+brotli; esbuild --minify on upstream's three files as the delta over BufferGeometry, Float32BufferAttribute,
+Vector2/3, Triangle and the curves: 4,228 / 1,468 / 1,259 (+529 / +292 / +164). The vertex cache (`corner`, ~600 B
+raw) is what buys the speed. 60 `|0` on typed-array offsets (~170 raw, compiler issue 4): float offsets are not an
+option, typed-array indices must be `int`. The curve lookup as an if-chain cost 58 raw / 105 br more than the object.
+
 ## Lathe, Capsule, Polyhedron, Tetrahedron, Octahedron, Icosahedron, Dodecahedron (round 6)
 
 **Lathe and Capsule** (`src/geometries/Profiles.lil`): Primitives' pattern, one preallocated typed array per

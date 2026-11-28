@@ -1,0 +1,409 @@
+// Port of src/geometries/{EdgesGeometry,WireframeGeometry,TubeGeometry}.js (three r187).
+// Edges and Wireframe: upstream builds two strings per edge (Wireframe: 12 coordinates, Edges: two vertex hashes
+// joined) and keys a Map/Set on them. Here each vertex of the source attribute is read once: its hash string
+// (Wireframe: `${x},${y},${z}` of the raw values; Edges: of the rounded values) is interned to an integer id,
+// cached per attribute index, and edges are keyed by the id pair as one number. Two hashes are the same string
+// exactly when the ids are equal, so the edges kept, their order and the emitted coordinates (always those of the
+// attribute index upstream reads at that point) are upstream's. Output goes into one growing Float32Array.
+// Tube: Primitives' pattern (preallocated typed arrays from the loop bounds); the path stays a dynamic object
+// (any curve with computeFrenetFrames/getPointAt), read where upstream reads it.
+import { Object } from "../host.lil";
+import { defineStatic } from "../extras/statics.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { ArcCurve, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, EllipseCurve, LineCurve, LineCurve3,
+  QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve } from "../extras/curves/Curves.lil";
+import { setBuffers, adopt, upTo, below } from "./Primitives.lil";
+
+extern JsValue String;
+
+// The coordinates of the last vertex `corner` looked up.
+Float64Array _p = new Float64Array(3);
+
+// Id of the vertex at attribute index `idx` (its hash interned in `keys`); its coordinates land in `_p`.
+// Integer indices in range are read once and cached (`ids` -1 = not read yet); any other index (fractional,
+// out of range, NaN) is read through the attribute every time, as upstream does.
+int corner(JsValue pos, float idx, Int32Array ids, Float64Array xyz, Map<string, int> keys, bool rounded) {
+  bool cached = idx >= 0.0 && idx < float(ids.length) && idx.floor() == idx;
+  int k = if (cached) { idx.toInt() } else { 0 };
+  if (cached && ids[k] >= 0) {
+    _p[0] = xyz[3 * k];
+    _p[1] = xyz[3 * k + 1];
+    _p[2] = xyz[3 * k + 2];
+    return ids[k];
+  }
+  JsValue jx = pos.getX(idx);
+  JsValue jy = pos.getY(idx);
+  JsValue jz = pos.getZ(idx);
+  float x = float(jx);
+  float y = float(jy);
+  float z = float(jz);
+  string key = if (rounded) {
+    "" + (x * 10000.0).round() + "," + (y * 10000.0).round() + "," + (z * 10000.0).round()
+  } else {
+    (String(jx) as string) + "," + (String(jy) as string) + "," + (String(jz) as string)
+  };
+  int id = keys.get(key) ?? keys.size;
+  if (id == keys.size) keys.set(key, id);
+  if (cached) {
+    ids[k] = id;
+    xyz[3 * k] = x;
+    xyz[3 * k + 1] = y;
+    xyz[3 * k + 2] = z;
+  }
+  _p[0] = x;
+  _p[1] = y;
+  _p[2] = z;
+  return id;
+}
+
+// Per-index cache for an attribute of `count` vertices.
+Int32Array idCache(JsValue pos) {
+  float n = float(pos.count);
+  Int32Array ids = new Int32Array(if (n > 0.0) { n.floor().toInt() } else { 0 });
+  ids.fill(-1);
+  return ids;
+}
+
+Float32Array room(Float32Array a, int need) {
+  if (need <= a.length) return a;
+  Float32Array b = new Float32Array(need * 2);
+  b.set(a);
+  return b;
+}
+
+// One number per ordered vertex id pair (ids stay below 2^26: 67M distinct vertices).
+float pair(int a, int b) {
+  return float(a) * 67108864.0 + float(b);
+}
+
+// ---------------------------------------------------------------- EdgesGeometry
+
+export class EdgesGeometry extends BufferGeometry {
+  init(JsValue geometry = null, JsValue thresholdAngle = 1.0) {
+    super();
+    this.type = "EdgesGeometry";
+    (this as JsValue).parameters = object{ geometry: geometry, thresholdAngle: thresholdAngle };
+    if (geometry !== null) {
+      float thresholdDot = (0.017453292519943295 * float(thresholdAngle)).cos();
+      JsValue indexAttr = geometry.getIndex();
+      JsValue positionAttr = geometry.getAttribute("position");
+      bool indexed = indexAttr.truthy();
+      float indexCount = float(if (indexed) { indexAttr.count } else { positionAttr.count });
+
+      Int32Array ids = idCache(positionAttr);
+      Float64Array xyz = new Float64Array(ids.length * 3);
+      Map<string, int> keys = new Map<string, int>();
+      // edge (ordered id pair) -> slot, -1 once matched (upstream's `null`); slots in insertion order
+      Map<float, int> edges = new Map<float, int>();
+      float[] slotIndex = [];
+      float[] slotNormal = [];
+      bool[] alive = [];
+      Float64Array c = new Float64Array(9);
+      Float64Array ix = new Float64Array(3);
+      Int32Array vid = new Int32Array(3);
+      Float32Array out = new Float32Array(96);
+      int n = 0;
+
+      for (float i = 0.0; i < indexCount; i += 3.0) {
+        for (int v = 0; v < 3; v += 1) {
+          float idx = if (indexed) { float(indexAttr.getX(i + float(v))) } else { i + float(v) };
+          ix[v] = idx;
+          vid[v] = corner(positionAttr, idx, ids, xyz, keys, true);
+          c[3 * v] = _p[0];
+          c[3 * v + 1] = _p[1];
+          c[3 * v + 2] = _p[2];
+        }
+        // Triangle.getNormal: (c - b) x (a - b), normalized (zero when degenerate)
+        float ux = c[6] - c[3];
+        float uy = c[7] - c[4];
+        float uz = c[8] - c[5];
+        float wx = c[0] - c[3];
+        float wy = c[1] - c[4];
+        float wz = c[2] - c[5];
+        float nx = uy * wz - uz * wy;
+        float ny = uz * wx - ux * wz;
+        float nz = ux * wy - uy * wx;
+        float lsq = nx * nx + ny * ny + nz * nz;
+        if (lsq > 0.0) {
+          float s = 1.0 / lsq.sqrt();
+          nx = nx * s;
+          ny = ny * s;
+          nz = nz * s;
+        } else {
+          nx = 0.0;
+          ny = 0.0;
+          nz = 0.0;
+        }
+
+        // skip degenerate triangles
+        if (vid[0] == vid[1] || vid[1] == vid[2] || vid[2] == vid[0]) continue;
+
+        for (int j = 0; j < 3; j += 1) {
+          int jn = (j + 1) % 3;
+          int sibling = edges.get(pair(vid[jn], vid[j])) ?? -1;
+          if (sibling >= 0) {
+            int s3 = 3 * sibling;
+            if (nx * slotNormal[s3] + ny * slotNormal[s3 + 1] + nz * slotNormal[s3 + 2] <= thresholdDot) {
+              out = room(out, n + 6);
+              out[n] = c[3 * j];
+              out[n + 1] = c[3 * j + 1];
+              out[n + 2] = c[3 * j + 2];
+              out[n + 3] = c[3 * jn];
+              out[n + 4] = c[3 * jn + 1];
+              out[n + 5] = c[3 * jn + 2];
+              n += 6;
+            }
+            edges.set(pair(vid[jn], vid[j]), -1);
+            alive[sibling] = false;
+          } else {
+            float hash = pair(vid[j], vid[jn]);
+            if (!edges.has(hash)) {
+              edges.set(hash, alive.length);
+              alive.push(true);
+              slotIndex.push(ix[j]);
+              slotIndex.push(ix[jn]);
+              slotNormal.push(nx);
+              slotNormal.push(ny);
+              slotNormal.push(nz);
+            }
+          }
+        }
+      }
+
+      // the remaining, unmatched edges, re-read at their attribute indices
+      for (int e = 0; e < alive.length; e += 1) {
+        if (alive[e]) {
+          out = room(out, n + 6);
+          corner(positionAttr, slotIndex[2 * e], ids, xyz, keys, true);
+          out[n] = _p[0];
+          out[n + 1] = _p[1];
+          out[n + 2] = _p[2];
+          corner(positionAttr, slotIndex[2 * e + 1], ids, xyz, keys, true);
+          out[n + 3] = _p[0];
+          out[n + 4] = _p[1];
+          out[n + 5] = _p[2];
+          n += 6;
+        }
+      }
+      (this as JsValue).setAttribute("position", adopt(out.slice(0, n), 3.0));
+    }
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor EdgesGeometry;
+
+// ---------------------------------------------------------------- WireframeGeometry
+
+export class WireframeGeometry extends BufferGeometry {
+  init(JsValue geometry = null) {
+    super();
+    this.type = "WireframeGeometry";
+    (this as JsValue).parameters = object{ geometry: geometry };
+    if (geometry !== null) {
+      JsValue position = geometry.attributes.position;
+      Int32Array ids = idCache(position);
+      Float64Array xyz = new Float64Array(ids.length * 3);
+      Map<string, int> keys = new Map<string, int>();
+      Set<float> seen = new Set<float>();
+      Float32Array out = new Float32Array(96);
+      int n = 0;
+      JsValue indices = geometry.index;
+      bool indexed = indices !== null;
+      JsValue groups = if (indexed) { geometry.groups } else { [] as JsValue };
+      float ol = if (indexed) { (1.0).max(float(groups.length)) } else { 1.0 };
+      bool whole = indexed && float(groups.length) == 0.0;
+      Float64Array ix = new Float64Array(3);
+      for (float o = 0.0; o < ol; o += 1.0) {
+        float start = 0.0;
+        float l = 0.0;
+        if (!indexed) {
+          // non-indexed: three edges per triangle, (0,1), (1,2), (2,0)
+          l = below(float(position.count) / 3.0) * 3.0;
+        } else if (whole) {
+          l = float(indices.count);
+        } else {
+          JsValue group = groups[o];
+          JsValue groupStart = group.start;
+          start = float(groupStart);
+          l = float(groupStart + group.count);
+        }
+        for (float i = start; i < l; i += 3.0) {
+          for (int v = 0; v < 3; v += 1) {
+            ix[v] = if (indexed) { float(indices.getX(i + float(v))) } else { i + float(v) };
+          }
+          for (int j = 0; j < 3; j += 1) {
+            int a = corner(position, ix[j], ids, xyz, keys, false);
+            float sx = _p[0];
+            float sy = _p[1];
+            float sz = _p[2];
+            int b = corner(position, ix[(j + 1) % 3], ids, xyz, keys, false);
+            float key = if (a < b) { pair(a, b) } else { pair(b, a) };
+            if (!seen.has(key)) {
+              seen.add(key);
+              out = room(out, n + 6);
+              out[n] = sx;
+              out[n + 1] = sy;
+              out[n + 2] = sz;
+              out[n + 3] = _p[0];
+              out[n + 4] = _p[1];
+              out[n + 5] = _p[2];
+              n += 6;
+            }
+          }
+        }
+      }
+      (this as JsValue).setAttribute("position", adopt(out.slice(0, n), 3.0));
+    }
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor WireframeGeometry;
+
+// ---------------------------------------------------------------- TubeGeometry
+
+export class TubeGeometry extends BufferGeometry {
+  init(JsValue path = undefined, JsValue tubularSegments = 64.0, JsValue radius = 1.0, JsValue radialSegments = 8.0,
+       JsValue closed = false) {
+    super();
+    if (path === undefined) {
+      path = new QuadraticBezierCurve3(new Vector3(-1.0, -1.0, 0.0), new Vector3(-1.0, 1.0, 0.0),
+        new Vector3(1.0, 1.0, 0.0)) as JsValue;
+    }
+    this.type = "TubeGeometry";
+    JsValue self = this as JsValue;
+    self.parameters = object{ path: path, tubularSegments: tubularSegments, radius: radius,
+      radialSegments: radialSegments, closed: closed };
+    JsValue frames = path.computeFrenetFrames(tubularSegments, closed);
+    // expose internals
+    self.tangents = frames.tangents;
+    self.normals = frames.normals;
+    self.binormals = frames.binormals;
+
+    float ts = float(tubularSegments);
+    float rs = float(radialSegments);
+    float r = float(radius);
+    float rows = below(ts) + 1.0;
+    float cols = upTo(rs);
+    Float32Array vertices = new Float32Array((rows * cols * 3.0).toInt());
+    Float32Array normals = new Float32Array((rows * cols * 3.0).toInt());
+    Float32Array uvs = new Float32Array((upTo(ts) * cols * 2.0).toInt());
+    float quadsJ = (0.0).max(upTo(ts) - 1.0);
+    float quadsI = (0.0).max(cols - 1.0);
+    Float64Array indices = new Float64Array((6.0 * quadsJ * quadsI).toInt());
+
+    // we use getPointAt to sample evenly distributed points from the given path; the last row is the path's end
+    // (open) or a copy of the first row (closed)
+    JsValue P = new Vector3() as JsValue;
+    int o = 0;
+    bool last = false;
+    for (float i = 0.0; !last; i += 1.0) {
+      last = !(i < ts);
+      JsValue seg = if (!last) { i as JsValue } else { if (closed === false) { tubularSegments } else { 0.0 as JsValue } };
+      P = path.getPointAt(float(seg) / ts, P);
+      JsValue N = frames.normals[seg];
+      JsValue B = frames.binormals[seg];
+      if (cols > 0.0) {
+        float Nx = float(N.x);
+        float Bx = float(B.x);
+        float Ny = float(N.y);
+        float By = float(B.y);
+        float Nz = float(N.z);
+        float Bz = float(B.z);
+        float Px = float(P.x);
+        float Py = float(P.y);
+        float Pz = float(P.z);
+        for (float j = 0.0; j <= rs; j += 1.0) {
+          float v = j / rs * 3.141592653589793 * 2.0;
+          float sin = v.sin();
+          float cos = -v.cos();
+          float nx = cos * Nx + sin * Bx;
+          float ny = cos * Ny + sin * By;
+          float nz = cos * Nz + sin * Bz;
+          float len = (nx * nx + ny * ny + nz * nz).sqrt();
+          float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+          nx = nx * inv;
+          ny = ny * inv;
+          nz = nz * inv;
+          normals[o] = nx;
+          normals[o + 1] = ny;
+          normals[o + 2] = nz;
+          vertices[o] = Px + r * nx;
+          vertices[o + 1] = Py + r * ny;
+          vertices[o + 2] = Pz + r * nz;
+          o += 3;
+        }
+      }
+    }
+
+    int t = 0;
+    for (float i = 0.0; i <= ts; i += 1.0) {
+      for (float j = 0.0; j <= rs; j += 1.0) {
+        uvs[t] = i / ts;
+        uvs[t + 1] = j / rs;
+        t += 2;
+      }
+    }
+
+    int k = 0;
+    // upstream's `radialSegments + 1` (a string concatenates)
+    float row = float(radialSegments + (1.0 as JsValue));
+    for (float j = 1.0; j <= ts; j += 1.0) {
+      for (float i = 1.0; i <= rs; i += 1.0) {
+        float a = row * (j - 1.0) + (i - 1.0);
+        float b = row * j + (i - 1.0);
+        float c = row * j + i;
+        float d = row * (j - 1.0) + i;
+        indices[k] = a;
+        indices[k + 1] = b;
+        indices[k + 2] = d;
+        indices[k + 3] = b;
+        indices[k + 4] = c;
+        indices[k + 5] = d;
+        k += 6;
+      }
+    }
+
+    setBuffers(self, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = super.toJSON();
+    data.path = (this as JsValue).parameters.path.toJSON();
+    return data;
+  }
+}
+export constructor TubeGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initDerivedABI() {
+  // upstream's `Curves[ type ]` (the curves module namespace)
+  JsValue curves = object{ ArcCurve: ArcCurve as JsValue, CatmullRomCurve3: CatmullRomCurve3 as JsValue,
+    CubicBezierCurve: CubicBezierCurve as JsValue, CubicBezierCurve3: CubicBezierCurve3 as JsValue,
+    EllipseCurve: EllipseCurve as JsValue, LineCurve: LineCurve as JsValue, LineCurve3: LineCurve3 as JsValue,
+    QuadraticBezierCurve: QuadraticBezierCurve as JsValue, QuadraticBezierCurve3: QuadraticBezierCurve3 as JsValue,
+    SplineCurve: SplineCurve as JsValue };
+  defineStatic(TubeGeometry as JsValue, "fromJSON", ((JsValue data) => {
+    JsValue C = curves[data.path.type];
+    return new TubeGeometry(new C().fromJSON(data.path), data.tubularSegments, data.radius, data.radialSegments,
+      data.closed) as JsValue;
+  }) as JsValue);
+}

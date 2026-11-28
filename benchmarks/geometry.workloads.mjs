@@ -109,4 +109,10 @@ export const workloads = {
   'IcosahedronGeometry(1, 0) x50': (T) => () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.IcosahedronGeometry(1, 0).attributes.normal.array[50]; return s; },
   'IcosahedronGeometry(1, 16)': (T) => () => { const g = new T.IcosahedronGeometry(1, 16); return g.attributes.uv.array[4321] + g.attributes.normal.array[999]; },
   'DodecahedronGeometry(2, 3)': (T) => () => { const g = new T.DodecahedronGeometry(2, 3); return g.attributes.uv.array[1234] + g.attributes.normal.array[999]; },
+  'EdgesGeometry(TorusKnot(1, 0.4, 256, 32))': (T) => { const src = new T.TorusKnotGeometry(1, 0.4, 256, 32); return () => { const g = new T.EdgesGeometry(src, 10); return g.attributes.position.count; }; },
+  'EdgesGeometry(BoxGeometry) x50': (T) => { const src = new T.BoxGeometry(1, 1, 1, 2, 2, 2); return () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.EdgesGeometry(src).attributes.position.count; return s; }; },
+  'WireframeGeometry(Sphere(1, 128, 64))': (T) => { const src = new T.SphereGeometry(1, 128, 64); return () => new T.WireframeGeometry(src).attributes.position.count; },
+  'WireframeGeometry(non-indexed Icosahedron(1, 8))': (T) => { const src = new T.IcosahedronGeometry(1, 8); return () => new T.WireframeGeometry(src).attributes.position.count; },
+  'TubeGeometry(CatmullRom 12 pts, 256, 0.3, 16)': (T) => { const pts = []; for (let k = 0; k < 12; k++) pts.push(new T.Vector3(Math.sin(k) * 4, k * 0.5, Math.cos(k * 1.3) * 3)); const c = new T.CatmullRomCurve3(pts); return () => { const g = new T.TubeGeometry(c, 256, 0.3, 16); return g.attributes.normal.array[999] + g.index.count; }; },
+  'TubeGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.TubeGeometry().attributes.position.array[50]; return s; },
 };

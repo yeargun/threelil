@@ -404,6 +404,12 @@ export constructor OctahedronGeometry;
 export constructor IcosahedronGeometry;
 export constructor DodecahedronGeometry;
 initPolyhedraABI();
+import { EdgesGeometry, WireframeGeometry, TubeGeometry, initDerivedABI } from "./geometries/Derived.lil";
+export { EdgesGeometry, WireframeGeometry, TubeGeometry };
+export constructor EdgesGeometry;
+export constructor WireframeGeometry;
+export constructor TubeGeometry;
+initDerivedABI();
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";
