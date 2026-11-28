@@ -79,7 +79,7 @@ Size (prod, effort 16, whole bundle): 116,007 / 35,297 / 29,213 B (raw/gzip -9/b
   conditional ones walk a key table (spec string split once at module start into char-code kinds and keys), in
   upstream's statement order, so the output key order is upstream's. Reads each property once instead of up to
   twice (internal call order). Measured (300 x MeshPhysicalMaterial.toJSON): table with per-call `charAt/slice`
-  12.1x upstream; kinds precomputed 1.85x; literal head 1.03–1.7x (shared machine noise).
+  12.1x upstream; kinds precomputed 1.85x; literal head 1.03–1.7x (shared machine noise). *(Replaced in round 4 by named reads: §8, 0.52x upstream.)*
 - `fromJSON`: named statements as upstream. A key table was 3.6 KB raw smaller but 25x slower (2,074 / 10,474 ns
   per call for empty / full json vs upstream 27 / 424 ns; now 26 / 395 ns): keyed access misses V8's inline
   caches (compiler-issues/materials.md 6). ObjectLoader.parse is a published benchmark, so speed wins.
@@ -154,3 +154,48 @@ Effects, all measured:
   instancing_dynamic/performance, postprocessing, postprocessing_outline, points_sprites, points_billboards,
   buffergeometry_points/lines, sprites, interactive_cubes) differ identically (same pixel counts) with every
   material/texture export removed from the artifact, i.e. served from upstream: not this slice.
+
+## 8. Round 4: toJSON named reads; pure-leaf rule measured; `super.m()` measured and dropped
+
+Compiler `~/lilscript` binary of 28 Nov 19:04 (02035fd0 and later), effort 16, prod. A/B builds of the same main
+(111af5c) with only the change applied; raw / gzip -9 / brotli -Z of `dist/three.module.js`.
+
+**toJSON (adopted).** The key table of §4 walked ~85 conditional keys with `self[key]` reads and `data[key]`
+writes: 1.43–1.47x upstream (300 x MeshPhysicalMaterial.toJSON, load 5–6). Two named forms, measured:
+
+| Form | Size vs table | toJSON vs upstream |
+| --- | --- | --- |
+| table (before) | 512,946 / 127,666 / 105,403 | 1.43–1.47 |
+| upstream's statements, unrolled | +3,470 / +491 / +144 | 0.23 |
+| named read at the site, keyed write in `putDefined` / `putColor` / `putMap` (adopted) | +1,194 / +236 / +100 | 0.52 |
+
+The helpers keep the monomorphic named read (`self.roughness`) per key, which is what made the table slow; the
+keyed write into the fresh `data` object is cheap. Statement order is upstream's (generated from
+vendor/three/src/materials/Material.js), so the output key order is upstream's; each property is read once, as the
+table did. Multi-key blocks (`normalMap` + `normalMapType` + `normalScale`, ...) are `if (putMap(...)) { ... }`.
+The +100 B brotli is the price of a 2.8x faster toJSON; compiler issue 6 (unroll a constant key table) would give
+the table's size with this speed.
+
+**Pure-leaf rule (brief, 18:07).** Measured on a closed-world app (`.tmp/cw`: `new MeshStandardMaterial()`,
+`new Texture()`, two `version` reads; 73,519 / 22,267 / 18,445 B):
+- `export constructor X;` in the leaf module costs nothing in a closed app: removing every leaf one that no
+  top-level code needs gave a byte-identical app. It is also required: `export constructor X;` in `src/three.lil`
+  is refused ("constructor re-export requires an imported constructor value") unless the leaf exports the
+  constructor value, so the leaf lines stay.
+- What anchors a class is top-level code that touches it as a value: `(X as JsValue).prototype` reads,
+  `setPrototypeOf`, `defineAccessor` installs. The `_XBase = (X as JsValue).prototype` reads for super calls
+  anchored LineBasicMaterial (kept in an app that never uses it) and the other `copy` parents.
+- What remains anchored in the slice is behaviour in both worlds, not public-only glue: Material's and Texture's
+  EventDispatcher link (`dispose()` dispatches; the renderer listens), `needsUpdate`/`alphaTest`/Physical's eight
+  threshold accessors (they bump `version`, which the renderer keys programs on), `CubeTexture.images`. Moving them
+  into an `init*ABI()` called only from `src/three.lil` would change closed-world behaviour. Closed app cost:
+  Material 13.4 KB (every method kept: toJSON, fromJSON, ...), Texture ~10 KB, MeshPhysicalMaterial 2.4 KB of the
+  73.5 KB; the other ~36 KB is core/math (Matrix3/4, Vector2/3, Quaternion, Euler, Color). Needs compiler support:
+  compiler-issues/materials.md 7.
+
+**`super.copy(source)` (measured, dropped).** The compiler now has `super.m(...)` (02035fd0): it calls the parent
+class's implementation directly (`copy(a){Jo(this,a);...}`), not the parent prototype's current `copy`. Replacing
+the 27 `_XBase.m.call(this, ...)` sites: public −918 / +83 / −15, closed app −584 / +58 / +28 (LineBasicMaterial no
+longer kept), clone speed in noise (Standard clone 1.06 → 1.04, Texture clone 1.04 → 1.06). Mixed on size, no speed
+gain, and a JS patch of `Material.prototype.copy` would no longer reach the subclasses' `super.copy` (upstream's
+`super` resolves through the prototype at call time). Dropped.

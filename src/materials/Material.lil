@@ -18,27 +18,20 @@ import { JSON } from "../textures/dom.lil";
 float _materialId = 0.0;
 JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
 
-// toJSON table after the always-written head (an object literal in toJSON). First letter: C getHex() if isColor, D copied if defined,
-// M texture uuid if isTexture; after an M that matched: x copied, a toArray(), e copied if defined;
-// R toArray() if defined, K getHex() if defined, L clippingPlanes.
-JsValue _toKeys = ("Ccolor Droughness Dmetalness Dsheen CsheenColor DsheenRoughness Cemissive DemissiveIntensity Cspecular " +
-  "DspecularIntensity CspecularColor Dshininess Dclearcoat DclearcoatRoughness DdiffuseRoughness " +
-  "MdiffuseRoughnessMap MclearcoatMap MclearcoatRoughnessMap MclearcoatNormalMap aclearcoatNormalScale " +
-  "MsheenColorMap MsheenRoughnessMap Ddispersion Dretroreflectivity Diridescence DiridescenceIOR " +
-  "DiridescenceThicknessMinimum DiridescenceThicknessMaximum MiridescenceMap MiridescenceThicknessMap " +
-  "Danisotropy DanisotropyRotation ManisotropyMap Mmap Mmatcap MalphaMap MlightMap xlightMapIntensity MaoMap " +
-  "xaoMapIntensity MbumpMap xbumpScale MnormalMap xnormalMapType anormalScale MdisplacementMap " +
-  "xdisplacementScale xdisplacementBias MroughnessMap MmetalnessMap MemissiveMap MspecularMap " +
-  "MspecularIntensityMap MspecularColorMap MenvMap ecombine RenvMapRotation DenvMapIntensity Dreflectivity " +
-  "DrefractionRatio MgradientMap Dtransmission MtransmissionMap Dthickness MthicknessMap DattenuationDistance " +
-  "KattenuationColor Dsize DsizeAttenuation LclippingPlanes Drotation DdepthPacking Dlinewidth Dlinecap " +
-  "Dlinejoin DdashSize DgapSize Dscale Dwireframe DwireframeLinewidth DwireframeLinecap DwireframeLinejoin " +
-  "DflatShading Dfog" as JsValue).split(" ");
+// toJSON helpers: one named read per key at the call site (monomorphic, as upstream), the write keyed here.
+void putDefined(JsValue data, string key, JsValue v) {
+  if (v !== undefined) data[key] = v;
+}
 
+void putColor(JsValue data, string key, JsValue v) {
+  if ((v && v.isColor).truthy()) data[key] = v.getHex();
+}
 
-// Kinds as char codes and keys as strings, split once (no string work per call).
-JsValue _toKind = _toKeys.map(((JsValue s) => s.charCodeAt(0)) as JsValue);
-JsValue _toKey = _toKeys.map(((JsValue s) => s.slice(1)) as JsValue);
+bool putMap(JsValue data, string key, JsValue v, JsValue meta) {
+  bool matched = (v && v.isTexture).truthy();
+  if (matched) data[key] = v.toJSON(meta).uuid;
+  return matched;
+}
 
 JsValue extractFromCache(JsValue cache) {
   JsValue values = [];
@@ -243,40 +236,99 @@ export sealed class Material {
       visible: self.visible,
       toneMapped: self.toneMapped,
       name: self.name };
-    bool matched = false;
-    float n = _toKeys.length;
-    for (float i = 0.0; i < n; i += 1.0) {
-      int kind = _toKind[i] as int;
-      JsValue key = _toKey[i];
-      if (kind == 67) {
-        JsValue v = self[key];
-        if ((v && v.isColor).truthy()) data[key] = v.getHex();
-      } else if (kind == 68) {
-        JsValue v = self[key];
-        if (v !== undefined) data[key] = v;
-      } else if (kind == 77) {
-        JsValue v = self[key];
-        matched = (v && v.isTexture).truthy();
-        if (matched) data[key] = v.toJSON(meta).uuid;
-      } else if (kind == 120) {
-        if (matched) data[key] = self[key];
-      } else if (kind == 97) {
-        if (matched) data[key] = self[key].toArray();
-      } else if (kind == 101) {
-        if (matched && self[key] !== undefined) data[key] = self[key];
-      } else if (kind == 82) {
-        JsValue v = self[key];
-        if (v !== undefined) data[key] = v.toArray();
-      } else if (kind == 75) {
-        JsValue v = self[key];
-        if (v !== undefined) data[key] = v.getHex();
-      } else {
-        JsValue planes = self.clippingPlanes;
-        if ((_Array["isArray"](planes) as bool) && planes.length > 0) {
-          data.clippingPlanes = planes.map(((JsValue plane) => plane.toJSON()) as JsValue);
-        }
-      }
+    putColor(data, "color", self.color);
+    putDefined(data, "roughness", self.roughness);
+    putDefined(data, "metalness", self.metalness);
+    putDefined(data, "sheen", self.sheen);
+    putColor(data, "sheenColor", self.sheenColor);
+    putDefined(data, "sheenRoughness", self.sheenRoughness);
+    putColor(data, "emissive", self.emissive);
+    putDefined(data, "emissiveIntensity", self.emissiveIntensity);
+    putColor(data, "specular", self.specular);
+    putDefined(data, "specularIntensity", self.specularIntensity);
+    putColor(data, "specularColor", self.specularColor);
+    putDefined(data, "shininess", self.shininess);
+    putDefined(data, "clearcoat", self.clearcoat);
+    putDefined(data, "clearcoatRoughness", self.clearcoatRoughness);
+    putDefined(data, "diffuseRoughness", self.diffuseRoughness);
+    putMap(data, "diffuseRoughnessMap", self.diffuseRoughnessMap, meta);
+    putMap(data, "clearcoatMap", self.clearcoatMap, meta);
+    putMap(data, "clearcoatRoughnessMap", self.clearcoatRoughnessMap, meta);
+    if (putMap(data, "clearcoatNormalMap", self.clearcoatNormalMap, meta)) {
+      data.clearcoatNormalScale = self.clearcoatNormalScale.toArray();
     }
+    putMap(data, "sheenColorMap", self.sheenColorMap, meta);
+    putMap(data, "sheenRoughnessMap", self.sheenRoughnessMap, meta);
+    putDefined(data, "dispersion", self.dispersion);
+    putDefined(data, "retroreflectivity", self.retroreflectivity);
+    putDefined(data, "iridescence", self.iridescence);
+    putDefined(data, "iridescenceIOR", self.iridescenceIOR);
+    putDefined(data, "iridescenceThicknessMinimum", self.iridescenceThicknessMinimum);
+    putDefined(data, "iridescenceThicknessMaximum", self.iridescenceThicknessMaximum);
+    putMap(data, "iridescenceMap", self.iridescenceMap, meta);
+    putMap(data, "iridescenceThicknessMap", self.iridescenceThicknessMap, meta);
+    putDefined(data, "anisotropy", self.anisotropy);
+    putDefined(data, "anisotropyRotation", self.anisotropyRotation);
+    putMap(data, "anisotropyMap", self.anisotropyMap, meta);
+    putMap(data, "map", self.map, meta);
+    putMap(data, "matcap", self.matcap, meta);
+    putMap(data, "alphaMap", self.alphaMap, meta);
+    if (putMap(data, "lightMap", self.lightMap, meta)) {
+      data.lightMapIntensity = self.lightMapIntensity;
+    }
+    if (putMap(data, "aoMap", self.aoMap, meta)) {
+      data.aoMapIntensity = self.aoMapIntensity;
+    }
+    if (putMap(data, "bumpMap", self.bumpMap, meta)) {
+      data.bumpScale = self.bumpScale;
+    }
+    if (putMap(data, "normalMap", self.normalMap, meta)) {
+      data.normalMapType = self.normalMapType;
+      data.normalScale = self.normalScale.toArray();
+    }
+    if (putMap(data, "displacementMap", self.displacementMap, meta)) {
+      data.displacementScale = self.displacementScale;
+      data.displacementBias = self.displacementBias;
+    }
+    putMap(data, "roughnessMap", self.roughnessMap, meta);
+    putMap(data, "metalnessMap", self.metalnessMap, meta);
+    putMap(data, "emissiveMap", self.emissiveMap, meta);
+    putMap(data, "specularMap", self.specularMap, meta);
+    putMap(data, "specularIntensityMap", self.specularIntensityMap, meta);
+    putMap(data, "specularColorMap", self.specularColorMap, meta);
+    if (putMap(data, "envMap", self.envMap, meta)) {
+      if (self.combine !== undefined) data.combine = self.combine;
+    }
+    if (self.envMapRotation !== undefined) data.envMapRotation = self.envMapRotation.toArray();
+    putDefined(data, "envMapIntensity", self.envMapIntensity);
+    putDefined(data, "reflectivity", self.reflectivity);
+    putDefined(data, "refractionRatio", self.refractionRatio);
+    putMap(data, "gradientMap", self.gradientMap, meta);
+    putDefined(data, "transmission", self.transmission);
+    putMap(data, "transmissionMap", self.transmissionMap, meta);
+    putDefined(data, "thickness", self.thickness);
+    putMap(data, "thicknessMap", self.thicknessMap, meta);
+    putDefined(data, "attenuationDistance", self.attenuationDistance);
+    if (self.attenuationColor !== undefined) data.attenuationColor = self.attenuationColor.getHex();
+    putDefined(data, "size", self.size);
+    putDefined(data, "sizeAttenuation", self.sizeAttenuation);
+    if ((_Array["isArray"](self.clippingPlanes) as bool) && self.clippingPlanes.length > 0) {
+      data.clippingPlanes = self.clippingPlanes.map(((JsValue plane) => plane.toJSON()) as JsValue);
+    }
+    putDefined(data, "rotation", self.rotation);
+    putDefined(data, "depthPacking", self.depthPacking);
+    putDefined(data, "linewidth", self.linewidth);
+    putDefined(data, "linecap", self.linecap);
+    putDefined(data, "linejoin", self.linejoin);
+    putDefined(data, "dashSize", self.dashSize);
+    putDefined(data, "gapSize", self.gapSize);
+    putDefined(data, "scale", self.scale);
+    putDefined(data, "wireframe", self.wireframe);
+    putDefined(data, "wireframeLinewidth", self.wireframeLinewidth);
+    putDefined(data, "wireframeLinecap", self.wireframeLinecap);
+    putDefined(data, "wireframeLinejoin", self.wireframeLinejoin);
+    putDefined(data, "flatShading", self.flatShading);
+    putDefined(data, "fog", self.fog);
     if (Object.keys(self.userData).length > 0) data.userData = self.userData;
     if (isRootObject) {
       JsValue textures = extractFromCache(meta.textures);

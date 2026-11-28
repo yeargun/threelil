@@ -81,3 +81,23 @@ declared field. So this is a correctness issue, not only bytes: when a published
 derived-class `init` must write each field exactly once, in source order. The port now declares no fields in derived
 classes (docs/design/materials.md §7, `// compiler-issue: 1` in Materials.lil, ShaderMaterial.lil and the texture
 subclasses), which costs the typed subclass fields until this is fixed. Test: test/differential/subclass-setters.diff.mjs.
+
+## 7. Closed world: a class needs top-level code for behaviour, so it is anchored with every method (round 4)
+
+Material and Texture must be JS-linked to EventDispatcher (`Object.setPrototypeOf`, because `extends` pre-fills:
+issue 1) and need prototype accessors (`needsUpdate`, `alphaTest`, MeshPhysicalMaterial's eight threshold
+accessors that bump `version`). Both are top-level statements on `(X as JsValue).prototype`, so a closed-world app
+that only constructs a MeshStandardMaterial and a Texture keeps Material whole (13.4 KB: toJSON, fromJSON, copy,
+...), Texture (~10 KB) and MeshPhysicalMaterial (2.4 KB, never used) of its 73.5 KB (docs/design/materials.md §8).
+
+```lil
+export sealed class M { float version; init() { this.version = 0.0; } JsValue unused() { return null; } }
+export constructor M;
+defineAccessor((M as JsValue).prototype, "needsUpdate", undefined,
+  ((this JsValue self, JsValue v) => { if (v === true) self.version = self.version + 1; }) as JsValue);
+// app: M m = new M(); -> class M, unused() and the accessor all kept
+```
+
+Wanted, either: class accessors in the language (`set needsUpdate(bool v) { ... }`) so the install is a class
+member the closed world can prune with its class, and issue 1 fixed so `extends EventDispatcher` replaces the
+`setPrototypeOf` link; or pruning of unreferenced methods of an anchored class in application builds.
