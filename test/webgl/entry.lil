@@ -1,0 +1,36 @@
+// Test-only entry: publishes the webgl lane's internal modules to the differential tests and benchmarks.
+import { RenderList, RenderLists, newRenderList, newRenderLists, listInit, listPush, listFinish, listSort, listsGet, listsDispose } from "../../src/renderers/webgl/RenderLists.lil";
+
+export JsValue rlNew() { return newRenderList() as JsValue; }
+export void rlInit(JsValue l) { listInit(l as RenderList); }
+export void rlPush(JsValue l, JsValue object, JsValue geometry, JsValue material, float groupOrder, float z, JsValue group, JsValue camera) {
+  listPush(l as RenderList, object, geometry, material, groupOrder, z, group, camera);
+}
+export void rlFinish(JsValue l) { listFinish(l as RenderList); }
+export void rlSort(JsValue l, JsValue customOpaqueSort, JsValue customTransparentSort) { listSort(l as RenderList, customOpaqueSort, customTransparentSort); }
+// The list's order as an array of [object, geometry, material, group, z] rows per kind.
+export JsValue rlOrder(JsValue lv) {
+  RenderList l = lv as RenderList;
+  JsValue out = [];
+  out.push(rows(l, l.opaque, l.opaqueCount));
+  out.push(rows(l, l.transmissive, l.transmissiveCount));
+  out.push(rows(l, l.transparent, l.transparentCount));
+  return out;
+}
+JsValue rows(RenderList l, Int32Array idx, int n) {
+  JsValue r = [];
+  for (int i = 0; i < n; i++) {
+    int s = idx[i];
+    JsValue row = [];
+    row.push(l.object[s]);
+    row.push(l.geometry[s]);
+    row.push(l.material[s]);
+    row.push(l.group[s]);
+    row.push(l.z[s]);
+    r.push(row);
+  }
+  return r;
+}
+export JsValue rlsNew() { return newRenderLists() as JsValue; }
+export JsValue rlsGet(JsValue ls, JsValue scene, int depth) { return listsGet(ls as RenderLists, scene, depth) as JsValue; }
+export void rlsDispose(JsValue ls) { listsDispose(ls as RenderLists); }

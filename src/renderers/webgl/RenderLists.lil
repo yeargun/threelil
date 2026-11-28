@@ -1,0 +1,532 @@
+// Native redesign of src/renderers/webgl/WebGLRenderLists.js (three r187). See docs/design/webgl.md §4.
+// A list is struct-of-arrays over slots (one slot per push) plus three index lists (opaque, transmissive,
+// transparent). The default sorts are a stable merge sort over the slot keys with upstream's comparison chain
+// inlined: with a consistent comparator every stable sort gives upstream's order. When a key is NaN (the
+// comparator is then inconsistent) or a custom sort is set, the list sorts through Array.prototype.sort like
+// upstream, on pooled item objects with upstream's fields.
+extern JsValue WeakMap;
+
+export const int OPAQUE = 0;
+export const int TRANSMISSIVE = 1;
+export const int TRANSPARENT = 2;
+
+export class RenderList {
+  int count;
+  int capacity;
+  int highWater;
+  bool hasNaN;
+  // Key-sort preconditions over the frame's pushes: one groupOrder and one renderOrder value, integer ids.
+  bool uniformGroupOrder;
+  bool uniformRenderOrder;
+  bool intMaterialIds;
+  float firstGroupOrder;
+  float firstRenderOrder;
+  Float64Array keys;
+  Float64Array distinct;
+  Map<float, int> rank;
+  Map<float, int> rankGroup;
+  Map<float, int> rankRender;
+  Float64Array groupOrder;
+  Float64Array renderOrder;
+  Float64Array materialId;
+  Float64Array materialVariant;
+  Float64Array z;
+  Float64Array id;
+  JsValue[] object;
+  JsValue[] geometry;
+  JsValue[] material;
+  JsValue[] group;
+  // Index lists, one per kind: slots in push order, then sorted.
+  Int32Array opaque;
+  Int32Array transmissive;
+  Int32Array transparent;
+  int opaqueCount;
+  int transmissiveCount;
+  int transparentCount;
+  Int32Array scratch;
+  // Custom-sort path: pooled upstream-shaped items, one per slot, and item -> slot.
+  JsValue items;
+  Map<JsValue, int> itemSlot;
+  JsValue sortArray;
+
+  init() {
+    this.count = 0;
+    this.capacity = 0;
+    this.highWater = 0;
+    this.hasNaN = false;
+    this.uniformGroupOrder = true;
+    this.uniformRenderOrder = true;
+    this.intMaterialIds = true;
+    this.firstGroupOrder = 0.0;
+    this.firstRenderOrder = 0.0;
+    this.keys = new Float64Array(0);
+    this.distinct = new Float64Array(0);
+    this.rank = new Map<float, int>();
+    this.rankGroup = new Map<float, int>();
+    this.rankRender = new Map<float, int>();
+    this.groupOrder = new Float64Array(0);
+    this.renderOrder = new Float64Array(0);
+    this.materialId = new Float64Array(0);
+    this.materialVariant = new Float64Array(0);
+    this.z = new Float64Array(0);
+    this.id = new Float64Array(0);
+    this.object = [];
+    this.geometry = [];
+    this.material = [];
+    this.group = [];
+    this.opaque = new Int32Array(0);
+    this.transmissive = new Int32Array(0);
+    this.transparent = new Int32Array(0);
+    this.opaqueCount = 0;
+    this.transmissiveCount = 0;
+    this.transparentCount = 0;
+    this.scratch = new Int32Array(0);
+    this.items = [];
+    this.itemSlot = new Map<JsValue, int>();
+    this.sortArray = [];
+  }
+}
+
+export RenderList newRenderList() {
+  return new RenderList();
+}
+
+Float64Array growF64(Float64Array a, int n) {
+  Float64Array b = new Float64Array(n);
+  b.set(a);
+  return b;
+}
+
+Int32Array growI32(Int32Array a, int n) {
+  Int32Array b = new Int32Array(n);
+  b.set(a);
+  return b;
+}
+
+void grow(RenderList l) {
+  int n = l.capacity * 2;
+  if (n < 16) n = 16;
+  l.groupOrder = growF64(l.groupOrder, n);
+  l.renderOrder = growF64(l.renderOrder, n);
+  l.materialId = growF64(l.materialId, n);
+  l.materialVariant = growF64(l.materialVariant, n);
+  l.z = growF64(l.z, n);
+  l.id = growF64(l.id, n);
+  l.opaque = growI32(l.opaque, n);
+  l.transmissive = growI32(l.transmissive, n);
+  l.transparent = growI32(l.transparent, n);
+  l.scratch = new Int32Array(n);
+  l.keys = new Float64Array(n);
+  l.distinct = new Float64Array(n);
+  l.capacity = n;
+}
+
+export void listInit(RenderList l) {
+  l.count = 0;
+  l.hasNaN = false;
+  l.uniformGroupOrder = true;
+  l.uniformRenderOrder = true;
+  l.intMaterialIds = true;
+  l.opaqueCount = 0;
+  l.transmissiveCount = 0;
+  l.transparentCount = 0;
+}
+
+bool isNaN(float x) {
+  return x != x;
+}
+
+export void listPush(RenderList l, JsValue object, JsValue geometry, JsValue material, float groupOrder, float z, JsValue group, JsValue camera) {
+  // with a reversed depth buffer the projected z is inverted
+  if (camera.reversedDepth === true) z = -z;
+  int s = l.count;
+  if (s == l.capacity) grow(l);
+  float variant = 0.0;
+  if (object.isInstancedMesh.truthy()) variant += 2.0;
+  if (object.isSkinnedMesh.truthy()) variant += 1.0;
+  float renderOrder = object.renderOrder as float;
+  float materialId = material.id as float;
+  float id = object.id as float;
+  l.id[s] = id;
+  l.groupOrder[s] = groupOrder;
+  l.renderOrder[s] = renderOrder;
+  l.materialId[s] = materialId;
+  l.materialVariant[s] = variant;
+  l.z[s] = z;
+  if (s < l.highWater) {
+    l.object[s] = object;
+    l.geometry[s] = geometry;
+    l.material[s] = material;
+    l.group[s] = group;
+  } else {
+    l.object.push(object);
+    l.geometry.push(geometry);
+    l.material.push(material);
+    l.group.push(group);
+    l.highWater = s + 1;
+  }
+  if (isNaN(groupOrder) || isNaN(renderOrder) || isNaN(materialId) || isNaN(z) || isNaN(id)) l.hasNaN = true;
+  if (s == 0) {
+    l.firstGroupOrder = groupOrder;
+    l.firstRenderOrder = renderOrder;
+  } else {
+    if (groupOrder != l.firstGroupOrder) l.uniformGroupOrder = false;
+    if (renderOrder != l.firstRenderOrder) l.uniformRenderOrder = false;
+  }
+  if (materialId.floor() != materialId || materialId.abs() > 1099511627776.0) l.intMaterialIds = false;
+  l.count = s + 1;
+  if ((material.transmission as float) > 0.0) {
+    l.transmissive[l.transmissiveCount] = s;
+    l.transmissiveCount += 1;
+  } else if (material.transparent === true) {
+    l.transparent[l.transparentCount] = s;
+    l.transparentCount += 1;
+  } else {
+    l.opaque[l.opaqueCount] = s;
+    l.opaqueCount += 1;
+  }
+}
+
+// Clear references from inactive slots.
+export void listFinish(RenderList l) {
+  for (int i = l.count; i < l.highWater; i++) {
+    if (l.object[i] === null) break;
+    l.object[i] = null;
+    l.geometry[i] = null;
+    l.material[i] = null;
+    l.group[i] = null;
+  }
+}
+
+// painterSortStable(a, b) > 0
+bool painterAfter(RenderList l, int a, int b) {
+  float x = l.groupOrder[a];
+  float y = l.groupOrder[b];
+  if (x != y) return x > y;
+  x = l.renderOrder[a];
+  y = l.renderOrder[b];
+  if (x != y) return x > y;
+  x = l.materialId[a];
+  y = l.materialId[b];
+  if (x != y) return x > y;
+  x = l.materialVariant[a];
+  y = l.materialVariant[b];
+  if (x != y) return x > y;
+  x = l.z[a];
+  y = l.z[b];
+  if (x != y) return x > y;
+  return l.id[a] > l.id[b];
+}
+
+// reversePainterSortStable(a, b) > 0
+bool reverseAfter(RenderList l, int a, int b) {
+  float x = l.groupOrder[a];
+  float y = l.groupOrder[b];
+  if (x != y) return x > y;
+  x = l.renderOrder[a];
+  y = l.renderOrder[b];
+  if (x != y) return x > y;
+  x = l.z[a];
+  y = l.z[b];
+  if (x != y) return y > x;
+  return l.id[a] > l.id[b];
+}
+
+bool after(RenderList l, bool reverse, int a, int b) {
+  if (reverse) return reverseAfter(l, a, b);
+  return painterAfter(l, a, b);
+}
+
+// Stable sort of idx[0..n): insertion sort on runs of 16, then bottom-up merges through l.scratch.
+void stableSort(RenderList l, Int32Array idx, int n, bool reverse) {
+  for (int lo = 0; lo < n; lo += 16) {
+    int hi = lo + 16;
+    if (hi > n) hi = n;
+    for (int i = lo + 1; i < hi; i++) {
+      int v = idx[i];
+      int j = i - 1;
+      while (j >= lo && after(l, reverse, idx[j], v)) {
+        idx[j + 1] = idx[j];
+        j -= 1;
+      }
+      idx[j + 1] = v;
+    }
+  }
+  Int32Array src = idx;
+  Int32Array dst = l.scratch;
+  int width = 16;
+  while (width < n) {
+    for (int lo = 0; lo < n; lo += 2 * width) {
+      int mid = lo + width;
+      if (mid > n) mid = n;
+      int hi = mid + width;
+      if (hi > n) hi = n;
+      int i = lo;
+      int j = mid;
+      int k = lo;
+      if (mid < hi && !after(l, reverse, src[mid - 1], src[mid])) {
+        // already ordered: copy the pair of runs
+        while (k < hi) {
+          dst[k] = src[k];
+          k += 1;
+        }
+      } else {
+        while (i < mid && j < hi) {
+          if (after(l, reverse, src[i], src[j])) {
+            dst[k] = src[j];
+            j += 1;
+          } else {
+            dst[k] = src[i];
+            i += 1;
+          }
+          k += 1;
+        }
+        while (i < mid) {
+          dst[k] = src[i];
+          i += 1;
+          k += 1;
+        }
+        while (j < hi) {
+          dst[k] = src[j];
+          j += 1;
+          k += 1;
+        }
+      }
+    }
+    Int32Array t = src;
+    src = dst;
+    dst = t;
+    width *= 2;
+  }
+  if (src !== idx) idx.set(src.subarray(0, n));
+}
+
+JsValue itemFor(RenderList l, int s) {
+  JsValue items = l.items;
+  while (items.length.toInt() <= s) {
+    JsValue item = JS.object("id", null, "object", null, "geometry", null, "material", null, "materialVariant", 0, "groupOrder", 0, "renderOrder", 0, "z", 0, "group", null);
+    l.itemSlot.set(item, items.length.toInt());
+    items.push(item);
+  }
+  JsValue it = items[s];
+  it.id = l.id[s];
+  it.object = l.object[s];
+  it.geometry = l.geometry[s];
+  it.material = l.material[s];
+  it.materialVariant = l.materialVariant[s];
+  it.groupOrder = l.groupOrder[s];
+  it.renderOrder = l.renderOrder[s];
+  it.z = l.z[s];
+  it.group = l.group[s];
+  return it;
+}
+
+// Upstream's path: Array.prototype.sort over item objects with `compare`.
+void jsSort(RenderList l, Int32Array idx, int n, JsValue compare) {
+  JsValue arr = l.sortArray;
+  arr.length = 0;
+  for (int i = 0; i < n; i++) arr.push(itemFor(l, idx[i]));
+  arr.sort(compare);
+  for (int i = 0; i < n; i++) idx[i] = l.itemSlot.get(arr[i]) ?? 0;
+  arr.length = 0;
+}
+
+// Upstream's comparators, verbatim, for the NaN path (same results on the same calls).
+float painterSortStable(JsValue a, JsValue b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return (a.groupOrder - b.groupOrder) as float;
+  } else if (a.renderOrder !== b.renderOrder) {
+    return (a.renderOrder - b.renderOrder) as float;
+  } else if (a.material.id !== b.material.id) {
+    return (a.material.id - b.material.id) as float;
+  } else if (a.materialVariant !== b.materialVariant) {
+    return (a.materialVariant - b.materialVariant) as float;
+  } else if (a.z !== b.z) {
+    return (a.z - b.z) as float;
+  }
+  return (a.id - b.id) as float;
+}
+
+float reversePainterSortStable(JsValue a, JsValue b) {
+  if (a.groupOrder !== b.groupOrder) {
+    return (a.groupOrder - b.groupOrder) as float;
+  } else if (a.renderOrder !== b.renderOrder) {
+    return (a.renderOrder - b.renderOrder) as float;
+  } else if (a.z !== b.z) {
+    return (b.z - a.z) as float;
+  }
+  return (a.id - b.id) as float;
+}
+
+JsValue painterCompareFn() {
+  return ((JsValue a, JsValue b) => painterSortStable(a, b)) as JsValue;
+}
+
+JsValue reverseCompareFn() {
+  return ((JsValue a, JsValue b) => reversePainterSortStable(a, b)) as JsValue;
+}
+
+// Key sort (docs/design/webgl.md §4): each index gets an exact integer key < 2^53 (ranks of groupOrder,
+// renderOrder and material among their distinct values, top bits of the order-mapped z, position); a native
+// Float64Array sort orders the keys, and an insertion pass with the exact comparator fixes the order inside
+// groups whose truncated z bits tie. The keys are monotone in the exact order and positions break ties in push
+// order, so the result is the stable sort's. Returns false (idx untouched) when the keys do not fit or the
+// fix-up would be long (many exact ties), and the caller uses the merge sort.
+ArrayBuffer _zBuffer = new ArrayBuffer(8);
+Float64Array _f64 = new Float64Array(_zBuffer);
+Int32Array _i32 = new Int32Array(_zBuffer);
+
+// Order-preserving map of z's high 32 bits to [0, 2^32): equal floats give equal values (-0 is 0).
+float zOrderBits(float z) {
+  if (z == 0.0) z = 0.0;
+  _f64[0] = z;
+  int h = _i32[1];
+  if (h < 0) return float(h ^ -1);
+  return float(h) + 2147483648.0;
+}
+
+// Ranks the values v[0..n) among their distinct values (ascending) into `rank`; returns the bits a rank needs.
+int rankValues(RenderList l, Map<float, int> rank, Float64Array v, int n) {
+  rank.clear();
+  int nd = 0;
+  for (int i = 0; i < n; i++) {
+    float m = v[i];
+    if (!rank.has(m)) {
+      rank.set(m, 0);
+      l.distinct[nd] = m;
+      nd += 1;
+    }
+  }
+  (l.distinct.subarray(0, nd) as JsValue).sort();
+  for (int i = 0; i < nd; i++) rank.set(l.distinct[i], i);
+  int b = 0;
+  while ((1 << b) < nd) b += 1;
+  return b;
+}
+
+bool keySort(RenderList l, Int32Array idx, int n, bool reverse) {
+  if (n < 64 || n > 131072) return false;
+  if (!reverse && !l.intMaterialIds) return false;
+  int ib = 0;
+  while ((1 << ib) < n) ib += 1;
+  Float64Array keys = l.keys;
+  // Component ranks, most significant first: groupOrder, renderOrder, then (opaque) material id * 4 + variant.
+  int gb = 0;
+  if (!l.uniformGroupOrder) {
+    for (int i = 0; i < n; i++) keys[i] = l.groupOrder[idx[i]];
+    gb = rankValues(l, l.rankGroup, keys, n);
+  }
+  int rb = 0;
+  if (!l.uniformRenderOrder) {
+    for (int i = 0; i < n; i++) keys[i] = l.renderOrder[idx[i]];
+    rb = rankValues(l, l.rankRender, keys, n);
+  }
+  int mb = 0;
+  if (!reverse) {
+    for (int i = 0; i < n; i++) {
+      int s = idx[i];
+      keys[i] = l.materialId[s] * 4.0 + l.materialVariant[s];
+    }
+    mb = rankValues(l, l.rank, keys, n);
+  }
+  int zb = 53 - ib - gb - rb - mb;
+  if (zb > 32) zb = 32;
+  if (zb < 12) return false;
+  float zs = 1.0;
+  if (zb < 32) zs = float(1 << (32 - zb));
+  float zp = 4294967296.0 / zs;
+  float ip = float(1 << ib);
+  float rp = float(1 << rb);
+  float mp = float(1 << mb);
+  for (int i = 0; i < n; i++) {
+    int s = idx[i];
+    float hi = 0.0;
+    if (gb > 0) hi = float(l.rankGroup.get(l.groupOrder[s]) ?? 0);
+    if (rb > 0) hi = hi * rp + float(l.rankRender.get(l.renderOrder[s]) ?? 0);
+    float zt = 0.0;
+    if (reverse) {
+      zt = (zOrderBits(-l.z[s]) / zs).floor();
+    } else {
+      if (mb > 0) hi = hi * mp + float(l.rank.get(l.materialId[s] * 4.0 + l.materialVariant[s]) ?? 0);
+      zt = (zOrderBits(l.z[s]) / zs).floor();
+    }
+    keys[i] = (hi * zp + zt) * ip + float(i);
+  }
+  (keys.subarray(0, n) as JsValue).sort();
+  Int32Array order = l.scratch;
+  for (int i = 0; i < n; i++) {
+    float k = keys[i];
+    order[i] = idx[(k - (k / ip).floor() * ip).toInt()];
+  }
+  // Exact fix-up, bounded: past 4n shifts the input has many exact ties and the merge sort is cheaper.
+  int budget = 4 * n;
+  for (int i = 1; i < n; i++) {
+    int v = order[i];
+    int j = i - 1;
+    while (j >= 0 && after(l, reverse, order[j], v)) {
+      order[j + 1] = order[j];
+      j -= 1;
+      budget -= 1;
+    }
+    order[j + 1] = v;
+    if (budget < 0) return false;
+  }
+  idx.set(order.subarray(0, n));
+  return true;
+}
+
+void defaultSort(RenderList l, Int32Array idx, int n, bool reverse) {
+  if (!keySort(l, idx, n, reverse)) stableSort(l, idx, n, reverse);
+}
+
+export void listSort(RenderList l, JsValue customOpaqueSort, JsValue customTransparentSort) {
+  if (l.opaqueCount > 1) {
+    if (customOpaqueSort.truthy()) jsSort(l, l.opaque, l.opaqueCount, customOpaqueSort);
+    else if (l.hasNaN) jsSort(l, l.opaque, l.opaqueCount, painterCompareFn());
+    else defaultSort(l, l.opaque, l.opaqueCount, false);
+  }
+  if (l.transmissiveCount > 1) {
+    if (customTransparentSort.truthy()) jsSort(l, l.transmissive, l.transmissiveCount, customTransparentSort);
+    else if (l.hasNaN) jsSort(l, l.transmissive, l.transmissiveCount, reverseCompareFn());
+    else defaultSort(l, l.transmissive, l.transmissiveCount, true);
+  }
+  if (l.transparentCount > 1) {
+    if (customTransparentSort.truthy()) jsSort(l, l.transparent, l.transparentCount, customTransparentSort);
+    else if (l.hasNaN) jsSort(l, l.transparent, l.transparentCount, reverseCompareFn());
+    else defaultSort(l, l.transparent, l.transparentCount, true);
+  }
+}
+
+// Lists per (scene, render call depth), as upstream's WebGLRenderLists.
+export class RenderLists {
+  JsValue lists;
+
+  init() {
+    this.lists = new WeakMap();
+  }
+}
+
+export RenderLists newRenderLists() {
+  return new RenderLists();
+}
+
+export RenderList listsGet(RenderLists ls, JsValue scene, int renderCallDepth) {
+  JsValue listArray = ls.lists.get(scene);
+  if (listArray === undefined) {
+    RenderList list = new RenderList();
+    JsValue arr = [];
+    arr.push(list as JsValue);
+    ls.lists.set(scene, arr);
+    return list;
+  }
+  if (renderCallDepth >= listArray.length.toInt()) {
+    RenderList list = new RenderList();
+    listArray.push(list as JsValue);
+    return list;
+  }
+  return listArray[renderCallDepth] as RenderList;
+}
+
+export void listsDispose(RenderLists ls) {
+  ls.lists = new WeakMap();
+}

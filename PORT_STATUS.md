@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 189 | 727,621 |
-| todo | 198 | 1,499,589 |
+| converted | 190 | 732,180 |
+| todo | 197 | 1,495,030 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -369,7 +369,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | todo |  |
 | `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
 | `src/renderers/webgl/WebGLProperties.js` | 639 | todo |  |
-| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | todo |  |
+| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | converted | native `src/renderers/webgl/RenderLists.lil` (SoA + key sort); `test/differential/webgl-RenderLists` (30,650 items over 600 cases, incl. NaN and custom-sort paths) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |
 | `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
 | `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | todo |  |

@@ -9,6 +9,9 @@ import { homedir, tmpdir } from 'node:os';
 const root = resolve(new URL('..', import.meta.url).pathname);
 const compiler = process.env.LILSCRIPT_COMPILER ?? resolve(homedir(), 'lilscript/target/release/lilscript');
 const dev = process.argv.includes('--dev');
+// `--project <dir>` builds another lilscript.toml (e.g. test/webgl, the webgl lane's internal test build).
+const pi = process.argv.indexOf('--project');
+const project = pi > 0 ? resolve(root, process.argv[pi + 1]) : root;
 const lock = resolve(tmpdir(), 'threelil-compiler.lock');
 const pause = new Int32Array(new SharedArrayBuffer(4));
 const t0 = performance.now();
@@ -27,11 +30,11 @@ const waited = performance.now() - t0;
 let status = 1;
 try {
   const args = ['--target', 'js-module', '--out-dir', 'dist', ...(dev ? ['--mode', 'development'] : [])];
-  const r = spawnSync(compiler, args, { cwd: root, stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync(compiler, args, { cwd: project, stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8', maxBuffer: 1 << 28 });
   status = r.status ?? 1;
   // Development mode warns that search-only tactics are off; everything else is shown.
   const err = (r.stderr ?? '').split('\n').filter((l) => !(dev && /^warning: javascript: `policy\.tactics/.test(l))).join('\n').trim();
   if (err) console.error(err);
 } finally { rmSync(lock, { recursive: true, force: true }); }
-console.log(`${status ? 'FAILED' : 'built'} dist/three.module.js${dev ? ' (dev)' : ''} in ${((performance.now() - t0 - waited) / 1000).toFixed(2)} s${waited > 500 ? ` (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)` : ''}`);
+console.log(`${status ? 'FAILED' : 'built'} ${project === root ? 'dist/three.module.js' : project.slice(root.length + 1) + '/dist'}${dev ? ' (dev)' : ''} in ${((performance.now() - t0 - waited) / 1000).toFixed(2)} s${waited > 500 ? ` (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)` : ''}`);
 process.exit(status);

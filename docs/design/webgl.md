@@ -1,0 +1,231 @@
+# threelil design: webgl lane
+
+Slice: `src/renderers/webgl/**` (30 modules), `src/renderers/webxr/**`, `src/renderers/WebGLRenderer.js`,
+`src/renderers/WebGL*RenderTarget.js`, `src/extras/PMREMGenerator.js`. Everything here is written for runtime
+speed of `WebGLRenderer.render()` first, bundle size second. Decisions carry their measurement; superseded ones
+stay with a note.
+
+## 1. What is public, what is ours
+
+Upstream's 30 `webgl/*.js` modules are factory functions returning method bags; none of them is exported by
+`three` (r187 `src/Three.js` exports only `WebGLRenderer`, the `WebGL*RenderTarget` classes, `PMREMGenerator`,
+`WebGLUtils`, `ShaderChunk/ShaderLib/UniformsLib/UniformsUtils` (shaders lane)). So the whole renderer is one
+unit from the outside, and its internals are free. What *is* observable, and must stay exact:
+
+| Observable | Where | Rule |
+| --- | --- | --- |
+| `WebGLRenderer` own fields and methods | `new WebGLRenderer()` | same names, same descriptors, same defaults (`autoClear`, `sortObjects`, `clippingPlanes`, `localClippingEnabled`, `toneMapping`, `outputColorSpace`, `shadowMap`, `xr`, `info`, `capabilities`, `extensions`, `properties`, `renderLists`, `state`, `debug`, ...) |
+| `renderer.info` | `{memory:{geometries,textures}, render:{frame,calls,triangles,points,lines}, programs, autoReset, reset}` | plain objects, same keys |
+| `renderer.info.programs[i]` | `WebGLProgram` objects: `type`, `name`, `id`, `cacheKey`, `usedTimes`, `program`, `vertexShader`, `fragmentShader`, `getUniforms()`, `getAttributes()`, `destroy()` | program objects stay objects (few, created on miss) |
+| `renderer.properties.get(obj)` | used by addons (e.g. `__webglTexture`, `__webglFramebuffer`, `__hasExternalTextures`) | keep a `WeakMap` of plain objects with upstream key names for textures and render targets |
+| `renderer.state` | `state.buffers.{color,depth,stencil}`, `state.enable/disable/bindFramebuffer/useProgram/setBlending/reset/...` used by addons | public method bag with upstream names over our module-state cache |
+| `renderer.capabilities`, `renderer.extensions` | plain objects / `get(name)` | same values |
+| `renderer.shadowMap` | `enabled`, `autoUpdate`, `needsUpdate`, `type`, `render()` | same |
+| Custom sort comparators | `setOpaqueSort(fn)`/`setTransparentSort(fn)` receive render items `{id, object, geometry, material, materialVariant, groupOrder, renderOrder, z, group}` | materialized only when a custom sort is set (§4) |
+| Callbacks | `onBeforeRender(renderer, scene, camera, geometry, material, group)`, `onAfterRender`, `onBeforeShadow`, `onAfterShadow`, `onBeforeCompile(shader, renderer)`, `customProgramCacheKey()`, `scene.onBeforeRender/onAfterRender` | same arguments, same order, same count per frame; dynamic calls through the object (JS overrides) |
+| GL call stream | the sequence of `gl.*` calls for a frame | identical to upstream's (state cache decisions identical) |
+| GLSL sources | `gl.shaderSource` text | byte-identical |
+| Warnings/errors | `warn`/`error`/`warnOnce` text | identical |
+
+Upstream unit tests touching the slice: `test/unit/src/renderers/WebGL*RenderTarget.tests.js` (public classes)
+and `webgl/WebGLExtensions.tests.js`, `webgl/WebGLRenderLists.tests.js` (internal factories). The last two test
+upstream's internal API, which the native redesign does not have; they keep running against upstream's files
+(the redirect loader only redirects modules whose export names threelil provides). Our equivalents are the
+differential tests in `test/differential/webgl-*.diff.mjs` (§8).
+
+## 2. Public fields the renderer reads (contract with the other lanes)
+
+The renderer reads these from user-visible objects every frame. Lanes converting these classes keep them as
+plain own data properties with upstream names (not accessors), typed as noted, so the renderer can read them
+statically once the classes land (today: `JsValue` reads through `extern class` declarations).
+
+- **Object3D family** (core lane): `id` (int), `visible`, `frustumCulled`, `castShadow`, `receiveShadow`
+  (bool), `renderOrder` (float: users set fractional orders), `layers.mask`, `matrixWorld.elements`,
+  `modelViewMatrix`, `normalMatrix`, `children` (array), `material` (Material or array), `geometry`,
+  `boundingSphere` (InstancedMesh/BatchedMesh), type flags `isMesh`, `isLine`, `isLineSegments`, `isLineLoop`,
+  `isPoints`, `isSprite`, `isLight`, `isGroup`, `isLOD`, `isInstancedMesh`, `isBatchedMesh`, `isSkinnedMesh`,
+  `isScene`, `isCamera`, `isArrayCamera`; InstancedMesh `count`, `instanceMatrix`, `instanceColor`,
+  `morphTexture`; SkinnedMesh `skeleton`; BatchedMesh `_multiDrawStarts/_multiDrawCounts/_multiDrawCount`,
+  `_matricesTexture`, `_indirectTexture`, `_colorsTexture`; `morphTargetInfluences`; Camera `layers`,
+  `matrixWorldInverse`, `projectionMatrix`, `near`, `far`, `reversedDepth`, `coordinateSystem`, `viewport`,
+  `cameras`. Dynamic calls: `intersectsFrustum`, `computeBoundingSphere`, `update` (LOD), `onBeforeRender`,
+  `onAfterRender`, `onBeforeShadow`, `onAfterShadow`, `updateMatrixWorld` (override point).
+  *Request to core:* the type flags should be prototype data properties (as upstream), read by the renderer as
+  `bool`; a bitset of type flags on Object3D (`_kind: int`) would let `projectObject` branch on one int, but
+  only if it is kept in sync for JS subclasses, so not now.
+- **BufferGeometry** (core lane): `id`, `index`, `attributes` (string-keyed object), `morphAttributes`,
+  `morphTargetsRelative`, `groups` (`{start,count,materialIndex}`), `drawRange`, `boundingSphere`,
+  `instanceCount`, `_maxInstanceCount`, `isInstancedBufferGeometry`; events `dispose`.
+- **BufferAttribute** (converted, core): `array`, `itemSize`, `normalized`, `usage`, `version`,
+  `updateRanges`, `gpuType`, `isInterleavedBufferAttribute`, `data`, `offset`, `isGLBufferAttribute`,
+  `onUploadCallback`.
+- **Material** (materials lane): `id` (int), `version` (int), `visible`, `transparent`, `transmission`
+  (float), `side`, `shadowSide`, `blending`, `blendSrc/Dst/Equation(+Alpha)`, `blendColor`, `blendAlpha`,
+  `premultipliedAlpha`, `depthTest`, `depthWrite`, `depthFunc`, `colorWrite`, `stencil*` (8 fields),
+  `polygonOffset*`, `alphaToCoverage`, `alphaTest`, `alphaHash`, `fog`, `toneMapped`, `wireframe`,
+  `wireframeLinewidth`, `linewidth`, `clippingPlanes`, `clipIntersection`, `clipShadows`, `forceSinglePass`,
+  `vertexColors`, `flatShading`, `dithering`, `precision`, `defines`, `extensions`, `uniforms` (ShaderMaterial),
+  `uniformsGroups`, `uniformsNeedUpdate`, `vertexShader/fragmentShader`, `glslVersion`, `index0AttributeName`,
+  `isRawShaderMaterial`, `isShaderMaterial`, every map slot (`map`, `alphaMap`, `envMap`, ..., 25 of them) and
+  its `channel`, the per-type scalars of `WebGLMaterials.refreshUniforms*`, the `is*Material` flags. Dynamic:
+  `onBeforeCompile`, `customProgramCacheKey`, `onBuild`, `dispose` event.
+  *Request to materials:* keep `version` an int bumped by the `needsUpdate` setter exactly as upstream; the
+  renderer's per-draw program check starts with `material.version === props.version`.
+- **Texture** (materials lane): `id`, `version`, `source` (`{data, version, uuid}`), `image`, `mipmaps`,
+  `format`, `type`, `internalFormat`, `colorSpace`, `wrapS/T/R`, `magFilter/minFilter`, `anisotropy`,
+  `generateMipmaps`, `flipY`, `premultiplyAlpha`, `unpackAlignment`, `compareFunction`, `mapping`,
+  `pmremVersion`, `channel`, `matrix`, `matrixAutoUpdate`, `updateRanges`, `layerUpdates`, `isRenderTargetTexture`
+  and the other `is*Texture` flags; `onUpdate`, `updateMatrix()`.
+- **Shaders lane**: `ShaderLib[name].{uniforms, vertexShader, fragmentShader}`, `ShaderChunk[name]` strings,
+  `UniformsUtils.clone/merge/cloneUniformsGroups`, `UniformsLib`. The renderer resolves `#include <x>` at
+  program build time (miss path only), so these can stay string data.
+
+## 3. Module state instead of factories
+
+A `WebGLRenderer` instance owns one context. Upstream allocates ~30 closures-of-closures per renderer. Ours:
+one internal `RendererState` class per renderer (typed fields: current program id, current material id,
+current camera, viewport ints, clear colour floats, ...) plus module functions that take it. The public
+`WebGLRenderer` is a thin published class whose methods call module functions. Sub-systems that addons reach
+(`renderer.state`, `renderer.properties`, `renderer.capabilities`, `renderer.extensions`, `renderer.info`,
+`renderer.shadowMap`, `renderer.xr`, `renderer.renderLists`) are published as small objects with upstream
+method names, each a forwarder over the same internal state, created once per renderer.
+
+Several renderers in one page are legal, so per-renderer state is a class instance, not module globals; the
+module scratch (`_vector4`, `_projScreenMatrix`, `_frustum`) stays module-level as upstream.
+
+## 4. Render lists (round 1, `src/renderers/webgl/RenderLists.lil`)
+
+Upstream: pooled render-item objects (9 fields written per push), three arrays of item references, sorted with
+`painterSortStable`/`reversePainterSortStable` through `Array.prototype.sort`.
+
+Ours: struct-of-arrays per list (`Float64Array` `groupOrder`, `renderOrder`, `materialId`, `z`, `id`;
+`Int32Array` `materialVariant`; `JsValue[]` `object`, `geometry`, `material`, `group`), and three `Int32Array`
+index lists (opaque, transmissive, transparent). Push writes scalars; sort sorts the index list with a
+comparator over the typed arrays (same comparison chain as upstream, so the same order: `Array.prototype.sort`
+and `TypedArray.prototype.sort` are both stable, and with a consistent comparator a stable sort has a unique
+result). `unshift` is not used by the r187 renderer and is dropped.
+
+- **Custom sorts.** When `setOpaqueSort`/`setTransparentSort` set a function, the list materializes pooled item
+  objects with upstream's fields (same reuse: one object per slot, rewritten) and sorts those with the user
+  comparator, then reads the order back. Same arguments, same comparator call sequence (Array sort over the
+  same input order).
+- **NaN z** (degenerate matrices): upstream's comparator is then inconsistent and the result depends on V8's
+  TimSort over the item array. Ours sorts a plain array of the same length in the same input order with the
+  same comparator results, so the comparison sequence is identical. Checked by the differential test.
+- **finish()**: nulls the `JsValue` slots past the frame's count up to the previous high-water mark, as upstream
+  drops references (GC-observable only).
+- Lists per (scene, depth): `WeakMap<scene, RenderList[]>` as upstream (scene is a user object).
+
+- **Key sort (default path).** Each index gets an exact integer key below 2^53: ranks of `groupOrder`,
+  `renderOrder` and (opaque) `material.id * 4 + materialVariant` among their distinct values (a component that
+  is uniform over the frame costs no bits and no map lookups), then the top bits of an order-preserving map of
+  `z`'s float64 bits (-0 folded to 0), then the position in push order. A native `Float64Array.prototype.sort()`
+  (no comparator) orders the keys; an insertion pass with the exact comparator repairs groups whose truncated z
+  bits tie. Keys are monotone in the exact order and positions break ties in push order, so the result is the
+  stable sort's result. Falls back to the merge sort when the keys do not fit (n > 131072 or fewer than 12 z
+  bits left), when material ids are not integers, or when the repair pass exceeds 4n shifts (many exact ties,
+  e.g. `sortObjects = false` scenes where z is constant).
+- **Merge sort (fallback).** Bottom-up stable merge sort over the index list (insertion sort on runs of 16, a
+  run-pair copy when already ordered), upstream's comparison chain inlined over the typed arrays.
+
+Measured, plain-JS models (Node 26.13, best of 15, 20 materials, random z), sort only, 1k/10k/50k items:
+upstream 0.113/2.70/16.2 ms; comparator index sort over typed arrays 0.109/1.85/10.8; key sort
+0.040/1.46/4.13.
+
+## 5. Program cache key and the per-draw program check
+
+Upstream does *not* build the cache key per frame: `setProgram` compares ~25 fields of
+`materialProperties` (`needsLights`/`lightsStateVersion`, batching, instancing, instancingColor/Morph,
+skinning, envMap, fog, clipping counts, vertexAlphas, vertexTangents, morphTargets/Normals/Colors, morph count,
+light-probe-grid count, outputColorSpace, toneMapping) against the current draw. `getParameters` +
+`getProgramCacheKey` (a 60-entry `array.join()`) run only when that check fails or `material.version` changed.
+
+Ours:
+
+- **Per-draw check as two ints.** The draw's dynamic state is packed into `drawBits: int` (batching,
+  batchingColor, instancing, instancingColor, instancingMorph, skinning, vertexAlphas, vertexTangents,
+  morphTargets, morphNormals, morphColors, fog-enabled) plus `drawCounts: int` (morphTargetsCount (8 bits),
+  numClippingPlanes (8), numIntersection (8), lightProbeGrids (8)), envMap id and fog identity, lights state
+  version. Material props store the same packed values from when the program was chosen: the check is
+  `version == v && bits == b && counts == c && envMap == e && fog == f && lightsVersion == l`, then the
+  variant check (outputColorSpace id, toneMapping). Same outcome as upstream's chain; the chain's order only
+  matters for which branch sets the flag, and all of them set the same flag.
+- **Parameters on miss.** `getParameters` fills a typed `ProgramParameters` struct (ints, bools as two bitsets
+  exactly matching upstream's `_programLayers` masks 0..25 and 0..23, the 30 `*MapUv` channels as ints) instead
+  of a 120-key object. The cache key string is built from the struct with upstream's exact field order and
+  `Array.prototype.join` formatting (`true`/`false`, `undefined` → empty, numbers via `String`), because the key
+  is public (`program.cacheKey`) and `customProgramCacheKey()` results are part of it. The program cache maps
+  key string → program as upstream (miss path only).
+- `onBeforeCompile` receives a `shader` object with upstream's fields (`shaderID`, `shaderType`, `uniforms`,
+  `vertexShader`, `fragmentShader`, `defines`, ...) and the parameters object for `customProgramCacheKey`/
+  `onBeforeCompile`'s second use: on that path we materialize the upstream-shaped parameters object (miss path).
+
+## 6. Uniform upload
+
+`WebGLUniforms` keeps upstream's structure (per-program tree of single/array/structured uniforms built once
+from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
+
+- Per-uniform cache is a `Float32Array`/`Int32Array` of the uniform's size, compare-and-copy without allocating
+  (upstream already caches; `flatten()` allocates pooled arrays by size: kept pooled, typed).
+- `WebGLUniforms.upload(gl, seq, values, textures)` iterates the program's uniform sequence; the value lookup
+  `values[u.id]` stays a string-keyed read (user `material.uniforms` is a user object).
+- Texture units: int counter reset per draw.
+
+## 7. State cache, attributes, bindings, textures
+
+- `WebGLState`: every cached GL state is a typed field (`int` enums, `float` clear values, `bool`
+  enables) on the per-renderer state; enabled capabilities as an `Int32Array` indexed by a small capability
+  index (not a `{[glenum]: bool}` object); `currentBoundTextures` as `Int32Array` per unit (target) +
+  `JsValue[]` (texture). Call stream identical.
+- `WebGLProperties`: textures, render targets, geometries keep a `WeakMap` of plain objects (addons read them:
+  `renderer.properties.get(texture).__webglTexture`). Materials' render properties (program, version, packed
+  state of §5, uniforms list) live in a typed `MaterialRenderState` object stored in the same WeakMap entry
+  under upstream key names for the fields addons read (`currentProgram`, `program`, `uniforms`, `envMap`,
+  `lightsStateVersion`); ours are extra keys.
+- `WebGLObjects.update`: per-frame dedup by frame number in a `WeakMap<geometry|object|skeleton, frame>` as
+  upstream (user objects as keys).
+- `WebGLBindingStates`: VAO cache keyed geometry.id → program.id → wireframe as nested objects upstream;
+  ours `Map<int, ...>` keyed by `geometry.id * K + program.id` where the ids are renderer-assigned ints;
+  attribute caches as `Int32Array` (newAttributes/enabledAttributes/attributeDivisors are already typed
+  upstream).
+- `WebGLTextures`: upload logic unchanged in call order (it is the GL call stream); internal maps keyed by
+  texture id; format/type conversion tables as `switch` over ints (`WebGLUtils.convert`).
+
+## 8. Verification
+
+- **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
+  entry `test/webgl/entry.lil`) that publishes the lane's internal modules for tests only; built by
+  `node scripts/build.mjs --project test/webgl` into `test/webgl/dist/`. Each `test/differential/webgl-*.diff.mjs`
+  drives the upstream module (`vendor/three/src/renderers/webgl/*.js`) and ours with the same random inputs and
+  compares results exactly.
+- **GL call streams (Node).** A recording fake `WebGL2RenderingContext` (every call appended as
+  `[name, ...args]` with objects replaced by creation ids) runs upstream's renderer pieces and ours; streams must
+  be equal. Then whole frames of `WebGLRenderer.render` once the renderer is converted.
+- **Browser.** The infra lane's `test/render/` suite: program sources, call streams and screenshots against
+  upstream in headless Chrome.
+- **Benchmarks.** `benchmarks/webgl.*`: render lists (Node), then `render()` CPU frame time on 1k/10k/50k
+  meshes, instancing, skinning, shadows in headless Chrome against upstream.
+
+## 9. Measurements
+
+### Round 1: render lists
+
+`THREELIL_ARTIFACT=test/webgl/dist/webgl-internal.js node benchmarks/run.mjs webgl --runs 5` (Node 26.13, prod
+build at effort 16, median of 5 alternating processes; one frame = `init`, one `push` per mesh, `finish`,
+default `sort`; upstream = `vendor/three/src/renderers/webgl/WebGLRenderLists.js`):
+
+| Workload | upstream ms | threelil ms | ratio |
+| --- | ---: | ---: | ---: |
+| 1k opaque | 0.137 | 0.068 | 0.50 |
+| 10k opaque | 2.42 | 1.53 | 0.63 |
+| 50k opaque | 18.2 | 8.61 | 0.47 |
+| 10k, 30% transparent | 2.48 | 1.22 | 0.49 |
+| 10k, 4 renderOrders | 3.19 | 1.64 | 0.51 |
+| 50k, 4 renderOrders | 18.6 | 8.28 | 0.45 |
+
+History: with the merge sort as the only default path the same rows were 0.52 / 0.70 / 0.60 / 0.55, and with
+non-uniform renderOrder 0.99 (10k) / 0.83 (50k); the first merge-sort version (generic `after` with a
+`reverse` flag, no key sort) lost at 50k (1.07). The machine was shared (upstream's own 50k time moved
+13.6–18.2 ms between runs), so compare ratios, not absolute times.
+
+Internal build size (test-only, all of RenderLists + test exports): 9,214 B raw.
