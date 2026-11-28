@@ -1,6 +1,8 @@
 // Lit scene with soft shadows: directional light shadow map, MeshStandardMaterial, a moving caster.
-// Geometries and WebGLRenderer are not converted yet: they come from upstream `three` through `import extern`.
-import extern { BoxGeometry, PlaneGeometry, TorusKnotGeometry, WebGLRenderer } from "three";
+// WebGLRenderer is not converted yet: it comes from upstream `three` through `import extern`.
+import extern { WebGLRenderer } from "three";
+import { PlaneGeometry, BoxGeometry } from "../../../src/geometries/Primitives.lil";
+import { TorusKnotGeometry } from "../../../src/geometries/Radial.lil";
 import { Scene } from "../../../src/scenes/Scene.lil";
 import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
 import { AmbientLight } from "../../../src/lights/AmbientLight.lil";
@@ -8,9 +10,6 @@ import { DirectionalLight } from "../../../src/lights/DirectionalLight.lil";
 import { Mesh } from "../../../src/objects/Mesh.lil";
 import { MeshStandardMaterial } from "../../../src/materials/Materials.lil";
 import { PCFSoftShadowMap } from "../../../src/constants.lil";
-extern JsValue BoxGeometry;
-extern JsValue PlaneGeometry;
-extern JsValue TorusKnotGeometry;
 extern JsValue WebGLRenderer;
 extern JsValue document;
 extern float innerWidth;

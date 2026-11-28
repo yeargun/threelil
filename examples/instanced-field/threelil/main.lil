@@ -1,6 +1,7 @@
 // Instanced field: 10,000 cones in one InstancedMesh, every matrix rewritten each frame through an Object3D dummy.
-// ConeGeometry and WebGLRenderer come from upstream `three` through `import extern` until their lanes land.
-import extern { ConeGeometry, WebGLRenderer } from "three";
+// WebGLRenderer comes from upstream `three` through `import extern` until its lane lands.
+import extern { WebGLRenderer } from "three";
+import { ConeGeometry } from "../../../src/geometries/Radial.lil";
 import { Scene } from "../../../src/scenes/Scene.lil";
 import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
 import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
@@ -9,7 +10,6 @@ import { MeshLambertMaterial } from "../../../src/materials/Materials.lil";
 import { Object3D } from "../../../src/core/Object3D.lil";
 import { Color } from "../../../src/math/Color.lil";
 import { Matrix4 } from "../../../src/math/Matrix4.lil";
-extern JsValue ConeGeometry;
 extern JsValue WebGLRenderer;
 extern JsValue document;
 extern float innerWidth;

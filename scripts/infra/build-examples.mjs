@@ -59,6 +59,8 @@ rmSync(tree, { recursive: true, force: true });
 const exportsByFile = JSON.parse(readFileSync(join(root, 'test/upstream-exports.json'), 'utf8'));
 const threeNames = new Set(exportsByFile['src/Three.js']);
 const definedIn = new Map();
+// A file named after the export wins over barrels such as src/geometries/Geometries.js (todo, re-exports only).
+for (const [f, names] of Object.entries(exportsByFile)) for (const n of names) if (threeNames.has(n) && f.endsWith(`/${n}.js`)) definedIn.set(n, f);
 for (const [f, names] of Object.entries(exportsByFile)) {
   if (/^src\/Three(\.\w+)?\.js$/.test(f)) continue;
   for (const n of names) if (threeNames.has(n) && !definedIn.has(n)) definedIn.set(n, f);

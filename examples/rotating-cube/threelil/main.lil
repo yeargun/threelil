@@ -1,11 +1,11 @@
-// Rotating cube (upstream manual's first scene). BoxGeometry and WebGLRenderer are not converted yet: they come
-// from upstream `three` through `import extern` until their lanes land.
-import extern { BoxGeometry, WebGLRenderer } from "three";
+// Rotating cube (upstream manual's first scene). BoxGeometry is threelil's; WebGLRenderer is not converted yet: it comes
+// from upstream `three` through `import extern` until its lane lands.
+import extern { WebGLRenderer } from "three";
+import { BoxGeometry } from "../../../src/geometries/Primitives.lil";
 import { Scene } from "../../../src/scenes/Scene.lil";
 import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
 import { Mesh } from "../../../src/objects/Mesh.lil";
 import { MeshNormalMaterial } from "../../../src/materials/Materials.lil";
-extern JsValue BoxGeometry;
 extern JsValue WebGLRenderer;
 extern JsValue document;
 extern float innerWidth;

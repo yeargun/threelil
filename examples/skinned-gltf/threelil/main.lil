@@ -1,5 +1,5 @@
 // Skinned character loaded with upstream's GLTFLoader addon (an `import extern`, as examples/jsm stays upstream),
-// its "Dance" clip played by threelil's AnimationMixer. PlaneGeometry and WebGLRenderer are still upstream.
+// its "Dance" clip played by threelil's AnimationMixer. PlaneGeometry (compiler issue 4, infra) and WebGLRenderer are still upstream.
 import extern { PlaneGeometry, WebGLRenderer } from "three";
 import extern { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Scene } from "../../../src/scenes/Scene.lil";
@@ -9,7 +9,7 @@ import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
 import { DirectionalLight } from "../../../src/lights/DirectionalLight.lil";
 import { Mesh } from "../../../src/objects/Mesh.lil";
 import { MeshPhongMaterial } from "../../../src/materials/Materials.lil";
-import { AnimationMixer } from "../../../src/animation/AnimationMixer.lil";
+import { AnimationMixer, AnimationAction } from "../../../src/animation/AnimationMixer.lil";
 import { Timer } from "../../../src/core/Timer.lil";
 import { Color } from "../../../src/math/Color.lil";
 extern JsValue PlaneGeometry;
@@ -37,7 +37,8 @@ AnimationMixer? mixer = null;
 new GLTFLoader().load("../models/RobotExpressive.glb", ((JsValue gltf) => {
   scene.add(gltf.scene);
   AnimationMixer m = new AnimationMixer(gltf.scene);
-  m.clipAction(gltf.animations.find(((JsValue clip) => clip.name === "Dance") as JsValue), undefined, undefined).play();
+  AnimationAction? dance = m.clipAction(gltf.animations.find(((JsValue clip) => clip.name === "Dance") as JsValue), undefined, undefined);
+  if (dance != null) { dance.play(); }
   mixer = m;
 }) as JsValue);
 Timer timer = new Timer();

@@ -290,3 +290,60 @@ Comparison data refreshed the same round (2c9593d, 415 of 443 exports, compiler 
 530,787 (+2.1%), gzip 138,934 vs Oxc 126,773 (+9.6%), brotli 113,394 vs Vite 103,360 (+9.7%). Native 532,461 /
 136,128 / 111,162 (+0.3 / +7.4 / +7.5%). Round 7 measured +0.9 / +7.7 / +8.0% on 408 exports, so the loss grew as
 loaders, animation and geometry landed. Upstream tests 1331/1334 on all 3 LilScript and 5 original artifacts.
+
+## Rendering suite re-run, library-init random (round 9)
+
+First re-run since round 4, at e0f7b9a (dist `68ee17d9`, 193 upstream modules now served from threelil, up from
+87): 32 of 43 equal. All 11 failures were examples whose scene comes from `Math.random` (webgl_camera,
+instancing_dynamic/performance, postprocessing(+outline), points_sprites/billboards, buffergeometry_points/lines,
+sprites, interactive_cubes): the first differing GL call is a `bufferData` of positions or a colour uniform.
+Cause: upstream's module initialisation draws 80 `Math.random` values (4 per UUID: BufferGeometry's `_object`, two
+module-level `_mesh`, a `Camera`, the renderer's six empty textures with their `Source`s); threelil's public build
+draws 0 in Node and 52 in the browser's mixed mode. Per constructor the count is identical (4 per Object3D, Mesh,
+BufferGeometry, Material). Upstream's injection seeds `Math.random` before any script, so the example drew from a
+shifted stream. Nothing a user sees depends on this: in a real page `Math.random` is not seeded, and a module that
+seeds it after `import 'three'` runs after three's initialisation on both sides. The scratch objects are internals
+(brief: object identity of internal helpers is not fixed).
+
+Harness change: `test/render/random-reseed.js` (after the upstream injection) keeps the same generator and seed, counts
+calls, and restarts from the seed when `build/three.module.js` finishes evaluating (both views; `server.mjs` `after`).
+The count each side drew during initialisation is in every row (`libraryInitRandomCalls`, 80 / 52 in all 43).
+`--strict-random` turns the reseed off and shows the 11 differences again.
+
+Result: **43/43 equal, 0 differing pixels in all 43**; programs equal in 42, frame streams equal in 41 (the two
+outside are the DRACO examples, nondeterministic upstream too: `webgl_materials_car`, `webgl_animation_keyframes`).
+
+Example apps re-measured the same round (compiler 02035fd0). Externs switched to threelil modules where the file is
+converted: BoxGeometry (5 apps), ConeGeometry, PlaneGeometry (lit-shadows, render-target), TorusKnotGeometry.
+skinned-gltf keeps PlaneGeometry as an extern: with the GLTFLoader addon the compiler refuses the switch
+(`docs/compiler-issues/infra.md` issue 4). `clipAction` is now `AnimationAction?` (animation lane), so the apps
+narrow it before `play()` (`?.` method calls are not supported yet). The stale-extern check in build-examples looked
+names up in barrel files first (`src/geometries/Geometries.js`, todo) and missed PlaneGeometry/TorusKnotGeometry; a
+file named after the export now wins.
+
+| App | threelil | JS twin, same boundary | brotli delta |
+| --- | --- | --- | --- |
+| rotating-cube | 128,640 / 40,218 / 32,411 | 123,104 / 33,947 / 27,379 | +18.4% |
+| lit-shadows | 134,496 / 42,150 / 34,034 | 133,696 / 36,885 / 29,443 | +15.6% |
+| instanced-field | 147,018 / 44,967 / 36,230 | 136,357 / 37,508 / 30,135 | +20.2% |
+| skinned-gltf | 167,310 / 50,326 / 41,393 | 166,498 / 45,417 / 37,019 | +11.8% |
+| particles | 112,552 / 34,733 / 28,423 | 110,297 / 30,254 / 24,879 | +14.2% |
+| raycast-picking | 135,785 / 42,030 / 33,959 | 133,136 / 36,719 / 29,394 | +15.5% |
+| render-target | 131,467 / 40,913 / 32,941 | 126,107 / 34,826 / 27,885 | +18.1% |
+| animation-mixer | 166,471 / 51,511 / 41,890 | 167,638 / 45,938 / 37,368 | +12.1% |
+| total | 1,123,739 / 346,848 / 281,281 | 1,096,833 / 301,494 / 243,502 | +15.5% |
+
+Raw wins 1 of 8 (animation-mixer), gzip and brotli 0 of 8. Round 6: brotli +16.3% on the old boundary. Render check
+still 0/8: every threelil app throws `Cannot access '<x>' before initialization` (issue 1; the math import cycle is
+still in src/math). The 8 JS twins render.
+
+Benchmarks re-run the same round (`npm run bench`, e0f7b9a, Node 26.13, other lanes compiling on the machine): Node
+147 workloads (round 5: 91), 88 faster, geometric mean ratio 0.838, all checksums equal; browser 3 of 6 scenes
+faster, geometric mean frame ratio 1.01 (meshes 1k 0.994, 10k 1.03, instancing 10k 1.04, skinning 100 0.977,
+shadows 300 1.029). Largest losses: Object3D `traverse 100k` 3.01 (round 5: 2.76), BufferAttribute construct+clone
+1.78, BufferGeometryLoader.parse 2k 1.59, normalized Int16 get/set 1.51, Float16 applyMatrix4 1.45, MeshStandardMaterial
+clone 1.42, AnimationMixer 1k skinned characters 1.41 (round 5: 0.956). Up more than 0.15 since round 5: AnimationMixer
+1k characters, Matrix4 compose/decompose (1.01 → 1.31), Frustum cull 10k (1.20 → 1.40), Box3 expandByPoint/applyMatrix4
+(0.99 → 1.21), AnimationUtils.subclip, mixer core 1k PropertyMixers, Vector3 fromBufferAttribute, lookAt +
+getWorldPosition, clone basic uniforms. Some of that may be noise from the shared machine; a lane confirms with
+`npm run bench -- --only <suite> --no-browser`.

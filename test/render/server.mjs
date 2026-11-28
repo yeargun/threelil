@@ -39,7 +39,7 @@ export async function redirects(artifact) {
   return { redirected, namespaced };
 }
 
-export async function startServer({ artifact = join(root, 'dist/three.module.js'), port = 0, inject = '' } = {}) {
+export async function startServer({ artifact = join(root, 'dist/three.module.js'), port = 0, inject = '', after = '' } = {}) {
   const { redirected, namespaced } = await redirects(artifact);
   const artifactSource = readFileSync(artifact);
   const art = '/threelil/__artifact/three.module.js';
@@ -74,7 +74,7 @@ export async function startServer({ artifact = join(root, 'dist/three.module.js'
     }
     if (view === 'threelil') {
       if (rest === '__artifact/three.module.js') { stats.artifact++; return send(res, 200, types['.js'], artifactSource); }
-      if (rest === 'build/three.module.js') return send(res, 200, types['.js'], `${inject}\nexport * from '../src/Three.js';`);
+      if (rest === 'build/three.module.js') return send(res, 200, types['.js'], `${inject}\nexport * from '../src/Three.js';\n${after}`);
       if (rest === 'build/three.core.js') return send(res, 200, types['.js'], `export * from '../src/Three.Core.js';`);
       let file = rest, raw = false;
       if (rest.startsWith('vendor-raw/')) { file = rest.slice('vendor-raw/'.length); raw = true; }
@@ -89,7 +89,7 @@ export async function startServer({ artifact = join(root, 'dist/three.module.js'
     const f = resolve(vendor, rest);
     if (!f.startsWith(vendor) || !existsSync(f) || statSync(f).isDirectory()) return send(res, 404, 'text/plain', 'not found');
     let body = readFileSync(f);
-    if (view === 'upstream' && rest === 'build/three.module.js' && inject) body = `${inject}\n${body}`;
+    if (view === 'upstream' && rest === 'build/three.module.js' && (inject || after)) body = `${inject}\n${body}\n${after}`;
     send(res, 200, types[extname(f).toLowerCase()] ?? 'application/octet-stream', body);
   });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

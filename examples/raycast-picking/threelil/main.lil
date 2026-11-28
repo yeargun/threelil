@@ -1,5 +1,6 @@
-// Raycast picking: 500 cubes, the one under the pointer glows. BoxGeometry and WebGLRenderer still upstream.
-import extern { BoxGeometry, WebGLRenderer } from "three";
+// Raycast picking: 500 cubes, the one under the pointer glows. WebGLRenderer still upstream.
+import extern { WebGLRenderer } from "three";
+import { BoxGeometry } from "../../../src/geometries/Primitives.lil";
 import { Scene } from "../../../src/scenes/Scene.lil";
 import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
 import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
@@ -10,7 +11,6 @@ import { Raycaster } from "../../../src/core/Raycaster.lil";
 import { Vector2 } from "../../../src/math/Vector2.lil";
 import { Vector3 } from "../../../src/math/Vector3.lil";
 import { Color } from "../../../src/math/Color.lil";
-extern JsValue BoxGeometry;
 extern JsValue WebGLRenderer;
 extern JsValue document;
 extern JsValue window;
@@ -33,7 +33,7 @@ scene.add(new HemisphereLight(0xffffff, 0x888888, 1.5) as JsValue);
 JsValue sun = new DirectionalLight(0xffffff, 2) as JsValue;
 sun.position.set(1, 1, 1);
 scene.add(sun);
-JsValue geometry = new BoxGeometry(2, 2, 2);
+JsValue geometry = new BoxGeometry(2, 2, 2) as JsValue;
 for (int i = 0; i < 500; i++) {
   JsValue cube = new Mesh(geometry, new MeshLambertMaterial(object { color: random() * 0xffffff }) as JsValue) as JsValue;
   cube.position.set(random() * 80 - 40, random() * 50 - 25, random() * 50 - 25);

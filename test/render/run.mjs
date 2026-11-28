@@ -40,6 +40,7 @@ export const EXAMPLES = [
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i < 0 ? def : args.splice(i, 2)[1]; };
 const selfCheck = args.includes('--self-check'); if (selfCheck) args.splice(args.indexOf('--self-check'), 1);
+const strictRandom = args.includes('--strict-random'); if (strictRandom) args.splice(args.indexOf('--strict-random'), 1);
 const artifact = resolve(root, opt('--artifact', 'dist/three.module.js'));
 const out = resolve(root, opt('--out', selfCheck ? 'reports/render-self-check.json' : 'reports/render.json'));
 const names = args.length ? args : EXAMPLES;
@@ -47,11 +48,12 @@ const chrome = process.env.CHROME ?? join(homedir(), '.cache/puppeteer/chrome-he
 const width = 400, height = 250;
 const tmp = join(root, '.tmp/render'); mkdirSync(tmp, { recursive: true });
 
-const injection = readFileSync(join(vendor, 'test/e2e/deterministic-injection.js'), 'utf8') + '\n' + readFileSync(join(root, 'test/render/gl-recorder.js'), 'utf8');
+const injection = readFileSync(join(vendor, 'test/e2e/deterministic-injection.js'), 'utf8') + '\n' + (strictRandom ? 'globalThis.__strictRandom = true;\n' : '')
+  + readFileSync(join(root, 'test/render/random-reseed.js'), 'utf8') + '\n' + readFileSync(join(root, 'test/render/gl-recorder.js'), 'utf8');
 const cleanPage = readFileSync(join(vendor, 'test/e2e/clean-page.js'), 'utf8');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-const { server, port, redirected, namespaced, stats } = await startServer({ artifact, inject: injection });
+const { server, port, redirected, namespaced, stats } = await startServer({ artifact, inject: injection, after: 'globalThis.__reseedRandom?.();' });
 const browser = await puppeteer.launch({
   executablePath: chrome, headless: 'shell', protocolTimeout: 0, defaultViewport: { width, height, deviceScaleFactor: 1 },
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--no-sandbox',
@@ -85,7 +87,7 @@ async function render(view, name) {
   } catch (e) { errors.push('harness: ' + e.message); }
   await new Promise((r) => setTimeout(r, 100));
   const png = Buffer.from(await page.screenshot({ type: 'png' }));
-  const gl = await page.evaluate(() => { const g = window.__gl; return g && { setup: g.setup, frame: g.frame, frameHash: g.frameHash.toString(16), frameTruncated: g.frameTruncated ?? 0, after: g.after, shaders: g.shaders }; }).catch(() => null);
+  const gl = await page.evaluate(() => { const g = window.__gl; return g && { setup: g.setup, frame: g.frame, frameHash: g.frameHash.toString(16), frameTruncated: g.frameTruncated ?? 0, after: g.after, shaders: g.shaders, initRandom: globalThis.__libraryInitRandomCalls ?? null }; }).catch(() => null);
   await context.close();
   return { view, png, errors, warnings, timeout, shims: stats.shims - shims0, artifactLoads: stats.artifact - art0, seconds: (performance.now() - t0) / 1000, gl };
 }
@@ -111,6 +113,7 @@ const summarize = (r) => ({
   programs: r.gl ? r.gl.shaders.length : 0, programsHash: r.gl ? sha(r.gl.shaders.join('\0')) : null,
   setupCalls: r.gl?.setup.count ?? 0, setupHash: r.gl ? r.gl.setup.hash.toString(16) : null,
   frameCalls: r.gl ? r.gl.frame.length + r.gl.frameTruncated : 0, frameHash: r.gl?.frameHash ?? null,
+  libraryInitRandomCalls: r.gl?.initRandom ?? null,
 });
 
 const selfReport = join(root, 'reports/render-self-check.json');
@@ -157,7 +160,8 @@ const report = {
   schemaVersion: 1, mode: selfCheck ? 'self-check' : 'upstream-vs-threelil', generatedAt: new Date().toISOString(),
   chrome: basename(resolve(chrome, '../..')), renderer: 'SwiftShader (ANGLE)', viewport: `${width}x${height}@1x`,
   artifact: selfCheck ? null : { path: artifact.slice(root.length + 1), sha256: sha(readFileSync(artifact)), redirectedModules: redirected.size + namespaced.size },
-  determinism: 'vendor/three/test/e2e/deterministic-injection.js (seeded Math.random, clocks frozen at 0, one animation frame)',
+  determinism: 'vendor/three/test/e2e/deterministic-injection.js (seeded Math.random, clocks frozen at 0, one animation frame)' + (strictRandom ? '; strict random: no reseed' : '; Math.random reseeded after three initialises (test/render/random-reseed.js)'),
+  strictRandom,
   totals: { examples: results.length, equal: results.filter((r) => r.equal).length, deterministic: results.filter((r) => r.deterministic).length, rendered: results.filter((r) => r.rendered).length,
     programsEqual: results.filter((r) => r.programsEqual).length, frameEqual: results.filter((r) => r.frameEqual).length, pixelsEqual: results.filter((r) => r.pixelsEqual).length },
   results,

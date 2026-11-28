@@ -57,3 +57,21 @@ enum constant block (`va=0,wa=1,â€¦`, 1,535 B) and forwarding methods (`set(a,â€
 964 B of the same kind on upstream's side. Wanted: every emitted node keeps the origin of the declaration or
 statement it came from (string tables: the `.lil` literal). The size breakdown attributes these pieces with
 heuristics until then (docs/design/infra.md, round 8). No size cost. It affects debugging and per-file attribution.
+
+## 4. A closed-world app with a foreign addon cannot import a converted geometry: "a foreign module must evaluate after a source initializer"
+
+Compiler 02035fd0 (round 9). `examples/skinned-gltf/threelil/main.lil` imports upstream's GLTFLoader addon with
+`import extern { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"` plus threelil modules (Scene, Mesh,
+AnimationMixer, materials, lights). It compiles. Replacing `import extern { PlaneGeometry } from "three"` with
+`import { PlaneGeometry } from "../../../src/geometries/Primitives.lil"` is refused:
+
+```
+compiler (javascript): a foreign module must evaluate after a source initializer; single-file static imports cannot
+preserve that order: use split/preserve-modules, or embed the host module
+```
+
+The same switch in apps without an addon (lit-shadows, render-target: PlaneGeometry; five apps: BoxGeometry,
+ConeGeometry) compiles. Upstream's semantics need no particular order here: the addon only imports `three`, which
+the app resolves to upstream through its import map. Wanted: hoist the foreign import above the source
+initializers when the foreign module cannot observe them (it imports nothing from this program), or say which
+initializer forces the order. Repro: apply the switch above, then `node scripts/infra/build-examples.mjs --only skinned-gltf`.
