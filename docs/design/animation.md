@@ -304,3 +304,31 @@ same, shorter code differently; the emitted conditionals themselves are strictly
 
 Slice own code vs Oxc: 1.027 / 1.096 / 1.084. Tests: upstream 1334, same pass/fail list; differentials 21,000 /
 28,800 / 24,000 equal.
+
+## Round 9: `v.isArray()` intrinsic instead of the `_Array["isArray"]` workaround
+
+Compiler binary 02035fd0, effort 16. The JsValue intrinsic `v.isArray()` (used by the shaders lane in round 15) emits
+`Array.isArray(v)`, so `AnimationClip.findByName` and `flattenJSON` drop `_Array["isArray"](x) as bool`;
+AnimationClip loses its `_Array` global altogether (AnimationUtils, PropertyMixer and KeyframeTrack still need the
+`Array` constructor for `new _Array(n)` / `convertArray`, no typed spelling for it yet).
+
+Re-probed the A5 workarounds on the same binary: `Infinity` is still an unknown identifier and `float` still has no
+`sign()`, so `(1.0 / 0.0)` and `Math.sign` stay.
+
+| Build | before | after | delta |
+| --- | --- | --- | --- |
+| slice entry (`test/animation/size`) | 71,616 / 22,293 / 18,652 | 71,187 / 22,070 / 18,541 | −429 / −223 / −111 |
+| closed app (`test/animation/closed`), strict A/B, `gzip -9` / `brotli -q 11` CLI | 72,338 / 22,419 / 18,934 | 72,732 / 22,408 / 18,915 | +394 / −11 / −19 |
+
+| public `dist/three.module.js`, strict A/B vs a fresh build of origin/main fb2e0de | 550,716 / 140,555 / 114,802 | 550,684 / 140,814 / 114,840 | −32 / +259 / +38 |
+
+The closed-app baseline was rebuilt with the two files reverted and reproduces round 8 byte for byte (raw), so the
+A/B is exact. Its raw growth is the brotli-objective search taking a different path (the fragment diff is mostly
+renamed identifiers); the two rewritten sites are shorter. Slice own code vs Oxc: 1.015 / 1.072 / 1.071 (was 1.027 /
+1.096 / 1.084).
+
+The public dist loses 38 B brotli although the emitted change is a few bytes (two `x.isArray(` become
+`Array.isArray(`, one `getPrototypeOf([]).constructor` global goes): the effort-16 search places the code
+differently, the same sign flipping round 8 saw. Kept, because the source is now the intended spelling and the
+slice and closed app shrink on the objective codec. Tests: upstream 1334, same pass/fail list; differentials 21,000 /
+28,800 / 24,000 equal.
