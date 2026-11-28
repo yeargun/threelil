@@ -403,8 +403,11 @@ prototype it names (`~/eddocu-work/threelil/gpu-bench/`) was not on disk, so the
   shadows 300/1000. The headless mode of `scene.html` is unchanged.
 - Apps: `site/examples/<id>/three.js` is now the Vite-built twin (`full` in `reports/examples.json`: three and the
   addons bundled, Oxc-minified), not the twin's source through the import map. So the site, `test:examples` and
-  `bench:gpu` all run the build the closed-world size rows compare. `test:examples`: all eight twins render with no
-  errors. All eight threelil apps still throw the issue-1 TDZ (0/8).
+  `bench:gpu` all run the build the closed-world size rows compare. Before the rebase all eight twins rendered with
+  no errors and all eight threelil apps still threw the issue-1 TDZ (0/8). After rebasing on the core fix for the
+  Matrix4 closed-world TDZ cycle, `test:examples` gives 8/8 identical frames, threelil vs Vite twin. Sizes on the
+  core lane's rebuilt apps (raw/gz/br): threelil 1,046,095 / 317,336 / 262,646 vs twin on the same boundary
+  1,096,833 / 301,494 / 243,502. Wins: raw 8/8, gzip 0/8, Brotli 0/8 (Brotli +7.9%; round 9 was +15.5%).
 - Site: section `#bench-gpu` ("Rendering on the GPU") shows the last run with date, commit, load and retries, or a
   note that none is published yet. The headless SwiftShader scene table is no longer shown in `#bench`. Those
   timings stay in `reports/bench.json` for lanes to iterate on and are not published as performance.
