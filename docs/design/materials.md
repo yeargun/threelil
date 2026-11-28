@@ -350,3 +350,16 @@ the getter is installed with `Object.defineProperty` on the prototype instead of
 vector is a top-level `let` instead of `const`; patching either alone measured inside the noise of this load),
 `updateMatrix` 1.03–1.11 (0.69–0.72 in round 8 at lower load). Separate-process runs swing 1.0 → 1.65 between
 back-to-back runs at load 80, so these need a quiet machine before a compiler issue is filed.
+
+## 14. Round 10: the last ratios are compiler issue 4 (`let` module bindings), shown in V8's optimized code
+
+At load 150–190 wall-clock A/B is noise (`updateMatrix` 0.71 → 1.59 between back-to-back runs), so round 10 compares
+the optimized machine code instead (`scripts/materials/opt-code.mjs`, table in compiler-issues/materials.md §4
+round 10). `Texture.width` and `updateMatrix` differ from upstream only by module-context loads and TDZ checks of
+top-level `let` bindings (`_tempVec3`, the Vector3/Matrix3 `set` helpers); in a copy of dist with those lists
+rewritten to `const`, `updateMatrix` compiles to exactly upstream's size and `width` to 900 B against 996. The class
+getter vs `defineAccessor` question from §13 is moot: the getter is inlined into the loop, and with `const` the loop
+is already smaller than upstream's. `transformUv` with inlining off is 1,096 B against upstream's 1,492 B. Texture construct and Material
+setValues compile to identical code on both builds. No source change in this slice can remove these loads (scratch
+objects and helpers must be module bindings); the fix is emitting `const`, which costs about +126 B brotli on the
+whole bundle.

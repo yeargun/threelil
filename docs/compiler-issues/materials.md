@@ -112,6 +112,38 @@ into `var` (measurement copy, not delivered), `benchmarks/run.mjs textures --run
 are 3.7 of 5.7 ms per texture, and core's `generateUUID` reads `Math` through the module alias `_math`
 (`Vf.random()`, 1.90 vs 1.83 ms per 2,000 calls); see the digest line for the core lane.
 
+### 4, round 10: `const`, not `var`; load-independent evidence
+
+Timing cannot settle the last texture rows on this machine (load 150–190: `Texture updateMatrix` measured 0.71 and
+1.59 in back-to-back in-process runs). V8's optimized code can: `scripts/materials/opt-code.mjs <suite> "<workload>"`
+prints the final Turbofan code size of the workload's batch loop and its module-context loads (`ctx`) and
+hole compares (`hole`), for upstream's build, our dist, and a measurement copy of dist where every top-level `let`
+list is rewritten into runs of `const` (bindings never assigned after init, 1,183 of 1,274) and `var` (the rest).
+Node 26.13, arm64:
+
+| Workload | upstream | threelil (`let`) | threelil, `const` copy |
+| --- | --- | --- | --- |
+| Texture needsUpdate/width | 996 B, ctx 0 | 1,144 B, ctx 3, hole 2 | 900 B, ctx 0 |
+| Texture updateMatrix | 1,260 B, ctx 0 | 1,072 B, ctx 2, hole 1 | 1,260 B, ctx 0 (same as upstream) |
+| Texture transformUv | 716 B, ctx 0 | 1,100 B, ctx 2, hole 1 | 972 B, ctx 0 |
+| Texture clone | 4,196 B, ctx 0 | 2,720 B, ctx 2, hole 2 | 4,864 B, ctx 0 |
+| MeshStandardMaterial clone | 4,156 B, ctx 3 | 2,420 B, ctx 3, hole 2 | 4,012 B, ctx 3 |
+| Texture construct, Material setValues | identical on all three builds | | |
+
+In `width` the `let` costs are the scratch vector (`hn`, Texture.lil `_tempVec3`) and the Vector3 `set` helper
+(`Qf`, emitted `let …,Qf=(a,b,c,d)=>{…}`): each is a ModuleContext load plus a TDZ compare and a deopt exit. Upstream's
+`const _tempVec3` and its prototype `set` are embedded as constants. In the clones the `let` copy does not inline
+`copy` at all (smaller code, but a call); the `const` copy inlines it as upstream does. `var` alone is not enough: it
+drops the hole check but keeps the context load (`width` 992 B, ctx 2; `updateMatrix` 1,304 B, ctx 1), because V8
+only treats a module `const` slot as a constant.
+
+Size of the copy (whole bundle, gzip -9, brotli -Z): 557,819 / 142,376 / 117,659 → `const`+`var` runs 558,187 /
+142,473 / 117,785 (+368 / +97 / +126); `const`+`let` runs +368 / +83 / +169; one `const` per binding +7,190 / +587 /
++487; all-`var` ±0 / +9 / −5. Wanted: emit module bindings that are never reassigned as `const` (grouped, and ordered
+so the reassigned few form one `let`/`var` list); the brotli cost should shrink further if the emitter orders the
+declarations for it. With that, every remaining materials/textures speed row over 1.0 has no source-shape cause left:
+the optimized code is upstream's or smaller.
+
 ## 8. Size search flips literal-table encodings on unrelated edits (round 5)
 
 Dropping the declared `bool isSource` field of `Source` (TextureSource.lil; emitted code shrinks by
