@@ -141,3 +141,7 @@ observe, since each call sits in a boolean context. Oxc keeps upstream's `e&&(e.
 non-exported `bool` function is only used in conditions (or its result only reaches `if`/`&&`/`||`/`!`), the
 coercions inside its return expression are dropped. Cost here 18 B raw; the pattern (truthy flags folded into a
 `bool` helper) recurs in other lanes' `isX` checks.
+
+Round 16: two source workarounds measured (docs/design/shaders.md round 16); the direct effect is −18 B raw and
+0 gzip, with Brotli inside its ±150 B noise, and the size search's path flips cost more than that (up to
++1,658 raw), so none landed. Payoff when fixed: raw only.

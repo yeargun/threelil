@@ -456,3 +456,23 @@ of the full dist against Oxc's left two avoidable costs:
   2,173 B) and packs the Color names table differently. That is materials compiler issue 8 (size search flips
   literal-table encodings on unrelated edits); kept, since gzip and brotli shrink and the source change is the
   smaller code either way.
+
+## Round 16: isThreeObject without `!!` (compiler issue 6): measured, not landed
+
+Tried two source shapes that drop the nine `!!` in `Io=a=>!!a&&(!!a.isColor||…)`. Neither wins gzip and Brotli,
+so `UniformsUtils.lil` stays as in round 15.
+- A: `JsValue isThreeObject(p) { return p && (p.isColor || …); }`, `.truthy()` at the two `if`s; emits upstream's
+  `a&&(a.isColor||…)` (−18 B). Full dist: on b37acaa −129/+5/+5; on e0f7b9a −124/+55/−32; on 852ec79
+  +1,658/+84/+42. Each time the size search took another path in other lanes' code; on 852ec79 it inlined the
+  accessor-define helper `c` at every getter/setter site (Euler, Quaternion, …). Direct effect (main's dist with
+  only the `Io` text replaced): −18/0/+62.
+- B: `bool isThreeObject(p) { return (p && (p.isColor || …)).truthy(); }`; emits `!!(a&&(…))`. On 852ec79 a
+  one-line diff: 550,716/140,555/114,802 → 550,702/140,559/114,828 (−14/+4/+26).
+- Brotli noise on this dist: removing one `!!` (2 B) from `Io` moves Brotli by −48…+120 depending on which operand;
+  changing one letter's case in a warn string +65. Gzip moves +2…+5 for the same edits (`!!a.is` repeats match
+  elsewhere). Brotli deltas under ~150 B from a small edit are not a signal, and issue 6's payoff here is raw only
+  (−18 B). Issue 6 stays open as a raw-size item.
+- Infra size breakdown (2c9593d) for this slice vs Rolldown+Oxc: ShaderChunk +7,923/+209/+96 (issue 1 escapes),
+  UniformsUtils +106/+82/+67, ShaderLib −391/+30/+41, UniformsLib −345/−27/−24; lane total 167,324/28,917/24,228
+  vs 160,202/28,680/24,073.
+- Speed with shape A (`benchmarks/run.mjs uniforms --runs 9`): 0.897/0.939/0.892/0.887/0.917, same as round 15.
