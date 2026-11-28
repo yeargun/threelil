@@ -1,0 +1,448 @@
+// Native redesign of three r187's WebGLLights and WebGLRenderStates (docs/design/webgl.md §10).
+// `GLLights` is one typed record: the twelve `hash` counters are int fields, `version` an int, and the uniform
+// arrays the renderer hands to `material.uniforms.*.value` stay JS arrays (they are what users see there). The
+// per-light uniform objects keep upstream's keys (shader struct members, read by Uniforms.lil by name) and live
+// in an id-keyed `Map<int, JsValue>` per record, as upstream's per-instance caches. The light order (shadow casters
+// and textured lights first) is a stable four-bucket pass instead of `Array.prototype.sort` with a comparator: the
+// comparator is a key difference, so the stable sort's result is the same.
+// The vector work in `setupView` is written on scalars of the lights' `matrixWorld.elements`, in upstream's float
+// order (setFromMatrixPosition, transformDirection, applyMatrix4, extractRotation).
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Color } from "../../math/Color.lil";
+import { Matrix4, newMatrix4 } from "../../math/Matrix4.lil";
+import { GLExtensions, extHas } from "./Context.lil";
+import { UniformsLib } from "../shaders/UniformsLib.lil";
+import { RGFormat } from "../../constants.lil";
+
+extern JsValue WeakMap;
+
+int _lightsVersion = 0;
+
+// The uniform arrays in `GLLights.lists`, upstream's `state.<name>` (sun, sunShadow, ..., hemi) in this order.
+export const int L_SUN = 0;
+export const int L_SUN_SHADOW = 1;
+export const int L_SUN_SHADOW_MAP = 2;
+export const int L_SUN_SHADOW_MATRIX = 3;
+export const int L_SUN_SHADOW_CASCADE = 4;
+export const int L_DIRECTIONAL = 5;
+export const int L_DIRECTIONAL_SHADOW = 6;
+export const int L_DIRECTIONAL_SHADOW_MAP = 7;
+export const int L_DIRECTIONAL_SHADOW_MATRIX = 8;
+export const int L_SPOT = 9;
+export const int L_SPOT_LIGHT_MAP = 10;
+export const int L_SPOT_SHADOW = 11;
+export const int L_SPOT_SHADOW_MAP = 12;
+export const int L_SPOT_LIGHT_MATRIX = 13;
+export const int L_RECT_AREA = 14;
+export const int L_POINT = 15;
+export const int L_POINT_SHADOW = 16;
+export const int L_POINT_SHADOW_MAP = 17;
+export const int L_POINT_SHADOW_MATRIX = 18;
+export const int L_HEMI = 19;
+// For each list, the entry of `counts` its length is truncated to: 0-11 as `hash`, 12 the sun shadow cascades,
+// 13 the spot light matrices (shadows + maps - shadows with maps).
+int[] TRUNC = [0, 6, 6, 12, 12, 1, 7, 7, 7, 3, 10, 9, 9, 13, 4, 2, 8, 8, 8, 5];
+
+export class GLLights {
+  JsValue[] lists = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []];
+  Map<int, JsValue> cache = new Map<int, JsValue>();
+  Map<int, JsValue> shadowCache = new Map<int, JsValue>();
+  int version = 0;
+  // upstream's state.hash (sun, directional, point, spot, rectArea, hemi lengths; sun, directional, point, spot
+  // shadow counts; spot maps; light probes), -1 until the first setup, and this setup's counts
+  Int32Array hash = new Int32Array(12).fill(-1);
+  Int32Array counts = new Int32Array(14);
+  int numSpotLightShadowsWithMaps = 0;
+  int numLightProbes = 0;
+  float[] ambient = [0.0, 0.0, 0.0];
+  Vector3[] probe = [vec3(), vec3(), vec3(), vec3(), vec3(), vec3(), vec3(), vec3(), vec3()];
+  JsValue rectAreaLTC1 = null;
+  JsValue rectAreaLTC2 = null;
+  JsValue sorted = [];
+}
+
+Vector3 vec3() { return new Vector3(0.0, 0.0, 0.0); }
+Color col() { return new Color(undefined, undefined, undefined); }
+
+// Upstream's UniformsCache: created on first use by `light.type`, never evicted.
+JsValue lightUniforms(GLLights s, JsValue light) {
+  int id = light.id as int;
+  JsValue u = s.cache.get(id);
+  if (u != null && u !== undefined) return u;
+  JsValue t = light.type;
+  JsValue r = undefined;
+  if (t === "SunLight" || t === "DirectionalLight") {
+    r = object { direction: vec3(), color: col() };
+  } else if (t === "SpotLight") {
+    r = object { position: vec3(), direction: vec3(), color: col(), distance: 0, coneCos: 0, penumbraCos: 0, decay: 0 };
+  } else if (t === "PointLight") {
+    r = object { position: vec3(), color: col(), distance: 0, decay: 0 };
+  } else if (t === "HemisphereLight") {
+    r = object { direction: vec3(), skyColor: col(), groundColor: col() };
+  } else if (t === "RectAreaLight") {
+    r = object { color: col(), position: vec3(), halfWidth: vec3(), halfHeight: vec3() };
+  }
+  s.cache.set(id, r);
+  return r;
+}
+
+// Upstream's ShadowUniformsCache, filled from the light's shadow (shared by the four shadow-casting kinds).
+JsValue shadowUniforms(GLLights s, JsValue light, JsValue shadow) {
+  int id = light.id as int;
+  JsValue u = s.shadowCache.get(id);
+  if (u == null || u === undefined) {
+    JsValue t = light.type;
+    u = undefined;
+    if (t === "SunLight" || t === "DirectionalLight" || t === "SpotLight") {
+      u = object { shadowIntensity: 1, shadowBias: 0, shadowNormalBias: 0, shadowRadius: 1, shadowMapSize: new Vector2(0.0, 0.0) };
+    } else if (t === "PointLight") {
+      u = object { shadowIntensity: 1, shadowBias: 0, shadowNormalBias: 0, shadowRadius: 1, shadowMapSize: new Vector2(0.0, 0.0), shadowCameraNear: 1, shadowCameraFar: 1000 };
+    }
+    s.shadowCache.set(id, u);
+  }
+  u.shadowIntensity = shadow.intensity;
+  u.shadowBias = shadow.bias;
+  u.shadowNormalBias = shadow.normalBias;
+  u.shadowRadius = shadow.radius;
+  return u;
+}
+
+void colorScaled(JsValue target, JsValue c, float k) {
+  Color d = target as Color;
+  d.r = (c.r as float) * k;
+  d.g = (c.g as float) * k;
+  d.b = (c.b as float) * k;
+}
+
+// shadowCastingAndTexturingLightsFirst as a stable bucket pass: keys 3 (shadow + map), 2, 1, 0, each in input
+// order. `sorted` holds light, key pairs.
+void sortLights(GLLights s, JsValue lights) {
+  int n = lights.length.toInt();
+  if (n < 2) return;
+  JsValue tmp = s.sorted;
+  for (int i = 0; i < n; i++) {
+    JsValue l = lights[i];
+    tmp[i * 2] = l;
+    tmp[i * 2 + 1] = (if (l.castShadow.truthy()) { 2 } else { 0 }) + (if (l.map.truthy()) { 1 } else { 0 });
+  }
+  int at = 0;
+  for (int key = 3; key >= 0; key--) {
+    for (int i = 0; i < n; i++) {
+      if ((tmp[i * 2 + 1] as int) == key) {
+        lights[at] = tmp[i * 2];
+        at++;
+      }
+    }
+  }
+  tmp.length = 0;
+}
+
+export void lightsSetup(GLLights s, JsValue lights, GLExtensions extensions) {
+  float r = 0.0;
+  float g = 0.0;
+  float b = 0.0;
+  Vector3[] probe = s.probe;
+  for (int i = 0; i < 9; i++) probe[i].set(0.0, 0.0, 0.0);
+  int sunLength = 0;
+  int numSunShadows = 0;
+  int numSunShadowCascades = 0;
+  int directionalLength = 0;
+  int pointLength = 0;
+  int spotLength = 0;
+  int rectAreaLength = 0;
+  int hemiLength = 0;
+  int numDirectionalShadows = 0;
+  int numPointShadows = 0;
+  int numSpotShadows = 0;
+  int numSpotMaps = 0;
+  int numSpotShadowsWithMaps = 0;
+  int numLightProbes = 0;
+
+  sortLights(s, lights);
+  JsValue[] L = s.lists;
+
+  int n = lights.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue light = lights[i];
+    JsValue color = light.color;
+    float intensity = light.intensity as float;
+    JsValue shadowMap = null;
+    JsValue ls = light.shadow;
+    if (ls.truthy() && ls.map.truthy()) {
+      JsValue map = ls.map;
+      if (map.texture.format === RGFormat) {
+        shadowMap = map.texture;
+      } else {
+        shadowMap = map.depthTexture;
+        if (!shadowMap.truthy()) shadowMap = map.texture;
+      }
+    }
+    if (light.isAmbientLight.truthy()) {
+      r += (color.r as float) * intensity;
+      g += (color.g as float) * intensity;
+      b += (color.b as float) * intensity;
+    } else if (light.isLightProbe.truthy()) {
+      JsValue co = light.sh.coefficients;
+      for (int j = 0; j < 9; j++) {
+        JsValue v = co[j];
+        Vector3 p = probe[j];
+        p.x += (v.x as float) * intensity;
+        p.y += (v.y as float) * intensity;
+        p.z += (v.z as float) * intensity;
+      }
+      numLightProbes++;
+    } else if (light.isSunLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      colorScaled(u.color, color, intensity);
+      if (light.castShadow.truthy()) {
+        JsValue shadow = light.shadow;
+        JsValue su = shadowUniforms(s, light, shadow);
+        Vector2 size = su.shadowMapSize as Vector2;
+        JsValue ms = shadow.mapSize;
+        JsValue fe = shadow.getFrameExtents();
+        size.x = (ms.x as float) * (fe.x as float);
+        size.y = (ms.y as float) * (fe.y as float);
+        L[L_SUN_SHADOW][numSunShadows] = su;
+        L[L_SUN_SHADOW_MAP][numSunShadows] = shadowMap;
+        int cascades = shadow.getViewportCount() as int;
+        for (int j = 0; j < cascades; j++) {
+          L[L_SUN_SHADOW_MATRIX][numSunShadowCascades + j] = shadow.getMatrix(j);
+          L[L_SUN_SHADOW_CASCADE][numSunShadowCascades + j] = shadow._cascadeData[j];
+        }
+        numSunShadowCascades += cascades;
+        numSunShadows++;
+      }
+      L[L_SUN][sunLength] = u;
+      sunLength++;
+    } else if (light.isDirectionalLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      colorScaled(u.color, color, intensity);
+      if (light.castShadow.truthy()) {
+        JsValue shadow = light.shadow;
+        JsValue su = shadowUniforms(s, light, shadow);
+        su.shadowMapSize = shadow.mapSize;
+        L[L_DIRECTIONAL_SHADOW][directionalLength] = su;
+        L[L_DIRECTIONAL_SHADOW_MAP][directionalLength] = shadowMap;
+        L[L_DIRECTIONAL_SHADOW_MATRIX][directionalLength] = shadow.matrix;
+        numDirectionalShadows++;
+      }
+      L[L_DIRECTIONAL][directionalLength] = u;
+      directionalLength++;
+    } else if (light.isSpotLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      JsValue e = light.matrixWorld.elements;
+      Vector3 pos = u.position as Vector3;
+      pos.x = e[12] as float;
+      pos.y = e[13] as float;
+      pos.z = e[14] as float;
+      colorScaled(u.color, color, intensity);
+      u.distance = light.distance;
+      float angle = light.angle as float;
+      u.coneCos = angle.cos();
+      u.penumbraCos = (angle * (1.0 - (light.penumbra as float))).cos();
+      u.decay = light.decay;
+      L[L_SPOT][spotLength] = u;
+      JsValue shadow = light.shadow;
+      if (light.map.truthy()) {
+        L[L_SPOT_LIGHT_MAP][numSpotMaps] = light.map;
+        numSpotMaps++;
+        shadow.updateMatrices(light);
+        if (light.castShadow.truthy()) numSpotShadowsWithMaps++;
+      }
+      L[L_SPOT_LIGHT_MATRIX][spotLength] = shadow.matrix;
+      if (light.castShadow.truthy()) {
+        JsValue su = shadowUniforms(s, light, shadow);
+        su.shadowMapSize = shadow.mapSize;
+        L[L_SPOT_SHADOW][spotLength] = su;
+        L[L_SPOT_SHADOW_MAP][spotLength] = shadowMap;
+        numSpotShadows++;
+      }
+      spotLength++;
+    } else if (light.isRectAreaLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      colorScaled(u.color, color, intensity);
+      (u.halfWidth as Vector3).set((light.width as float) * 0.5, 0.0, 0.0);
+      (u.halfHeight as Vector3).set(0.0, (light.height as float) * 0.5, 0.0);
+      L[L_RECT_AREA][rectAreaLength] = u;
+      rectAreaLength++;
+    } else if (light.isPointLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      colorScaled(u.color, color, intensity);
+      u.distance = light.distance;
+      u.decay = light.decay;
+      if (light.castShadow.truthy()) {
+        JsValue shadow = light.shadow;
+        JsValue su = shadowUniforms(s, light, shadow);
+        su.shadowMapSize = shadow.mapSize;
+        su.shadowCameraNear = shadow.camera.near;
+        su.shadowCameraFar = shadow.camera.far;
+        L[L_POINT_SHADOW][pointLength] = su;
+        L[L_POINT_SHADOW_MAP][pointLength] = shadowMap;
+        L[L_POINT_SHADOW_MATRIX][pointLength] = shadow.matrix;
+        numPointShadows++;
+      }
+      L[L_POINT][pointLength] = u;
+      pointLength++;
+    } else if (light.isHemisphereLight.truthy()) {
+      JsValue u = lightUniforms(s, light);
+      colorScaled(u.skyColor, color, intensity);
+      colorScaled(u.groundColor, light.groundColor, intensity);
+      L[L_HEMI][hemiLength] = u;
+      hemiLength++;
+    }
+  }
+
+  if (rectAreaLength > 0) {
+    JsValue lib = UniformsLib;
+    if (extHas(extensions, "OES_texture_float_linear")) {
+      s.rectAreaLTC1 = lib.LTC_FLOAT_1;
+      s.rectAreaLTC2 = lib.LTC_FLOAT_2;
+    } else {
+      s.rectAreaLTC1 = lib.LTC_HALF_1;
+      s.rectAreaLTC2 = lib.LTC_HALF_2;
+    }
+  }
+
+  s.ambient[0] = r;
+  s.ambient[1] = g;
+  s.ambient[2] = b;
+
+  Int32Array c = s.counts;
+  c[0] = sunLength;
+  c[1] = directionalLength;
+  c[2] = pointLength;
+  c[3] = spotLength;
+  c[4] = rectAreaLength;
+  c[5] = hemiLength;
+  c[6] = numSunShadows;
+  c[7] = numDirectionalShadows;
+  c[8] = numPointShadows;
+  c[9] = numSpotShadows;
+  c[10] = numSpotMaps;
+  c[11] = numLightProbes;
+  c[12] = numSunShadowCascades;
+  c[13] = numSpotShadows + numSpotMaps - numSpotShadowsWithMaps;
+  Int32Array h = s.hash;
+  bool changed = false;
+  for (int k = 0; k < 12; k++) if (h[k] != c[k]) changed = true;
+  if (changed) {
+    for (int k = 0; k < 20; k++) L[k].length = c[TRUNC[k]];
+    s.numSpotLightShadowsWithMaps = numSpotShadowsWithMaps;
+    s.numLightProbes = numLightProbes;
+    for (int k = 0; k < 12; k++) h[k] = c[k];
+    s.version = _lightsVersion;
+    _lightsVersion++;
+  }
+}
+
+Vector3 _v = new Vector3(0.0, 0.0, 0.0);
+Matrix4 _m = newMatrix4();
+Matrix4 _m2 = newMatrix4();
+
+// Upstream's Vector3 / Matrix4 sequence (setFromMatrixPosition, sub, transformDirection, applyMatrix4,
+// premultiply, extractRotation) on threelil's math classes.
+export void lightsSetupView(GLLights s, JsValue lights, JsValue camera) {
+  int sunLength = 0;
+  int directionalLength = 0;
+  int pointLength = 0;
+  int spotLength = 0;
+  int rectAreaLength = 0;
+  int hemiLength = 0;
+  Matrix4 view = camera.matrixWorldInverse as Matrix4;
+  JsValue[] L = s.lists;
+  int n = lights.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue light = lights[i];
+    Matrix4 world = light.matrixWorld as Matrix4;
+    if (light.isSunLight.truthy()) {
+      (L[L_SUN][sunLength].direction as Vector3).setFromMatrixPosition(world).transformDirection(view);
+      sunLength++;
+    } else if (light.isDirectionalLight.truthy()) {
+      (L[L_DIRECTIONAL][directionalLength].direction as Vector3).setFromMatrixPosition(world).sub(_v.setFromMatrixPosition(light.target.matrixWorld as Matrix4)).transformDirection(view);
+      directionalLength++;
+    } else if (light.isSpotLight.truthy()) {
+      JsValue u = L[L_SPOT][spotLength];
+      (u.position as Vector3).setFromMatrixPosition(world).applyMatrix4(view);
+      (u.direction as Vector3).setFromMatrixPosition(world).sub(_v.setFromMatrixPosition(light.target.matrixWorld as Matrix4)).transformDirection(view);
+      spotLength++;
+    } else if (light.isRectAreaLight.truthy()) {
+      JsValue u = L[L_RECT_AREA][rectAreaLength];
+      (u.position as Vector3).setFromMatrixPosition(world).applyMatrix4(view);
+      _m2.extractRotation(_m.copy(world).premultiply(view));
+      (u.halfWidth as Vector3).set((light.width as float) * 0.5, 0.0, 0.0).applyMatrix4(_m2);
+      (u.halfHeight as Vector3).set(0.0, (light.height as float) * 0.5, 0.0).applyMatrix4(_m2);
+      rectAreaLength++;
+    } else if (light.isPointLight.truthy()) {
+      (L[L_POINT][pointLength].position as Vector3).setFromMatrixPosition(world).applyMatrix4(view);
+      pointLength++;
+    } else if (light.isHemisphereLight.truthy()) {
+      (L[L_HEMI][hemiLength].direction as Vector3).setFromMatrixPosition(world).transformDirection(view);
+      hemiLength++;
+    }
+  }
+}
+
+// --- WebGLRenderStates ---
+
+export class GLRenderState {
+  GLLights lights = new GLLights();
+  JsValue lightsArray = [];
+  JsValue shadowsArray = [];
+  JsValue lightProbeGridArray = [];
+  JsValue camera = null;
+  JsValue transmissionRenderTarget = JS.object();
+  int textureUnits = 0;
+}
+
+export void stateInit(GLRenderState r, JsValue camera) {
+  r.camera = camera;
+  r.lightsArray.length = 0;
+  r.shadowsArray.length = 0;
+  r.lightProbeGridArray.length = 0;
+}
+
+export void statePushLight(GLRenderState r, JsValue light) {
+  if (light.isLightProbeGrid.truthy()) {
+    r.lightProbeGridArray.push(light);
+  } else {
+    r.lightsArray.push(light);
+  }
+}
+
+export void statePushShadow(GLRenderState r, JsValue light) {
+  r.shadowsArray.push(light);
+}
+
+JsValue _byPriority = ((JsValue a, JsValue b) => (a.priority - b.priority) || (a.id - b.id)) as JsValue;
+
+export void stateSetupLights(GLRenderState r, GLExtensions extensions) {
+  lightsSetup(r.lights, r.lightsArray, extensions);
+  JsValue grids = r.lightProbeGridArray;
+  if (grids.length.toInt() > 1) grids.sort(_byPriority);
+}
+
+export void stateSetupLightsView(GLRenderState r, JsValue camera) {
+  lightsSetupView(r.lights, r.lightsArray, camera);
+}
+
+export class GLRenderStates {
+  JsValue states = new WeakMap();
+}
+
+export GLRenderState renderStatesGet(GLRenderStates rs, JsValue scene, int renderCallDepth) {
+  JsValue arr = rs.states.get(scene);
+  if (arr === undefined) {
+    arr = [];
+    rs.states.set(scene, arr);
+  } else if (renderCallDepth < arr.length.toInt()) {
+    return arr[renderCallDepth] as GLRenderState;
+  }
+  GLRenderState st = new GLRenderState();
+  arr.push(st as JsValue);
+  return st;
+}
+
+export void renderStatesDispose(GLRenderStates rs) {
+  rs.states = new WeakMap();
+}

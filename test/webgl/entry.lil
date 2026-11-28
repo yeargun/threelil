@@ -165,3 +165,52 @@ export JsValue progsNew(JsValue renderer, JsValue gl, JsValue environments, JsVa
   o.dispose = (() => { programsDispose(s); }) as JsValue;
   return o;
 }
+
+import { GLLights, GLRenderState, GLRenderStates, stateInit, statePushLight, statePushShadow, stateSetupLights, stateSetupLightsView, renderStatesGet, renderStatesDispose } from "../../src/renderers/webgl/Lights.lil";
+// WebGLRenderStates on a fresh initialised GLExtensions over `gl`; `rsView` shapes a render state as upstream's
+// `renderState.state` (with `lights.state` and its `hash`) for the comparison.
+// The renderer passes its extensions to setupLights; the test keeps the last context's here.
+GLExtensions? _rsExtensions = null;
+export JsValue rsNew(JsValue gl) {
+  GLExtensions e = new GLExtensions(gl);
+  extInit(e);
+  _rsExtensions = e;
+  return new GLRenderStates() as JsValue;
+}
+export JsValue rsGet(JsValue rs, JsValue scene, int depth) { return renderStatesGet(rs as GLRenderStates, scene, depth) as JsValue; }
+export void rsDispose(JsValue rs) { renderStatesDispose(rs as GLRenderStates); }
+export void rsInit(JsValue st, JsValue camera) { stateInit(st as GLRenderState, camera); }
+export void rsPushLight(JsValue st, JsValue light) { statePushLight(st as GLRenderState, light); }
+export void rsPushShadow(JsValue st, JsValue light) { statePushShadow(st as GLRenderState, light); }
+export void rsSetupLights(JsValue st) { GLExtensions? e = _rsExtensions; if (e != null) stateSetupLights(st as GLRenderState, e); }
+export void rsSetupLightsView(JsValue st, JsValue camera) { stateSetupLightsView(st as GLRenderState, camera); }
+export JsValue rsView(JsValue sv) {
+  GLRenderState st = sv as GLRenderState;
+  GLLights l = st.lights;
+  JsValue o = JS.object();
+  o.lightsArray = st.lightsArray;
+  o.shadowsArray = st.shadowsArray;
+  o.lightProbeGridArray = st.lightProbeGridArray;
+  o.camera = st.camera;
+  o.transmissionRenderTarget = st.transmissionRenderTarget;
+  o.textureUnits = st.textureUnits;
+  JsValue s = JS.object();
+  s.version = l.version;
+  s.hash = object { sunLength: l.hash[0], directionalLength: l.hash[1], pointLength: l.hash[2], spotLength: l.hash[3], rectAreaLength: l.hash[4], hemiLength: l.hash[5], numSunShadows: l.hash[6], numDirectionalShadows: l.hash[7], numPointShadows: l.hash[8], numSpotShadows: l.hash[9], numSpotMaps: l.hash[10], numLightProbes: l.hash[11] };
+  s.ambient = l.ambient as JsValue;
+  s.probe = l.probe as JsValue;
+  JsValue names = "sun sunShadow sunShadowMap sunShadowMatrix sunShadowCascade directional directionalShadow directionalShadowMap directionalShadowMatrix spot spotLightMap spotShadow spotShadowMap spotLightMatrix rectArea point pointShadow pointShadowMap pointShadowMatrix hemi".split(" ");
+  for (int i = 0; i < 20; i++) {
+    if (i == 15) {
+      s.rectAreaLTC1 = l.rectAreaLTC1;
+      s.rectAreaLTC2 = l.rectAreaLTC2;
+    }
+    s[names[i]] = l.lists[i];
+  }
+  s.numSpotLightShadowsWithMaps = l.numSpotLightShadowsWithMaps;
+  s.numLightProbes = l.numLightProbes;
+  o.lights = s;
+  return o;
+}
+import { UniformsLib } from "../../src/renderers/shaders/UniformsLib.lil";
+export JsValue uniformsLib() { return UniformsLib; }

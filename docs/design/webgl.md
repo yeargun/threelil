@@ -291,6 +291,39 @@ Known differences, all internal (GL call stream only, same effective uniform sta
 - `WebGLTextures`: upload logic unchanged in call order (it is the GL call stream); internal maps keyed by
   texture id; format/type conversion tables as `switch` over ints (`WebGLUtils.convert`).
 
+### Lights and render states (round 8, `src/renderers/webgl/Lights.lil`)
+
+`GLLights` replaces the `WebGLLights` closure and its `state` object with one typed record. The twenty uniform
+arrays (`sun`, `directional`, `spot`, `point`, `hemi`, `rectArea`, the shadow arrays, maps and matrices) live in
+one `JsValue[] lists`, indexed by `const int L_SUN .. L_HEMI` in upstream's key order. They stay JS arrays because
+the renderer assigns them to `material.uniforms.*.value`, where users can see them. The twelve `state.hash`
+counters are one `Int32Array(12)`, and this frame's counts are one `Int32Array(14)`. A single loop compares the
+two; on a change, `TRUNC[k]` (an `int[]`) names the count that truncates list `k`. That replaces twenty
+`length =` lines and twelve compares. The per-light uniform objects keep upstream's keys, because they are GLSL
+struct members that Uniforms.lil reads by name. Their vectors and colours are threelil `Vector3`, `Color` and
+`Vector2`. The two caches are `Map<int, JsValue>` keyed by `light.id`. A miss still dispatches on the public
+`light.type` string, so an unknown type fails the way upstream fails. `ambient` is a `float[]` and `probe` is a
+`Vector3[]`. No class has an `init` body (an init body is emitted as an IIFE, and field initializers give one
+object literal).
+
+Light order: upstream sorts with `shadowCastingAndTexturingLightsFirst`, which returns a key difference
+(`castShadow` weighs 2, `map` weighs 1). A stable sort by that key is a stable partition into four buckets.
+`sortLights` stores (light, key) pairs once in a reusable scratch array, then writes keys 3, 2, 1, 0 back in
+input order. There is no comparator closure and no `Array.prototype.sort`. Recomputing the key on each pass was
+measured slower (1.18 vs 0.88 at 8 lights).
+
+`setupView` calls threelil's own `Vector3`/`Matrix4` methods in upstream's order: setFromMatrixPosition, `sub`,
+transformDirection, applyMatrix4, and `extractRotation(copy(world).premultiply(view))` on module scratch
+matrices. Calling the methods keeps upstream semantics for free, including extractRotation's
+`determinantAffine() === 0` identity branch, which the differential found against an earlier scalar version.
+It is also smaller than the scalar code. `setupLights` takes the `GLExtensions` record and checks
+`OES_texture_float_linear` for the LTC choice.
+
+`GLRenderState` holds `lights`, the three push arrays, `camera`, `transmissionRenderTarget` (a JS object keyed by
+camera id, as upstream) and `textureUnits` as typed fields. `GLRenderStates` keeps upstream's `WeakMap` from scene
+to a per-depth array. The light-probe-grid sort keeps upstream's comparator, because a NaN priority falls through
+`||` to the id.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -492,3 +525,18 @@ test entry's upstream-shaped wrapper object.
 | upstream | 11,441 | 3,229 | 2,962 |
 | threelil | 8,944 | 2,951 | 2,580 |
 | ratio | 0.78 | 0.91 | 0.87 |
+
+### Round 8: lights and render states
+
+- Differential `webgl-Lights`: 500 worlds, 3,275 lights, 10,436 steps identical (104 steps throw identically).
+  Mutations: 8/9 caught. The miss (PointLight shadow `cameraFar` default) is equivalent, because setup overwrites
+  it every frame.
+- Size of the slice. The delta between two internal builds, with and without the Lights exports, is compared
+  against upstream WebGLRenderStates + WebGLLights minified by esbuild, deps external, import header stripped,
+  appended to the same baseline. gzip 2,213 vs 2,255; brotli 1,858 vs 1,957. Raw is 5,783 vs 7,940 in a clean
+  pair. One pair measured 8,205 raw, because the compiler search inlined `new Color(void 0, ...)` in UniformsLib
+  in one build and not the other. UniformsLib is in the baseline now; the noise is the compiler's, not this slice's.
+- Bench `webgl --only lights` (9 runs, load 12-15): lights frame 8 ratio 0.76-0.90; lights frame 64 ratio
+  0.60-0.67.
+- Not in dist yet (internal until WebGLRenderer lands), so the public dist is unchanged.
+

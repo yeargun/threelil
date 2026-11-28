@@ -23,6 +23,13 @@ import { Vector3 } from '../vendor/three/src/math/Vector3.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
 import { WebGLProgram } from '../vendor/three/src/renderers/webgl/WebGLProgram.js';
 import { WebGLPrograms } from '../vendor/three/src/renderers/webgl/WebGLPrograms.js';
+import { WebGLRenderStates } from '../vendor/three/src/renderers/webgl/WebGLRenderStates.js';
+import { DirectionalLight } from '../vendor/three/src/lights/DirectionalLight.js';
+import { PointLight } from '../vendor/three/src/lights/PointLight.js';
+import { SpotLight } from '../vendor/three/src/lights/SpotLight.js';
+import { AmbientLight } from '../vendor/three/src/lights/AmbientLight.js';
+import { HemisphereLight } from '../vendor/three/src/lights/HemisphereLight.js';
+import { PerspectiveCamera } from '../vendor/three/src/cameras/PerspectiveCamera.js';
 import { ShaderChunk as srcChunk } from '../vendor/three/src/renderers/shaders/ShaderChunk.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
@@ -252,7 +259,32 @@ const programKeys = (T, n) => {
     return len;
   };
 };
+// WebGLRenderer.render's light work per frame: renderState init, pushLight / pushShadow per light,
+// setupLights, setupLightsView, over a mix of ambient / hemisphere / directional / point / spot lights
+// (a quarter casting shadows).
+const lightsFrame = (T, n) => {
+  const gl = noopGL();
+  gl.getExtension = () => ({});
+  const lights = [];
+  for (let i = 0; i < n; i++) {
+    const k = i % 5;
+    const l = k === 0 ? (i === 0 ? new AmbientLight(0x404040, 1) : new HemisphereLight(0xffffff, 0x444444, 1)) : k === 1 ? new DirectionalLight(0xffffff, 2) : k === 2 || k === 3 ? new PointLight(0xff8800, 3, 10, 2) : new SpotLight(0xffffff, 4, 20, 0.5, 0.3, 2);
+    l.position.set(i, i % 7, -i % 5); l.castShadow = i % 4 === 1; l.updateMatrixWorld(true); if (l.target) l.target.updateMatrixWorld(true);
+    lights.push(l);
+  }
+  const camera = new PerspectiveCamera(50, 1, 0.1, 100); camera.position.set(1, 2, 3); camera.updateMatrixWorld(true);
+  const scene = {};
+  if (T.rsNew) {
+    const rs = T.rsNew(gl);
+    return () => { const st = T.rsGet(rs, scene, 0); T.rsInit(st, camera); for (let i = 0; i < n; i++) { const l = lights[i]; T.rsPushLight(st, l); if (l.castShadow) T.rsPushShadow(st, l); } T.rsSetupLights(st); T.rsSetupLightsView(st, camera); return n; };
+  }
+  const e = new WebGLExtensions(gl); e.init();
+  const rs = new WebGLRenderStates(e);
+  return () => { const st = rs.get(scene, 0); st.init(camera); for (let i = 0; i < n; i++) { const l = lights[i]; st.pushLight(l); if (l.castShadow) st.pushShadow(l); } st.setupLights(); st.setupLightsView(camera); return n; };
+};
 export const workloads = {
+  'lights frame 8': (T) => lightsFrame(T, 8),
+  'lights frame 64': (T) => lightsFrame(T, 64),
   'program params+key 200': (T) => programKeys(T, 200),
   'program 12 builds': (T) => programBuilds(T, 12),
   'uniforms 1k draws': (T) => uniFrame(T, 1000),
