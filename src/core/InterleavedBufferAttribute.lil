@@ -1,0 +1,277 @@
+// Port of src/core/InterleavedBufferAttribute.js (three r187).
+// Internal calls between the class's own methods go through the prototype (as upstream): a statically bound
+// call makes the compiler move the callee's body into a module-`let` helper, which V8 runs 2-4x slower
+// (compiler issue 4).
+import { defineAccessor } from "../host.lil";
+import { denormalize, normalize, getNormalizationScale } from "../math/MathUtils.lil";
+import { log } from "../utils.lil";
+import { InterleavedBuffer } from "./InterleavedBuffer.lil";
+import { BufferAttribute } from "./BufferAttribute.lil";
+
+// Keeps init straight-line, so the prod build creates fields in upstream's order without pre-initialisation.
+JsValue scaleOf(JsValue interleavedBuffer) {
+  if (interleavedBuffer !== undefined) return getNormalizationScale(interleavedBuffer.array);
+  return undefined;
+}
+
+export class InterleavedBufferAttribute {
+  bool isInterleavedBufferAttribute;
+  JsValue name;
+  InterleavedBuffer data;
+  float itemSize;
+  float offset;
+  bool normalized;
+  JsValue _normalizationScale;
+
+  init(JsValue interleavedBuffer, float itemSize, float offset, bool normalized = false) {
+    this.isInterleavedBufferAttribute = true;
+    this.name = "";
+    this.data = interleavedBuffer as InterleavedBuffer;
+    this.itemSize = itemSize;
+    this.offset = offset;
+    this.normalized = normalized;
+    this._normalizationScale = scaleOf(interleavedBuffer);
+  }
+
+  // The loops are upstream's `_vector.fromBufferAttribute(this, i)`, `_vector.<op>(m)`, `this.setXYZ(...)`
+  // with the Vector3 arithmetic written out on locals (same operations, same order): getX/getY/getZ and
+  // setXYZ are reached through the prototype as upstream, and no module helper is called per vertex.
+  InterleavedBufferAttribute applyMatrix4(JsValue m) {
+    JsValue self = this as JsValue;
+    float l = this.data.count;
+    for (float i = 0.0; i < l; i = i + 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements as float[];
+      float w = 1.0 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      self.setXYZ(i, (e[0] * x + e[4] * y + e[8] * z + e[12]) * w, (e[1] * x + e[5] * y + e[9] * z + e[13]) * w, (e[2] * x + e[6] * y + e[10] * z + e[14]) * w);
+    }
+    return this;
+  }
+
+  InterleavedBufferAttribute applyNormalMatrix(JsValue m) {
+    JsValue self = this as JsValue;
+    float l = self.count as float;
+    for (float i = 0.0; i < l; i = i + 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements as float[];
+      float nx = e[0] * x + e[3] * y + e[6] * z;
+      float ny = e[1] * x + e[4] * y + e[7] * z;
+      float nz = e[2] * x + e[5] * y + e[8] * z;
+      float len = (nx * nx + ny * ny + nz * nz).sqrt();
+      if (len == 0.0 || len != len) len = 1.0;
+      float s = 1.0 / len;
+      self.setXYZ(i, nx * s, ny * s, nz * s);
+    }
+    return this;
+  }
+
+  InterleavedBufferAttribute transformDirection(JsValue m) {
+    JsValue self = this as JsValue;
+    float l = self.count as float;
+    for (float i = 0.0; i < l; i = i + 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements as float[];
+      float nx = e[0] * x + e[4] * y + e[8] * z;
+      float ny = e[1] * x + e[5] * y + e[9] * z;
+      float nz = e[2] * x + e[6] * y + e[10] * z;
+      float len = (nx * nx + ny * ny + nz * nz).sqrt();
+      if (len == 0.0 || len != len) len = 1.0;
+      float s = 1.0 / len;
+      self.setXYZ(i, nx * s, ny * s, nz * s);
+    }
+    return this;
+  }
+
+  float getComponent(float index, float component) {
+    InterleavedBuffer d = this.data;
+    float value = d.array[index * d.stride + this.offset + component] as float;
+    if (this.normalized) value = (this as JsValue)._denormalize(value) as float;
+    return value;
+  }
+
+  InterleavedBufferAttribute setComponent(float index, float component, float value) {
+    if (this.normalized) value = (this as JsValue)._normalize(value) as float;
+    InterleavedBuffer d = this.data;
+    d.array[index * d.stride + this.offset + component] = value;
+    return this;
+  }
+
+  InterleavedBufferAttribute setX(float index, float x) {
+    if (this.normalized) x = (this as JsValue)._normalize(x) as float;
+    InterleavedBuffer d = this.data;
+    d.array[index * d.stride + this.offset] = x;
+    return this;
+  }
+
+  InterleavedBufferAttribute setY(float index, float y) {
+    if (this.normalized) y = (this as JsValue)._normalize(y) as float;
+    InterleavedBuffer d = this.data;
+    d.array[index * d.stride + this.offset + 1.0] = y;
+    return this;
+  }
+
+  InterleavedBufferAttribute setZ(float index, float z) {
+    if (this.normalized) z = (this as JsValue)._normalize(z) as float;
+    InterleavedBuffer d = this.data;
+    d.array[index * d.stride + this.offset + 2.0] = z;
+    return this;
+  }
+
+  InterleavedBufferAttribute setW(float index, float w) {
+    if (this.normalized) w = (this as JsValue)._normalize(w) as float;
+    InterleavedBuffer d = this.data;
+    d.array[index * d.stride + this.offset + 3.0] = w;
+    return this;
+  }
+
+  float getX(float index) {
+    InterleavedBuffer d = this.data;
+    float x = d.array[index * d.stride + this.offset] as float;
+    if (this.normalized) x = (this as JsValue)._denormalize(x) as float;
+    return x;
+  }
+
+  float getY(float index) {
+    InterleavedBuffer d = this.data;
+    float y = d.array[index * d.stride + this.offset + 1.0] as float;
+    if (this.normalized) y = (this as JsValue)._denormalize(y) as float;
+    return y;
+  }
+
+  float getZ(float index) {
+    InterleavedBuffer d = this.data;
+    float z = d.array[index * d.stride + this.offset + 2.0] as float;
+    if (this.normalized) z = (this as JsValue)._denormalize(z) as float;
+    return z;
+  }
+
+  float getW(float index) {
+    InterleavedBuffer d = this.data;
+    float w = d.array[index * d.stride + this.offset + 3.0] as float;
+    if (this.normalized) w = (this as JsValue)._denormalize(w) as float;
+    return w;
+  }
+
+  InterleavedBufferAttribute setXY(float index, float x, float y) {
+    InterleavedBuffer d = this.data;
+    float i = index * d.stride + this.offset;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+    }
+    JsValue a = this.data.array;
+    a[i] = x;
+    a[i + 1.0] = y;
+    return this;
+  }
+
+  InterleavedBufferAttribute setXYZ(float index, float x, float y, float z) {
+    InterleavedBuffer d = this.data;
+    float i = index * d.stride + this.offset;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+      z = (this as JsValue)._normalize(z) as float;
+    }
+    JsValue a = this.data.array;
+    a[i] = x;
+    a[i + 1.0] = y;
+    a[i + 2.0] = z;
+    return this;
+  }
+
+  InterleavedBufferAttribute setXYZW(float index, float x, float y, float z, float w) {
+    InterleavedBuffer d = this.data;
+    float i = index * d.stride + this.offset;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+      z = (this as JsValue)._normalize(z) as float;
+      w = (this as JsValue)._normalize(w) as float;
+    }
+    JsValue a = this.data.array;
+    a[i] = x;
+    a[i + 1.0] = y;
+    a[i + 2.0] = z;
+    a[i + 3.0] = w;
+    return this;
+  }
+
+  JsValue clone(JsValue data) {
+    JsValue self = this as JsValue;
+    if (data === undefined) {
+      log("InterleavedBufferAttribute.clone(): Cloning an interleaved buffer attribute will de-interleave buffer data.");
+      JsValue array = deinterleave(this);
+      JsValue ctor = self.array.constructor;
+      return new BufferAttribute(new ctor(array), this.itemSize, this.normalized) as JsValue;
+    } else {
+      if (data.interleavedBuffers === undefined) {
+        data.interleavedBuffers = JS.object();
+      }
+      JsValue ib = this.data as JsValue;
+      if (data.interleavedBuffers[ib.uuid] === undefined) {
+        data.interleavedBuffers[ib.uuid] = ib.clone(data);
+      }
+      return new InterleavedBufferAttribute(data.interleavedBuffers[(this.data as JsValue).uuid], this.itemSize, this.offset, this.normalized) as JsValue;
+    }
+  }
+
+  JsValue toJSON(JsValue data) {
+    JsValue self = this as JsValue;
+    if (data === undefined) {
+      log("InterleavedBufferAttribute.toJSON(): Serializing an interleaved buffer attribute will de-interleave buffer data.");
+      JsValue array = deinterleave(this);
+      return JS.object("itemSize", this.itemSize, "type", self.array.constructor.name, "array", array, "normalized", this.normalized);
+    } else {
+      if (data.interleavedBuffers === undefined) {
+        data.interleavedBuffers = JS.object();
+      }
+      JsValue ib = this.data as JsValue;
+      if (data.interleavedBuffers[ib.uuid] === undefined) {
+        data.interleavedBuffers[ib.uuid] = ib.toJSON(data);
+      }
+      return JS.object("isInterleavedBufferAttribute", true, "itemSize", this.itemSize, "data", (this.data as JsValue).uuid, "offset", this.offset, "normalized", this.normalized);
+    }
+  }
+
+  float _denormalize(float value) {
+    JsValue scale = this._normalizationScale;
+    if (scale !== undefined) return (value / (scale as float)).max(-1.0);
+    return denormalize(value, this.data.array);
+  }
+
+  float _normalize(float value) {
+    JsValue scale = this._normalizationScale;
+    if (scale !== undefined) return (value * (scale as float)).round();
+    return normalize(value, this.data.array);
+  }
+}
+export constructor InterleavedBufferAttribute;
+
+// Upstream's de-interleave loop of clone()/toJSON() without data: reads `count`, `data` and `itemSize`
+// through the instance on every iteration, as upstream does.
+JsValue deinterleave(InterleavedBufferAttribute attr) {
+  JsValue self = attr as JsValue;
+  JsValue array = [] as JsValue;
+  for (float i = 0.0; i < (self.count as float); i = i + 1.0) {
+    float index = i * (self.data.stride as float) + (self.offset as float);
+    for (float j = 0.0; j < (self.itemSize as float); j = j + 1.0) {
+      array.push(self.data.array[index + j]);
+    }
+  }
+  return array;
+}
+
+JsValue proto = (InterleavedBufferAttribute as JsValue).prototype;
+defineAccessor(proto, "count",
+  ((this InterleavedBufferAttribute self) => self.data.count as JsValue) as JsValue, undefined);
+defineAccessor(proto, "array",
+  ((this InterleavedBufferAttribute self) => self.data.array) as JsValue, undefined);
+defineAccessor(proto, "needsUpdate", undefined,
+  ((this InterleavedBufferAttribute self, JsValue value) => { (self.data as JsValue).needsUpdate = value; }) as JsValue);

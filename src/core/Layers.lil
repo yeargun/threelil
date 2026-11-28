@@ -1,0 +1,50 @@
+// Port of src/core/Layers.js (three r187).
+// `mask` holds upstream's numbers exactly: int32 after enable/toggle/disable/enableAll, but uint32 after
+// `set` (`>>> 0`: set(31) gives 2147483648), so it is a float field; the bit operations are int.
+export class Layers {
+  float mask;
+
+  init() {
+    this.mask = 1.0;
+  }
+
+  void set(int layer) {
+    this.mask = uint32(1 << layer);
+  }
+
+  void enable(int layer) {
+    this.mask = float(this.mask.toInt() | (1 << layer));
+  }
+
+  void enableAll() {
+    this.mask = -1.0;
+  }
+
+  void toggle(int layer) {
+    this.mask = float(this.mask.toInt() ^ (1 << layer));
+  }
+
+  void disable(int layer) {
+    this.mask = float(this.mask.toInt() & ((1 << layer) ^ -1));
+  }
+
+  void disableAll() {
+    this.mask = 0.0;
+  }
+
+  bool test(Layers layers) {
+    return (this.mask.toInt() & layers.mask.toInt()) != 0;
+  }
+
+  bool isEnabled(int layer) {
+    return (this.mask.toInt() & (1 << layer)) != 0;
+  }
+}
+export constructor Layers;
+
+// The unsigned value of an int32 bit pattern (`x >>> 0`).
+float uint32(int x) {
+  float f = float(x);
+  if (f < 0.0) f += 4294967296.0;
+  return f;
+}

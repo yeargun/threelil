@@ -1,0 +1,15 @@
+// Port of src/core/Uniform.js (three r187).
+export class Uniform {
+  JsValue value;
+
+  init(JsValue value) {
+    this.value = value;
+  }
+
+  Uniform clone() {
+    JsValue value = this.value;
+    if (value.clone === undefined) return new Uniform(value);
+    return new Uniform(value.clone());
+  }
+}
+export constructor Uniform;

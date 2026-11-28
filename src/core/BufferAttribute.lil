@@ -1,0 +1,491 @@
+// Port of src/core/BufferAttribute.js (three r187).
+// Component accessors (getX..setXYZW) are override points (Float16BufferAttribute, JS subclasses), so the
+// bulk transforms (applyMatrix3/4, applyNormalMatrix, transformDirection) reach them through the prototype,
+// as upstream does through `fromBufferAttribute` and `this.setXYZ`; the vector arithmetic in between is
+// inlined on locals (upstream's scratch vectors are module-private). `_normalize`/`_denormalize` are called
+// through the prototype as upstream does: a static call reads a module-level helper binding, which kept V8
+// from optimizing the accessors (getX 0.33 vs 0.13 ms in the dev build; compiler issue 4).
+// The accessors are `virtual` so Float16BufferAttribute overrides them as class methods (upstream's names).
+import { Object, defineMethod, defineAccessor } from "../host.lil";
+import { Matrix3 } from "../math/Matrix3.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+import { denormalize, normalize, getNormalizationScale } from "../math/MathUtils.lil";
+import { StaticDrawUsage, FloatType } from "../constants.lil";
+import { fromHalfFloat, toHalfFloat } from "../extras/DataUtils.lil";
+import { EventDispatcher } from "./EventDispatcher.lil";
+
+// `Array` as a value: a second `extern Array` (UniformsGroup.lil has one) conflicts, compiler issue 5.
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+extern JsValue TypeError;
+// Typed-array constructors as JS values (the builtin view types only construct from int/buffer).
+JsValue _Int8Array = (new Int8Array(0) as JsValue).constructor;
+JsValue _Uint8Array = (new Uint8Array(0) as JsValue).constructor;
+JsValue _Uint8ClampedArray = (new Uint8ClampedArray(0) as JsValue).constructor;
+JsValue _Int16Array = (new Int16Array(0) as JsValue).constructor;
+JsValue _Uint16Array = (new Uint16Array(0) as JsValue).constructor;
+JsValue _Int32Array = (new Int32Array(0) as JsValue).constructor;
+JsValue _Uint32Array = (new Uint32Array(0) as JsValue).constructor;
+JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+
+float _id = 0.0;
+
+export sealed class BufferAttribute extends EventDispatcher {
+  bool isBufferAttribute;
+  // Read-only, non-enumerable (Object.defineProperty in init); declared so its key keeps upstream's place.
+  float id;
+  JsValue name;
+  JsValue array;
+  float itemSize;
+  float count;
+  bool normalized;
+  JsValue usage;
+  JsValue updateRanges;
+  JsValue gpuType;
+  float version;
+  JsValue _normalizationScale;
+
+  init(JsValue array, JsValue itemSize, JsValue normalized = false) {
+    super();
+    if (_Array["isArray"](array) as bool) {
+      throw new TypeError("THREE.BufferAttribute: array should be a Typed Array.");
+    }
+    this.isBufferAttribute = true;
+    Object.defineProperty(this as JsValue, "id", JS.object("value", _id, "writable", false, "enumerable", false, "configurable", false));
+    _id += 1.0;
+    this.name = "";
+    this.array = array;
+    this.itemSize = itemSize as float;
+    if (array !== undefined) {
+      this.count = array.length / (itemSize as float);
+    } else {
+      this.count = 0.0;
+    }
+    this.normalized = normalized as bool;
+    this.usage = StaticDrawUsage as JsValue;
+    this.updateRanges = [] as JsValue;
+    this.gpuType = FloatType as JsValue;
+    this.version = 0.0;
+    if (array !== undefined) {
+      this._normalizationScale = getNormalizationScale(array);
+    } else {
+      this._normalizationScale = undefined;
+    }
+  }
+
+  void onUploadCallback() {}
+
+  BufferAttribute setUsage(JsValue value) {
+    this.usage = value;
+    return this;
+  }
+
+  void addUpdateRange(JsValue start, JsValue count) {
+    this.updateRanges.push(JS.object("start", start, "count", count));
+  }
+
+  void clearUpdateRanges() {
+    this.updateRanges.length = 0.0;
+  }
+
+  virtual BufferAttribute copy(JsValue source) {
+    this.name = source.name;
+    this.array = new source.array.constructor(source.array);
+    this.itemSize = source.itemSize as float;
+    this.count = source.count as float;
+    this.normalized = source.normalized as bool;
+    this.usage = source.usage;
+    this.gpuType = source.gpuType;
+    this._normalizationScale = source._normalizationScale;
+    return this;
+  }
+
+  BufferAttribute copyAt(float index1, JsValue attribute, float index2) {
+    index1 *= this.itemSize;
+    index2 *= attribute.itemSize as float;
+    float l = this.itemSize;
+    for (float i = 0.0; i < l; i += 1.0) {
+      this.array[index1 + i] = attribute.array[index2 + i];
+    }
+    return this;
+  }
+
+  BufferAttribute copyArray(JsValue array) {
+    this.array.set(array);
+    return this;
+  }
+
+  // The bulk transforms: upstream's `_vector.fromBufferAttribute(this, i)` (getX/getY/getZ through the
+  // prototype), the Vector2/Vector3 method's arithmetic in its order on locals, then `this.setXYZ`.
+  BufferAttribute applyMatrix3(Matrix3 m) {
+    JsValue self = this as JsValue;
+    if (this.itemSize == 2.0) {
+      float l = this.count;
+      for (float i = 0.0; i < l; i += 1.0) {
+        float x = self.getX(i) as float;
+        float y = self.getY(i) as float;
+        float[] e = m.elements;
+        float nx = e[0] * x + e[3] * y + e[6];
+        float ny = e[1] * x + e[4] * y + e[7];
+        self.setXY(i, nx, ny);
+      }
+    } else if (this.itemSize == 3.0) {
+      float l = this.count;
+      for (float i = 0.0; i < l; i += 1.0) {
+        float x = self.getX(i) as float;
+        float y = self.getY(i) as float;
+        float z = self.getZ(i) as float;
+        float[] e = m.elements;
+        float nx = e[0] * x + e[3] * y + e[6] * z;
+        float ny = e[1] * x + e[4] * y + e[7] * z;
+        float nz = e[2] * x + e[5] * y + e[8] * z;
+        self.setXYZ(i, nx, ny, nz);
+      }
+    }
+    return this;
+  }
+
+  BufferAttribute applyMatrix4(Matrix4 m) {
+    JsValue self = this as JsValue;
+    float l = this.count;
+    for (float i = 0.0; i < l; i += 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements;
+      float w = 1.0 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      float nx = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+      float ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+      float nz = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+      self.setXYZ(i, nx, ny, nz);
+    }
+    return this;
+  }
+
+  // Vector3.applyNormalMatrix = applyMatrix3(m).normalize(); normalize = multiplyScalar(1 / (length() || 1)).
+  BufferAttribute applyNormalMatrix(Matrix3 m) {
+    JsValue self = this as JsValue;
+    float l = this.count;
+    for (float i = 0.0; i < l; i += 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements;
+      float nx = e[0] * x + e[3] * y + e[6] * z;
+      float ny = e[1] * x + e[4] * y + e[7] * z;
+      float nz = e[2] * x + e[5] * y + e[8] * z;
+      float len = (nx * nx + ny * ny + nz * nz).sqrt();
+      if (len == 0.0 || len != len) len = 1.0;
+      float s = 1.0 / len;
+      self.setXYZ(i, nx * s, ny * s, nz * s);
+    }
+    return this;
+  }
+
+  BufferAttribute transformDirection(Matrix4 m) {
+    JsValue self = this as JsValue;
+    float l = this.count;
+    for (float i = 0.0; i < l; i += 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float[] e = m.elements;
+      float nx = e[0] * x + e[4] * y + e[8] * z;
+      float ny = e[1] * x + e[5] * y + e[9] * z;
+      float nz = e[2] * x + e[6] * y + e[10] * z;
+      float len = (nx * nx + ny * ny + nz * nz).sqrt();
+      if (len == 0.0 || len != len) len = 1.0;
+      float s = 1.0 / len;
+      self.setXYZ(i, nx * s, ny * s, nz * s);
+    }
+    return this;
+  }
+
+  BufferAttribute set(JsValue value, JsValue offset = 0.0) {
+    // Matching BufferAttribute constructor, do not normalize the array.
+    this.array.set(value, offset);
+    return this;
+  }
+
+  float getComponent(float index, float component) {
+    float value = this.array[index * this.itemSize + component] as float;
+    if (this.normalized) value = (this as JsValue)._denormalize(value) as float;
+    return value;
+  }
+
+  BufferAttribute setComponent(float index, float component, float value) {
+    if (this.normalized) value = (this as JsValue)._normalize(value) as float;
+    this.array[index * this.itemSize + component] = value;
+    return this;
+  }
+
+  virtual float getX(float index) {
+    float x = this.array[index * this.itemSize] as float;
+    if (this.normalized) x = (this as JsValue)._denormalize(x) as float;
+    return x;
+  }
+
+  virtual BufferAttribute setX(float index, float x) {
+    if (this.normalized) x = (this as JsValue)._normalize(x) as float;
+    this.array[index * this.itemSize] = x;
+    return this;
+  }
+
+  virtual float getY(float index) {
+    float y = this.array[index * this.itemSize + 1.0] as float;
+    if (this.normalized) y = (this as JsValue)._denormalize(y) as float;
+    return y;
+  }
+
+  virtual BufferAttribute setY(float index, float y) {
+    if (this.normalized) y = (this as JsValue)._normalize(y) as float;
+    this.array[index * this.itemSize + 1.0] = y;
+    return this;
+  }
+
+  virtual float getZ(float index) {
+    float z = this.array[index * this.itemSize + 2.0] as float;
+    if (this.normalized) z = (this as JsValue)._denormalize(z) as float;
+    return z;
+  }
+
+  virtual BufferAttribute setZ(float index, float z) {
+    if (this.normalized) z = (this as JsValue)._normalize(z) as float;
+    this.array[index * this.itemSize + 2.0] = z;
+    return this;
+  }
+
+  virtual float getW(float index) {
+    float w = this.array[index * this.itemSize + 3.0] as float;
+    if (this.normalized) w = (this as JsValue)._denormalize(w) as float;
+    return w;
+  }
+
+  virtual BufferAttribute setW(float index, float w) {
+    if (this.normalized) w = (this as JsValue)._normalize(w) as float;
+    this.array[index * this.itemSize + 3.0] = w;
+    return this;
+  }
+
+  virtual BufferAttribute setXY(float index, float x, float y) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+    }
+    JsValue array = this.array;
+    array[index + 0.0] = x;
+    array[index + 1.0] = y;
+    return this;
+  }
+
+  virtual BufferAttribute setXYZ(float index, float x, float y, float z) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+      z = (this as JsValue)._normalize(z) as float;
+    }
+    JsValue array = this.array;
+    array[index + 0.0] = x;
+    array[index + 1.0] = y;
+    array[index + 2.0] = z;
+    return this;
+  }
+
+  virtual BufferAttribute setXYZW(float index, float x, float y, float z, float w) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = (this as JsValue)._normalize(x) as float;
+      y = (this as JsValue)._normalize(y) as float;
+      z = (this as JsValue)._normalize(z) as float;
+      w = (this as JsValue)._normalize(w) as float;
+    }
+    JsValue array = this.array;
+    array[index + 0.0] = x;
+    array[index + 1.0] = y;
+    array[index + 2.0] = z;
+    array[index + 3.0] = w;
+    return this;
+  }
+
+  BufferAttribute onUpload(JsValue callback) {
+    (this as JsValue).onUploadCallback = callback;
+    return this;
+  }
+
+  JsValue clone() {
+    JsValue self = this as JsValue;
+    JsValue ctor = self.constructor;
+    return new ctor(this.array, this.itemSize).copy(self);
+  }
+
+  virtual JsValue toJSON() {
+    JsValue data = JS.object("itemSize", this.itemSize, "type", this.array.constructor.name, "array", _Array.from(this.array), "normalized", this.normalized);
+    data.name = this.name;
+    data.usage = this.usage;
+    data.gpuType = this.gpuType;
+    return data;
+  }
+
+  void dispose() {
+    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  }
+
+  float _denormalize(float value) {
+    JsValue scale = this._normalizationScale;
+    if (scale !== undefined) return (value / (scale as float)).max(-1.0);
+    return denormalize(value, this.array);
+  }
+
+  float _normalize(float value) {
+    JsValue scale = this._normalizationScale;
+    if (scale !== undefined) return (value * (scale as float)).round();
+    return normalize(value, this.array);
+  }
+}
+export constructor BufferAttribute;
+
+JsValue _needsUpdate = ((this BufferAttribute self, JsValue value) => {
+  if (value === true) self.version += 1.0;
+}) as JsValue;
+// A class-body setter is named "set needsUpdate".
+Object.defineProperty(_needsUpdate, "name", JS.object("value", "set needsUpdate", "configurable", true));
+defineAccessor((BufferAttribute as JsValue).prototype, "needsUpdate", undefined, _needsUpdate);
+
+export class Int8BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Int8Array(array), itemSize, normalized); }
+}
+export constructor Int8BufferAttribute;
+
+export class Uint8BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Uint8Array(array), itemSize, normalized); }
+}
+export constructor Uint8BufferAttribute;
+
+export class Uint8ClampedBufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Uint8ClampedArray(array), itemSize, normalized); }
+}
+export constructor Uint8ClampedBufferAttribute;
+
+export class Int16BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Int16Array(array), itemSize, normalized); }
+}
+export constructor Int16BufferAttribute;
+
+export class Uint16BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Uint16Array(array), itemSize, normalized); }
+}
+export constructor Uint16BufferAttribute;
+
+export class Int32BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Int32Array(array), itemSize, normalized); }
+}
+export constructor Int32BufferAttribute;
+
+export class Uint32BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Uint32Array(array), itemSize, normalized); }
+}
+export constructor Uint32BufferAttribute;
+
+// FP16 storage; normalization through MathUtils (not the cached scale), as upstream.
+export class Float16BufferAttribute extends BufferAttribute {
+  bool isFloat16BufferAttribute;
+  init(JsValue array, JsValue itemSize, JsValue normalized) {
+    super(new _Uint16Array(array), itemSize, normalized);
+    this.isFloat16BufferAttribute = true;
+  }
+
+  override float getX(float index) {
+    float x = fromHalfFloat(this.array[index * this.itemSize] as float);
+    if (this.normalized) x = denormalize(x, this.array);
+    return x;
+  }
+
+  override BufferAttribute setX(float index, float x) {
+    if (this.normalized) x = normalize(x, this.array);
+    this.array[index * this.itemSize] = toHalfFloat(x);
+    return this;
+  }
+
+  override float getY(float index) {
+    float y = fromHalfFloat(this.array[index * this.itemSize + 1.0] as float);
+    if (this.normalized) y = denormalize(y, this.array);
+    return y;
+  }
+
+  override BufferAttribute setY(float index, float y) {
+    if (this.normalized) y = normalize(y, this.array);
+    this.array[index * this.itemSize + 1.0] = toHalfFloat(y);
+    return this;
+  }
+
+  override float getZ(float index) {
+    float z = fromHalfFloat(this.array[index * this.itemSize + 2.0] as float);
+    if (this.normalized) z = denormalize(z, this.array);
+    return z;
+  }
+
+  override BufferAttribute setZ(float index, float z) {
+    if (this.normalized) z = normalize(z, this.array);
+    this.array[index * this.itemSize + 2.0] = toHalfFloat(z);
+    return this;
+  }
+
+  override float getW(float index) {
+    float w = fromHalfFloat(this.array[index * this.itemSize + 3.0] as float);
+    if (this.normalized) w = denormalize(w, this.array);
+    return w;
+  }
+
+  override BufferAttribute setW(float index, float w) {
+    if (this.normalized) w = normalize(w, this.array);
+    this.array[index * this.itemSize + 3.0] = toHalfFloat(w);
+    return this;
+  }
+
+  override BufferAttribute setXY(float index, float x, float y) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = normalize(x, this.array);
+      y = normalize(y, this.array);
+    }
+    this.array[index + 0.0] = toHalfFloat(x);
+    this.array[index + 1.0] = toHalfFloat(y);
+    return this;
+  }
+
+  override BufferAttribute setXYZ(float index, float x, float y, float z) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = normalize(x, this.array);
+      y = normalize(y, this.array);
+      z = normalize(z, this.array);
+    }
+    this.array[index + 0.0] = toHalfFloat(x);
+    this.array[index + 1.0] = toHalfFloat(y);
+    this.array[index + 2.0] = toHalfFloat(z);
+    return this;
+  }
+
+  override BufferAttribute setXYZW(float index, float x, float y, float z, float w) {
+    index *= this.itemSize;
+    if (this.normalized) {
+      x = normalize(x, this.array);
+      y = normalize(y, this.array);
+      z = normalize(z, this.array);
+      w = normalize(w, this.array);
+    }
+    this.array[index + 0.0] = toHalfFloat(x);
+    this.array[index + 1.0] = toHalfFloat(y);
+    this.array[index + 2.0] = toHalfFloat(z);
+    this.array[index + 3.0] = toHalfFloat(w);
+    return this;
+  }
+}
+export constructor Float16BufferAttribute;
+
+export class Float32BufferAttribute extends BufferAttribute {
+  init(JsValue array, JsValue itemSize, JsValue normalized) { super(new _Float32Array(array), itemSize, normalized); }
+}
+export constructor Float32BufferAttribute;
+

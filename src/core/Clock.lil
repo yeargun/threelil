@@ -1,0 +1,57 @@
+// Port of src/core/Clock.js (three r187, deprecated since r183).
+import { warn } from "../utils.lil";
+
+import { performance } from "./Timer.lil";
+
+// Internal calls go through the prototype as upstream (JS subclasses and patches see them).
+
+export class Clock {
+  bool autoStart;
+  float startTime;
+  float oldTime;
+  float elapsedTime;
+  bool running;
+
+  init(bool autoStart = true) {
+    this.autoStart = autoStart;
+    this.startTime = 0.0;
+    this.oldTime = 0.0;
+    this.elapsedTime = 0.0;
+    this.running = false;
+    warn("Clock: This module has been deprecated. Please use THREE.Timer instead."); // @deprecated, r183
+  }
+
+  void start() {
+    this.startTime = performance.now();
+    this.oldTime = this.startTime;
+    this.elapsedTime = 0.0;
+    this.running = true;
+  }
+
+  void stop() {
+    (this as JsValue).getElapsedTime();
+    this.running = false;
+    this.autoStart = false;
+  }
+
+  float getElapsedTime() {
+    (this as JsValue).getDelta();
+    return this.elapsedTime;
+  }
+
+  float getDelta() {
+    float diff = 0.0;
+    if (this.autoStart && !this.running) {
+      (this as JsValue).start();
+      return 0.0;
+    }
+    if (this.running) {
+      float newTime = performance.now();
+      diff = (newTime - this.oldTime) / 1000.0;
+      this.oldTime = newTime;
+      this.elapsedTime += diff;
+    }
+    return diff;
+  }
+}
+export constructor Clock;

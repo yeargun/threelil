@@ -1,0 +1,55 @@
+// Port of src/core/GLBufferAttribute.js (three r187).
+import { Object, defineAccessor } from "../host.lil";
+
+export class GLBufferAttribute {
+  bool isGLBufferAttribute;
+  JsValue name;
+  JsValue buffer;
+  JsValue type;
+  JsValue itemSize;
+  JsValue elementSize;
+  JsValue count;
+  JsValue normalized;
+  float version;
+
+  init(JsValue buffer, JsValue type, JsValue itemSize, JsValue elementSize, JsValue count, JsValue normalized = false) {
+    this.isGLBufferAttribute = true;
+    this.name = "";
+    this.buffer = buffer;
+    this.type = type;
+    this.itemSize = itemSize;
+    this.elementSize = elementSize;
+    this.count = count;
+    this.normalized = normalized;
+    this.version = 0.0;
+  }
+
+  GLBufferAttribute setBuffer(JsValue buffer) {
+    this.buffer = buffer;
+    return this;
+  }
+
+  GLBufferAttribute setType(JsValue type, JsValue elementSize) {
+    this.type = type;
+    this.elementSize = elementSize;
+    return this;
+  }
+
+  GLBufferAttribute setItemSize(JsValue itemSize) {
+    this.itemSize = itemSize;
+    return this;
+  }
+
+  GLBufferAttribute setCount(JsValue count) {
+    this.count = count;
+    return this;
+  }
+}
+export constructor GLBufferAttribute;
+
+JsValue _needsUpdate = ((this GLBufferAttribute self, JsValue value) => {
+  if (value === true) self.version += 1.0;
+}) as JsValue;
+// A class-body setter is named "set needsUpdate".
+Object.defineProperty(_needsUpdate, "name", JS.object("value", "set needsUpdate", "configurable", true));
+defineAccessor((GLBufferAttribute as JsValue).prototype, "needsUpdate", undefined, _needsUpdate);

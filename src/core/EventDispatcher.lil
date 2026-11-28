@@ -1,0 +1,55 @@
+// Port of src/core/EventDispatcher.js (three r187).
+// `_listeners` stays a lazily created plain object of arrays, read through `this` dynamically: subclasses
+// (Object3D, Material, BufferGeometry, Texture...), JS users and libraries calling these methods on other
+// objects all see upstream's shape.
+export class EventDispatcher {
+  init() {}
+
+  void addEventListener(JsValue type, JsValue listener) {
+    JsValue self = this as JsValue;
+    if (self._listeners === undefined) self._listeners = JS.object();
+    JsValue listeners = self._listeners;
+    if (listeners[type] === undefined) {
+      listeners[type] = [];
+    }
+    if (listeners[type].indexOf(listener) === -1) {
+      listeners[type].push(listener);
+    }
+  }
+
+  bool hasEventListener(JsValue type, JsValue listener) {
+    JsValue listeners = (this as JsValue)._listeners;
+    if (listeners === undefined) return false;
+    return listeners[type] !== undefined && listeners[type].indexOf(listener) !== -1;
+  }
+
+  void removeEventListener(JsValue type, JsValue listener) {
+    JsValue listeners = (this as JsValue)._listeners;
+    if (listeners === undefined) return;
+    JsValue listenerArray = listeners[type];
+    if (listenerArray !== undefined) {
+      JsValue index = listenerArray.indexOf(listener);
+      if (index !== -1) {
+        listenerArray.splice(index, 1);
+      }
+    }
+  }
+
+  void dispatchEvent(JsValue event) {
+    JsValue self = this as JsValue;
+    JsValue listeners = self._listeners;
+    if (listeners === undefined) return;
+    JsValue listenerArray = listeners[event.type];
+    if (listenerArray !== undefined) {
+      event.target = self;
+      // Make a copy, in case listeners are removed while iterating.
+      JsValue array = listenerArray.slice(0);
+      float l = array.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        array[i].call(self, event);
+      }
+      event.target = null;
+    }
+  }
+}
+export constructor EventDispatcher;

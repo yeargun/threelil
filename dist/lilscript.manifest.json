@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 25226,
-          "raw_row": 96438
+          "row": 29212,
+          "raw_row": 116007
         }
       ],
       "files": [
@@ -58,21 +58,34 @@
             "math/Matrix2.lil",
             "math/SphericalHarmonics3.lil",
             "math/Color.lil",
-            "math/ColorManagement.lil"
+            "math/ColorManagement.lil",
+            "core/EventDispatcher.lil",
+            "core/Layers.lil",
+            "core/Clock.lil",
+            "core/Timer.lil",
+            "core/Uniform.lil",
+            "core/UniformsGroup.lil",
+            "extras/DataUtils.lil",
+            "core/BufferAttribute.lil",
+            "core/InstancedBufferAttribute.lil",
+            "core/GLBufferAttribute.lil",
+            "core/InterleavedBuffer.lil",
+            "core/InstancedInterleavedBuffer.lil",
+            "core/InterleavedBufferAttribute.lil"
           ],
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 96438,
-          "codec_bytes": 25226,
-          "sha256": "84deea9b502b44aa7b391b55fc1748f865518a619052c009a102751b66f1bab3"
+          "bytes": 116007,
+          "codec_bytes": 29212,
+          "sha256": "316be10c4fb173abe5a6d116fd7eb03da5284bb155f50f3b5e99c16f30eaad27"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 25226,
-      "rows_total": 25226,
+      "codec_total": 29212,
+      "rows_total": 29212,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -123,7 +136,7 @@
       ]
     }
   ],
-  "source_sha256": "eefbd0e9239a55ae561bc249b0e063f0079d8613772bd1150501820b6ef93534",
+  "source_sha256": "c2dec16754e529f98b81d5442044ed3018ddae3274d5646e241cfd907e43f92b",
   "inputs": {
     "root": 0,
     "entries": [
@@ -135,8 +148,8 @@
     "modules": [
       {
         "path": "/Users/yeargun/threelil/src/three.lil",
-        "bytes": 12015,
-        "sha256": "2a3840c6eba984f03a4227a5ab384d667c4f0dd4165fb8f29fc7d6e70b2da3b6",
+        "bytes": 14664,
+        "sha256": "c42f54749ec02a2f599a759a5951d712c662bdb640fad917ce7a82096558616c",
         "dependencies": [
           1,
           7,
@@ -168,7 +181,20 @@
           30,
           31,
           32,
-          10
+          10,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
         ],
         "dynamic_dependencies": []
       },
@@ -524,6 +550,132 @@
           8,
           31,
           10
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/EventDispatcher.lil",
+        "bytes": 1941,
+        "sha256": "92660bfbbed753bfad7b96744a14211b6e9f51d3bdc093f80ef968fe73fb889c",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/Layers.lil",
+        "bytes": 1118,
+        "sha256": "43dc8c72a3dde10d55fcb90c54a228968277a316d1e323d67a30e2f105223139",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/Clock.lil",
+        "bytes": 1367,
+        "sha256": "7612f73c60169d6070b55cf78a9b780e2afba95be8b8b4c576a64aece9cb1750",
+        "dependencies": [
+          9,
+          36
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/Timer.lil",
+        "bytes": 2561,
+        "sha256": "e7dfe394f7ba09eab1bac29930dd53cd7480166ecad44a5df0e9ec096814d186",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/Uniform.lil",
+        "bytes": 326,
+        "sha256": "49aa6e6cfb258292787e8f7af400148ecc3dd43b7a67c25e87a7aa44e4e2d6bb",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/UniformsGroup.lil",
+        "bytes": 2126,
+        "sha256": "ff5964ab23c3252254e44dea7fa18548f6c50d1b9b4a9c05f4191c8e3354f1f0",
+        "dependencies": [
+          33,
+          10,
+          2
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/extras/DataUtils.lil",
+        "bytes": 4359,
+        "sha256": "2eac7ec3a0e6444740e8e2e3c8367d0c13cdacb19efb0f588374e7f6d0ddd45c",
+        "dependencies": [
+          2,
+          3,
+          9
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/BufferAttribute.lil",
+        "bytes": 17692,
+        "sha256": "51c894ee3c5e4f973f6c75f07d9d2e2be3c9e6830c3533b5812fcc69c6aa8d7e",
+        "dependencies": [
+          2,
+          8,
+          6,
+          3,
+          10,
+          39,
+          33
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/InstancedBufferAttribute.lil",
+        "bytes": 1130,
+        "sha256": "49c828a3dc8d3c1531a9694be6f5555b618397933991565a051e8421284142d2",
+        "dependencies": [
+          40
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/GLBufferAttribute.lil",
+        "bytes": 1564,
+        "sha256": "8fbbe5a65426375a812e6a0c426bf16b1897602c243fd9d3e3b11efa5cae704e",
+        "dependencies": [
+          2
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/InterleavedBuffer.lil",
+        "bytes": 4131,
+        "sha256": "8468bb7b0993a6ab05a30d5a637790dcfabb06a1e570049b8ac0a311f55d417e",
+        "dependencies": [
+          2,
+          3,
+          10
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/InstancedInterleavedBuffer.lil",
+        "bytes": 1196,
+        "sha256": "6cde89b808c16bb92719cc3ad820dba1a3739f333385493b330084ef81600ec3",
+        "dependencies": [
+          43
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/core/InterleavedBufferAttribute.lil",
+        "bytes": 10763,
+        "sha256": "a2517fb8d20c261baef14a9fa4fcc32b5e52bd1f9b6c2cc901cf9e753acde34a",
+        "dependencies": [
+          2,
+          3,
+          9,
+          43,
+          40
         ],
         "dynamic_dependencies": []
       }

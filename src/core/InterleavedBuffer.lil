@@ -1,0 +1,127 @@
+// Port of src/core/InterleavedBuffer.js (three r187).
+import { defineAccessor } from "../host.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { StaticDrawUsage } from "../constants.lil";
+
+// %Array% from an array literal: BufferAttribute.lil holds the one `extern ... Array` contract (compiler issue 5).
+JsValue _Array = ([] as JsValue).constructor;
+extern JsValue Uint32Array;
+JsValue _Uint32Array = Uint32Array;
+
+// Keeps init straight-line, so the prod build creates fields in upstream's order without pre-initialisation.
+float countOf(JsValue array, float stride) {
+  if (array !== undefined) return array.length / stride;
+  return 0.0;
+}
+
+export sealed class InterleavedBuffer {
+  bool isInterleavedBuffer;
+  JsValue array;
+  float stride;
+  float count;
+  JsValue usage;
+  JsValue updateRanges;
+  float version;
+  string uuid;
+
+  init(JsValue array, float stride) {
+    this.isInterleavedBuffer = true;
+    this.array = array;
+    this.stride = stride;
+    this.count = countOf(array, stride);
+    this.usage = StaticDrawUsage;
+    this.updateRanges = [] as JsValue;
+    this.version = 0.0;
+    this.uuid = generateUUID();
+  }
+
+  void onUploadCallback() {}
+
+  InterleavedBuffer setUsage(JsValue value) {
+    this.usage = value;
+    return this;
+  }
+
+  void addUpdateRange(JsValue start, JsValue count) {
+    this.updateRanges.push(JS.object("start", start, "count", count));
+  }
+
+  void clearUpdateRanges() {
+    this.updateRanges.length = 0.0;
+  }
+
+  virtual InterleavedBuffer copy(JsValue source) {
+    JsValue sourceArray = source.array;
+    JsValue ctor = sourceArray.constructor;
+    this.array = new ctor(sourceArray);
+    this.count = source.count as float;
+    this.stride = source.stride as float;
+    this.usage = source.usage;
+    return this;
+  }
+
+  InterleavedBuffer copyAt(float index1, JsValue interleavedBuffer, float index2) {
+    index1 = index1 * this.stride;
+    index2 = index2 * (interleavedBuffer.stride as float);
+    JsValue src = interleavedBuffer.array;
+    float l = this.stride;
+    for (float i = 0.0; i < l; i = i + 1.0) {
+      this.array[index1 + i] = src[index2 + i];
+    }
+    return this;
+  }
+
+  InterleavedBuffer set(JsValue value, JsValue offset = 0.0) {
+    this.array.set(value, offset);
+    return this;
+  }
+
+  virtual JsValue clone(JsValue data) {
+    if (data.arrayBuffers === undefined) {
+      data.arrayBuffers = JS.object();
+    }
+    JsValue key = getArrayKey(this.array);
+    if (data.arrayBuffers[key] === undefined) {
+      data.arrayBuffers[key] = this.array.slice(0.0).buffer;
+    }
+    JsValue ctor = this.array.constructor;
+    JsValue array = new ctor(data.arrayBuffers[key]);
+    JsValue self = this as JsValue;
+    JsValue ib = new self.constructor(array, this.stride);
+    ib.setUsage(this.usage);
+    return ib;
+  }
+
+  InterleavedBuffer onUpload(JsValue callback) {
+    (this as JsValue).onUploadCallback = callback;
+    return this;
+  }
+
+  virtual JsValue toJSON(JsValue data) {
+    if (data.arrayBuffers === undefined) {
+      data.arrayBuffers = JS.object();
+    }
+    JsValue key = getArrayKey(this.array);
+    if (data.arrayBuffers[key] === undefined) {
+      data.arrayBuffers[key] = _Array.from(new _Uint32Array(this.array.slice(0.0).buffer));
+    }
+    JsValue json = JS.object("uuid", this.uuid, "buffer", key, "type", this.array.constructor.name, "stride", this.stride);
+    json.usage = this.usage;
+    return json;
+  }
+}
+export constructor InterleavedBuffer;
+
+// Key under which the data of a typed array is shared when cloning or serializing: views over the
+// same range of one ArrayBuffer share their data.
+JsValue getArrayKey(JsValue array) {
+  JsValue buffer = array.buffer;
+  if (buffer._uuid === undefined) {
+    buffer._uuid = generateUUID();
+  }
+  if (array.byteOffset === 0.0 && array.byteLength === buffer.byteLength) return buffer._uuid;
+  return buffer._uuid + ":" + array.byteOffset + ":" + array.byteLength;
+}
+
+defineAccessor((InterleavedBuffer as JsValue).prototype, "needsUpdate", undefined,
+  ((this InterleavedBuffer self, JsValue value) => { if (value === true) self.version = self.version + 1.0; }) as JsValue);

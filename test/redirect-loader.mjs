@@ -23,7 +23,7 @@ for (const [file, names] of Object.entries(upstreamExports)) {
 // Namespace modules: upstream exports functions both by name and as one object (`MathUtils`). threelil
 // publishes the object only (as `three` does); the named exports resolve to its properties, and names
 // the object lacks (internal helpers such as getNormalizationScale) come from upstream's own file.
-const namespaces = { 'src/math/MathUtils.js': 'MathUtils' };
+const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils' };
 const namespaced = new Map();
 for (const [file, ns] of Object.entries(namespaces)) {
   if (provided.has(ns) && !redirected.has(pathToFileURL(resolvePath(root, 'vendor/three', file)).href)) {

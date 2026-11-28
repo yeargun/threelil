@@ -1,0 +1,36 @@
+// Port of src/core/InstancedInterleavedBuffer.js (three r187).
+import { InterleavedBuffer } from "./InterleavedBuffer.lil";
+
+// `super.m(...)` (not in the language): the base prototype's method, looked up at call time as upstream.
+JsValue _base = (InterleavedBuffer as JsValue).prototype;
+
+export class InstancedInterleavedBuffer extends InterleavedBuffer {
+  bool isInstancedInterleavedBuffer;
+  JsValue meshPerAttribute;
+
+  init(JsValue array, float stride, JsValue meshPerAttribute = 1.0) {
+    super(array, stride);
+    this.isInstancedInterleavedBuffer = true;
+    this.meshPerAttribute = meshPerAttribute;
+  }
+
+  override InterleavedBuffer copy(JsValue source) {
+    _base.copy.call(this, source);
+    this.meshPerAttribute = source.meshPerAttribute;
+    return this;
+  }
+
+  override JsValue clone(JsValue data) {
+    JsValue ib = _base.clone.call(this, data);
+    ib.meshPerAttribute = this.meshPerAttribute;
+    return ib;
+  }
+
+  override JsValue toJSON(JsValue data) {
+    JsValue json = _base.toJSON.call(this, data);
+    json.isInstancedInterleavedBuffer = true;
+    json.meshPerAttribute = this.meshPerAttribute;
+    return json;
+  }
+}
+export constructor InstancedInterleavedBuffer;

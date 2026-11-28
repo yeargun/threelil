@@ -1,0 +1,80 @@
+// Port of src/core/UniformsGroup.js (three r187).
+import { EventDispatcher } from "./EventDispatcher.lil";
+import { StaticDrawUsage } from "../constants.lil";
+import { Object } from "../host.lil";
+
+extern class ArrayHost {
+  bool isArray(JsValue value);
+}
+extern ArrayHost Array;
+
+float _id = 0.0;
+
+export class UniformsGroup extends EventDispatcher {
+  bool isUniformsGroup;
+  // Declared so the key keeps upstream's place (after isUniformsGroup) when fields are pre-initialized;
+  // defineProperty then makes it upstream's read-only, non-enumerable, non-configurable property.
+  float id;
+  string name;
+  int usage;
+  JsValue uniforms;
+
+  init() {
+    super();
+    this.isUniformsGroup = true;
+    this.id = _id;
+    _id += 1.0;
+    Object.defineProperty(this as JsValue, "id", JS.object("value", this.id, "writable", false, "enumerable", false, "configurable", false));
+    this.name = "";
+    this.usage = StaticDrawUsage;
+    this.uniforms = [];
+  }
+
+  UniformsGroup add(JsValue uniform) {
+    this.uniforms.push(uniform);
+    return this;
+  }
+
+  UniformsGroup remove(JsValue uniform) {
+    JsValue index = this.uniforms.indexOf(uniform);
+    if (index !== -1) this.uniforms.splice(index, 1);
+    return this;
+  }
+
+  UniformsGroup setName(string name) {
+    this.name = name;
+    return this;
+  }
+
+  UniformsGroup setUsage(int value) {
+    this.usage = value;
+    return this;
+  }
+
+  void dispose() {
+    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  }
+
+  UniformsGroup copy(UniformsGroup source) {
+    this.name = source.name;
+    this.usage = source.usage;
+    JsValue uniformsSource = source.uniforms;
+    this.uniforms.length = 0;
+    float l = uniformsSource.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue uniform = uniformsSource[i];
+      if (Array.isArray(uniform)) {
+        this.uniforms.push(uniform.map((JsValue u) => u.clone()));
+      } else {
+        this.uniforms.push(uniform.clone());
+      }
+    }
+    return this;
+  }
+
+  JsValue clone() {
+    JsValue self = this as JsValue;
+    return new self.constructor().copy(self);
+  }
+}
+export constructor UniformsGroup;

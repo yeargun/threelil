@@ -156,3 +156,34 @@ Internal `enum Name: int` types (Side, Blending, Wrapping, formats...) come with
 (materials/renderer): with no consumer an enum only adds a second spelling; the public names stay `const int`.
 
 Size (prod, effort 16, src/math + utils + constants): 96,438 B raw, 30,962 gzip, 25,226 brotli. Build 19.7 s.
+
+## Round 5: core basics (EventDispatcher, Layers, Clock, Timer, Uniform, UniformsGroup, BufferAttribute family, DataUtils, Interleaved*)
+
+Three parallel agents (groups D/E/F), 13 files, 44/387 converted.
+
+- **EventDispatcher**: field-less published class, `_listeners` lazily created and read through `this`
+  dynamically, so JS subclasses and `Object.assign(X.prototype, EventDispatcher.prototype)` mixins behave as upstream.
+- **Layers.mask** is a `float` field (upstream's `>>> 0` gives 2147483648 for layer 31, which an int can't hold);
+  the bit operations are `int`.
+- **Clock/Timer**: internal calls (`start`, `getDelta`, ...) dispatch through the prototype: a JS subclass
+  overriding `start` showed static binding was not exact here.
+- **BufferAttribute**: `sealed class` with `virtual` copy/toJSON/accessors (Float16 overrides them). The normalized
+  path calls `this._normalize/_denormalize` through the prototype like upstream (static module helpers were slower,
+  compiler issue 4). Bulk transforms (applyMatrix3/4, applyNormalMatrix, transformDirection) do the vector math on
+  locals in upstream's order. A per-attribute "array kind" int was dropped: r187 already caches
+  `_normalizationScale`. `id`/UniformsGroup `id`: declared field then redefined, to keep `Reflect.ownKeys` order
+  against field pre-initialisation (compiler issues 17, 18).
+- **DataUtils**: lookup tables are module typed arrays filled once; `DataUtils` statics keep upstream `.name`;
+  redirect-loader maps the named exports through the `DataUtils` namespace.
+- **InterleavedBuffer/Attribute**: init made straight-line (branches moved into `countOf`/`scaleOf`), so the prod
+  build emits fields once in upstream order with no pre-fill (compiler issue 18; found because the prod build put
+  `isInterleavedBuffer` last). `super.method()` is `Base.prototype.m.call(this, ...)` (issue 16).
+
+Size (prod, effort 16): 116,007 B raw, 35,303 gzip, 29,213 brotli. Build ~7 s.
+
+Speed (prod, `node benchmarks/run.mjs <suite> --runs 5`, threelil/upstream):
+InterleavedBufferAttribute getX 0.99, setXYZ 0.99, normalized Int16 0.97, applyMatrix4 0.95, transformDirection/
+normal 0.85; BufferAttribute applyNormalMatrix 0.77, applyMatrix4 1.00, setXYZ 1.04, getX 1.06, Vector3
+fromBufferAttribute 1.15, normalized Int16 1.49, Float16 get/set 1.50, Float16 applyMatrix4 1.49, DataUtils 1.78
+(module functions emitted as top-level `let` arrows, issue 4), construct+clone 2.11 (pre-fill + `id` redefinition,
+issues 17/18). Math suite unchanged within noise (Vector3 add/scale/dot 1.13, applyMatrix4/normalize 1.24 open).

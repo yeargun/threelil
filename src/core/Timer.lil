@@ -1,0 +1,96 @@
+// Port of src/core/Timer.js (three r187).
+// Shared with Clock.lil (one extern contract per global, compiler issue 5).
+export extern class PerformanceHost {
+  float now();
+}
+export extern PerformanceHost performance;
+
+// Upstream's module function, bound to the timer in connect().
+JsValue handleVisibilityChange = (this JsValue self) => {
+  if (self._document.hidden === false) self.reset();
+  return undefined;
+};
+
+export class Timer {
+  float _previousTime;
+  float _currentTime;
+  float _startTime;
+  float _delta;
+  float _elapsed;
+  float _timescale;
+  JsValue _document;
+  JsValue _pageVisibilityHandler;
+
+  init() {
+    this._previousTime = 0.0;
+    this._currentTime = 0.0;
+    this._startTime = performance.now();
+    this._delta = 0.0;
+    this._elapsed = 0.0;
+    this._timescale = 1.0;
+    this._document = null;
+    this._pageVisibilityHandler = null;
+  }
+
+  void connect(JsValue document) {
+    this._document = document;
+    // use Page Visibility API to avoid large time delta values
+    if (document.hidden !== undefined) {
+      this._pageVisibilityHandler = handleVisibilityChange.bind(this as JsValue);
+      document.addEventListener("visibilitychange", this._pageVisibilityHandler, false);
+    }
+  }
+
+  void disconnect() {
+    if (this._pageVisibilityHandler !== null) {
+      this._document.removeEventListener("visibilitychange", this._pageVisibilityHandler);
+      this._pageVisibilityHandler = null;
+    }
+    this._document = null;
+  }
+
+  float getDelta() {
+    return this._delta / 1000.0;
+  }
+
+  float getElapsed() {
+    return this._elapsed / 1000.0;
+  }
+
+  float getTimescale() {
+    return this._timescale;
+  }
+
+  Timer setTimescale(float timescale) {
+    this._timescale = timescale;
+    return this;
+  }
+
+  Timer reset() {
+    this._currentTime = performance.now() - this._startTime;
+    return this;
+  }
+
+  void dispose() {
+    (this as JsValue).disconnect(); // through the prototype, as upstream
+  }
+
+  Timer update(JsValue timestamp) {
+    if (this._pageVisibilityHandler !== null && this._document.hidden === true) {
+      this._delta = 0.0;
+    } else {
+      this._previousTime = this._currentTime;
+      float now;
+      if (timestamp !== undefined) {
+        now = timestamp as float;
+      } else {
+        now = performance.now();
+      }
+      this._currentTime = now - this._startTime;
+      this._delta = (this._currentTime - this._previousTime) * this._timescale;
+      this._elapsed += this._delta; // _elapsed is the accumulation of all previous deltas
+    }
+    return this;
+  }
+}
+export constructor Timer;

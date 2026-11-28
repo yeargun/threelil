@@ -140,3 +140,65 @@ Round-3 source (all of src/math + utils), compiler 3cbdfd53, `objective.codecs =
 88,677 / 28,220 / 23,078 B (raw/gzip/brotli), effort 16 gives 88,677 / 28,215 / 23,106: +28 B brotli at the level
 that is documented to widen the search. `protect_effort = true` (default) should retain the level-13 winner.
 Repro: build `~/threelil` at c3152aa with `[effort] level = 13` and `= 16`. The port stays at 16 (owner rule).
+
+## 15. No unary `~`; `extern JsValue Array` cannot call `Array.isArray` (round 5, group D)
+
+```lil
+export int clear(int m, int b) { return m & ~(1 << b); }   // error: unrecognized token (at `~`)
+extern JsValue Array;
+export bool isArr(JsValue v) { return Array.isArray(v); }  // error: function expects 0 to 0 arguments, found 1
+```
+
+`~x` is not tokenized; workaround `x ^ -1` (Layers.disable). `Array` declared as a `JsValue` extern still resolves
+`Array.isArray` to a zero-argument builtin; workaround `extern class ArrayHost { bool isArray(JsValue value); }` +
+`extern ArrayHost Array;` (UniformsGroup.copy). Also issue 5 again for `performance`: Clock.lil and Timer.lil cannot both
+declare `extern PerformanceHost performance;`, so Timer.lil exports it and Clock.lil imports it.
+
+## 16. No `super.method(...)` in an `override` (round 5, group F)
+
+```lil
+export sealed class B { init() {} virtual int f(int a) { return a; } }
+export constructor B;
+export class D extends B { init() { super(); } override int f(int a) { return super.f(a) + 1; } }  // expected `(` after `super`
+export constructor D;
+```
+
+Upstream `InstancedInterleavedBuffer.copy/clone/toJSON` call `super.copy(source)` etc. Workaround
+(`src/core/InstancedInterleavedBuffer.lil`): `JsValue _base = (B as JsValue).prototype;` then
+`_base.f.call(this, a)`, which is what `super.f(a)` means in JS (home-object prototype lookup at call time).
+Related: two modules cannot both declare `extern ArrayHost Array` with identical contracts ("conflicting extern
+contracts", issue 5); InterleavedBuffer.lil reaches `Array.from` as `([] as JsValue).constructor`. Moving one
+`Array` contract into `src/host.lil` fixes that.
+
+## 17. Typed-array builtins, Uint32 reads and field pre-initialisation (round 5, group E)
+Found porting `src/core/BufferAttribute.js` and `src/extras/DataUtils.js`.
+- Builtin typed-array constructors take only `int`/`ArrayBuffer` and are not values:
+  `new Int8Array(jsValue)` is refused, and `Int8Array as JsValue` does not compile. Repro:
+  `JsValue a = [1,2] as JsValue; Int8Array t = new Int8Array(a);`. Workaround in BufferAttribute.lil:
+  `JsValue _Int8Array = (new Int8Array(0) as JsValue).constructor;` then `new _Int8Array(array)`.
+- `JsValue.isArray(x)` on a JsValue holding `Array` resolves to a 0-argument builtin
+  ("function expects 0 to 0 arguments"): `JsValue A = ([] as JsValue).constructor; A.isArray(x);`.
+  Workaround: `A["isArray"](x) as bool`. Same root as issue 15.
+- `Uint32Array` element reads are `int` and emit `|0`, so reading past the end gives 0, not `undefined`;
+  code that relies on JS out-of-range NaN propagation (upstream `fromHalfFloat` for inputs outside 0..65535)
+  needs an explicit bounds check. Not a bug, but worth a line in the language docs.
+- Field pre-initialisation (dev; prod when init is not straight-line) creates every declared field at
+  constructor start, so a property upstream adds with `Object.defineProperty` mid-constructor (`id`) lands
+  last in `Reflect.ownKeys` unless it is declared as a field and then redefined; the redefinition costs
+  construction speed (about 2.4x on a micro-bench of define-on-existing vs define-new). A field modifier
+  for "non-writable, non-enumerable" (or skipping pre-init for a field) would remove it.
+- Dev output (ANF) of small accessors with a `normalized` branch runs 2-3.3x slower than upstream while the
+  same logic in plain JS matches it (BufferAttribute normalized get/set, Float16 get/set); benchmarks of such
+  code are only meaningful on the prod build.
+
+## 18. Field pre-initialisation also skips never-read constant fields, reordering own keys (round 5, lead)
+Prod build, `sealed class B { bool isB; JsValue a; float n; init(JsValue a, float s) { this.isB = true;
+this.a = a; if (a !== undefined) { this.n = a.length / s; } else { this.n = 0.0; } } }`: because init has a
+branch, every field is pre-filled at constructor start *except* `isB` (written once with a constant, never read
+in LilScript), so `Object.keys(new B(...))` is `a,n,isB` where upstream gives `isB,a,n`. It also writes every
+field twice. Workaround (InterleavedBuffer.lil, InterleavedBufferAttribute.lil): move the branch into a module
+function (`this.n = countOf(a, s)`), init becomes straight-line, no pre-fill, upstream order, single writes.
+The workaround did not work for `BufferAttribute` (extends EventDispatcher, `throw` on arrays, defineProperty of
+`id`): the helpers are inlined back and pre-fill stays. Measured cost there: `BufferAttribute` construct+clone
+2.1x upstream (prod, `node benchmarks/run.mjs bufferattribute`). Wanted: emit fields in init's first-assignment
+order (or skip pre-fill when every path assigns the field before any read).
