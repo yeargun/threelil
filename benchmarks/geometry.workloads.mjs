@@ -135,4 +135,36 @@ export const workloads = {
     return () => T.ImageUtils.sRGBToLinear({ data: b, width: 256, height: 256 }).data[777] + T.ImageUtils.sRGBToLinear({ data: f, width: 256, height: 256 }).data[999];
   },
   'Controls new + connect x10k': (T) => () => { let s = 0; for (let k = 0; k < 10000; k++) { const c = new T.Controls(null, null); c.connect(k); s += c.domElement + c.state; } return s; },
+  'GridHelper(100, 100) x50': (T) => () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.GridHelper(100, 100).geometry.attributes.position.array[k * 7]; return s; },
+  'PolarGridHelper(10, 16, 8, 64) x50': (T) => () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.PolarGridHelper(10, 16, 8, 64).geometry.attributes.position.array[k * 11]; return s; },
+  'AxesHelper + Box3Helper + ArrowHelper x2000': (T) => () => {
+    let s = 0; const b = new T.Box3(new T.Vector3(-1, -1, -1), new T.Vector3(1, 2, 3));
+    for (let k = 0; k < 2000; k++) { s += new T.AxesHelper(k).geometry.attributes.position.array[3]; s += new T.Box3Helper(b).geometry.boundingSphere.radius; s += new T.ArrowHelper(new T.Vector3(0, 0, 1), undefined, k).cone.position.y; }
+    return s;
+  },
+  'SkeletonHelper 64 bones updateMatrixWorld x2000': (T) => {
+    let root = new T.Bone(), b = root;
+    for (let i = 0; i < 63; i++) { const c = new T.Bone(); c.position.set(0, 1, 0.1 * i); c.rotation.z = 0.05 * i; b.add(c); b = c; }
+    root.updateMatrixWorld(true);
+    const h = new T.SkeletonHelper(root);
+    return () => { let s = 0; for (let k = 0; k < 2000; k++) { root.rotation.y = k * 0.001; root.updateMatrixWorld(true); h.updateMatrixWorld(true); s += h.geometry.attributes.position.array[(k * 3) % 378]; } return s; };
+  },
+  'CameraHelper update x5000': (T) => {
+    const cam = new T.PerspectiveCamera(50, 1.5, 0.1, 100); const h = new T.CameraHelper(cam);
+    return () => { let s = 0; for (let k = 0; k < 5000; k++) { cam.fov = 30 + (k % 60); cam.updateProjectionMatrix(); h.update(); s += h.geometry.attributes.position.array[k % 150]; } return s; };
+  },
+  'BoxHelper update (mesh) x5000': (T) => {
+    const m = new T.Mesh(new T.BoxGeometry(1, 2, 3)); const h = new T.BoxHelper(m);
+    return () => { let s = 0; for (let k = 0; k < 5000; k++) { m.position.x = k * 0.01; m.updateMatrixWorld(true); h.update(); s += h.geometry.attributes.position.array[k % 24]; } return s; };
+  },
+  'Light helpers new + update x1000': (T) => () => {
+    let s = 0;
+    for (let k = 0; k < 1000; k++) {
+      const sl = new T.SpotLight(0xffffff, 1, 10, 0.5); const sh = new T.SpotLightHelper(sl); sl.position.x = k; sh.update(); s += sh.cone.scale.x;
+      const dl = new T.DirectionalLight(); const dh = new T.DirectionalLightHelper(dl, 2); s += dh.targetLine.scale.z;
+      const hl = new T.HemisphereLight(0xff0000, 0x00ff00); const hh = new T.HemisphereLightHelper(hl, 1); s += hh.children[0].geometry.attributes.color.array[k % 72];
+      s += new T.PointLightHelper(new T.PointLight(), 1).geometry.attributes.position.count;
+    }
+    return s;
+  },
 };

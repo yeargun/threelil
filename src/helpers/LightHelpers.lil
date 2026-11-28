@@ -1,0 +1,348 @@
+// Port of src/helpers/{PointLightHelper,HemisphereLightHelper,DirectionalLightHelper,SpotLightHelper,
+// CameraHelper}.js (three r187).
+// Same construction order as upstream (geometry, material, object: uuids from Math.random line up). The spot
+// cone and the camera frustum fill one preallocated Float32Array per attribute. CameraHelper keeps the public
+// `pointMap` object (upstream's keys, order and arrays), built from one table of the 50 line ends, and runs
+// its 21 `setPoint` calls from a table (the position attribute looked up once per update, not per point); `unproject` against upstream's scratch camera (identity matrixWorld)
+// is the same two applyMatrix4 calls on a scratch Matrix4 pair, without constructing a Camera.
+// Calls on the light/camera and on `this` stay dynamic, as upstream's are.
+// No declared fields: derived classes would pre-fill them (compiler issue 6) and change own-key order.
+import { Math, Error } from "../host.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Color } from "../math/Color.lil";
+import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from "../constants.lil";
+import { Object3D } from "../core/Object3D.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { BufferAttribute, Float32BufferAttribute } from "../core/BufferAttribute.lil";
+import { LineBasicMaterial, MeshBasicMaterial } from "../materials/Materials.lil";
+import { Line } from "../objects/Line.lil";
+import { LineSegments } from "../objects/LineSegments.lil";
+import { Mesh } from "../objects/Mesh.lil";
+import { SphereGeometry, adopt } from "../geometries/Primitives.lil";
+import { OctahedronGeometry } from "../geometries/Polyhedra.lil";
+import { disposeOwn } from "./Helpers.lil";
+
+Vector3 _vector = new Vector3();
+Vector3 _v2 = new Vector3();
+Vector3 _v3 = new Vector3();
+Color _color1 = new Color(undefined, undefined, undefined);
+Color _color2 = new Color(undefined, undefined, undefined);
+
+JsValue wireMaterial() {
+  return new MeshBasicMaterial(object { wireframe: true, fog: false, toneMapped: false }) as JsValue;
+}
+
+JsValue unlitLineMaterial() {
+  return new LineBasicMaterial(object { fog: false, toneMapped: false }) as JsValue;
+}
+
+JsValue positionGeometry(JsValue attribute) {
+  JsValue g = new BufferGeometry() as JsValue;
+  g.setAttribute("position", attribute);
+  return g;
+}
+
+// `material.color.set(color)` when the helper has its own color, else a copy of the light's.
+void applyColor(JsValue material, JsValue color, JsValue light) {
+  if (color !== undefined) {
+    material.color.set(color);
+  } else {
+    material.color.copy(light.color);
+  }
+}
+
+// Hemisphere and directional helpers' first own properties, in upstream's order.
+JsValue lightHelper(JsValue self, JsValue light, JsValue color, string type) {
+  self.light = light;
+  self.matrix = light.matrixWorld;
+  self.matrixAutoUpdate = false;
+  self.color = color;
+  self.type = type;
+  return self;
+}
+
+// ---------------------------------------------------------------- PointLightHelper
+
+export class PointLightHelper extends Mesh {
+  init(JsValue light, JsValue sphereSize, JsValue color) {
+    super(new SphereGeometry(sphereSize, 4.0, 2.0) as JsValue, wireMaterial());
+    JsValue self = this as JsValue;
+    self.light = light;
+    self.color = color;
+    self.type = "PointLightHelper";
+    self.matrix = light.matrixWorld;
+    self.matrixAutoUpdate = false;
+    self.update();
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    self.matrixWorldNeedsUpdate = true;
+    self.light.updateWorldMatrix(true, false);
+    applyColor(self.material, self.color, self.light);
+  }
+}
+export constructor PointLightHelper;
+
+// ---------------------------------------------------------------- HemisphereLightHelper
+
+export class HemisphereLightHelper extends Object3D {
+  init(JsValue light, JsValue size, JsValue color) {
+    super();
+    JsValue self = lightHelper(this as JsValue, light, color, "HemisphereLightHelper");
+    JsValue geometry = new OctahedronGeometry(size, undefined) as JsValue;
+    geometry.rotateY(Math.PI * 0.5);
+    JsValue material = wireMaterial();
+    self.material = material;
+    if (self.color === undefined) material.vertexColors = true;
+    JsValue position = geometry.getAttribute("position");
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array((float(position.count) * 3.0).toInt()) as JsValue, 3.0, undefined) as JsValue);
+    self.add(new Mesh(geometry, material) as JsValue);
+    self.update();
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn((this as JsValue).children[0]);
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    JsValue mesh = self.children[0];
+    if (self.color !== undefined) {
+      self.material.color.set(self.color);
+    } else {
+      JsValue colors = mesh.geometry.getAttribute("color");
+      _color1.copy(self.light.color as Color);
+      _color2.copy(self.light.groundColor as Color);
+      float l = float(colors.count);
+      for (float i = 0.0; i < l; i += 1.0) {
+        Color color = if (i < (l / 2.0)) { _color1 } else { _color2 };
+        colors.setXYZ(i, color.r, color.g, color.b);
+      }
+      colors.needsUpdate = true;
+    }
+    self.matrixWorldNeedsUpdate = true;
+    self.light.updateWorldMatrix(true, false);
+    mesh.lookAt(_vector.setFromMatrixPosition(self.light.matrixWorld as Matrix4).negate());
+  }
+}
+export constructor HemisphereLightHelper;
+
+// ---------------------------------------------------------------- DirectionalLightHelper
+
+export class DirectionalLightHelper extends Object3D {
+  init(JsValue light, JsValue size, JsValue color) {
+    super();
+    JsValue self = lightHelper(this as JsValue, light, color, "DirectionalLightHelper");
+    float s = if (size === undefined) { 1.0 } else { float(size) };
+    JsValue geometry = positionGeometry(new Float32BufferAttribute([-s, s, 0.0, s, s, 0.0, s, -s, 0.0, -s, -s, 0.0, -s, s, 0.0] as JsValue, 3.0, undefined) as JsValue);
+    JsValue material = unlitLineMaterial();
+    self.lightPlane = new Line(geometry, material) as JsValue;
+    self.add(self.lightPlane);
+    geometry = positionGeometry(new Float32BufferAttribute([0.0, 0.0, 0.0, 0.0, 0.0, 1.0] as JsValue, 3.0, undefined) as JsValue);
+    self.targetLine = new Line(geometry, material) as JsValue;
+    self.add(self.targetLine);
+    self.update();
+  }
+
+  override void dispose() {
+    super.dispose();
+    JsValue self = this as JsValue;
+    disposeOwn(self.lightPlane);
+    disposeOwn(self.targetLine);
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    JsValue light = self.light;
+    self.matrixWorldNeedsUpdate = true;
+    light.updateWorldMatrix(true, false);
+    light.target.updateWorldMatrix(true, false);
+    _vector.setFromMatrixPosition(light.matrixWorld as Matrix4);
+    _v2.setFromMatrixPosition(light.target.matrixWorld as Matrix4);
+    _v3.subVectors(_v2, _vector);
+    self.lightPlane.lookAt(_v2);
+    applyColor(self.lightPlane.material, self.color, light);
+    applyColor(self.targetLine.material, self.color, light);
+    self.targetLine.lookAt(_v2);
+    self.targetLine.scale.z = _v3.length();
+  }
+}
+export constructor DirectionalLightHelper;
+
+// ---------------------------------------------------------------- SpotLightHelper
+
+// Five spokes from the apex, then 32 rim segments at z = 1.
+JsValue spotConeGeometry() {
+  Float32Array p = new Float32Array(222);
+  float[] spokes = [0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, -1.0];
+  for (int k = 0; k < 5; k += 1) {
+    p[6 * k + 3] = spokes[2 * k];
+    p[6 * k + 4] = spokes[2 * k + 1];
+    p[6 * k + 5] = 1.0;
+  }
+  int o = 30;
+  for (float i = 0.0; i < 32.0; i += 1.0) {
+    float p1 = (i / 32.0) * Math.PI * 2.0;
+    float p2 = ((i + 1.0) / 32.0) * Math.PI * 2.0;
+    p[o] = p1.cos(); p[o + 1] = p1.sin(); p[o + 2] = 1.0;
+    p[o + 3] = p2.cos(); p[o + 4] = p2.sin(); p[o + 5] = 1.0;
+    o += 6;
+  }
+  return positionGeometry(adopt(p, 3.0));
+}
+
+export class SpotLightHelper extends Object3D {
+  init(JsValue light, JsValue color) {
+    super();
+    JsValue self = this as JsValue;
+    self.light = light;
+    self.matrixAutoUpdate = false;
+    self.color = color;
+    self.type = "SpotLightHelper";
+    JsValue geometry = spotConeGeometry();
+    self.cone = new LineSegments(geometry, unlitLineMaterial()) as JsValue;
+    self.add(self.cone);
+    self.update();
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn((this as JsValue).cone);
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    JsValue light = self.light;
+    light.updateWorldMatrix(true, false);
+    light.target.updateWorldMatrix(true, false);
+    if (self.parent.truthy()) {
+      self.parent.updateWorldMatrix(true);
+      self.matrix.copy(self.parent.matrixWorld).invert().multiply(light.matrixWorld);
+    } else {
+      self.matrix.copy(light.matrixWorld);
+    }
+    self.matrixWorldNeedsUpdate = true;
+    JsValue coneLength = if (light.distance.truthy()) { light.distance } else { 1000.0 as JsValue };
+    float coneWidth = float(coneLength) * float(light.angle).tan();
+    JsValue cone = self.cone;
+    cone.scale.set(coneWidth, coneWidth, coneLength);
+    _vector.setFromMatrixPosition(light.target.matrixWorld as Matrix4);
+    cone.lookAt(_vector);
+    applyColor(cone.material, self.color, light);
+  }
+}
+export constructor SpotLightHelper;
+
+// ---------------------------------------------------------------- CameraHelper
+
+Matrix4 _projectionInverse = newMatrix4();
+Matrix4 _identity = newMatrix4();
+
+// The 25 lines' end points in upstream's addLine order.
+string _ends = "n1 n2 n2 n4 n4 n3 n3 n1 f1 f2 f2 f4 f4 f3 f3 f1 n1 f1 n2 f2 n3 f3 n4 f4 p n1 p n2 p n3 p n4 u1 u2 u2 u3 u3 u1 c t p c cn1 cn2 cn3 cn4 cf1 cf2 cf3 cf4";
+
+// update()'s setPoint calls: name, x, y (w = h = 1) and whether z is the far plane.
+string[] _setPoints = ["c", "t", "n1", "n2", "n3", "n4", "f1", "f2", "f3", "f4", "u1", "u2", "u3", "cf1", "cf2", "cf3", "cf4", "cn1", "cn2", "cn3", "cn4"];
+float[] _pointXY = [0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0, -1.0, -1.0, 1.0, -1.0, -1.0, 1.0,
+  1.0, 1.0, 0.7, 1.1, -0.7, 1.1, 0.0, 2.0, -1.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 0.0, 0.0, -1.0,
+  0.0, 1.0];
+// Bit k set: point k uses farZ.
+int _farPoints = 0x1e3c2;
+
+JsValue _pointMap = null;
+
+// The geometry, with the public pointMap left in `_pointMap` for the helper (super(...) comes first).
+JsValue cameraGeometry() {
+  JsValue geometry = new BufferGeometry() as JsValue;
+  JsValue ends = (_ends as JsValue).split(" ");
+  JsValue pointMap = object {};
+  for (float k = 0.0; k < 50.0; k += 1.0) {
+    JsValue id = ends[k];
+    if (pointMap[id] === undefined) pointMap[id] = [] as JsValue;
+    pointMap[id].push(k);
+  }
+  _pointMap = pointMap;
+  geometry.setAttribute("position", adopt(new Float32Array(150), 3.0));
+  geometry.setAttribute("color", adopt(new Float32Array(150), 3.0));
+  return geometry;
+}
+
+export class CameraHelper extends LineSegments {
+  init(JsValue camera) {
+    super(cameraGeometry(), new LineBasicMaterial(object { color: 0xffffff, vertexColors: true, toneMapped: false }) as JsValue);
+    JsValue self = this as JsValue;
+    self.type = "CameraHelper";
+    self.camera = camera;
+    if (self.camera.updateProjectionMatrix.truthy()) self.camera.updateProjectionMatrix();
+    self.matrix = camera.matrixWorld;
+    self.matrixAutoUpdate = false;
+    self.pointMap = _pointMap;
+    _pointMap = null;
+    self.update();
+    self.setColors(new Color(0xffaa00, undefined, undefined) as JsValue, new Color(0xff0000, undefined, undefined) as JsValue,
+      new Color(0x00aaff, undefined, undefined) as JsValue, new Color(0xffffff, undefined, undefined) as JsValue,
+      new Color(0x333333, undefined, undefined) as JsValue);
+  }
+
+  CameraHelper setColors(JsValue frustum, JsValue cone, JsValue up, JsValue target, JsValue cross) {
+    JsValue colorAttribute = (this as JsValue).geometry.getAttribute("color");
+    for (float i = 0.0; i < 50.0; i += 1.0) {
+      JsValue c = cross;
+      if (i < 24.0) {
+        c = frustum;
+      } else if (i < 32.0) {
+        c = cone;
+      } else if (i < 38.0) {
+        c = up;
+      } else if (i < 40.0) {
+        c = target;
+      }
+      colorAttribute.setXYZ(i, c.r, c.g, c.b);
+    }
+    colorAttribute.needsUpdate = true;
+    return this;
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    JsValue geometry = self.geometry;
+    JsValue pointMap = self.pointMap;
+    JsValue camera = self.camera;
+    _projectionInverse.copy(camera.projectionMatrixInverse as Matrix4);
+    float nearZ = 0.0;
+    float farZ = 1.0;
+    if (camera.reversedDepth === true) {
+      nearZ = 1.0;
+      farZ = 0.0;
+    } else if (camera.coordinateSystem === WebGLCoordinateSystem) {
+      nearZ = -1.0;
+    } else if (camera.coordinateSystem !== WebGPUCoordinateSystem) {
+      throw new Error("THREE.CameraHelper.update(): Invalid coordinate system: " + camera.coordinateSystem);
+    }
+    JsValue position = geometry.getAttribute("position");
+    for (int k = 0; k < 21; k += 1) {
+      float z = if (((_farPoints >> k) & 1) != 0) { farZ } else { nearZ };
+      _vector.set(_pointXY[2 * k], _pointXY[2 * k + 1], z).applyMatrix4(_projectionInverse).applyMatrix4(_identity);
+      JsValue points = pointMap[_setPoints[k]];
+      if (points !== undefined) {
+        float l = float(points.length);
+        for (float i = 0.0; i < l; i += 1.0) position.setXYZ(points[i], _vector.x, _vector.y, _vector.z);
+      }
+    }
+    position.needsUpdate = true;
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor CameraHelper;

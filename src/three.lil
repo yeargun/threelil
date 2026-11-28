@@ -437,6 +437,24 @@ export constructor ImageUtils;
 export constructor TextureUtils;
 initImageUtilsABI();
 initTextureUtilsABI();
+import { AxesHelper, GridHelper, PolarGridHelper, BoxHelper, Box3Helper, PlaneHelper, SkeletonHelper, ArrowHelper, initHelpersABI } from "./helpers/Helpers.lil";
+export { AxesHelper, GridHelper, PolarGridHelper, BoxHelper, Box3Helper, PlaneHelper, SkeletonHelper, ArrowHelper };
+export constructor AxesHelper;
+export constructor GridHelper;
+export constructor PolarGridHelper;
+export constructor BoxHelper;
+export constructor Box3Helper;
+export constructor PlaneHelper;
+export constructor SkeletonHelper;
+export constructor ArrowHelper;
+initHelpersABI();
+import { PointLightHelper, HemisphereLightHelper, DirectionalLightHelper, SpotLightHelper, CameraHelper } from "./helpers/LightHelpers.lil";
+export { PointLightHelper, HemisphereLightHelper, DirectionalLightHelper, SpotLightHelper, CameraHelper };
+export constructor PointLightHelper;
+export constructor HemisphereLightHelper;
+export constructor DirectionalLightHelper;
+export constructor SpotLightHelper;
+export constructor CameraHelper;
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";

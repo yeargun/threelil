@@ -63,3 +63,12 @@
     (about 40 B raw). Dev builds emit `===`, so a test that only runs in dev misses the difference. Wanted: merge
     same-result arms; keep `===` (or check numbers at the ABI) when an `int` parameter is reachable from JS.
     Repro: `export int f(int t) { return match (t) { 1 => 9, 2 => 9, _ => 0 }; }`, prod, then `f('1')` returns 9.
+
+13. **`super(...)` has to be the first statement of a derived `init` (round 11).** JS allows statements that don't
+    touch `this` before `super()`, and upstream's helpers use them: SkeletonHelper collects the bone list,
+    CameraHelper builds `pointMap`, then both pass the geometry to `super` and store the list on `this`. LilScript
+    rejects any statement before `super(...)` ("`super(...)` must be the first statement in a derived
+    constructor"). The port builds the geometry in a module function that hands the second value over through a
+    module variable (`_bones`, `_pointMap` in `src/helpers/*.lil`): one extra module binding and two writes per
+    helper, about 40 B raw. Wanted: accept `this`-free statements (locals, calls) before `super(...)`.
+    Repro: `class B { init(JsValue a) {} } class D extends B { init(JsValue x) { JsValue y = [x] as JsValue; super(y); } }`.

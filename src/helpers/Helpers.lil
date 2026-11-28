@@ -1,0 +1,532 @@
+// Port of src/helpers/{AxesHelper,GridHelper,PolarGridHelper,BoxHelper,Box3Helper,PlaneHelper,SkeletonHelper,
+// ArrowHelper}.js (three r187).
+// Geometry is built before `super(...)` in module functions, so the BufferGeometry, its attributes and the
+// material are created in upstream's order (uuids from Math.random come out the same) before the object.
+// Grid, polar grid and skeleton fill one preallocated Float32Array per attribute (counts from the loop bounds)
+// in upstream's loop and float operation order; the attribute adopts it (no JS array, no copy). The two box
+// helpers share one generated index (24 edges) and one corner writer (the 8 corners as min/max picks by bit).
+// SkeletonHelper.updateMatrixWorld computes only the translation column of inverse(root) * bone, with
+// multiplyMatrices' formulas, instead of the full product: the same bits for the 3 values it reads.
+// Calls on user objects (box, plane, object, bones, dir, origin) and calls upstream makes on `this` stay dynamic.
+// No declared fields: derived classes would pre-fill them (compiler issue 6) and change own-key order.
+import { defineMethod } from "../host.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Color } from "../math/Color.lil";
+import { Object3D } from "../core/Object3D.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { BufferAttribute, Float32BufferAttribute } from "../core/BufferAttribute.lil";
+import { LineBasicMaterial, MeshBasicMaterial } from "../materials/Materials.lil";
+import { Line, lineCopy } from "../objects/Line.lil";
+import { LineSegments } from "../objects/LineSegments.lil";
+import { Mesh } from "../objects/Mesh.lil";
+import { ConeGeometry } from "../geometries/Radial.lil";
+import { adopt, upTo, below } from "../geometries/Primitives.lil";
+
+float TAU = 6.283185307179586;
+
+// ---------------------------------------------------------------- shared pieces
+
+// A BufferGeometry with `position` (and `color` when given), both itemSize 3.
+JsValue lineGeometry(JsValue position, JsValue color) {
+  JsValue g = new BufferGeometry() as JsValue;
+  g.setAttribute("position", position);
+  if (color !== null) g.setAttribute("color", color);
+  return g;
+}
+
+JsValue vertexColorMaterial() {
+  return new LineBasicMaterial(object { vertexColors: true, toneMapped: false }) as JsValue;
+}
+
+JsValue colorMaterial(JsValue color) {
+  return new LineBasicMaterial(object { color: color, toneMapped: false }) as JsValue;
+}
+
+export void disposeOwn(JsValue self) {
+  self.geometry.dispose();
+  self.material.dispose();
+}
+
+// colors[from, to) = color, three floats at a time.
+void paint(Float32Array colors, int from, int to, Color color) {
+  for (int e = from; e < to; e += 3) {
+    colors[e] = color.r;
+    colors[e + 1] = color.g;
+    colors[e + 2] = color.b;
+  }
+}
+
+// The 12 box edges as 24 indices: bottom ring 0-1-2-3, top ring 4-5-6-7, then the 4 verticals.
+JsValue boxIndex() {
+  Uint16Array a = new Uint16Array(24);
+  for (int i = 0; i < 4; i += 1) {
+    int n = (i + 1) & 3;
+    a[2 * i] = i;
+    a[2 * i + 1] = n;
+    a[8 + 2 * i] = i + 4;
+    a[9 + 2 * i] = n + 4;
+    a[16 + 2 * i] = i;
+    a[17 + 2 * i] = i + 4;
+  }
+  return new BufferAttribute(a as JsValue, 1.0, undefined) as JsValue;
+}
+
+// Corner v: x is min for v&3 in {1,2}, y is min for v&3 in {2,3}, z is min for v >= 4.
+void boxCorners(JsValue array, float x0, float y0, float z0, float x1, float y1, float z1) {
+  for (int v = 0; v < 8; v += 1) {
+    array[3 * v] = if (((v + 1) & 2) != 0) { x0 } else { x1 };
+    array[3 * v + 1] = if ((v & 2) != 0) { y0 } else { y1 };
+    array[3 * v + 2] = if (v >= 4) { z0 } else { z1 };
+  }
+}
+
+// ---------------------------------------------------------------- AxesHelper
+
+JsValue axesGeometry(float s) {
+  float[] vertices = [0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, s];
+  float[] colors = [1.0, 0.0, 0.0, 1.0, 0.6, 0.0, 0.0, 1.0, 0.0, 0.6, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.6, 1.0];
+  return lineGeometry(new Float32BufferAttribute(vertices as JsValue, 3.0, undefined) as JsValue,
+    new Float32BufferAttribute(colors as JsValue, 3.0, undefined) as JsValue);
+}
+
+Color _color = new Color(undefined, undefined, undefined);
+
+void colorPair(JsValue array, int at, JsValue color) {
+  _color.set(color, undefined, undefined);
+  for (int k = at; k < at + 6; k += 3) {
+    array[k] = _color.r;
+    array[k + 1] = _color.g;
+    array[k + 2] = _color.b;
+  }
+}
+
+export class AxesHelper extends LineSegments {
+  init(JsValue size = 1.0) {
+    super(axesGeometry(float(size)), vertexColorMaterial());
+    (this as JsValue).type = "AxesHelper";
+  }
+
+  AxesHelper setColors(JsValue xAxisColor, JsValue yAxisColor, JsValue zAxisColor) {
+    JsValue attribute = (this as JsValue).geometry.attributes.color;
+    JsValue array = attribute.array;
+    // upstream's fresh `new Color()` (white) shared by the three calls
+    _color.r = 1.0;
+    _color.g = 1.0;
+    _color.b = 1.0;
+    colorPair(array, 0, xAxisColor);
+    colorPair(array, 6, yAxisColor);
+    colorPair(array, 12, zAxisColor);
+    attribute.needsUpdate = true;
+    return this;
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor AxesHelper;
+
+// ---------------------------------------------------------------- GridHelper
+
+JsValue gridGeometry(float size, float divisions, JsValue c1, JsValue c2) {
+  Color color1 = new Color(c1, undefined, undefined);
+  Color color2 = new Color(c2, undefined, undefined);
+  float center = divisions / 2.0;
+  float step = size / divisions;
+  float halfSize = size / 2.0;
+  int n = (upTo(divisions) * 12.0).toInt();
+  Float32Array vertices = new Float32Array(n);
+  Float32Array colors = new Float32Array(n);
+  int j = 0;
+  float k = -halfSize;
+  for (float i = 0.0; i <= divisions; i += 1.0) {
+    vertices[j] = -halfSize; vertices[j + 2] = k;
+    vertices[j + 3] = halfSize; vertices[j + 5] = k;
+    vertices[j + 6] = k; vertices[j + 8] = -halfSize;
+    vertices[j + 9] = k; vertices[j + 11] = halfSize;
+    paint(colors, j, j + 12, if (i == center) { color1 } else { color2 });
+    j += 12;
+    k += step;
+  }
+  return lineGeometry(adopt(vertices, 3.0), adopt(colors, 3.0));
+}
+
+export class GridHelper extends LineSegments {
+  init(JsValue size = 10.0, JsValue divisions = 10.0, JsValue color1 = 0x444444, JsValue color2 = 0x888888) {
+    super(gridGeometry(float(size), float(divisions), color1, color2), vertexColorMaterial());
+    (this as JsValue).type = "GridHelper";
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor GridHelper;
+
+// ---------------------------------------------------------------- PolarGridHelper
+
+JsValue polarGridGeometry(float radius, float sectors, float rings, float divisions, JsValue c1, JsValue c2) {
+  Color color1 = new Color(c1, undefined, undefined);
+  Color color2 = new Color(c2, undefined, undefined);
+  float sectorCount = if (sectors > 1.0) { below(sectors) } else { 0.0 };
+  int n = ((sectorCount + below(rings) * below(divisions)) * 6.0).toInt();
+  Float32Array vertices = new Float32Array(n);
+  Float32Array colors = new Float32Array(n);
+  int o = 0;
+
+  // create the sectors
+  if (sectors > 1.0) {
+    for (float i = 0.0; i < sectors; i += 1.0) {
+      float v = (i / sectors) * TAU;
+      vertices[o + 3] = v.sin() * radius;
+      vertices[o + 5] = v.cos() * radius;
+      paint(colors, o, o + 6, if ((i.toInt() & 1) != 0) { color1 } else { color2 });
+      o += 6;
+    }
+  }
+
+  // create the rings
+  for (float i = 0.0; i < rings; i += 1.0) {
+    Color color = if ((i.toInt() & 1) != 0) { color1 } else { color2 };
+    float r = radius - (radius / rings * i);
+    for (float j = 0.0; j < divisions; j += 1.0) {
+      float v = (j / divisions) * TAU;
+      vertices[o] = v.sin() * r;
+      vertices[o + 2] = v.cos() * r;
+      v = ((j + 1.0) / divisions) * TAU;
+      vertices[o + 3] = v.sin() * r;
+      vertices[o + 5] = v.cos() * r;
+      paint(colors, o, o + 6, color);
+      o += 6;
+    }
+  }
+  return lineGeometry(adopt(vertices, 3.0), adopt(colors, 3.0));
+}
+
+export class PolarGridHelper extends LineSegments {
+  init(JsValue radius = 10.0, JsValue sectors = 16.0, JsValue rings = 8.0, JsValue divisions = 64.0,
+       JsValue color1 = 0x444444, JsValue color2 = 0x888888) {
+    super(polarGridGeometry(float(radius), float(sectors), float(rings), float(divisions), color1, color2),
+      vertexColorMaterial());
+    (this as JsValue).type = "PolarGridHelper";
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor PolarGridHelper;
+
+// ---------------------------------------------------------------- BoxHelper
+
+Box3 _box = new Box3();
+
+JsValue boxGeometry(Float32Array positions) {
+  JsValue g = new BufferGeometry() as JsValue;
+  g.setIndex(boxIndex());
+  g.setAttribute("position", new BufferAttribute(positions as JsValue, 3.0, undefined) as JsValue);
+  return g;
+}
+
+export class BoxHelper extends LineSegments {
+  init(JsValue object, JsValue color = 0xffff00) {
+    super(boxGeometry(new Float32Array(24)), colorMaterial(color));
+    JsValue self = this as JsValue;
+    self.object = object;
+    self.type = "BoxHelper";
+    self.matrixAutoUpdate = false;
+    self.update();
+  }
+
+  void update() {
+    JsValue self = this as JsValue;
+    if (self.object !== undefined) _box.setFromObject(self.object, false);
+    if (_box.isEmpty()) return;
+    Vector3 min = _box.min;
+    Vector3 max = _box.max;
+    JsValue position = self.geometry.attributes.position;
+    boxCorners(position.array, min.x, min.y, min.z, max.x, max.y, max.z);
+    position.needsUpdate = true;
+    self.geometry.computeBoundingSphere();
+  }
+
+  BoxHelper setFromObject(JsValue object) {
+    JsValue self = this as JsValue;
+    self.object = object;
+    self.update();
+    return this;
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor BoxHelper;
+
+// ---------------------------------------------------------------- Box3Helper
+
+JsValue unitBoxGeometry() {
+  Float32Array positions = new Float32Array(24);
+  JsValue g = new BufferGeometry() as JsValue;
+  g.setIndex(boxIndex());
+  boxCorners(positions as JsValue, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0);
+  g.setAttribute("position", adopt(positions, 3.0));
+  return g;
+}
+
+export class Box3Helper extends LineSegments {
+  init(JsValue box, JsValue color = 0xffff00) {
+    super(unitBoxGeometry(), colorMaterial(color));
+    JsValue self = this as JsValue;
+    self.box = box;
+    self.type = "Box3Helper";
+    self.geometry.computeBoundingSphere();
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    JsValue self = this as JsValue;
+    JsValue box = self.box;
+    if (box.isEmpty().truthy()) return;
+    box.getCenter(self.position);
+    box.getSize(self.scale);
+    self.scale.multiplyScalar(0.5);
+    super.updateMatrixWorld(force);
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor Box3Helper;
+
+// ---------------------------------------------------------------- PlaneHelper
+
+JsValue planeGeometry(float[] positions) {
+  JsValue g = lineGeometry(new Float32BufferAttribute(positions as JsValue, 3.0, undefined) as JsValue, null);
+  g.computeBoundingSphere();
+  return g;
+}
+
+export class PlaneHelper extends Line {
+  init(JsValue plane, JsValue size = 1.0, JsValue hex = 0xffff00) {
+    super(planeGeometry([1.0, -1.0, 0.0, -1.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0,
+      -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 1.0, 0.0]), colorMaterial(hex));
+    JsValue self = this as JsValue;
+    self.type = "PlaneHelper";
+    self.plane = plane;
+    self.size = size;
+    JsValue geometry2 = planeGeometry([1.0, 1.0, 0.0, -1.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, -1.0, 0.0,
+      1.0, -1.0, 0.0]);
+    self.add(new Mesh(geometry2, new MeshBasicMaterial(object { color: hex, opacity: 0.2, transparent: true,
+      depthWrite: false, toneMapped: false }) as JsValue) as JsValue);
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    JsValue self = this as JsValue;
+    self.position.set(0.0, 0.0, 0.0);
+    self.scale.set(0.5 * float(self.size), 0.5 * float(self.size), 1.0);
+    self.lookAt(self.plane.normal);
+    self.translateZ(-float(self.plane.constant));
+    super.updateMatrixWorld(force);
+  }
+
+  override void dispose() {
+    super.dispose();
+    JsValue self = this as JsValue;
+    disposeOwn(self);
+    disposeOwn(self.children[0]);
+  }
+}
+export constructor PlaneHelper;
+
+// ---------------------------------------------------------------- SkeletonHelper
+
+Matrix4 _matrixWorldInv = newMatrix4();
+
+void collectBones(JsValue object, JsValue list) {
+  if (object.isBone === true) list.push(object);
+  for (float i = 0.0; i < float(object.children.length); i += 1.0) collectBones(object.children[i], list);
+}
+
+bool hasBoneParent(JsValue bone) {
+  return (bone.parent && bone.parent.isBone).truthy();
+}
+
+// The bone list of the SkeletonHelper being constructed (super(...) has to come first in its init).
+JsValue _bones = null;
+
+JsValue skeletonGeometry(JsValue object) {
+  JsValue bones = [] as JsValue;
+  collectBones(object, bones);
+  _bones = bones;
+  int n = 0;
+  float l = float(bones.length);
+  for (float i = 0.0; i < l; i += 1.0) {
+    if (hasBoneParent(bones[i])) n += 6;
+  }
+  return lineGeometry(adopt(new Float32Array(n), 3.0), adopt(new Float32Array(n), 3.0));
+}
+
+// The translation of inverse(root) * m into `position` at j, as multiplyMatrices + setFromMatrixPosition.
+void setTranslation(JsValue position, float j, JsValue m) {
+  float[] ae = _matrixWorldInv.elements;
+  float[] be = (m as Matrix4).elements;
+  float b14 = be[12];
+  float b24 = be[13];
+  float b34 = be[14];
+  float b44 = be[15];
+  position.setXYZ(j,
+    ae[0] * b14 + ae[4] * b24 + ae[8] * b34 + ae[12] * b44,
+    ae[1] * b14 + ae[5] * b24 + ae[9] * b34 + ae[13] * b44,
+    ae[2] * b14 + ae[6] * b24 + ae[10] * b34 + ae[14] * b44);
+}
+
+export class SkeletonHelper extends LineSegments {
+  init(JsValue object) {
+    super(skeletonGeometry(object), new LineBasicMaterial(object { vertexColors: true, depthTest: false,
+      depthWrite: false, toneMapped: false, transparent: true }) as JsValue);
+    JsValue self = this as JsValue;
+    self.isSkeletonHelper = true;
+    self.type = "SkeletonHelper";
+    self.root = object;
+    self.bones = _bones;
+    _bones = null;
+    self.matrix = object.matrixWorld;
+    self.matrixAutoUpdate = false;
+    self.setColors(new Color(0x0000ff, undefined, undefined) as JsValue, new Color(0x00ff00, undefined, undefined) as JsValue);
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    JsValue self = this as JsValue;
+    JsValue bones = self.bones;
+    JsValue geometry = self.geometry;
+    JsValue position = geometry.getAttribute("position");
+    _matrixWorldInv.copy(self.root.matrixWorld as Matrix4).invert();
+    float j = 0.0;
+    for (float i = 0.0; i < float(bones.length); i += 1.0) {
+      JsValue bone = bones[i];
+      if (hasBoneParent(bone)) {
+        setTranslation(position, j, bone.matrixWorld);
+        setTranslation(position, j + 1.0, bone.parent.matrixWorld);
+        j += 2.0;
+      }
+    }
+    geometry.getAttribute("position").needsUpdate = true;
+    super.updateMatrixWorld(force);
+  }
+
+  SkeletonHelper setColors(JsValue color1, JsValue color2) {
+    JsValue colorAttribute = (this as JsValue).geometry.getAttribute("color");
+    for (float i = 0.0; i < float(colorAttribute.count); i += 2.0) {
+      colorAttribute.setXYZ(i, color1.r, color1.g, color1.b);
+      colorAttribute.setXYZ(i + 1.0, color2.r, color2.g, color2.b);
+    }
+    colorAttribute.needsUpdate = true;
+    return this;
+  }
+
+  override void dispose() {
+    super.dispose();
+    disposeOwn(this as JsValue);
+  }
+}
+export constructor SkeletonHelper;
+
+// ---------------------------------------------------------------- ArrowHelper
+
+Vector3 _axis = new Vector3();
+JsValue _lineGeometry = undefined;
+JsValue _coneGeometry = undefined;
+
+export class ArrowHelper extends Object3D {
+  init(JsValue dir = new Vector3(0.0, 0.0, 1.0) as JsValue, JsValue origin = new Vector3(0.0, 0.0, 0.0) as JsValue,
+       JsValue length = 1.0, JsValue color = 0xffff00, JsValue headLength = undefined, JsValue headWidth = undefined) {
+    super();
+    if (headLength === undefined) headLength = (float(length) * 0.2) as JsValue;
+    if (headWidth === undefined) headWidth = (float(headLength) * 0.2) as JsValue;
+    JsValue self = this as JsValue;
+    self.type = "ArrowHelper";
+    if (_lineGeometry === undefined) {
+      _lineGeometry = lineGeometry(new Float32BufferAttribute([0.0, 0.0, 0.0, 0.0, 1.0, 0.0] as JsValue, 3.0, undefined) as JsValue, null);
+      _coneGeometry = new ConeGeometry(0.5, 1.0, 5.0, 1.0) as JsValue;
+      _coneGeometry.translate(0.0, -0.5, 0.0);
+    }
+    self.position.copy(origin);
+    JsValue line = new Line(_lineGeometry, colorMaterial(color)) as JsValue;
+    self.line = line;
+    line.matrixAutoUpdate = false;
+    self.add(line);
+    JsValue cone = new Mesh(_coneGeometry, new MeshBasicMaterial(object { color: color, toneMapped: false }) as JsValue) as JsValue;
+    self.cone = cone;
+    cone.matrixAutoUpdate = false;
+    self.add(cone);
+    self.setDirection(dir);
+    self.setLength(length, headLength, headWidth);
+  }
+
+  void setDirection(JsValue dir) {
+    JsValue q = (this as JsValue).quaternion;
+    // dir is assumed to be normalized
+    if (dir.y > 0.99999) {
+      q.set(0.0, 0.0, 0.0, 1.0);
+    } else if (dir.y < -0.99999) {
+      q.set(1.0, 0.0, 0.0, 0.0);
+    } else {
+      _axis.set(float(dir.z), 0.0, -float(dir.x)).normalize();
+      q.setFromAxisAngle(_axis, float(dir.y).acos());
+    }
+  }
+
+  void setLength(JsValue length, JsValue headLength = undefined, JsValue headWidth = undefined) {
+    if (headLength === undefined) headLength = (float(length) * 0.2) as JsValue;
+    if (headWidth === undefined) headWidth = (float(headLength) * 0.2) as JsValue;
+    JsValue self = this as JsValue;
+    JsValue line = self.line;
+    JsValue cone = self.cone;
+    line.scale.set(1.0, (0.0001).max(float(length) - float(headLength)), 1.0); // see #17458
+    line.updateMatrix();
+    cone.scale.set(headWidth, headLength, headWidth);
+    cone.position.y = length;
+    cone.updateMatrix();
+  }
+
+  void setColor(JsValue color) {
+    JsValue self = this as JsValue;
+    self.line.material.color.set(color);
+    self.cone.material.color.set(color);
+  }
+
+  override Object3D copy(JsValue source, JsValue recursive = true) {
+    super.copy(source, false);
+    JsValue self = this as JsValue;
+    self.line.copy(source.line);
+    self.cone.copy(source.cone);
+    return this;
+  }
+
+  override void dispose() {
+    super.dispose();
+    JsValue self = this as JsValue;
+    disposeOwn(self.line);
+    disposeOwn(self.cone);
+  }
+}
+export constructor ArrowHelper;
+
+// ---------------------------------------------------------------- public ABI
+
+// BoxHelper.copy(source, recursive): upstream's arity 2 and Line's copy (installed on Line.prototype) underneath.
+export void initHelpersABI() {
+  defineMethod((BoxHelper as JsValue).prototype, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+    lineCopy(self as Line, source, recursive);
+    self.object = source.object;
+    return self;
+  }) as JsValue);
+}

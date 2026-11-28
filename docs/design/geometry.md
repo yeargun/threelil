@@ -477,3 +477,42 @@ x10k 0.98-1.03 (noise).
 
 **Tests**: `test/differential/extras-utils.diff.mjs`, 12,021 cases equal, plus class shapes and static
 name/length.
+
+## Round 11: the 13 helpers (`src/helpers/Helpers.lil`, `src/helpers/LightHelpers.lil`)
+
+- **Construction order.** Upstream builds the geometry and the material before `super(...)`. Here module
+  functions passed as `super` arguments do the same, so BufferGeometry, attribute and material uuids (Math.random)
+  come out in upstream's order. LilScript needs `super(...)` first, so SkeletonHelper's bone list and
+  CameraHelper's `pointMap` come back through a module variable (compiler issue 13).
+- **Typed buffers.** Grid, polar grid, skeleton, spot cone and camera frustum each fill one preallocated
+  Float32Array per attribute, sized from the loop bounds (`upTo`/`below` from Primitives), and the attribute
+  adopts it. Box3Helper and BoxHelper share one generated 24-entry edge index and one corner writer: corner v
+  takes min or max per axis by bit, `(v+1)&2`, `v&2` and `v>=4`.
+- **SkeletonHelper.updateMatrixWorld** computes only the translation column of `inverse(root) * bone`, using
+  `multiplyMatrices`' own formulas, instead of the 16-entry product followed by `setFromMatrixPosition`. It gives
+  the same bits for the three values that are read. 0.54× upstream.
+- **CameraHelper.** The public `pointMap` keeps upstream's keys, order and index arrays. It is built from one
+  string of the 50 line ends. `update()` runs the 21 `setPoint` calls from tables: names, x/y, and a far-plane
+  bitmask. `unproject` against upstream's never-updated scratch Camera is two `applyMatrix4` calls (projection
+  inverse, then identity), done on two scratch Matrix4s with no Camera built. The identity pass stays because
+  it changes -0 and infinities. The position attribute is looked up once per update, not once per point
+  (internal call order). Splitting the names string on every update cost 1.08×; an array literal brings it to
+  0.98, and the hoisted lookup to 0.68–0.79.
+- **Overrides.** `BoxHelper.copy` must have arity 2 and run Line's copy, which Line installs on its prototype.
+  It goes on the prototype in `initHelpersABI()`. ArrowHelper.copy, dispose and updateMatrixWorld are plain
+  overrides. AxesHelper.setColors resets its scratch Color to white per call, because upstream uses a fresh
+  `new Color()`: an `undefined` color keeps white or the previous axis's color, as upstream does.
+
+**Size** (prod; delta over main's committed dist 557,819 / 143,243 / 117,659): +11,692 raw / +3,550 gz / +3,036
+br. Upstream's 13 files through esbuild --minify, as the delta over every other export of the dist:
+14,567 / 3,700 / 2,681. Raw wins by 2,875 B, gzip by 150 B, brotli loses 355 B (about the ~400 B brotli shift
+of the rest of the bundle seen in round 10; `|0` on int offsets, issue 4; `new Color(x, void 0, void 0)`,
+issue 7). Factoring the dispose pairs, the colour-fill loops and the shared light-helper header took the first
+build from +14,580 / +3,624 / +3,100 to the numbers above.
+
+**Speed** (prod, threelil/upstream, machine loaded): GridHelper(100,100) 0.37, PolarGridHelper 0.55, Axes +
+Box3 + Arrow new 1.00, SkeletonHelper 64 bones update 0.54, CameraHelper update 0.68–0.98, BoxHelper update
+0.61, light helpers new+update 0.96.
+
+**Tests**: `test/differential/helpers.diff.mjs`, 3,013 cases equal (33 throwing alike), dev and prod, plus
+class shapes for all 13 and JS subclasses that override the methods the helpers call on `this`.
