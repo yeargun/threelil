@@ -381,3 +381,40 @@ where it was. The geometry lane can check these two files with its own slice com
 
 Compiler issue 1 was checked again on both binaries (`~/lilscript` 3cbdfd53 and the compiler lane's e07d89fd); see
 `docs/compiler-issues/infra.md`. The example apps still fail at startup, so closed-world speed is still not measured.
+
+## GPU renderer benchmark, `npm run bench:gpu` (round 11)
+
+The shared brief (29 Nov) puts every published renderer number on the real GPU in a visible Chrome window. The
+prototype it names (`~/eddocu-work/threelil/gpu-bench/`) was not on disk, so the runner is new:
+
+- `benchmarks/browser/run-gpu.mjs`: Chrome for Testing 151 with `headless: false` and no SwiftShader flags, viewport
+  1280×720 CSS px at devicePixelRatio 2. It reuses the rendering suite's server for scenes and a static server on
+  `site/` for the apps. Each row alternates upstream and threelil in fresh tabs, 5 runs per side by default. It
+  writes `reports/bench-gpu.json` with the GPU string, Chrome version, commit, `os.loadavg()` at start and end, retries
+  and Chrome relaunches.
+- `benchmarks/browser/gpu-probe.js` is injected before any page script on both sides. It wraps
+  `requestAnimationFrame`, so the page's own loop is what gets measured, for scenes and apps alike. Callbacks are
+  grouped per frame by rAF timestamp. Phases: 60 warm frames; then 240 frames without sync (CPU ms = callback
+  time, displayed fps, p95 and median rAF interval); then 90 frames with a 1-pixel `readPixels` on every WebGL
+  context the page made (GPU-inclusive ms). First frame is navigation start to the first frame synced with
+  `readPixels`. Per row: the median over runs of each run's median.
+- Scenes: `scene.html?gpu=1` builds the same scenes as the headless bench, but full-window, at devicePixelRatio, with
+  antialias, on `renderer.setAnimationLoop`. Default list: meshes 1k/10k/50k, instancing 10k/50k, skinning 100,
+  shadows 300/1000. The headless mode of `scene.html` is unchanged.
+- Apps: `site/examples/<id>/three.js` is now the Vite-built twin (`full` in `reports/examples.json`: three and the
+  addons bundled, Oxc-minified), not the twin's source through the import map. So the site, `test:examples` and
+  `bench:gpu` all run the build the closed-world size rows compare. `test:examples`: all eight twins render with no
+  errors. All eight threelil apps still throw the issue-1 TDZ (0/8).
+- Site: section `#bench-gpu` ("Rendering on the GPU") shows the last run with date, commit, load and retries, or a
+  note that none is published yet. The headless SwiftShader scene table is no longer shown in `#bench`. Those
+  timings stay in `reports/bench.json` for lanes to iterate on and are not published as performance.
+
+Smoke runs this round, 1–3 runs per side, not published (shared machine, load average 11–70 on 12 cores):
+meshes:1000 upstream CPU 0.98–1.27 ms, GPU-inclusive 3.8–4.1 ms; threelil 1.07–1.34 / 4.2–4.6 ms (ratio 1.03–1.17).
+Apps rotating-cube and lit-shadows, upstream twin: CPU 0.10 / 0.20 ms, GPU 1.10 / 1.80 ms, first frame 78 / 316 ms.
+GPU string: "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)".
+
+The full run was started twice during this round. Each time the visible window was closed under it after a few
+runs; the brief, updated during the round, explains why: the window took focus on the owner's screen. The runner
+now refuses to start without a TTY unless `THREELIL_GPU_RUN=1` is set, so unattended lane rounds cannot start it.
+It runs only when the owner asks. No `reports/bench-gpu.json` is committed until then.

@@ -8,17 +8,21 @@
 // ?scene=meshes|instancing|skinning|shadows&n=<count>&frames=<measured>&warm=<warm-up frames>
 // Each frame: scene update (animation), then renderer.render, both timed with performance.now; gl.finish runs
 // between frames outside the timing so the GPU queue never backs up into the next measurement.
+// &gpu=1 (benchmarks/browser/run-gpu.mjs, real GPU in a visible window): full-window canvas at devicePixelRatio with
+// antialiasing, driven by renderer.setAnimationLoop; the injected gpu-probe.js does the timing.
 import * as THREE from '../build/three.module.js';
 
 const q = new URLSearchParams(location.search);
 const kind = q.get('scene') ?? 'meshes', n = Number(q.get('n') ?? 1000), frames = Number(q.get('frames') ?? 120), warm = Number(q.get('warm') ?? 30);
 let seed = 7; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(1); renderer.setSize(320, 200); document.body.appendChild(renderer.domElement);
+const gpu = q.get('gpu') === '1';
+const renderer = new THREE.WebGLRenderer({ antialias: gpu, powerPreference: 'high-performance' });
+if (gpu) { renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); } else { renderer.setPixelRatio(1); renderer.setSize(320, 200); }
+document.body.appendChild(renderer.domElement);
 const gl = renderer.getContext();
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x101018);
-const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000); camera.position.set(0, 40, 160); camera.lookAt(0, 0, 0);
+const camera = new THREE.PerspectiveCamera(60, gpu ? innerWidth / innerHeight : 1.6, 0.1, 1000); camera.position.set(0, 40, 160); camera.lookAt(0, 0, 0);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
 let update = () => {};
 
@@ -66,16 +70,19 @@ if (kind === 'meshes') {
   update = (f) => { for (let i = 0; i < all.length; i += 3) all[i].rotation.y = f * 0.02 + i; };
 }
 
+if (gpu) { let f = 0; renderer.setAnimationLoop(() => { update(f++); renderer.render(scene, camera); }); }
 const upd = [], ren = [];
-for (let f = 0; f < warm + frames; f++) {
+if (!gpu) for (let f = 0; f < warm + frames; f++) {
   const t0 = performance.now(); update(f); const t1 = performance.now(); renderer.render(scene, camera); const t2 = performance.now();
   gl.finish();
   if (f >= warm) { upd.push(t1 - t0); ren.push(t2 - t1); }
   if (f % 10 === 9) await new Promise((r) => setTimeout(r, 0));
 }
+if (!gpu) {
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const info = renderer.info;
 window.__bench = { scene: kind, n, frames, isolated: crossOriginIsolated, updateMs: med(upd), renderMs: med(ren), frameMs: med(upd.map((u, i) => u + ren[i])),
   calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, revision: THREE.REVISION };
+} else window.__sceneInfo = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs.length, revision: THREE.REVISION });
 </script>
 </body></html>

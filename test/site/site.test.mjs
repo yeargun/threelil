@@ -66,6 +66,19 @@ test('benchmark report covers Node suites and browser scenes and is in the site'
   assert.equal(readFileSync(join(root, '_site/bench.json'), 'utf8'), readFileSync(join(root, 'reports/bench.json'), 'utf8'));
   assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="bench"/);
 });
+test('GPU benchmark: runner present, last run (if any) from a visible window on the real GPU, in the site', () => {
+  assert.match(readFileSync(join(root, 'package.json'), 'utf8'), /"bench:gpu": "node benchmarks\/browser\/run-gpu.mjs"/);
+  assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="bench-gpu"/);
+  const file = join(root, 'reports/bench-gpu.json');
+  if (!existsSync(file)) { assert.ok(!existsSync(join(root, '_site/bench-gpu.json'))); return; }
+  const report = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(report.headless, false); assert.doesNotMatch(report.gpu, /SwiftShader/i); assert.ok(report.runs >= 5);
+  const scenes = report.rows.filter((r) => r.kind === 'scene'), apps = report.rows.filter((r) => r.kind === 'app');
+  for (const s of ['meshes:50000', 'instancing:50000', 'shadows:1000']) assert.ok(scenes.some((r) => r.id === s), s);
+  assert.ok(apps.length >= 8);
+  for (const r of report.rows) assert.ok(r.upstream.ok > 0, r.id);
+  assert.equal(readFileSync(join(root, '_site/bench-gpu.json'), 'utf8'), readFileSync(file, 'utf8'));
+});
 test('example apps: eight LilScript apps with JS twins, sizes, render check, pages in the site', () => {
   const report = JSON.parse(readFileSync(join(root, 'reports/examples.json'), 'utf8'));
   const render = JSON.parse(readFileSync(join(root, 'reports/examples-render.json'), 'utf8'));

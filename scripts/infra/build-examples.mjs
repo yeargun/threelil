@@ -5,9 +5,9 @@
 //
 //   threelil   the LilScript app as compiled; its `import extern` specifiers stay external
 //   boundary   the JS twin bundled with exactly the LilScript app's `import extern` names external: same boundary
-//   full       the JS twin bundled whole (runnable standalone; informational while the renderer is upstream)
+//   full       the JS twin bundled whole by Vite: the page the site runs and bench:gpu measures
 //
-// Output (committed, the Pages workflow has no compiler): site/examples/<id>/{three.js (twin source),threelil.js,*.html},
+// Output (committed, the Pages workflow has no compiler): site/examples/<id>/{three.js (twin, Vite bundle),threelil.js,*.html},
 // site/examples/vendor/ (upstream `three` + addons for the LilScript pages' import map), site/examples/models/,
 // reports/examples.json.
 //
@@ -162,9 +162,8 @@ for (const app of selected) {
   const boundary = await vite(jsFile, { plugins: [boundaryPlugin(externThree)], treeshake: { moduleSideEffects: false },
     external: (id, importer) => (id === 'three' && importer === '\0three-boundary') || id.startsWith('three/addons/') });
   const boundarySeconds = (performance.now() - t0) / 1000;
-  // The page runs the twin's source through the import map (same upstream `three` as the LilScript page); the whole
-  // bundle is only measured, not committed.
-  copyFileSync(jsFile, join(out, 'three.js'));
+  // The page runs the Vite-built twin (three and addons bundled in), the build the closed-world rows compare.
+  writeFileSync(join(out, 'three.js'), full);
 
   let lil = results.get(app.id)?.threelil ?? null;
   if (!noLil) {
