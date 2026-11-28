@@ -25,7 +25,9 @@
     "build:package": "node scripts/infra/package-build.mjs",
     "test:render": "node test/render/run.mjs",
     "bench": "node benchmarks/all.mjs",
-    "bench:browser": "node benchmarks/browser/run.mjs"
+    "bench:browser": "node benchmarks/browser/run.mjs",
+    "build:examples": "node scripts/infra/build-examples.mjs",
+    "test:examples": "node test/examples/run.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

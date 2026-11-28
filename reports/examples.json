@@ -1,0 +1,407 @@
+{
+  "generatedAt": "2026-11-28T16:28:22.771Z",
+  "sourceCommit": "8faf4a396c20bb1bd21149bc60c2f761ad42a8ed",
+  "compiler": {
+    "revision": "02035fd033d30efe10cff29f3b61788aafce518f",
+    "binaryModified": "2026-11-28T16:04:53.431Z"
+  },
+  "tools": {
+    "vite": "8.3.8",
+    "rolldown": "1.3.3",
+    "three": "0.187.0"
+  },
+  "settings": {
+    "threelil": "lilscript <app>/threelil/main.lil --target js-module --config examples/lilscript.toml --cache off (effort 16, the package options, no public entry); import extern specifiers external",
+    "boundary": "vite 8.3.8 build, minify oxc, target es2022, treeshake.moduleSideEffects false; three resolved to upstream src (glsl() transform) name by name, the LilScript app's import extern names and three/addons external",
+    "full": "vite 8.3.8 build, minify oxc, target es2022; three@0.187.0 from node_modules, bundled whole"
+  },
+  "totals": {
+    "threelil": {
+      "raw": 1126490,
+      "gzip9": 341203,
+      "brotli11": 279383
+    },
+    "boundary": {
+      "raw": 1086002,
+      "gzip9": 297525,
+      "brotli11": 240156
+    },
+    "full": {
+      "raw": 4358451,
+      "gzip9": 1067423,
+      "brotli11": 876553
+    }
+  },
+  "wins": {
+    "raw": 0,
+    "gzip9": 0,
+    "brotli11": 0
+  },
+  "apps": [
+    {
+      "id": "rotating-cube",
+      "title": "Rotating cube",
+      "about": "Mesh, MeshNormalMaterial, PerspectiveCamera, the animation loop.",
+      "externs": {
+        "three": [
+          "BoxGeometry",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "Mesh",
+        "MeshNormalMaterial"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 128860,
+        "gzip9": 39175,
+        "brotli11": 32014,
+        "sha256": "6e7dd47d0a9d28160809ba52cc2100d2804670f46df99cc096370e9e302d05ef",
+        "buildSeconds": 36.26,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 121891,
+        "gzip9": 33450,
+        "brotli11": 26908,
+        "sha256": "1a7396c7a2e4512f041dc20984fc0c528962889356e42f5769d53b03547c7254",
+        "buildSeconds": 0.04
+      },
+      "full": {
+        "raw": 525614,
+        "gzip9": 128440,
+        "brotli11": 105490,
+        "sha256": "b3e79dbf3b02f33f2a7c91ce622bd20f4bdf1c5c6abad9314a30d654ac49b214",
+        "buildSeconds": 0.13
+      }
+    },
+    {
+      "id": "lit-shadows",
+      "title": "Lit scene with shadows",
+      "about": "MeshStandardMaterial, AmbientLight, DirectionalLight with a soft shadow map.",
+      "externs": {
+        "three": [
+          "BoxGeometry",
+          "PlaneGeometry",
+          "TorusKnotGeometry",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "AmbientLight",
+        "DirectionalLight",
+        "Mesh",
+        "MeshStandardMaterial",
+        "PCFSoftShadowMap"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 132584,
+        "gzip9": 40435,
+        "brotli11": 33019,
+        "sha256": "97d652994a0fbabb3bf62622d1b19c28ee43b06cd9b642c9e8f12dddde3982db",
+        "buildSeconds": 27.69,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 130454,
+        "gzip9": 35790,
+        "brotli11": 28601,
+        "sha256": "226f8ee21df4f3293d57a14a1a440add8cb5d5b873925406476c7266eecaf1cb",
+        "buildSeconds": 0.03
+      },
+      "full": {
+        "raw": 531609,
+        "gzip9": 130030,
+        "brotli11": 106808,
+        "sha256": "8a877636a847ba302731d3a69de325a7eab78bf474176a736d4dd5a0b2385085",
+        "buildSeconds": 0.08
+      }
+    },
+    {
+      "id": "instanced-field",
+      "title": "Instanced field",
+      "about": "10,000 cones in one InstancedMesh, every matrix rewritten each frame.",
+      "externs": {
+        "three": [
+          "ConeGeometry",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "HemisphereLight",
+        "InstancedMesh",
+        "MeshLambertMaterial",
+        "Object3D",
+        "Color",
+        "Matrix4"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 145020,
+        "gzip9": 43624,
+        "brotli11": 35561,
+        "sha256": "dbf9532dd624c7745bac1d27354b15c98d69462f88e879524be7dd01dc30a6d6",
+        "buildSeconds": 27.49,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 134395,
+        "gzip9": 36806,
+        "brotli11": 29555,
+        "sha256": "6a4ac366defc008bf88a86ffcfc5b250209e500bce5cfdb2191c208a444511d1",
+        "buildSeconds": 0.05
+      },
+      "full": {
+        "raw": 533019,
+        "gzip9": 130271,
+        "brotli11": 106985,
+        "sha256": "e4f40d6ff168b6b4ce05ca632cfe92c51018296392ec2107312c208d2b3008fb",
+        "buildSeconds": 0.09
+      }
+    },
+    {
+      "id": "skinned-gltf",
+      "title": "Skinned character (GLTFLoader)",
+      "about": "RobotExpressive loaded with upstream's GLTFLoader addon, its Dance clip on an AnimationMixer.",
+      "externs": {
+        "three": [
+          "PlaneGeometry",
+          "WebGLRenderer"
+        ],
+        "three/addons/loaders/GLTFLoader.js": [
+          "GLTFLoader"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "Fog",
+        "PerspectiveCamera",
+        "HemisphereLight",
+        "DirectionalLight",
+        "Mesh",
+        "MeshPhongMaterial",
+        "AnimationMixer",
+        "Timer",
+        "Color"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 170768,
+        "gzip9": 51273,
+        "brotli11": 42166,
+        "sha256": "cb7cf3d79b7b1d07ecfe42a22f1b80b749616a06efe1c0de237bb489cae51536",
+        "buildSeconds": 30.98,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 166498,
+        "gzip9": 45417,
+        "brotli11": 37019,
+        "sha256": "889222b9b2a168db1b05483d57340d6b353800e7edc20676b201f57017d6cf6e",
+        "buildSeconds": 0.05
+      },
+      "full": {
+        "raw": 633310,
+        "gzip9": 156244,
+        "brotli11": 128042,
+        "sha256": "240494e88c1ec61d63db9f2431d8a96cda7d3d5a7f8cb424245bb996f4e5116c",
+        "buildSeconds": 0.09
+      }
+    },
+    {
+      "id": "particles",
+      "title": "Particles",
+      "about": "50,000 Points with vertex colours and additive blending, built from a BufferGeometry.",
+      "externs": {
+        "three": [
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "BufferGeometry",
+        "Float32BufferAttribute",
+        "Points",
+        "PointsMaterial",
+        "Color",
+        "AdditiveBlending",
+        "Math"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 113884,
+        "gzip9": 34889,
+        "brotli11": 28634,
+        "sha256": "bb7ef4235a7851769bbf71b639d2b656dd528f32a41c7962a4c877028473fc8d",
+        "buildSeconds": 34.02,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 110297,
+        "gzip9": 30254,
+        "brotli11": 24879,
+        "sha256": "144c5b1ae0b45640ccee2c30fcb26d35d04471d42fd5e99efecc1a5671ed18f6",
+        "buildSeconds": 0.04
+      },
+      "full": {
+        "raw": 527683,
+        "gzip9": 128939,
+        "brotli11": 106025,
+        "sha256": "fcd8e5b17069d98dc4c602521c77b47624fb022f4f66d891a68279cc99a00abe",
+        "buildSeconds": 0.09
+      }
+    },
+    {
+      "id": "raycast-picking",
+      "title": "Raycast picking",
+      "about": "500 cubes, Raycaster.setFromCamera + intersectObjects on pointer move, emissive highlight.",
+      "externs": {
+        "three": [
+          "BoxGeometry",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "HemisphereLight",
+        "DirectionalLight",
+        "Mesh",
+        "MeshLambertMaterial",
+        "Raycaster",
+        "Vector2",
+        "Vector3",
+        "Color"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 136483,
+        "gzip9": 41076,
+        "brotli11": 33538,
+        "sha256": "bf7bf221ce06202885075c0a31c347fdd061d726eef52efd70a6c933afbb9e06",
+        "buildSeconds": 37.27,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 131922,
+        "gzip9": 36212,
+        "brotli11": 28906,
+        "sha256": "568833130a5a9540652b4adedf14b7c0dd5ac975baac9a92453914501a0cfa9e",
+        "buildSeconds": 0.04
+      },
+      "full": {
+        "raw": 531836,
+        "gzip9": 130063,
+        "brotli11": 106727,
+        "sha256": "52b3320b66ffbd8fdf0b4761150e5213e8d51124b7586419a3d01a9ef9490d5e",
+        "buildSeconds": 0.09
+      }
+    },
+    {
+      "id": "render-target",
+      "title": "Render-target post effect",
+      "about": "A spinning cube rendered into a WebGLRenderTarget, its texture shown on six tiles.",
+      "externs": {
+        "three": [
+          "BoxGeometry",
+          "PlaneGeometry",
+          "WebGLRenderTarget",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "OrthographicCamera",
+        "Mesh",
+        "MeshBasicMaterial",
+        "MeshNormalMaterial",
+        "Color"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 130718,
+        "gzip9": 39686,
+        "brotli11": 32385,
+        "sha256": "787a88d3b2903ea53eaab87a97024cdba71bf960d51e1fbaf82302f39ee88683",
+        "buildSeconds": 38.68,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 124129,
+        "gzip9": 34152,
+        "brotli11": 27257,
+        "sha256": "4aeb075b1c82558dee8c0de5b34816e78010553f06a9da7837aa5339676cab65",
+        "buildSeconds": 0.04
+      },
+      "full": {
+        "raw": 526053,
+        "gzip9": 128636,
+        "brotli11": 105671,
+        "sha256": "54830f0d35d6d65ab6238300f4bcf97ff3ae026ae39a220889df786a58ceb3de",
+        "buildSeconds": 0.09
+      }
+    },
+    {
+      "id": "animation-mixer",
+      "title": "Animation mixer",
+      "about": "25 boxes on one keyframe clip (Vector, Quaternion and Color tracks), offset actions.",
+      "externs": {
+        "three": [
+          "BoxGeometry",
+          "WebGLRenderer"
+        ]
+      },
+      "nativeNames": [
+        "Scene",
+        "PerspectiveCamera",
+        "HemisphereLight",
+        "DirectionalLight",
+        "Mesh",
+        "MeshStandardMaterial",
+        "AnimationClip",
+        "AnimationMixer",
+        "VectorKeyframeTrack",
+        "QuaternionKeyframeTrack",
+        "ColorKeyframeTrack",
+        "Timer",
+        "Quaternion",
+        "Vector3",
+        "Color",
+        "InterpolateSmooth"
+      ],
+      "staleExterns": [],
+      "threelil": {
+        "raw": 168173,
+        "gzip9": 51045,
+        "brotli11": 42066,
+        "sha256": "f7482c33c828c76d6f5987d65dffd307d4bb5a9e63015575d59dcdc8a7478a28",
+        "buildSeconds": 31.56,
+        "mode": "production"
+      },
+      "boundary": {
+        "raw": 166416,
+        "gzip9": 45444,
+        "brotli11": 37031,
+        "sha256": "ffe41d2cf2912f7a3b05d24276be5d5f585121d91f49461f23522b84a047f247",
+        "buildSeconds": 0.04
+      },
+      "full": {
+        "raw": 549327,
+        "gzip9": 134800,
+        "brotli11": 110805,
+        "sha256": "d5b67a3fbe6ea52eef44fda1faebf151f826da89e89134aa3ae06cf6e983ac89",
+        "buildSeconds": 0.11
+      }
+    }
+  ]
+}

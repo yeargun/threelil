@@ -1,0 +1,52 @@
+// Skinned character loaded with upstream's GLTFLoader addon (an `import extern`, as examples/jsm stays upstream),
+// its "Dance" clip played by threelil's AnimationMixer. PlaneGeometry and WebGLRenderer are still upstream.
+import extern { PlaneGeometry, WebGLRenderer } from "three";
+import extern { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { Fog } from "../../../src/scenes/Fog.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
+import { DirectionalLight } from "../../../src/lights/DirectionalLight.lil";
+import { Mesh } from "../../../src/objects/Mesh.lil";
+import { MeshPhongMaterial } from "../../../src/materials/Materials.lil";
+import { AnimationMixer } from "../../../src/animation/AnimationMixer.lil";
+import { Timer } from "../../../src/core/Timer.lil";
+import { Color } from "../../../src/math/Color.lil";
+extern JsValue PlaneGeometry;
+extern JsValue WebGLRenderer;
+extern JsValue GLTFLoader;
+extern JsValue document;
+extern float innerWidth;
+extern float innerHeight;
+
+Scene scene = new Scene();
+JsValue sceneJs = scene as JsValue;
+sceneJs.background = new Color(0xe0e0e0, undefined, undefined) as JsValue;
+sceneJs.fog = new Fog(0xe0e0e0, 20, 100) as JsValue;
+PerspectiveCamera camera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.25, 100);
+(camera as JsValue).position.set(-5, 3, 10);
+camera.lookAt(0, 2, 0);
+scene.add(new HemisphereLight(0xffffff, 0x8d8d8d, 3) as JsValue);
+JsValue sun = new DirectionalLight(0xffffff, 3) as JsValue;
+sun.position.set(0, 20, 10);
+scene.add(sun);
+JsValue ground = new Mesh(new PlaneGeometry(2000, 2000), new MeshPhongMaterial(object { color: 0xcbcbcb, depthWrite: false }) as JsValue) as JsValue;
+ground.rotation.x = -1.5707963267948966; // -Math.PI / 2
+scene.add(ground);
+AnimationMixer? mixer = null;
+new GLTFLoader().load("../models/RobotExpressive.glb", ((JsValue gltf) => {
+  scene.add(gltf.scene);
+  AnimationMixer m = new AnimationMixer(gltf.scene);
+  m.clipAction(gltf.animations.find(((JsValue clip) => clip.name === "Dance") as JsValue), undefined, undefined).play();
+  mixer = m;
+}) as JsValue);
+Timer timer = new Timer();
+JsValue renderer = new WebGLRenderer(object { antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setAnimationLoop(((float time) => {
+  timer.update(time);
+  AnimationMixer? m = mixer;
+  if (m != null) m.update(timer.getDelta());
+  renderer.render(sceneJs, camera as JsValue);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);

@@ -58,3 +58,17 @@ test('benchmark report covers Node suites and browser scenes and is in the site'
   assert.equal(readFileSync(join(root, '_site/bench.json'), 'utf8'), readFileSync(join(root, 'reports/bench.json'), 'utf8'));
   assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="bench"/);
 });
+test('example apps: eight LilScript apps with JS twins, sizes, render check, pages in the site', () => {
+  const report = JSON.parse(readFileSync(join(root, 'reports/examples.json'), 'utf8'));
+  const render = JSON.parse(readFileSync(join(root, 'reports/examples-render.json'), 'utf8'));
+  assert.ok(report.apps.length >= 8);
+  for (const app of report.apps) {
+    for (const k of ['threelil', 'boundary', 'full']) assert.ok(app[k].raw > 0 && app[k].brotli11 > 0, `${app.id} ${k}`);
+    assert.equal(app.threelil.mode, 'production', app.id);
+    for (const f of ['index.html', 'three.html', 'threelil.html', 'three.js', 'threelil.js']) assert.ok(existsSync(join(root, '_site/examples', app.id, f)), `${app.id}/${f}`);
+    assert.ok(render.results.some((r) => r.id === app.id), app.id);
+  }
+  assert.ok(existsSync(join(root, '_site/examples/vendor/three.module.js')));
+  assert.equal(readFileSync(join(root, '_site/examples.json'), 'utf8'), readFileSync(join(root, 'reports/examples.json'), 'utf8'));
+  assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="examples"/);
+});

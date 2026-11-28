@@ -1,0 +1,71 @@
+// Raycast picking: 500 cubes, the one under the pointer glows. BoxGeometry and WebGLRenderer still upstream.
+import extern { BoxGeometry, WebGLRenderer } from "three";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
+import { DirectionalLight } from "../../../src/lights/DirectionalLight.lil";
+import { Mesh } from "../../../src/objects/Mesh.lil";
+import { MeshLambertMaterial } from "../../../src/materials/Materials.lil";
+import { Raycaster } from "../../../src/core/Raycaster.lil";
+import { Vector2 } from "../../../src/math/Vector2.lil";
+import { Vector3 } from "../../../src/math/Vector3.lil";
+import { Color } from "../../../src/math/Color.lil";
+extern JsValue BoxGeometry;
+extern JsValue WebGLRenderer;
+extern JsValue document;
+extern JsValue window;
+extern float innerWidth;
+extern float innerHeight;
+
+const float PI2 = 6.283185307179586;
+float seed = 7;
+float random() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+Scene scene = new Scene();
+JsValue sceneJs = scene as JsValue;
+sceneJs.background = new Color(0xf0f0f0, undefined, undefined) as JsValue;
+PerspectiveCamera camera = new PerspectiveCamera(70, innerWidth / innerHeight, 1, 1000);
+JsValue cameraPosition = (camera as JsValue).position;
+cameraPosition.set(0, 0, 60);
+scene.add(new HemisphereLight(0xffffff, 0x888888, 1.5) as JsValue);
+JsValue sun = new DirectionalLight(0xffffff, 2) as JsValue;
+sun.position.set(1, 1, 1);
+scene.add(sun);
+JsValue geometry = new BoxGeometry(2, 2, 2);
+for (int i = 0; i < 500; i++) {
+  JsValue cube = new Mesh(geometry, new MeshLambertMaterial(object { color: random() * 0xffffff }) as JsValue) as JsValue;
+  cube.position.set(random() * 80 - 40, random() * 50 - 25, random() * 50 - 25);
+  cube.rotation.set(random() * PI2, random() * PI2, 0);
+  scene.add(cube);
+}
+Raycaster raycaster = new Raycaster(new Vector3(), new Vector3());
+Vector2 pointer = new Vector2(2, 2);
+JsValue picked = null;
+float pickedHex = 0;
+window.addEventListener("pointermove", ((JsValue event) => {
+  pointer.x = (float(event.clientX) / innerWidth) * 2 - 1;
+  pointer.y = -(float(event.clientY) / innerHeight) * 2 + 1;
+}) as JsValue);
+JsValue renderer = new WebGLRenderer(object { antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setAnimationLoop(((float time) => {
+  cameraPosition.x = (time / 4000).sin() * 10;
+  camera.lookAt(sceneJs.position, undefined, undefined);
+  camera.updateMatrixWorld(undefined);
+  raycaster.setFromCamera(pointer, camera as JsValue);
+  JsValue hits = raycaster.intersectObjects(sceneJs.children, false);
+  JsValue hit = null;
+  if (hits.length > 0) hit = hits[0].object;
+  if (hit !== picked) {
+    if (picked !== null) picked.material.emissive.setHex(pickedHex);
+    picked = hit;
+    if (picked !== null) {
+      pickedHex = float(picked.material.emissive.getHex());
+      picked.material.emissive.setHex(0xff2200);
+    }
+  }
+  renderer.render(sceneJs, camera as JsValue);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);

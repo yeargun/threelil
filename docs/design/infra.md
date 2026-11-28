@@ -156,3 +156,53 @@ without touching the published report.
   pages are now served with COOP/COEP (`crossOriginIsolated`, 5 us resolution), and the report checks it.
   `sameWork` = equal draw calls, triangles and program count on both sides.
 - Closed world is not measured yet: it needs the LilScript apps in `examples/` (next infra step).
+
+## Example apps, closed world (round 6)
+
+`examples/<id>/threelil/main.lil` + `examples/<id>/three/main.js`, eight apps (`examples/apps.json`): rotating cube,
+lit scene with shadows, instanced field (10k), skinned character via GLTFLoader, particles (50k points), raycast
+picking (500 cubes), render-target post effect, animation mixer (25 keyframed boxes). `npm run build:examples`
+(`scripts/infra/build-examples.mjs`) compiles each LilScript app closed world (`examples/lilscript.toml`: the
+package options, effort 16, no public entry) and bundles each twin with Vite 8.3.8 (Oxc minifier) twice:
+- **same boundary**: classes not converted yet (WebGLRenderer, every geometry, WebGLRenderTarget) and the GLTFLoader
+  addon enter the LilScript app through `import extern` from upstream `three`. The twin is bundled with exactly
+  those names external: a Vite plugin resolves `three` to a module that re-exports every other name from its
+  upstream source file (glsl() transform, `moduleSideEffects: false`), so both sides carry the same converted code.
+  The build refuses a twin that imports a name the LilScript app neither imports nor externs, and notes externs
+  whose file has become converted (switch them to the threelil module as lanes land).
+- **whole**: the twin with all of `three@0.187.0` from node_modules (informational while the renderer is upstream).
+
+Pages (`site/examples/<id>/`): `index.html` shows both side by side; both pages use one import map
+(`three` → `site/examples/vendor/three.module.js`, a Vite build of upstream, `three/addons/` → the addon builds).
+Sizes in `reports/examples.json` (site section "Example apps"). `npm run test:examples` (`test/examples/run.mjs`)
+runs every page in headless Chrome (SwiftShader, 480x300), with the harness driving rAF at a fixed 1/60 s clock and
+seeded `Math.random`, 30 frames, and compares the screenshots with the twin: `reports/examples-render.json`.
+
+Measured 28 Nov 2026 (compiler 02035fd0, lane at 8faf4a3), bytes raw / gzip -9 / brotli 11:
+
+| App | threelil | JS twin, same boundary | brotli delta | JS twin, whole |
+| --- | --- | --- | --- | --- |
+| rotating-cube | 128,860 / 39,175 / 32,014 | 121,891 / 33,450 / 26,908 | +19.0% | 525,614 / 128,440 / 105,490 |
+| lit-shadows | 132,584 / 40,435 / 33,019 | 130,454 / 35,790 / 28,601 | +15.4% | 531,609 / 130,030 / 106,808 |
+| instanced-field | 145,020 / 43,624 / 35,561 | 134,395 / 36,806 / 29,555 | +20.3% | 533,019 / 130,271 / 106,985 |
+| skinned-gltf | 170,768 / 51,273 / 42,166 | 166,498 / 45,417 / 37,019 | +13.9% | 633,310 / 156,244 / 128,042 |
+| particles | 113,884 / 34,889 / 28,634 | 110,297 / 30,254 / 24,879 | +15.1% | 527,683 / 128,939 / 106,025 |
+| raycast-picking | 136,483 / 41,076 / 33,538 | 131,922 / 36,212 / 28,906 | +16.0% | 531,836 / 130,063 / 106,727 |
+| render-target | 130,718 / 39,686 / 32,385 | 124,129 / 34,152 / 27,257 | +18.8% | 526,053 / 128,636 / 105,671 |
+| animation-mixer | 168,173 / 51,045 / 42,066 | 166,416 / 45,444 / 37,031 | +13.6% | 549,327 / 134,800 / 110,805 |
+| total | 1,126,490 / 341,203 / 279,383 | 1,086,002 / 297,525 / 240,156 | +16.3% | |
+
+threelil loses every app on every codec (raw +1..+8%, brotli +14..+20%). The closed world is not dissolving
+anything yet: a cube with four threelil classes is 128,860 B raw. Causes: every leaf module still has
+`export constructor` and top-level `defineMethod`/`defineAccessor` (the brief's pure-leaf rule, measured by the
+shaders lane at −88% raw when removed), and Object3D declares no typed fields, so apps reach `position`,
+`rotation`, `castShadow` through `JsValue` views (`(mesh as JsValue).rotation`), which keeps every dynamic name.
+The same-boundary twin is large too (121 KB for the cube) because upstream's Mesh/Material/Object3D graph pulls
+BufferGeometry, Raycaster, Matrix4, Color management and EventDispatcher.
+
+**None of the LilScript builds runs**: each throws `Cannot access '<x>' before initialization` while its modules
+initialize (Matrix4's `_v1 = new Vector3()` before Vector3's class, or Vector3's `new Quaternion()` before
+Quaternion's, depending on import order). The public `dist` orders the same modules correctly. Filed as
+`docs/compiler-issues/infra.md` issue 1, with the core-lane side: the math import cycle exists only in the port.
+The JS twins render all eight scenes (0 errors). The render check is 0/8 until that is fixed.
+Not measured yet: closed-world runtime speed (needs the LilScript builds to run).

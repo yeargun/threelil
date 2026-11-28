@@ -1,0 +1,114 @@
+{
+  "generatedAt": "2026-11-28T16:28:53.649Z",
+  "chrome": "chrome-headless-shell 151 (SwiftShader)",
+  "viewport": "480x300",
+  "frames": 30,
+  "equal": 0,
+  "total": 8,
+  "results": [
+    {
+      "id": "rotating-cube",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'tb' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 2969,
+      "equal": false
+    },
+    {
+      "id": "lit-shadows",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'ub' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 89768,
+      "equal": false
+    },
+    {
+      "id": "instanced-field",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'vb' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 38465,
+      "equal": false
+    },
+    {
+      "id": "skinned-gltf",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'wb' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 86814,
+      "equal": false
+    },
+    {
+      "id": "particles",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'tb' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 38541,
+      "equal": false
+    },
+    {
+      "id": "raycast-picking",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'ub' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 45326,
+      "equal": false
+    },
+    {
+      "id": "render-target",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'ub' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 105678,
+      "equal": false
+    },
+    {
+      "id": "animation-mixer",
+      "frames": 30,
+      "threeErrors": [],
+      "threelilErrors": [
+        "Cannot access 'wb' before initialization"
+      ],
+      "looping": false,
+      "differentPixels": 144000,
+      "totalPixels": 144000,
+      "nonBackgroundPixels": 13031,
+      "equal": false
+    }
+  ]
+}

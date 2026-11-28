@@ -1,0 +1,26 @@
+# Closed-world example apps: the options of the public package's lilscript.toml, no public entry.
+[policy]
+version = 3
+[policy.tactics]
+startup-reconstruction = "on"
+recurring-reconstruction = "off"
+[javascript]
+strip_debug = true
+priority = "size-first"
+assume_pristine_builtins = true
+assume_pure_property_reads = false
+assume_unconstructed_callbacks = true
+[effort]
+level = 16
+[objective]
+codecs = "brotli"
+[mangle]
+identifiers = true
+properties = true
+pool_strings = true
+[delivery]
+host_modules = "external"
+[policy.resources]
+logical_work = 4000000000
+[execution]
+jobs = 1

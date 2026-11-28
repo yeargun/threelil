@@ -1,0 +1,53 @@
+// Render-target post effect: pass 1 renders a spinning cube into a 512x512 target, pass 2 shows its texture on six
+// tiles. WebGLRenderTarget, the geometries and WebGLRenderer come from upstream `three` until their lanes land.
+import extern { BoxGeometry, PlaneGeometry, WebGLRenderTarget, WebGLRenderer } from "three";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { OrthographicCamera } from "../../../src/cameras/OrthographicCamera.lil";
+import { Mesh } from "../../../src/objects/Mesh.lil";
+import { MeshBasicMaterial, MeshNormalMaterial } from "../../../src/materials/Materials.lil";
+import { Color } from "../../../src/math/Color.lil";
+extern JsValue BoxGeometry;
+extern JsValue PlaneGeometry;
+extern JsValue WebGLRenderTarget;
+extern JsValue WebGLRenderer;
+extern JsValue document;
+extern float innerWidth;
+extern float innerHeight;
+
+JsValue target = new WebGLRenderTarget(512, 512);
+Scene inner = new Scene();
+(inner as JsValue).background = new Color(0x223344, undefined, undefined) as JsValue;
+PerspectiveCamera innerCamera = new PerspectiveCamera(50, 1, 0.1, 10);
+(innerCamera as JsValue).position.z = 3;
+JsValue cube = new Mesh(new BoxGeometry(1, 1, 1), new MeshNormalMaterial(undefined) as JsValue) as JsValue;
+inner.add(cube);
+Scene outer = new Scene();
+(outer as JsValue).background = new Color(0x101010, undefined, undefined) as JsValue;
+OrthographicCamera camera = new OrthographicCamera(-2, 2, 1.25, -1.25, 0.1, 10);
+(camera as JsValue).position.z = 5;
+JsValue screen = new MeshBasicMaterial(object { map: target.texture }) as JsValue;
+JsValue plane = new PlaneGeometry(1.1, 1.1);
+for (int i = 0; i < 6; i++) {
+  JsValue tile = new Mesh(plane, screen) as JsValue;
+  float y = -0.6;
+  if (i < 3) y = 0.6;
+  tile.position.set(float(i % 3) * 1.25 - 1.25, y, 0);
+  tile.rotation.z = (float(i) - 2.5) * 0.08;
+  outer.add(tile);
+}
+JsValue renderer = new WebGLRenderer(object { antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+JsValue cameraJs = camera as JsValue;
+cameraJs.left = -2 * innerWidth / innerHeight / 1.6;
+cameraJs.right = -float(cameraJs.left);
+camera.updateProjectionMatrix();
+JsValue cubeRotation = cube.rotation;
+renderer.setAnimationLoop(((float time) => {
+  cubeRotation.set(time / 1300, time / 900, 0);
+  renderer.setRenderTarget(target);
+  renderer.render(inner as JsValue, innerCamera as JsValue);
+  renderer.setRenderTarget(null);
+  renderer.render(outer as JsValue, cameraJs);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);

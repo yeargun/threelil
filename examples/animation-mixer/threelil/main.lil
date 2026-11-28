@@ -1,0 +1,69 @@
+// Animation mixer: 25 boxes driven by one keyframe clip (position, quaternion, material colour), each action offset
+// in time. BoxGeometry and WebGLRenderer come from upstream `three` until their lanes land.
+import extern { BoxGeometry, WebGLRenderer } from "three";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
+import { DirectionalLight } from "../../../src/lights/DirectionalLight.lil";
+import { Mesh } from "../../../src/objects/Mesh.lil";
+import { MeshStandardMaterial } from "../../../src/materials/Materials.lil";
+import { AnimationClip } from "../../../src/animation/AnimationClip.lil";
+import { AnimationMixer } from "../../../src/animation/AnimationMixer.lil";
+import { VectorKeyframeTrack } from "../../../src/animation/tracks/VectorKeyframeTrack.lil";
+import { QuaternionKeyframeTrack } from "../../../src/animation/tracks/QuaternionKeyframeTrack.lil";
+import { ColorKeyframeTrack } from "../../../src/animation/tracks/ColorKeyframeTrack.lil";
+import { Timer } from "../../../src/core/Timer.lil";
+import { Quaternion } from "../../../src/math/Quaternion.lil";
+import { Vector3 } from "../../../src/math/Vector3.lil";
+import { Color } from "../../../src/math/Color.lil";
+import { InterpolateSmooth } from "../../../src/constants.lil";
+extern JsValue BoxGeometry;
+extern JsValue WebGLRenderer;
+extern JsValue document;
+extern float innerWidth;
+extern float innerHeight;
+
+const float PI = 3.141592653589793;
+Scene scene = new Scene();
+(scene as JsValue).background = new Color(0x15181e, undefined, undefined) as JsValue;
+PerspectiveCamera camera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+(camera as JsValue).position.set(0, 9, 14);
+camera.lookAt(0, 0, 0);
+scene.add(new HemisphereLight(0xffffff, 0x404040, 1.2) as JsValue);
+JsValue sun = new DirectionalLight(0xffffff, 2) as JsValue;
+sun.position.set(2, 5, 3);
+scene.add(sun);
+Vector3 xAxis = new Vector3(1, 0, 0);
+Vector3 yAxis = new Vector3(0, 1, 0);
+Quaternion q0 = new Quaternion();
+Quaternion q1 = new Quaternion().setFromAxisAngle(yAxis, PI);
+Quaternion q2 = new Quaternion().setFromAxisAngle(xAxis, PI);
+JsValue rotations = q0.toArray().concat(q1.toArray(), q2.multiply(q1).toArray());
+JsValue tracks = [
+  new VectorKeyframeTrack(".position", [0, 1, 2, 3], [0, 0, 0, 0, 2, 0, 0, 0.5, 0, 0, 0, 0], InterpolateSmooth) as JsValue,
+  new QuaternionKeyframeTrack(".quaternion", [0, 1.5, 3], rotations, undefined) as JsValue,
+  new ColorKeyframeTrack(".material.color", [0, 1.5, 3], [0.9, 0.3, 0.2, 0.2, 0.6, 0.9, 0.9, 0.3, 0.2], undefined) as JsValue,
+];
+JsValue clip = new AnimationClip("dance", 3, tracks) as JsValue;
+JsValue geometry = new BoxGeometry(0.8, 0.8, 0.8);
+AnimationMixer[] mixers = [];
+for (int i = 0; i < 25; i++) {
+  JsValue box = new Mesh(geometry, new MeshStandardMaterial(undefined) as JsValue) as JsValue;
+  Mesh holder = new Mesh();
+  (holder as JsValue).position.set(float(i % 5) * 2 - 4, 0, (float(i) / 5).floor() * 2 - 4);
+  holder.add(box);
+  scene.add(holder as JsValue);
+  AnimationMixer mixer = new AnimationMixer(box);
+  mixer.clipAction(clip, undefined, undefined).startAt(-float(i) * 0.12).play();
+  mixers.push(mixer);
+}
+Timer timer = new Timer();
+JsValue renderer = new WebGLRenderer(object { antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setAnimationLoop(((float time) => {
+  timer.update(time);
+  float delta = timer.getDelta();
+  for (AnimationMixer mixer of mixers) mixer.update(delta);
+  renderer.render(scene as JsValue, camera as JsValue);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);

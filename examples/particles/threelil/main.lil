@@ -1,0 +1,56 @@
+// Particles: 50,000 points in a sphere, vertex colours, additive blending. Only WebGLRenderer is still upstream.
+import extern { WebGLRenderer } from "three";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { BufferGeometry } from "../../../src/core/BufferGeometry.lil";
+import { Float32BufferAttribute } from "../../../src/core/BufferAttribute.lil";
+import { Points } from "../../../src/objects/Points.lil";
+import { PointsMaterial } from "../../../src/materials/Materials.lil";
+import { Color } from "../../../src/math/Color.lil";
+import { AdditiveBlending } from "../../../src/constants.lil";
+import { Math } from "../../../src/host.lil";
+extern JsValue WebGLRenderer;
+extern JsValue document;
+extern float innerWidth;
+extern float innerHeight;
+
+const int COUNT = 50000;
+float seed = 1;
+float random() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+Scene scene = new Scene();
+(scene as JsValue).background = new Color(0x05060a, undefined, undefined) as JsValue;
+PerspectiveCamera camera = new PerspectiveCamera(60, innerWidth / innerHeight, 1, 3000);
+(camera as JsValue).position.z = 900;
+float[] positions = [];
+float[] colors = [];
+Color color = new Color(undefined, undefined, undefined);
+for (int i = 0; i < COUNT; i++) {
+  float r = 600 * Math.pow(random(), 1.0 / 3.0);
+  float theta = random() * 3.141592653589793 * 2;
+  float phi = (2 * random() - 1).acos();
+  positions.push(r * (phi).sin() * (theta).cos());
+  positions.push(r * (phi).sin() * (theta).sin());
+  positions.push(r * (phi).cos());
+  color.setHSL(0.55 + 0.2 * (r / 600), 0.8, 0.6);
+  colors.push(color.r);
+  colors.push(color.g);
+  colors.push(color.b);
+}
+BufferGeometry geometry = new BufferGeometry();
+geometry.setAttribute("position", new Float32BufferAttribute(positions as JsValue, 3, undefined) as JsValue);
+geometry.setAttribute("color", new Float32BufferAttribute(colors as JsValue, 3, undefined) as JsValue);
+geometry.computeBoundingSphere();
+Points points = new Points(geometry as JsValue, new PointsMaterial(object { size: 4, vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false }) as JsValue);
+scene.add(points as JsValue);
+JsValue renderer = new WebGLRenderer();
+renderer.setSize(innerWidth, innerHeight);
+JsValue rotation = (points as JsValue).rotation;
+renderer.setAnimationLoop(((float time) => {
+  rotation.y = time / 8000;
+  rotation.x = time / 16000;
+  renderer.render(scene as JsValue, camera as JsValue);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);

@@ -1,0 +1,35 @@
+import { AmbientLight, BoxGeometry, DirectionalLight, Mesh, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Scene, TorusKnotGeometry, WebGLRenderer } from 'three';
+
+const scene = new Scene();
+const camera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(4, 4, 6);
+camera.lookAt(0, 0.5, 0);
+scene.add(new AmbientLight(0xffffff, 0.3));
+const sun = new DirectionalLight(0xffffff, 2.5);
+sun.position.set(3, 6, 2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
+scene.add(sun);
+const ground = new Mesh(new PlaneGeometry(10, 10), new MeshStandardMaterial({ color: 0x808890, roughness: 0.9 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+const knot = new Mesh(new TorusKnotGeometry(0.6, 0.2, 128, 16), new MeshStandardMaterial({ color: 0xd0603a, roughness: 0.35, metalness: 0.2 }));
+knot.position.y = 1.4;
+knot.castShadow = true;
+scene.add(knot);
+const box = new Mesh(new BoxGeometry(0.8, 0.8, 0.8), new MeshStandardMaterial({ color: 0x3a80d0 }));
+box.position.set(-1.6, 0.4, 0.8);
+box.castShadow = true; box.receiveShadow = true;
+scene.add(box);
+const renderer = new WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFSoftShadowMap;
+renderer.setAnimationLoop((time) => {
+  knot.rotation.y = time / 1000;
+  knot.rotation.x = time / 3000;
+  renderer.render(scene, camera);
+});
+document.body.appendChild(renderer.domElement);

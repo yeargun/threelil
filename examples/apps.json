@@ -1,0 +1,10 @@
+[
+  { "id": "rotating-cube", "title": "Rotating cube", "about": "Mesh, MeshNormalMaterial, PerspectiveCamera, the animation loop." },
+  { "id": "lit-shadows", "title": "Lit scene with shadows", "about": "MeshStandardMaterial, AmbientLight, DirectionalLight with a soft shadow map." },
+  { "id": "instanced-field", "title": "Instanced field", "about": "10,000 cones in one InstancedMesh, every matrix rewritten each frame." },
+  { "id": "skinned-gltf", "title": "Skinned character (GLTFLoader)", "about": "RobotExpressive loaded with upstream's GLTFLoader addon, its Dance clip on an AnimationMixer." },
+  { "id": "particles", "title": "Particles", "about": "50,000 Points with vertex colours and additive blending, built from a BufferGeometry." },
+  { "id": "raycast-picking", "title": "Raycast picking", "about": "500 cubes, Raycaster.setFromCamera + intersectObjects on pointer move, emissive highlight." },
+  { "id": "render-target", "title": "Render-target post effect", "about": "A spinning cube rendered into a WebGLRenderTarget, its texture shown on six tiles." },
+  { "id": "animation-mixer", "title": "Animation mixer", "about": "25 boxes on one keyframe clip (Vector, Quaternion and Color tracks), offset actions." }
+]

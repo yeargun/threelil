@@ -1,0 +1,47 @@
+# Compiler issues met by the infra lane
+
+## 1. Closed-world apps that import threelil leaf modules fail at startup: a module body runs before a class it instantiates
+
+Compiler 02035fd0 (`~/lilscript` HEAD on 28 Nov 2026), `examples/lilscript.toml` (the package options, no public
+entry), production and development alike. Repro, one command:
+
+```sh
+node scripts/infra/build-examples.mjs --only rotating-cube    # compiles examples/rotating-cube/threelil/main.lil
+node test/examples/run.mjs rotating-cube                      # or: node site/examples/rotating-cube/threelil.js
+```
+
+The app imports `Scene`, `PerspectiveCamera`, `Mesh` and `MeshNormalMaterial` from their `.lil` modules. Its output
+throws `ReferenceError: Cannot access '<x>' before initialization` while the modules initialize, before any app
+code runs. In the development output, Matrix4's module body (`Vector3 _v1 = new Vector3();`, `src/math/Matrix4.lil:16`)
+is emitted before `let <Vector3> = ...`. Reordering the app's imports only moves the error to another module:
+- `Vector3` first, or the first eight imports of `src/three.lil` (Vector2 ... MathUtils): Vector3's
+  `Quaternion _quaternion = new Quaternion();` (`src/math/Vector3.lil:10`) runs before Quaternion's class.
+- `Quaternion` first: Euler's `Matrix4 _matrix = newMatrix4();` (`src/math/Euler.lil:9`) runs before Matrix4's class.
+- `import { ... } from "../../../src/three.lil"` (the entry itself): refused with `delivery plan P1: a root
+  statement is not delivered exactly once`.
+
+Why: the math modules form one import cycle, {MathUtils, Quaternion, Euler, Matrix4, Vector3, utils}
+(`MathUtils.lil` imports `Quaternion` and `utils.lil`, `utils.lil` imports `Matrix4`, `Quaternion.lil` imports
+`Euler`, `Vector3` and `Matrix4`). Upstream has no such cycle: its `Quaternion.js` imports only `MathUtils.js`, and its
+`MathUtils.js` and `utils.js` import nothing heavy. The top-level initializers themselves have a valid order:
+Quaternion's class, then Vector3's class and `_vector`/`_quaternion`, then Matrix4's scratch values, then Euler's.
+ESM depth-first post-order never produces it, whichever module of the cycle is entered first (checked by hand for
+all six entry points). The public build `dist/three.module.js` does initialize in a valid order (Quaternion's
+prototype at byte 23,948, Vector3's at 292,638), so the compiler can do it. It just doesn't for an application
+entry.
+
+Wanted: an application entry gets the same dependency-ordered initialization as the public entry, since the
+initializers have a valid order (or the compiler reports the cycle at compile time instead of emitting code that
+throws). Until then, no closed-world threelil app runs. The example apps' sizes are measured (reports/examples.json)
+but their threelil pages fail at startup (reports/examples-render.json).
+
+For the core lane (not a compiler change): the cycle only exists because of the port's extra import edges. If
+MathUtils, utils and Quaternion import only what upstream's versions import, the problem goes away, whatever order
+the compiler picks.
+
+## 2. Two `extern` declarations of `Math` conflict (same as shaders issue 2 for `Array`)
+
+An app that declares `extern class MathHost { float sin(float x); } extern MathHost Math;` fails with "conflicting
+extern contracts for `Math`" (src/host.lil:9) as soon as it imports a threelil module. Workaround in the examples:
+the `float` methods (`x.sin()`, `x.floor()`) and `import { Math } from "src/host.lil"` for `pow`. `float` has no
+`cbrt`, so the particles app uses `Math.pow(x, 1/3)` on both sides.

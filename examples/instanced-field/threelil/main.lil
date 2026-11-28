@@ -1,0 +1,52 @@
+// Instanced field: 10,000 cones in one InstancedMesh, every matrix rewritten each frame through an Object3D dummy.
+// ConeGeometry and WebGLRenderer come from upstream `three` through `import extern` until their lanes land.
+import extern { ConeGeometry, WebGLRenderer } from "three";
+import { Scene } from "../../../src/scenes/Scene.lil";
+import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
+import { HemisphereLight } from "../../../src/lights/HemisphereLight.lil";
+import { InstancedMesh } from "../../../src/objects/InstancedMesh.lil";
+import { MeshLambertMaterial } from "../../../src/materials/Materials.lil";
+import { Object3D } from "../../../src/core/Object3D.lil";
+import { Color } from "../../../src/math/Color.lil";
+import { Matrix4 } from "../../../src/math/Matrix4.lil";
+extern JsValue ConeGeometry;
+extern JsValue WebGLRenderer;
+extern JsValue document;
+extern float innerWidth;
+extern float innerHeight;
+
+const int COUNT = 10000;
+const int SIDE = 100;
+Scene scene = new Scene();
+(scene as JsValue).background = new Color(0x10141c, undefined, undefined) as JsValue;
+PerspectiveCamera camera = new PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
+(camera as JsValue).position.set(0, 60, 110);
+camera.lookAt(0, 0, 0);
+scene.add(new HemisphereLight(0xbcd4ff, 0x302820, 2.2) as JsValue);
+InstancedMesh field = new InstancedMesh(new ConeGeometry(0.35, 1.6, 6), new MeshLambertMaterial(undefined) as JsValue, COUNT);
+scene.add(field as JsValue);
+Object3D dummy = new Object3D();
+JsValue dummyPosition = (dummy as JsValue).position;
+JsValue dummyRotation = (dummy as JsValue).rotation;
+Matrix4 dummyMatrix = (dummy as JsValue).matrix as Matrix4;
+Color color = new Color(undefined, undefined, undefined);
+for (int i = 0; i < COUNT; i++) {
+  color.setHSL(0.25 + 0.15 * (float(i % SIDE) / SIDE), 0.6, 0.45);
+  field.setColorAt(i, color as JsValue);
+}
+JsValue renderer = new WebGLRenderer(object { antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setAnimationLoop(((float time) => {
+  float t = time / 1000;
+  for (int i = 0; i < COUNT; i++) {
+    float x = float(i % SIDE) - SIDE / 2;
+    float z = (float(i) / SIDE).floor() - SIDE / 2;
+    dummyPosition.set(x, (t + x * 0.15).sin() * (t * 0.7 + z * 0.15).cos() * 2, z);
+    dummyRotation.z = (t + z * 0.1).sin() * 0.4;
+    dummy.updateMatrix();
+    field.setMatrixAt(i, dummyMatrix);
+  }
+  (field as JsValue).instanceMatrix.needsUpdate = true;
+  renderer.render(scene as JsValue, camera as JsValue);
+}) as JsValue);
+document.body.appendChild(renderer.domElement);
