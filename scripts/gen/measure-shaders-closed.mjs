@@ -20,6 +20,10 @@ const TARGET = 'es2022';
 const gz = (s) => zlib.gzipSync(Buffer.from(s), { level: 9 }).length;
 const br = (s) => zlib.brotliCompressSync(Buffer.from(s), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } }).length;
 const size = (s) => [s.length, gz(s), br(s)];
+// GLSL literals left in an output (count / bytes as printed): tells kept shader data apart from kept code.
+const glslIn = (s) => [...s.matchAll(/"((?:[^"\\]|\\.)*)"|`([^`]*)`/g)].map((m) => m[1] ?? m[2])
+  .filter((x) => /\n|\\n/.test(x) && /(#include|#define|uniform |void main)/.test(x));
+const glslStat = (s) => { const g = glslIn(s); return `${g.length} / ${g.reduce((a, x) => a + x.length, 0).toLocaleString('en-US')}`; };
 
 const glsl = (code) => code.replace(/\/\* glsl \*\/`(.*?)`/sg, (m, p1) => JSON.stringify(p1.trim().replace(/\r/g, '')
   .replace(/[ \t]*\/\/.*\n/g, '').replace(/[ \t]*\/\*[\s\S]*?\*\//g, '').replace(/\n{2,}/g, '\n')));
@@ -80,17 +84,19 @@ const lanes = {
 
 const toml = readFileSync(join(root, 'test/shaders/closed/lilscript.toml'), 'utf8').replace('"shaders-closed.js"', '"out.js"');
 const fmt = (r) => r.map((n) => n.toLocaleString('en-US')).join(' / ');
-console.log('| App | LilScript | Oxc | esbuild | Terser |\n| --- | --- | --- | --- | --- |');
+console.log('| App | LilScript | Oxc | esbuild | Terser | GLSL lil | GLSL Terser |\n| --- | --- | --- | --- | --- | --- | --- |');
 for (const [name, app] of Object.entries(apps)) {
   const entry = join(tree, `app-${name}.js`);
   writeFileSync(entry, app.js);
   const js = {};
-  for (const [lane, run] of Object.entries(lanes)) js[lane] = size(await run(entry));
+  const text = {};
+  for (const [lane, run] of Object.entries(lanes)) js[lane] = size(text[lane] = await run(entry));
   const proj = join(work, `lil-${name}`);
   mkdirSync(proj, { recursive: true });
   writeFileSync(join(proj, 'entry.lil'), app.lil);
   writeFileSync(join(proj, 'lilscript.toml'), toml);
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), '--project', relative(root, proj)], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const lil = size(readFileSync(join(proj, 'dist/out.js'), 'utf8'));
-  console.log(`| ${name} | ${fmt(lil)} | ${fmt(js.oxc)} | ${fmt(js.esbuild)} | ${fmt(js.terser)} |`);
+  const out = readFileSync(join(proj, 'dist/out.js'), 'utf8');
+  const lil = size(out);
+  console.log(`| ${name} | ${fmt(lil)} | ${fmt(js.oxc)} | ${fmt(js.esbuild)} | ${fmt(js.terser)} | ${glslStat(out)} | ${glslStat(text.terser)} |`);
 }

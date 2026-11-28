@@ -94,6 +94,12 @@ Round 23 (29 Nov), `scripts/gen/measure-shaders-closed.mjs` app c (reads `Shader
 shader strings (40,550 B of literals) stay. That is the whole loss to Terser (+19,864 / +5,251 / +3,891), because
 Terser drops the unread properties of upstream's object literal.
 
+Correction, round 24: Terser keeps all 18 entries too (34 GLSL strings, 34,863 B), because every entry's
+`mergeUniforms` call is a side effect. So issue 3 is not what loses app c to Terser; that is code (Matrix4 and Euler
+kept through `Vector3.lil`) plus issue 8 (the meshphysical pair printed twice). Fixing issue 3 would put app c about
+30 KB of GLSL below Terser. Round-24 repros: per-entry consts gathered into the nested value, and positional `struct`s,
+are not pruned either. Only a value the app imports and reads directly is.
+
 ## 4. Miscompile: an inlined call to an imported variadic binds the rest parameter to the bare argument
 
 Compiler d985d6ff (main's `LILSCRIPT_REVISION` 3cbdfd53 too), the repo's `lilscript.toml` options, effort 16. Wrong
@@ -196,3 +202,32 @@ places large data-only initialisers (pooled string tables) per objective. For ex
 end of the output, or try both positions in the size search and keep the one that wins under the build's
 objective. Brotli is the objective today, so on the dist it would keep the current position unless the search
 weighs gzip too. The brief asks to win all three codecs, so the gzip number is the reason to file this.
+
+## 8. A string read from a shared constant is printed once per reader in a kept value (size, raw and gzip)
+
+Filed round 24 (29 Nov). Repro (effort 16, `test/shaders/closed/lilscript.toml`, `~/lilscript` 62a4d082):
+
+```lil
+// m/nest.lil
+shape T { data string x; data string y; }
+export T tab = T{ x: "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", y: "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY" };
+shape E { data JsValue u; data string v; }
+shape K { data E a; data E b; data E c; }
+export K lib = K{ a: E{ u: object{ k: 1 }, v: tab.y }, b: E{ u: object{ k: 2 }, v: tab.x }, c: E{ u: object{ k: 3 }, v: tab.x } };
+// entry.lil
+import { lib } from "./m/nest.lil";
+export JsValue ua() { return lib.a.u; }
+export string va() { return lib.a.v; }
+```
+
+emits `b={a:{…,v:"YYY…"},b:{u:{k:2},v:"XXX…"},c:{u:{k:3},v:"XXX…"}}`: `tab.x` is printed twice. (`b` and `c`
+stay unread here because of issue 3.) With two flat exported values instead of `K`, the compiler binds the
+string once (`let c="XXX…"`) and both values use `c`. Wanted: a folded string constant read in more than one
+place is printed once, bound to a name, when that is shorter, as it already does for flat values.
+
+Cost: closed-world app c of `scripts/gen/measure-shaders-closed.mjs` (`ShaderLib.basic`). `ShaderLib.standard` and
+`.physical` both read `ShaderChunk.meshphysical_vert`/`_frag` (1,275 + 4,340 B), and the output prints the pair
+twice. Removing the second copy from the built file: −5,617 raw / −614 gzip / +26 Brotli. The copies are 38 KB
+apart, beyond gzip's window. With the entries as separate exported consts (the issue 3 counterfactual), basic's own
+pair is printed twice as well: once in the kept entry, once in the getter that returns it. The open-world dist is
+not affected: there the pooled table holds each chunk once.

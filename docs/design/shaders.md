@@ -668,3 +668,36 @@ Raw / gzip / brotli:
   raw and −49% Brotli.
 - Next: the same waits as round 22 (e07d89fd on `~/lilscript`; issues 3, 4 and 7 on the compiler lane). Once issue 3
   lands, re-run `measure-shaders-closed.mjs`; c should then come in below Terser.
+
+## Round 24: app c re-attributed. The loss to Terser is code plus one duplicated string pair, not issue 3
+
+No `src` or dist change. Binaries are the same as round 23 (`~/lilscript` 62a4d082, 19:04; compiler lane 23:57,
+neither newer), so the slice, placement and closed-world numbers stand. `measure-shaders-closed.mjs` now also
+prints the GLSL literals left in each output (count / bytes as printed). That column corrects round 23:
+
+| App | LilScript | Terser | GLSL lil | GLSL Terser |
+| --- | --- | --- | --- | --- |
+| c: `ShaderLib.basic` | 91,742 / 20,108 / 16,224 | 71,878 / 14,857 / 12,333 | 36 / 40,478 | 34 / 34,863 |
+
+- **Terser keeps every entry too.** Its 34 GLSL strings are all 18 entries' shaders, because each entry's
+  `mergeUniforms(...)` call is a side effect it cannot drop. Round 23 said Terser drops the unread properties;
+  that was wrong. Issue 3 is a chance to beat Terser by roughly 30 KB of GLSL, not the cause of the loss. Both sides
+  print the strings double-quoted with `\n`, so issue 1 plays no part here either.
+- **GLSL +5,615 B is one duplicated pair.** `standard` and `physical` both read `ShaderChunk.meshphysical_vert` /
+  `_frag` (1,275 + 4,340 B). LilScript prints both literals twice, once in each entry; Terser and the open-world
+  dist print them once. Removing the second copy from the built file: −5,617 raw / −614 gzip / +26 Brotli. Gzip
+  pays because the copies are 38 KB apart, beyond its window. Filed as compiler issue 8.
+- **Code +14,247 B raw** (51,228 vs 36,981 with the long strings blanked) holds the whole compressed gap. LilScript
+  keeps `Matrix4` (class body 7,575 B) and `Euler` (942 B) plus their module functions; Terser's output has neither
+  (no `makeRotationFromQuaternion`, no `extractRotation`). They come in through `src/math/Vector3.lil`, which imports
+  `Euler`, `Matrix3` and `Matrix4` (upstream Vector3.js imports only Quaternion), because the returned uniforms
+  carry `Vector3`/`Color`/`Matrix3` values to JS and every escaping method stays. This belongs to the math owner
+  (core lane): a note for its digest, not a shaders change.
+- Variants tried for issue 3 (`.tmp` repros, effort 16, `~/lilscript` 19:04): per-entry module consts gathered
+  into the `ShaderLibKeys` value, and positional `struct`s instead of shapes, both keep every entry. Only a value
+  the app imports and reads directly is pruned. ShaderLib's public `ShaderLib.basic` shape needs the nested value,
+  so there is no port-side fix. The counterfactual with the 18 entries as separate exported consts, read directly,
+  is 63,066 / 17,262 / 14,308 raw / gzip / brotli: below Terser on raw. It still keeps `_standard` (its
+  `mergeUniforms` call stays as a side effect) and prints basic's strings twice (issue 8 again).
+- Next: the same waits (e07d89fd on `~/lilscript`; issues 3, 4, 7 and 8 on the compiler lane). After issue 8,
+  re-run `measure-shaders-closed.mjs`: GLSL should be 34 / 34,863, as in Terser's output.
