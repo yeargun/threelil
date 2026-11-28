@@ -9,8 +9,7 @@ import { warn } from "../utils.lil";
 extern JsValue parseInt;
 extern JsValue parseFloat;
 
-// src/constants.js SRGBColorSpace (constants.js is not converted).
-string SRGBColorSpace = "srgb";
+import { SRGBColorSpace } from "../constants.lil";
 
 // A plain object as upstream: lookups of inherited names ('constructor', 'toString') behave the same.
 JsValue _colorKeywords = JS.object(

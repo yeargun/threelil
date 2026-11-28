@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 23106,
-          "raw_row": 88677
+          "row": 25226,
+          "raw_row": 96438
         }
       ],
       "files": [
@@ -36,6 +36,7 @@
             "math/Vector3.lil",
             "math/Matrix3.lil",
             "utils.lil",
+            "constants.lil",
             "math/Vector4.lil",
             "math/Plane.lil",
             "math/Line3.lil",
@@ -62,16 +63,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 88677,
-          "codec_bytes": 23106,
-          "sha256": "f387c5943d43f3cc44f473e7dfc47374b7a5b0ff7a1b46f44f90fc11d7e53772"
+          "bytes": 96438,
+          "codec_bytes": 25226,
+          "sha256": "84deea9b502b44aa7b391b55fc1748f865518a619052c009a102751b66f1bab3"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 23106,
-      "rows_total": 23106,
+      "codec_total": 25226,
+      "rows_total": 25226,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -87,42 +88,42 @@
         }
       },
       "policy_fingerprint": [
-        134,
-        76,
-        233,
-        213,
-        43,
-        201,
-        232,
-        144,
-        27,
-        63,
-        190,
-        165,
-        42,
-        245,
-        191,
-        94,
-        62,
-        41,
-        123,
-        213,
-        15,
+        50,
+        126,
+        17,
         166,
-        133,
-        8,
-        49,
-        119,
-        92,
-        37,
-        255,
-        228,
-        55,
-        163
+        99,
+        29,
+        141,
+        206,
+        235,
+        195,
+        95,
+        237,
+        179,
+        164,
+        225,
+        171,
+        42,
+        246,
+        237,
+        105,
+        68,
+        142,
+        161,
+        19,
+        24,
+        17,
+        153,
+        80,
+        204,
+        172,
+        191,
+        53
       ]
     }
   ],
-  "source_sha256": "074c2add3dad0c5a2aaeda6292c1db787442124008f4cbcafb733c6714f1bcca",
+  "source_sha256": "eefbd0e9239a55ae561bc249b0e063f0079d8613772bd1150501820b6ef93534",
   "inputs": {
     "root": 0,
     "entries": [
@@ -134,23 +135,22 @@
     "modules": [
       {
         "path": "/Users/yeargun/threelil/src/three.lil",
-        "bytes": 3957,
-        "sha256": "2ac06e46f6505723b70caa34e56e4a70018586658d2893ab9043e502f38a8aa6",
+        "bytes": 12015,
+        "sha256": "2a3840c6eba984f03a4227a5ab384d667c4f0dd4165fb8f29fc7d6e70b2da3b6",
         "dependencies": [
           1,
           7,
-          10,
+          11,
           4,
           5,
           8,
           6,
           3,
-          11,
-          14,
-          13,
-          15,
           12,
+          15,
+          14,
           16,
+          13,
           17,
           18,
           19,
@@ -160,13 +160,15 @@
           23,
           24,
           25,
-          9,
           26,
+          9,
           27,
           28,
           29,
           30,
-          31
+          31,
+          32,
+          10
         ],
         "dynamic_dependencies": []
       },
@@ -227,13 +229,14 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Matrix4.lil",
-        "bytes": 23535,
-        "sha256": "511b436a478e28c9036e6564096ae4180ed2cfd3013e8f62620d46ee24e44cb4",
+        "bytes": 23657,
+        "sha256": "c8487ba5492dc28513e2f601df89107bbe0646901af9f72d355b2e0aea60b0db",
         "dependencies": [
           2,
           7,
           4,
-          8
+          8,
+          10
         ],
         "dynamic_dependencies": []
       },
@@ -273,6 +276,13 @@
         "dynamic_dependencies": []
       },
       {
+        "path": "/Users/yeargun/threelil/src/constants.lil",
+        "bytes": 10286,
+        "sha256": "643f32e6658743fe1dda8c505b8d467a434d519944ec89b4328e80445eeeb94a",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
         "path": "/Users/yeargun/threelil/src/math/Vector4.lil",
         "bytes": 11149,
         "sha256": "1e6040ae26e3624da2704120da5fd84bbf6f371a2f1c1cc5fceaf11384004d7d",
@@ -291,9 +301,9 @@
           7,
           8,
           6,
-          12,
           13,
-          14
+          14,
+          15
         ],
         "dynamic_dependencies": []
       },
@@ -315,8 +325,8 @@
         "dependencies": [
           7,
           6,
-          11,
-          14,
+          12,
+          15,
           3
         ],
         "dynamic_dependencies": []
@@ -328,8 +338,8 @@
         "dependencies": [
           7,
           6,
-          13,
-          11
+          14,
+          12
         ],
         "dynamic_dependencies": []
       },
@@ -357,7 +367,7 @@
         "bytes": 939,
         "sha256": "b901af5b04ff16e768429aaf914e337d377805e9dd5e9d43cd3b581abbd24a34",
         "dependencies": [
-          16
+          17
         ],
         "dynamic_dependencies": []
       },
@@ -366,7 +376,7 @@
         "bytes": 578,
         "sha256": "c95865ca320184f8e3ec07baff7b0550de8c7ea6b9d7fb93210527bed1864ac8",
         "dependencies": [
-          16
+          17
         ],
         "dynamic_dependencies": []
       },
@@ -375,7 +385,7 @@
         "bytes": 3616,
         "sha256": "10810917f82cea8a999ea1c85a2158bab92765e14121da9f211794ba71c66453",
         "dependencies": [
-          16
+          17
         ],
         "dynamic_dependencies": []
       },
@@ -384,7 +394,7 @@
         "bytes": 3194,
         "sha256": "46b9d50e81d1608d42e0119af3084a1f0e5631fb76333f4cba7027cebe1cac4d",
         "dependencies": [
-          16
+          17
         ],
         "dynamic_dependencies": []
       },
@@ -393,7 +403,7 @@
         "bytes": 938,
         "sha256": "77a2dae293d020b18dc847faf49706d5c19d46edc5569024d29bf5796859fede",
         "dependencies": [
-          16,
+          17,
           4
         ],
         "dynamic_dependencies": []
@@ -405,9 +415,9 @@
         "dependencies": [
           2,
           7,
-          10,
           11,
-          13
+          12,
+          14
         ],
         "dynamic_dependencies": []
       },
@@ -418,37 +428,39 @@
         "dependencies": [
           7,
           6,
-          14,
-          11,
-          13
+          15,
+          12,
+          14
         ],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Frustum.lil",
-        "bytes": 5711,
-        "sha256": "51658795ed2bd00a95024a417f2e176447c98a64fea40e920559526ef37f9c52",
+        "bytes": 5688,
+        "sha256": "8d9169e228b9b9830961015eea76f09aca019ac2a759b5904b96d7e27d96985e",
         "dependencies": [
           2,
           1,
           7,
           6,
+          15,
+          12,
           14,
-          11,
-          13
+          10
         ],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/math/FrustumArray.lil",
-        "bytes": 3054,
-        "sha256": "422339992bd2ca5084ba265fc4e9244b01329f2e122bedf7e86e2bc6d1427315",
+        "bytes": 3052,
+        "sha256": "ad2bf8be30a4e180a32a891198ed0fc5e3336e9ff318423baeaedcace56aef50",
         "dependencies": [
           6,
-          24,
+          25,
           7,
+          15,
           14,
-          13
+          10
         ],
         "dynamic_dependencies": []
       },
@@ -490,26 +502,28 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Color.lil",
-        "bytes": 17058,
-        "sha256": "98bf121d789394975fc4736806a19942946280d56979a4dd40456f3de40fb083",
+        "bytes": 17009,
+        "sha256": "a8e454434c2f9b6b1c87e99c2d5ceead45b4f3ee6e30e59b6a376b39a1085b2f",
         "dependencies": [
           2,
           3,
-          31,
+          32,
           8,
           7,
-          9
+          9,
+          10
         ],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/math/ColorManagement.lil",
-        "bytes": 5638,
-        "sha256": "b2b84b1754cd3c5a75cab6a0a87c2582fb8a33310753599e77177379b2508675",
+        "bytes": 5528,
+        "sha256": "2c2d2677d8bb0b74416bac1f225634c368f85599209b2e8838cdfb710fffee73",
         "dependencies": [
           2,
           8,
-          30
+          31,
+          10
         ],
         "dynamic_dependencies": []
       }

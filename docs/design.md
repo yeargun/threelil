@@ -130,3 +130,29 @@ getNormalMatrix 1.44 → 0.82 (scalar rewrites), Triangle 0.74, Frustum 0.83, Bo
 Matrix4 multiply 0.99, invert 1.01, compose 1.01, Euler<->Quat 1.01, slerp 1.02, applyQuaternion 1.02,
 LinearInterpolant.evaluate 1.05, applyMatrix4/normalize 1.07, Vector3 add/scale/dot 1.17 (losses open: methods
 delegate to shared module helpers, e.g. `multiplyScalar(a){return x(this,a)}`).
+
+## Round 4: compiler-owned delivery, effort 16, constants.js
+
+**let→var post-pass removed** (owner rule: delivery is compiler-owned, no JS post-pass over `dist`). Cost, measured on
+the same source at effort 16 (`node benchmarks/run.mjs math --runs 7`, threelil/upstream; the machine was shared
+with another session's builds, so upstream's own times moved up to 2× between runs and single rows are ±0.15):
+Vector3 applyMatrix4/normalize 1.03 (round 3, with post-pass) → 1.22 without it, then 0.82 on a later run;
+Matrix4 multiply 0.99 → 1.12, then 0.95. Filed as the open cost of compiler issue 4; acorn devDependency dropped.
+
+**`[delivery] lazy_functions = true` tried as a compiler-owned alternative**: it does emit `function` declarations,
+but +1,643 B raw / +60 gzip / +29 brotli and applyMatrix4/normalize 1.70, Vector3 applyQuaternion 1.25 (same load).
+Dropped.
+
+**Effort 13 → 16** (owner rule: most expensive settings). Same source (round-3 math): 88,677 / 28,220 / 23,078 at
+13 vs 88,677 / 28,215 / 23,106 at 16: effort 16 is 28 B *larger* in brotli (no monotonicity across levels, see
+compiler issue 14). Kept at 16 as the rule says; build 13.8 s.
+
+**constants.js**: `src/constants.lil` is generated from upstream by `scripts/gen/constants.mjs` (same 211 exports in
+the same order): numbers `export const int`, strings `export const string`, the seven object constants (`MOUSE`,
+`TOUCH`, `TimestampQuery`, ...) as `shape` literals, which emit plain extensible objects with upstream's key order.
+Math files now import `WebGLCoordinateSystem`/`WebGPUCoordinateSystem` and the colour-space/transfer strings
+instead of hardcoding them (Matrix4.makePerspective/makeOrthographic also moved from `JS.strictEqual` to `===`).
+Internal `enum Name: int` types (Side, Blending, Wrapping, formats...) come with their first internal consumer
+(materials/renderer): with no consumer an enum only adds a second spelling; the public names stay `const int`.
+
+Size (prod, effort 16, src/math + utils + constants): 96,438 B raw, 30,962 gzip, 25,226 brotli. Build 19.7 s.

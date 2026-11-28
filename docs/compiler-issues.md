@@ -59,6 +59,11 @@ per 20k calls (upstream 0.024), `Vector3.applyMatrix4/normalize` ratio vs upstre
 bytes. Wanted: `var` (or hoisted `function`) for module bindings that are never read before
 initialization, or a declared speed objective that picks it. No workaround in the port (emission).
 
+Round 3 used a let→var post-pass in `scripts/build.mjs`; round 4 removed it (delivery is compiler-owned). Open cost on
+the effort-16 build (shared machine, ±0.15): Vector3 applyMatrix4/normalize 1.03 → 1.22, Matrix4 multiply 0.99 → 1.12
+vs upstream. `[delivery] lazy_functions = true` emits `function` declarations but is larger (+29 B brotli) and no
+faster (applyMatrix4/normalize 1.70), so it is not a workaround either.
+
 ## 5. Second `extern ... Math;` in another module conflicts
 
 `extern MathHost Math;` lives in `src/host.lil`; any other module declaring `extern X Math;` (with a
@@ -128,3 +133,10 @@ literals.
   `if (true) throw …; return undefined;`.
 - Inherited member shadowing is rejected, so a LilScript subclass cannot override a base method of a published
   class (needed for Interpolant's `interpolate_`); workaround: base method installed on the prototype by hand.
+
+## 14. Effort 16 is larger than effort 13 on the same source
+
+Round-3 source (all of src/math + utils), compiler 3cbdfd53, `objective.codecs = "brotli"`: effort 13 gives
+88,677 / 28,220 / 23,078 B (raw/gzip/brotli), effort 16 gives 88,677 / 28,215 / 23,106: +28 B brotli at the level
+that is documented to widen the search. `protect_effort = true` (default) should retain the level-13 winner.
+Repro: build `~/threelil` at c3152aa with `[effort] level = 13` and `= 16`. The port stays at 16 (owner rule).

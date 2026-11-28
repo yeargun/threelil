@@ -3,6 +3,7 @@ import { Error } from "../host.lil";
 import { Vector3 } from "./Vector3.lil";
 import { Quaternion } from "./Quaternion.lil";
 import { Matrix3 } from "./Matrix3.lil";
+import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from "../constants.lil";
 
 // `new Matrix4()` for LilScript callers: the constructor keeps upstream arity (16, no defaults).
 export Matrix4 newMatrix4() {
@@ -629,7 +630,7 @@ export class Matrix4 {
   }
 
   Matrix4 makePerspective(float left, float right, float top, float bottom, float near, float far,
-                          JsValue coordinateSystem = 2000.0, JsValue reversedDepth = false) {
+                          JsValue coordinateSystem = WebGLCoordinateSystem, JsValue reversedDepth = false) {
     float[] te = this.elements;
     float x = 2.0 * near / (right - left);
     float y = 2.0 * near / (top - bottom);
@@ -645,10 +646,10 @@ export class Matrix4 {
       c = near / (far - near);
       d = (far * near) / (far - near);
     } else {
-      if (JS.strictEqual(coordinateSystem, 2000.0)) {
+      if (coordinateSystem === WebGLCoordinateSystem) {
         c = -(far + near) / (far - near);
         d = (-2.0 * far * near) / (far - near);
-      } else if (JS.strictEqual(coordinateSystem, 2001.0)) {
+      } else if (coordinateSystem === WebGPUCoordinateSystem) {
         c = -far / (far - near);
         d = (-far * near) / (far - near);
       } else {
@@ -665,7 +666,7 @@ export class Matrix4 {
   }
 
   Matrix4 makeOrthographic(float left, float right, float top, float bottom, float near, float far,
-                           JsValue coordinateSystem = 2000.0, JsValue reversedDepth = false) {
+                           JsValue coordinateSystem = WebGLCoordinateSystem, JsValue reversedDepth = false) {
     float[] te = this.elements;
     float x = 2.0 / (right - left);
     float y = 2.0 / (top - bottom);
@@ -681,10 +682,10 @@ export class Matrix4 {
       c = 1.0 / (far - near);
       d = far / (far - near);
     } else {
-      if (JS.strictEqual(coordinateSystem, 2000.0)) {
+      if (coordinateSystem === WebGLCoordinateSystem) {
         c = -2.0 / (far - near);
         d = -(far + near) / (far - near);
-      } else if (JS.strictEqual(coordinateSystem, 2001.0)) {
+      } else if (coordinateSystem === WebGPUCoordinateSystem) {
         c = -1.0 / (far - near);
         d = -near / (far - near);
       } else {

@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 30 | 349,189 |
-| todo | 357 | 1,878,021 |
+| converted | 31 | 382,578 |
+| todo | 356 | 1,844,632 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -44,7 +44,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/cameras/OrthographicCamera.js` | 5,806 | todo |  |
 | `src/cameras/PerspectiveCamera.js` | 10,651 | todo |  |
 | `src/cameras/StereoCamera.js` | 4,030 | todo |  |
-| `src/constants.js` | 33,389 | todo |  |
+| `src/constants.js` | 33,389 | converted | generated `src/constants.lil` (scripts/gen/constants.mjs); constants.tests.js green, 1334 upstream unit tests same list as upstream (constants.js redirected); test/differential/constants.diff.mjs: 211 exports Object.is-equal, objects plain/extensible with same key order and descriptors |
 | `src/core/BufferAttribute.js` | 25,589 | todo |  |
 | `src/core/BufferGeometry.js` | 34,311 | todo |  |
 | `src/core/Clock.js` | 2,244 | todo |  |

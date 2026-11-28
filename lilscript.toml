@@ -12,7 +12,7 @@ assume_pure_property_reads = false
 assume_unconstructed_callbacks = true
 
 [effort]
-level = 13
+level = 16
 
 [objective]
 codecs = "brotli"

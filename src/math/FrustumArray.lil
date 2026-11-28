@@ -6,8 +6,7 @@ import { Vector3 } from "./Vector3.lil";
 import { Sphere } from "./Sphere.lil";
 import { Box3 } from "./Box3.lil";
 
-// constants.js
-const float WebGLCoordinateSystem = 2000.0;
+import { WebGLCoordinateSystem } from "../constants.lil";
 
 Matrix4 _projScreenMatrix = newMatrix4();
 

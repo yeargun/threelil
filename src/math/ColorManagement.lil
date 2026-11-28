@@ -6,12 +6,7 @@ import { Math, Object } from "../host.lil";
 import { Matrix3, newMatrix3 } from "./Matrix3.lil";
 import { Color } from "./Color.lil";
 
-// src/constants.js values (constants.js is not converted).
-string SRGBColorSpace = "srgb";
-string LinearSRGBColorSpace = "srgb-linear";
-string NoColorSpace = "";
-string LinearTransfer = "linear";
-string SRGBTransfer = "srgb";
+import { SRGBColorSpace, LinearSRGBColorSpace, NoColorSpace, LinearTransfer, SRGBTransfer } from "../constants.lil";
 
 export float SRGBToLinear(float c) {
   if (c < 0.04045) return c * 0.0773993808;

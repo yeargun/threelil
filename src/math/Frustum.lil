@@ -10,9 +10,7 @@ import { Sphere } from "./Sphere.lil";
 import { Plane } from "./Plane.lil";
 import { Box3 } from "./Box3.lil";
 
-// constants.js
-const float WebGLCoordinateSystem = 2000.0;
-const float WebGPUCoordinateSystem = 2001.0;
+import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from "../constants.lil";
 
 Sphere _sphere = new Sphere();
 Vector2 _defaultSpriteCenter = new Vector2(0.5, 0.5);
