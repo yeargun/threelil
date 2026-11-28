@@ -31,7 +31,7 @@ entry_names = "three.module.js"
 public = "src/three.lil"
 
 [policy.resources]
-logical_work = 2000000000
+logical_work = 8000000000
 
 [execution]
 jobs = 1

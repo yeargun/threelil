@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "package": "threelil",
   "version": "0.0.0",
-  "checkedAt": "2026-11-28T14:20:55.019Z",
-  "sourceCommit": "fb509bbb49cb0f6342e9158213f50b3f20e627c7",
+  "checkedAt": "2026-11-28T17:28:09.784Z",
+  "sourceCommit": "4ec822d813444332c4c8c39bb0f6aa7f0cd88ecb",
   "compilerRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
-  "compilerSha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+  "compilerSha256": "9fc7abec6a9b07b1c5fa9485ca3b540574a2752d8b371d7efc669545f955cd4c",
   "buildReport": "./package-validation/build-report.json",
-  "packageBuildSeconds": 28.362,
+  "packageBuildSeconds": 24.984,
   "validation": {
     "ok": true,
     "checks": [
@@ -19,7 +19,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/test.log",
-        "logSha256": "6fc37c987d968bb61c951fe184cf0e95bee1888f7da973994be7410f79782dfc"
+        "logSha256": "4cf48d29aedc733a27556a15d2cfc0e88ea1ebdeb1144882593e8168af50f06f"
       },
       {
         "suite": "pack",
@@ -31,18 +31,26 @@
         ],
         "returncode": 0,
         "log": "./package-validation/pack.log",
-        "logSha256": "05dba8f4c3d8572234c8abf0ed652b7c07e76a39a719adacad5e992498fc07e0"
+        "logSha256": "269a27e8f39b0c0428df2b848861de01612c68187b4cf78ee74ef10412b7edb7"
       }
     ]
   },
   "sources": [
     {
       "path": "lilscript.toml",
-      "sha256": "f87e901a2c67fe48544a4256b41ab67bae9a150ae33e91a84da0054f01cb3b8e"
+      "sha256": "53a497d9ae343023f9e8eb0d2932c706ca2a4b56ef0b96788ff7722a4d24b9fc"
     },
     {
       "path": "src/animation/AnimationClip.lil",
       "sha256": "77b89c0231dbed8a87919ecc7acd1387d87df290d2dac1e9e01a9c1c15b5dc00"
+    },
+    {
+      "path": "src/animation/AnimationMixer.lil",
+      "sha256": "656b05e37c692fb2e28a909b4360b194397f8a5a2aab33385102cc7933a9d738"
+    },
+    {
+      "path": "src/animation/AnimationObjectGroup.lil",
+      "sha256": "3b7ff9e460ce3f96dc94370279a2c856178d2f32927d2809496375f20374c21f"
     },
     {
       "path": "src/animation/AnimationUtils.lil",
@@ -54,7 +62,7 @@
     },
     {
       "path": "src/animation/PropertyBinding.lil",
-      "sha256": "79b5bc6acebeb17348b9179080c1b5c700b0823806a7ac2f6f905b485b390cbb"
+      "sha256": "62788e2b3c4c2f8886fb9bf7adf707181ad62d25be3589902740e142eb66a1d1"
     },
     {
       "path": "src/animation/PropertyMixer.lil",
@@ -85,8 +93,48 @@
       "sha256": "29d331c17f847938e7a2b8f4b09d3c4adb84bc49b54304699a7344fc10ea9977"
     },
     {
+      "path": "src/audio/Audio.lil",
+      "sha256": "e5da6f581a1fc23bbd06f4cf3bd436e3dffe94420deb6514a2040fa5fbd880ae"
+    },
+    {
+      "path": "src/audio/AudioAnalyser.lil",
+      "sha256": "bda8f6961eaa7db524ad772f1850698052189bacffb22fec6574be6fe06c91ad"
+    },
+    {
       "path": "src/audio/AudioContext.lil",
       "sha256": "c0abbdf0bf33f044874ad386a7349c03f6488fa9fe1603bd56219cb4cb76a4e4"
+    },
+    {
+      "path": "src/audio/AudioListener.lil",
+      "sha256": "a46fd153df5664a976ff7f620f9ac79e0ae1c4d82f144273b5894a6c0e77faf3"
+    },
+    {
+      "path": "src/audio/PositionalAudio.lil",
+      "sha256": "c44f41f856d9e93d62f6f04c62c52fa79bb7cfe130708a4ebd15b17ff78c751a"
+    },
+    {
+      "path": "src/cameras/ArrayCamera.lil",
+      "sha256": "9018218399ff619f30f74551bc8a6994895ce797f70fbac87e84aa95522d3e0b"
+    },
+    {
+      "path": "src/cameras/Camera.lil",
+      "sha256": "9b35aec64bd00898740b2bcc33d2e84d4530aef967a64067594f3f886e926b30"
+    },
+    {
+      "path": "src/cameras/CubeCamera.lil",
+      "sha256": "3756aa4b15eefa3109e3ce9c67ac39e7cb110223d2bf6fc37549a191706f6aef"
+    },
+    {
+      "path": "src/cameras/OrthographicCamera.lil",
+      "sha256": "21d2d6952d8b42d3ba717d206b561de41334d1ea9d490ce22b2104485fc99798"
+    },
+    {
+      "path": "src/cameras/PerspectiveCamera.lil",
+      "sha256": "8ea53a089a06d0149152da25447ad4b676027a5400f728f4517c32ccf6841081"
+    },
+    {
+      "path": "src/cameras/StereoCamera.lil",
+      "sha256": "367b2374a0f15bf27009212db6da94dabf3d75c3de3492d9689b7d0790bd437e"
     },
     {
       "path": "src/constants.lil",
@@ -95,6 +143,10 @@
     {
       "path": "src/core/BufferAttribute.lil",
       "sha256": "51c894ee3c5e4f973f6c75f07d9d2e2be3c9e6830c3533b5812fcc69c6aa8d7e"
+    },
+    {
+      "path": "src/core/BufferGeometry.lil",
+      "sha256": "eea90c41b9d290d5122afac96fa8be3b6224e0d3c531207b9720a0b25eee8e90"
     },
     {
       "path": "src/core/Clock.lil",
@@ -113,6 +165,10 @@
       "sha256": "49c828a3dc8d3c1531a9694be6f5555b618397933991565a051e8421284142d2"
     },
     {
+      "path": "src/core/InstancedBufferGeometry.lil",
+      "sha256": "7decb75adf630fa082458ad2b9c352ab747f04e994625488003d0fb7f4fca592"
+    },
+    {
       "path": "src/core/InstancedInterleavedBuffer.lil",
       "sha256": "6cde89b808c16bb92719cc3ad820dba1a3739f333385493b330084ef81600ec3"
     },
@@ -129,6 +185,22 @@
       "sha256": "43dc8c72a3dde10d55fcb90c54a228968277a316d1e323d67a30e2f105223139"
     },
     {
+      "path": "src/core/Object3D.lil",
+      "sha256": "18116b09848297f30d792e8ee84ee415421660960c23d5bd0e532705b238b827"
+    },
+    {
+      "path": "src/core/Raycaster.lil",
+      "sha256": "21913546ad33a8989743c557d46f477db54a0f57322a90e208309ef0ce8afdac"
+    },
+    {
+      "path": "src/core/RenderTarget.lil",
+      "sha256": "82da58f9f5d1fbb84960da3bf5f7a4f8955907533581cce58cd92a0a7358e882"
+    },
+    {
+      "path": "src/core/RenderTarget3D.lil",
+      "sha256": "a1ab90453603883451397759da2a536f95de72da66ff4cdde6ef6e37ab41d7df"
+    },
+    {
       "path": "src/core/Timer.lil",
       "sha256": "e7dfe394f7ba09eab1bac29930dd53cd7480166ecad44a5df0e9ec096814d186"
     },
@@ -142,7 +214,7 @@
     },
     {
       "path": "src/extras/DataUtils.lil",
-      "sha256": "8a719563cc104a55614adf907ed544594cf1d602e64830969ef8060017e577df"
+      "sha256": "7968d6cb46475d25c7c741140616ba05e78b6e785695c54c98cdfba6370c0ee8"
     },
     {
       "path": "src/extras/Earcut.lil",
@@ -150,11 +222,87 @@
     },
     {
       "path": "src/extras/ShapeUtils.lil",
-      "sha256": "e283f654827de6bca94da0c6f55422fb00045dad3a20de461fadc2c0848f902e"
+      "sha256": "fef5cfba43cad6141713d1b42a0f5a23d4277e566bf92c9b4f3f27b86d97b0cb"
+    },
+    {
+      "path": "src/extras/core/Curve.lil",
+      "sha256": "31c272084354bdade18a2246d89dbd4f302354cf66b810d9cc5e9b00cd2d388c"
+    },
+    {
+      "path": "src/extras/core/Interpolations.lil",
+      "sha256": "6e62f24d4b75011fc3994bbdec9e51936c5eb8d77d263557c382fb55774a119b"
+    },
+    {
+      "path": "src/extras/core/Paths.lil",
+      "sha256": "b8e82062bb0075f8d08b3783eacaf8e30aafb6c00117159dae1f27db51b809d1"
+    },
+    {
+      "path": "src/extras/curves/Curves.lil",
+      "sha256": "391da428f5e8ecfc32e990e248123c95261ab30f3d543b3c3c8e2280e23afe4f"
+    },
+    {
+      "path": "src/extras/statics.lil",
+      "sha256": "b104f8d9d111af083e9448434bc0c6a499e285af8a6bc9aefa707cf8b30e6c01"
+    },
+    {
+      "path": "src/geometries/Primitives.lil",
+      "sha256": "dea7b67591a3999d6b7212b78f8fac4511b66fffaf993c92a6b56c15096d4c7e"
+    },
+    {
+      "path": "src/geometries/Radial.lil",
+      "sha256": "5a5bf85ef9dc927890b3f5cc848a6fa6b7a336583a73b7297af995a00ad8076a"
     },
     {
       "path": "src/host.lil",
       "sha256": "f13bb2f09e3f6f8e64a683a59381ee5db058028b562c72721a22e33624e93a85"
+    },
+    {
+      "path": "src/lights/AmbientLight.lil",
+      "sha256": "caf66ff8f9d38cba6488f2d6c34a367f75036298b10410ceb9e9c0b0f2c65718"
+    },
+    {
+      "path": "src/lights/DirectionalLight.lil",
+      "sha256": "22d46d7123c7fd5662c332f610361eba4307c5dfff5cc8ef417c0b39fbdfe3c1"
+    },
+    {
+      "path": "src/lights/DirectionalLightShadow.lil",
+      "sha256": "22e74c6c02751b99f946b248a2b568bfb5d26ea3612f2750a042f0b2fab55ce2"
+    },
+    {
+      "path": "src/lights/HemisphereLight.lil",
+      "sha256": "b03d66c8002de40bbed8cfa16e0b8e8bffd4c41208c9a44c33e6edfbb673a0ee"
+    },
+    {
+      "path": "src/lights/Light.lil",
+      "sha256": "74ec8b89c9589c60900375662301b0ea958df15766a0ca3dafb93a3cc27870c4"
+    },
+    {
+      "path": "src/lights/LightProbe.lil",
+      "sha256": "afb3297aa16f87d2ec2b9c513abe536d3298cba79728e25fd8bdb16deccf15cb"
+    },
+    {
+      "path": "src/lights/LightShadow.lil",
+      "sha256": "abc6cf2dea332fecf659489a560f015658aecd47b7751a4260c3ca6874d9201d"
+    },
+    {
+      "path": "src/lights/PointLight.lil",
+      "sha256": "fba50479d46ddc07b583e8fde301c492a02237abcc868aecaa5e36f3103d2d2b"
+    },
+    {
+      "path": "src/lights/PointLightShadow.lil",
+      "sha256": "d0e5e42ad3e664021a54fa58e1e75a38f3c6cae258619032ba070cbcd280f4f3"
+    },
+    {
+      "path": "src/lights/RectAreaLight.lil",
+      "sha256": "c30929d36b47f6604fae1a0047fc4a1b978706c03c22599f6daecad62aae4a36"
+    },
+    {
+      "path": "src/lights/SpotLight.lil",
+      "sha256": "689dd3bc55aed575c3f0074cf820f28b8545bee065282774673e704eb9fa3f44"
+    },
+    {
+      "path": "src/lights/SpotLightShadow.lil",
+      "sha256": "0adb3ae64e062d82c982b5763741e1555c11a669de3ce07c232d716bad538a52"
     },
     {
       "path": "src/loaders/AnimationLoader.lil",
@@ -165,8 +313,24 @@
       "sha256": "1f823ebe4a82230b2feffb1aac167641b4578f8ffe6bd627d7347f6c481c1b9f"
     },
     {
+      "path": "src/loaders/BufferGeometryLoader.lil",
+      "sha256": "a209a19754e5589e75884aed08c97c4233a6ecf0be711944d943ce02afc2d7b5"
+    },
+    {
       "path": "src/loaders/Cache.lil",
       "sha256": "5f17bd19f3015994455952346995c725e8dc518054096ffbef398e5de8b10216"
+    },
+    {
+      "path": "src/loaders/CompressedTextureLoader.lil",
+      "sha256": "63f112671ad0435555e94650590ff47c2a9c89eab46ce6bbc4ee4fcdb184e779"
+    },
+    {
+      "path": "src/loaders/CubeTextureLoader.lil",
+      "sha256": "09d523e781702e25dafb6c83bc1ab680ddf39f7d936d7a5e260d18fdb2b4e33b"
+    },
+    {
+      "path": "src/loaders/DataTextureLoader.lil",
+      "sha256": "bfc8fbaba6d53cbd62517df64ed53b065af9e4a3c82f4b30a193272043d4cd9f"
     },
     {
       "path": "src/loaders/FileLoader.lil",
@@ -182,7 +346,7 @@
     },
     {
       "path": "src/loaders/Loader.lil",
-      "sha256": "d0b850482fc04db4517450e3b949921afde0ea826a53af946846ab6cc11df1fa"
+      "sha256": "7405ccf92423d59368712488a9712ba43fb5580f5c6f27f84774f0e5ec696471"
     },
     {
       "path": "src/loaders/LoaderUtils.lil",
@@ -191,6 +355,30 @@
     {
       "path": "src/loaders/LoadingManager.lil",
       "sha256": "b22d56dfbf4819183347efcf2cda315e3d88c79d795ebdc4213a98eaade6cae0"
+    },
+    {
+      "path": "src/loaders/MaterialLoader.lil",
+      "sha256": "63a413aa979837947fd0fbc651c83759ddef8d159377b20f57368e8339d33908"
+    },
+    {
+      "path": "src/loaders/ObjectLoader.lil",
+      "sha256": "c4f1b5dd974a05b2de5debf94be357990c10d478b28f006d03d564978e380ef7"
+    },
+    {
+      "path": "src/loaders/TextureLoader.lil",
+      "sha256": "bc9daef5023ef5853f50161486aa1bd5bd7fefaa667a6cd62a5f08f961aa3178"
+    },
+    {
+      "path": "src/materials/Material.lil",
+      "sha256": "b9e2420c386f44568375787199a9b086f032075b404c7409672d7a50d26e985c"
+    },
+    {
+      "path": "src/materials/Materials.lil",
+      "sha256": "cd73a489775c9df85627f179f04106f9b143224f7a4528480550f78c122c0c61"
+    },
+    {
+      "path": "src/materials/ShaderMaterial.lil",
+      "sha256": "25e9bf0b29c4460a53b57a49a6533355178458d9ca0c8b0dc66063861d7677fc"
     },
     {
       "path": "src/math/Box2.lil",
@@ -309,12 +497,68 @@
       "sha256": "77a2dae293d020b18dc847faf49706d5c19d46edc5569024d29bf5796859fede"
     },
     {
+      "path": "src/objects/BatchedMesh.lil",
+      "sha256": "66567fad8c02edbeeedf7a6f6d433f15b1b3bdbc3dd5866c2212af44691a55f9"
+    },
+    {
+      "path": "src/objects/Bone.lil",
+      "sha256": "7dca0c13c927dd0a181d119783f97610ebff9e2321f0ac1f9eb180daad97db78"
+    },
+    {
+      "path": "src/objects/Group.lil",
+      "sha256": "b8981501d3d8ca3065f744d1a80849f8c33aa8c1615bb22b0dfcadcfcae4f249"
+    },
+    {
+      "path": "src/objects/InstancedMesh.lil",
+      "sha256": "94698d4e43004c733d601e0f66ace21dec22d5d7b3ae579e4dda542ef6a1d8e0"
+    },
+    {
+      "path": "src/objects/LOD.lil",
+      "sha256": "233e51000b45bd2e25bbd8cb24d9b042c7a20f6bae907491b794ee54525aff75"
+    },
+    {
+      "path": "src/objects/Line.lil",
+      "sha256": "1ae85276d31d65121eed11e77edc05fe84275017b8ea6103f0324e643c21733b"
+    },
+    {
+      "path": "src/objects/LineLoop.lil",
+      "sha256": "0e4469694768dc294f7bd86539cbf76a3159493792b96fe4c399502537fae49a"
+    },
+    {
+      "path": "src/objects/LineSegments.lil",
+      "sha256": "57850b5bdd2ef97ae1f32dd5df67d650897d70e812c1bea19a688e926f7c54ef"
+    },
+    {
+      "path": "src/objects/Mesh.lil",
+      "sha256": "7fff312ea1432017084904cd1d4366c02f47a7367ca46a0e23a5df9859fe32c1"
+    },
+    {
+      "path": "src/objects/Points.lil",
+      "sha256": "7fb1971dbef370214a43225d7ff73bb6089965be70744670464d52be60bfc685"
+    },
+    {
+      "path": "src/objects/Skeleton.lil",
+      "sha256": "6a38d6f1c843f77e918bcab4c04b6aa7c909d8f291c889db1e09e97a6a6576b3"
+    },
+    {
+      "path": "src/objects/SkinnedMesh.lil",
+      "sha256": "636807bb166db338f85bc7669a9b074a7bfb7a2be8fbd9b5f6be348bc0f418a5"
+    },
+    {
+      "path": "src/objects/Sprite.lil",
+      "sha256": "2f7389cfd4740b062c9292c5e102441fb538b6458ba29ea3747c4cb58c4c0e78"
+    },
+    {
+      "path": "src/renderers/shaders/DFGLUTData.lil",
+      "sha256": "d139da538d04b82e790bfa609eec80a30c593dd637c98633c5166e07faff733b"
+    },
+    {
       "path": "src/renderers/shaders/ShaderChunk.lil",
       "sha256": "42f564dac74fd91385b3a894b02a62b2335abb7d44220cdc4e21432a2da3d728"
     },
     {
       "path": "src/renderers/shaders/ShaderLib.lil",
-      "sha256": "b308947e2cc5ef3353b83afb700b555cc229287b1a85853ed2c71430f9cb82c5"
+      "sha256": "5a209adee09f79d72073730f4eb2800a7444073c05039e9024fd945025726ba3"
     },
     {
       "path": "src/renderers/shaders/UniformsLib.lil",
@@ -322,11 +566,27 @@
     },
     {
       "path": "src/renderers/shaders/UniformsUtils.lil",
-      "sha256": "ef176586ea3698ca2b08c5c1b5a2e830a4996ad8507c3a796d2ff0f88dad342e"
+      "sha256": "93340c4bd7deea0f06744ad1225a998fd4d25efad0466c5a44734572d7caeb82"
+    },
+    {
+      "path": "src/renderers/shaders/UnlitColorSpace.lil",
+      "sha256": "c71c09ca50bc91ee7fb8b707c8edd0a4aeb151efce3877a3ac0c5dac61ccbc70"
+    },
+    {
+      "path": "src/renderers/webgl/Buffers.lil",
+      "sha256": "16b1e576d6409773f377da08a979fe3afbb120bfca5da80de35c8d296aa07077"
+    },
+    {
+      "path": "src/renderers/webgl/Context.lil",
+      "sha256": "80efc4a3cf70398dc72e9b6d004ed3f649dad98fc0b957051fd3822bab7d032b"
     },
     {
       "path": "src/renderers/webgl/GL.lil",
       "sha256": "6ecca5a3e37b3390a7571f282b21b443f72a3dd6a1fd13c7c452a15afd08313b"
+    },
+    {
+      "path": "src/renderers/webgl/Program.lil",
+      "sha256": "fb623168edb479682c984077a75cdd60f47fdc7ff4e4e95176a03a68be235dfb"
     },
     {
       "path": "src/renderers/webgl/RenderLists.lil",
@@ -337,32 +597,48 @@
       "sha256": "996bb7595ca97f6bdb0df6fb0931a1864ad4ed4a7630a6dc7916e14ab85a49e6"
     },
     {
+      "path": "src/renderers/webgl/Uniforms.lil",
+      "sha256": "e03ff3d592b17b96e93d3f04aa3bfc6b55624b53c0c5c62ce818a6d25e75d2c9"
+    },
+    {
+      "path": "src/scenes/Fog.lil",
+      "sha256": "ec0d354fa2224f0f358593ca4d3821e3276290c3cbe4da3f12ccefbb6968a4bc"
+    },
+    {
+      "path": "src/scenes/FogExp2.lil",
+      "sha256": "c70cdedafc34f07eed8867061edda617cb55044d74a0abdc8f625c59568da0ce"
+    },
+    {
+      "path": "src/scenes/Scene.lil",
+      "sha256": "0489984f3a0566f19241dfcee5f2ff34dcd9c36a418d57bab596e8f326b88667"
+    },
+    {
       "path": "src/textures/CompressedTexture.lil",
-      "sha256": "24974a903248836afbd2c3b7e6987c24f533c983186d55ebf0a37df90de3a989"
+      "sha256": "26c47df1d707a5c651df7b4d0ea9f81a70a41367473a68f9c8c86e3fa23088fa"
     },
     {
       "path": "src/textures/CubeTexture.lil",
-      "sha256": "6c66f4eb570ec326376ca8ebcacfaddb7bc7c721bbfbac2bff097dab895cd062"
+      "sha256": "202ec8231d5498f12a4f3edcdc7127677050c089821410c15fc3c49d865685c8"
     },
     {
       "path": "src/textures/DataTexture.lil",
-      "sha256": "a4fa0c5c57dd70ce21c509af20d33efe37e658fbc981b3605a3517e43eda2472"
+      "sha256": "a4e04a9b6fffaf702408cd914e7a59af488fdb2479d4cd8e591ea8d954b6e0c5"
     },
     {
       "path": "src/textures/DepthTexture.lil",
-      "sha256": "d8fb47591680a087a46f727c50d16276ec0a11d60a8d377338c7b68c6f514881"
+      "sha256": "2b8b4037b635c49bb633da700b11346ad1ddeed221f281885fd1621cc5c069f5"
     },
     {
       "path": "src/textures/Texture.lil",
-      "sha256": "25f20694a7b6a0e28268046bc768476c407b50a135b44d6f7a9a30d1f2504d82"
+      "sha256": "22ff000fa3ae1c0efd2d8213bef543a0e1dbb5598c48fc6199723842ffbf7074"
     },
     {
       "path": "src/textures/TextureSource.lil",
-      "sha256": "259983f123bcd0e7db3eed308500e5203489a4cdd719ca0024a5faa6240abf06"
+      "sha256": "b19925f1485badec0f85eee8a0e5cc0b27b3263151a362b6f5277e69b2f15328"
     },
     {
       "path": "src/textures/VideoTexture.lil",
-      "sha256": "d81535d01c58f64573a4c77e355bc413dd939ae8b3fc8ceb51a23ef34cef9c4b"
+      "sha256": "ef268f195ed9a1bbcaa9d898088de8d39e710e45aca7d97cbc0e243fadd1fcee"
     },
     {
       "path": "src/textures/dom.lil",
@@ -370,7 +646,7 @@
     },
     {
       "path": "src/three.lil",
-      "sha256": "14a101762acb9afeddf545b391f962b3703c19f3f3d35ffb498346dec4fa8e81"
+      "sha256": "3ef2c151bb2f51f053de2d17087ca1abb47b8146850f40665221b2a6c449f7fa"
     },
     {
       "path": "src/utils.lil",
@@ -380,8 +656,8 @@
   "artifacts": [
     {
       "path": "dist/three.module.js",
-      "bytes": 335881,
-      "sha256": "cec35c2c47487794315f9c92ce419ee5c8dae0246460e29cca449584270dbc72"
+      "bytes": 539394,
+      "sha256": "60a0c2cf77bac039c89c6c61c5ce654538bdc7e4a09ae34f5e60ede9e3315812"
     }
   ],
   "scope": "Checked repository package snapshot (dist built with lilscript.toml, effort 16); independent of npm publication. Main-entry objective comparisons have separate artifacts and timings."

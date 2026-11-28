@@ -35,6 +35,12 @@ export function verifyComparison(root) {
     const config = readFileSync(join(root, 'site', row.lilscript.config), 'utf8');
     if (hash(config) !== row.lilscript.configSha256 || !config.includes(`codecs = "${row.objective}"`)) throw Error('Objective/config mismatch');
   }
+  for (const row of data.variations?.native?.objectives ?? []) {
+    const bytes = readFileSync(join(root, 'site', row.lilscript.artifact));
+    if (hash(bytes) !== row.lilscript.sha256 || bytes.length !== row.lilscript.sizes.raw) throw Error(`Artifact changed: ${row.lilscript.artifact}`);
+    const config = readFileSync(join(root, 'site', row.lilscript.config), 'utf8');
+    if (hash(config) !== row.lilscript.configSha256 || !config.includes(`codecs = "${row.objective}"`)) throw Error('Native objective/config mismatch');
+  }
   for (const row of data.minifiers) if (hash(readFileSync(join(root, 'site', row.artifact))) !== row.sha256) throw Error('Upstream artifact changed');
   return data;
 }
@@ -95,12 +101,7 @@ function measure(root) {
     console.log(`lilscript ${objective}: ${JSON.stringify(builds.at(-1).sizes)} in ${seconds.toFixed(1)} s`);
   }
 
-  // 3. Behaviour: upstream unit tests against every artifact, both sides.
-  const runs = builds.map((b) => ({ objective: b.objective, ...validate(root, join(root, 'site', b.artifact)) }));
-  const originalRuns = minifiers.map((m) => ({ minifier: m.tool, ...validate(root, join(root, 'site', m.artifact)) }));
-  for (const r of [...runs, ...originalRuns]) console.log(`validate ${r.objective ?? r.minifier}: ${r.passed}/${r.checks} ${r.ok ? 'ok' : 'DIFFERS'}`);
-
-  // 4. Export boundary.
+  // 2a. Export boundary.
   const exportsByFile = JSON.parse(readFileSync(join(root, 'test/upstream-exports.json'), 'utf8'));
   const full = exportsByFile['src/Three.js'];
   const lilNames = (src) => [...src.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((m) => m[1].split(',').map((p) => p.trim().split(/\s+as\s+/).pop()).filter(Boolean));
@@ -111,6 +112,47 @@ function measure(root) {
   const missing = [...orig].filter((n) => !lil.has(n));
   if (missing.length) throw Error(`threelil lacks ${missing.length} boundary exports: ${missing.slice(0, 10).join(', ')}`);
 
+  // 2b. LilScript-native variation (the other ports' `variations.native`): one entry that imports every boundary
+  // export from src/three.lil and keeps them live in one array, so the JS export names and their facade drop away.
+  // Same settings as the public build otherwise, one compile per objective; the artifact must load and yield every value.
+  const entry = './comparison-artifacts/lilscript-native-entry.lil';
+  writeFileSync(join(root, 'site', entry), `import { ${sharedExports.map((n, i) => `${n} as _e${i}`).join(', ')} } from "../../src/three.lil";\n` +
+    `export JsValue _n = JS.array(${sharedExports.map((_, i) => `_e${i}`).join(', ')});\n`);
+  const nativeToml = toml.replace(/^select = .*\n/m, '').replace(/^entry_names = .*$/m, 'entry_names = "index.mjs"')
+    .replace(/^public = "src\/three\.lil"$/m, 'index = "lilscript-native-entry.lil"');
+  if (!nativeToml.includes('index = "lilscript-native-entry.lil"')) throw Error('lilscript.toml [delivery.entries] public line not found');
+  const natives = [];
+  for (const objective of OBJECTIVES) {
+    const dir = join(root, '.tmp/comparison', `native-${objective}`);
+    rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+    const config = `./comparison-artifacts/lilscript-native-${objective}.toml`;
+    writeFileSync(join(root, 'site', config), nativeToml.replace(/codecs = "\w+"/, `codecs = "${objective}"`));
+    const command = [compiler, '--config', join('site', config), '--target', 'js-module', '--objective', objective, '--cache', 'off', '--jobs', '1', '--out-dir', dir];
+    const seconds = withCompilerLock(() => {
+      const t0 = process.hrtime.bigint();
+      const r = spawnSync(command[0], command.slice(1), { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
+      if (r.status !== 0) throw Error(`LilScript native ${objective} build failed`);
+      return Number(process.hrtime.bigint() - t0) / 1e9;
+    });
+    const artifact = `./comparison-artifacts/lilscript-native-${objective}.mjs`;
+    copyFileSync(join(dir, 'index.mjs'), join(root, 'site', artifact));
+    const b = readFileSync(join(root, 'site', artifact));
+    const load = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `const m = await import(${JSON.stringify(join(root, 'site', artifact))}); const a = m._n;` +
+      `if (!Array.isArray(a) || a.length !== ${sharedExports.length} || a.some((v) => v === undefined)) throw Error('bad export array');` +
+      `const v = new a[${sharedExports.indexOf('Vector3')}](1, 2, 3); if (v.length() !== Math.sqrt(14)) throw Error('Vector3');`], { encoding: 'utf8' });
+    if (load.status !== 0) throw Error(`native ${objective} artifact does not load: ${load.stderr.slice(0, 500)}`);
+    natives.push({ objective, artifact, sizes: sizes(b), sha256: hash(b), buildSeconds: seconds, config,
+      configSha256: hash(readFileSync(join(root, 'site', config))),
+      command: ['lilscript', ...command.slice(1, -1), `.tmp/comparison/native-${objective}`] });
+    console.log(`lilscript native ${objective}: ${JSON.stringify(natives.at(-1).sizes)} in ${seconds.toFixed(1)} s`);
+  }
+
+  // 3. Behaviour: upstream unit tests against every artifact, both sides.
+  const runs = builds.map((b) => ({ objective: b.objective, ...validate(root, join(root, 'site', b.artifact)) }));
+  const originalRuns = minifiers.map((m) => ({ minifier: m.tool, ...validate(root, join(root, 'site', m.artifact)) }));
+  for (const r of [...runs, ...originalRuns]) console.log(`validate ${r.objective ?? r.minifier}: ${r.passed}/${r.checks} ${r.ok ? 'ok' : 'DIFFERS'}`);
+
   const compilerBin = readFileSync(compiler);
   const lilRepo = resolve(compiler, '../../..');
   let baseRevision = readFileSync(join(root, 'LILSCRIPT_REVISION'), 'utf8').trim(), dirty = false;
@@ -120,6 +162,7 @@ function measure(root) {
   const measuredAt = new Date().toISOString();
   const files = boundary.files.length;
   const scope = `Converted part of three r187: the ${files} upstream files PORT_STATUS.md marks converted (${sharedExports.length} of the ${full.length} exports of the \`three\` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.`;
+  const data_best = (o) => Math.min(...minifiers.map((m) => m.sizes[METRIC[o]]));
   const data = {
     schemaVersion: 4, name: 'threelil', package: 'threelil', measuredAt,
     compiler: { baseRevision, binarySha256: hash(compilerBin), hasLocalSourceChanges: dirty },
@@ -140,13 +183,20 @@ function measure(root) {
       scope: 'Upstream three r187 unit tests, unchanged, with converted upstream files redirected to each objective artifact; same pass/fail list as upstream required.' },
     originalValidation: { checks: originalRuns.reduce((a, r) => a + r.checks, 0), runs: originalRuns,
       note: 'Mixed-mode harness limit, not a build defect: an upstream file is redirected only when the artifact exports all its names. src/math/ColorManagement.js also exports LinearToSRGB/SRGBToLinear, which `three` does not, so against an original artifact the tests keep upstream ColorManagement (separate state from the artifact Color) and 12 Color tests differ.' },
-    variations: { compat: { label: 'Original JS API (drop-in)', description: 'Exact upstream `three` exports, public property names and subclassing.' } },
+    variations: { compat: { label: 'Original JS API (drop-in)', description: 'Exact upstream `three` exports, public property names and subclassing.' },
+      native: { label: 'LilScript-native (closed-world)', entry,
+        description: `LilScript-native closed-world surface: all ${sharedExports.length} boundary exports kept live in one array from src/three.lil, JS named-export facade removed, same compiler settings; the artifact is checked to load and yield every value. Example apps (reports/examples.json) are the closed-world app comparison.`,
+        objectives: natives.map((b) => ({ objective: b.objective, metric: METRIC[b.objective],
+          lilscript: { artifact: b.artifact, sizes: b.sizes, sha256: b.sha256, buildSeconds: b.buildSeconds, config: b.config, configSha256: b.configSha256 },
+          ratio: b.sizes[METRIC[b.objective]] / data_best(b.objective) })) } },
   };
   writeFileSync(join(root, 'site/comparison.json'), JSON.stringify(data, null, 1) + '\n');
   writeFileSync(join(root, 'site/comparison-builds.json'), JSON.stringify({ measuredAt, machine, compiler: data.compiler,
     lilscript: builds.map(({ objective, command, buildSeconds, config }) => ({ objective, command, buildSeconds, config })),
+    native: natives.map(({ objective, command, buildSeconds, config }) => ({ objective, command, buildSeconds, config })),
     original: { command: ['node', 'scripts/infra/build-original.mjs', '--boundary', 'converted'], report: boundary },
     validation: data.validation, originalValidation: data.originalValidation }, null, 1) + '\n');
+  for (const o of data.variations.native.objectives) console.log(`native ${o.objective}: ${o.lilscript.sizes[o.metric]} (${((o.ratio - 1) * 100).toFixed(1)}%)`);
   for (const o of data.objectives) console.log(`${o.objective}: lilscript ${o.lilscript.sizes[o.metric]} vs ${o.original.tool} ${o.original.sizes[o.metric]} (${((o.ratio - 1) * 100).toFixed(1)}%)`);
   if (!data.validation.ok) process.exitCode = 1;
 }

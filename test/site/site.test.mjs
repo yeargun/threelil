@@ -15,6 +15,14 @@ test('three independently targeted builds have current artifact and config hashe
     assert.ok(row.lilscript.buildSeconds > 0); assert.ok(row.original.buildSeconds > 0);
   }
 });
+test('native variation: three objective builds of the same boundary, in the refresh-library-data shape', () => {
+  const data = verifyComparison(root), nat = data.variations.native;
+  assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="native-variation"/);
+  assert.deepEqual(nat.objectives.map((row) => row.objective), ['raw', 'gzip', 'brotli']);
+  const entry = readFileSync(join(root, 'site', nat.entry), 'utf8');
+  for (const name of data.upstream.sharedExports) assert.match(entry, new RegExp(`\\b${name} as _e\\d+\\b`));
+  for (const row of nat.objectives) { assert.ok(row.lilscript.sizes[row.metric] > 0); assert.ok(row.lilscript.buildSeconds > 0); }
+});
 test('comparison data is current, validated and on one export boundary', () => {
   const html = readFileSync(join(root, 'site/index.html'), 'utf8');
   const module = readFileSync(join(root, 'site/objective-comparison.js'), 'utf8');

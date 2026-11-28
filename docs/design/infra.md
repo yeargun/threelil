@@ -206,3 +206,28 @@ Quaternion's, depending on import order). The public `dist` orders the same modu
 `docs/compiler-issues/infra.md` issue 1, with the core-lane side: the math import cycle exists only in the port.
 The JS twins render all eight scenes (0 errors). The render check is 0/8 until that is fixed.
 Not measured yet: closed-world runtime speed (needs the LilScript builds to run).
+
+## LilScript-native variation of the comparison row (round 7)
+
+The other ports publish `variations.native` in `site/comparison.json` beside the drop-in row, and
+`~/lilscript/web/scripts/refresh-library-data.mjs` and `landing-cards.mjs` show it as "LilScript-native
+(closed-world)". It uses the same shape here as in cnlil/mobxlil: `site/comparison-artifacts/lilscript-native-entry.lil`
+imports every boundary export from `src/three.lil` and exports one `JsValue` array holding them, so the 408 JS export
+names and the named-export facade go away. Everything else is `lilscript.toml` (effort 16, properties mangled), with
+one compile per objective and caches off. Importing from the package entry starts the graph at `src/three.lil`, so
+these builds initialize in the public order and are not hit by issue 1 (the TDZ cycle that breaks the example apps).
+`build-comparison.mjs` also loads every native artifact in Node and checks that it returns 408 defined values and
+that `new Vector3(1,2,3).length() === Math.sqrt(14)`. Upstream unit tests can't run against it because it has no
+named exports.
+
+Measured 28 Nov 2026 on 096fa18 (331 converted files, 408 of 443 exports), compiler 02035fd0, bytes:
+
+| Objective | Original best | Drop-in threelil | Native threelil |
+| --- | --- | --- | --- |
+| raw | 530,616 (Oxc) | 535,470 (+0.9%) | 526,387 (−0.8%) |
+| gzip-9 | 126,827 (Oxc) | 136,599 (+7.7%) | 133,779 (+5.5%) |
+| brotli-11 | 103,310 (Oxc) | 111,547 (+8.0%) | 109,326 (+5.8%) |
+
+Dropping the export facade saves only ~2% (9 KB raw, 2.2 KB brotli). The compressed loss comes from the library
+code itself (glue, kept names, transliterated shapes), not from the ABI line. On the original side, Vite (Rolldown +
+Oxc) is 531,242 / 127,107 / 103,523, and Oxc alone is the smallest on every codec.
