@@ -231,3 +231,6 @@ twice. Removing the second copy from the built file: −5,617 raw / −614 gzip 
 apart, beyond gzip's window. With the entries as separate exported consts (the issue 3 counterfactual), basic's own
 pair is printed twice as well: once in the kept entry, once in the getter that returns it. The open-world dist is
 not affected: there the pooled table holds each chunk once.
+
+Round 26: the repro is in `scripts/gen/check-shaders-issues.mjs --issues 8`. Still open on `~/lilscript` 62a4d082
+and on the compiler lane's 222fabff (the X string is printed twice).

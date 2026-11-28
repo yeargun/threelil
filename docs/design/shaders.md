@@ -738,3 +738,21 @@ behaviour-neutral in a closed-world app that uses `Euler` from JS, so that step 
 fix from materials §3. The lazy `_m1` is neutral (one null check per `decompose`). Both files belong to core: this
 is a note for core, not a shaders change. `measure-shaders-closed.mjs` now takes app names (`... c`) so one app can
 be re-measured alone.
+
+## Round 26: issue 8 in the checker; slice and app c on the compiler lane's 222fabff binary
+
+No `src` or dist change. `~/lilscript` is still 62a4d082 (19:04 binary, no e07d89fd). The compiler lane's binary is
+now 222fabff (01:15, a "wip" commit on top of e07d89fd, 82a6b587 and 937dec66).
+
+- `check-shaders-issues.mjs` gains issue 8's repro (open when the 40-character string is printed more than once) and
+  `--issues 1,8` to run a subset. Results: `~/lilscript` 1/3/4/6/8 open; compiler lane 1 fixed, 3/4/6/8 open.
+- Slice (`measure-shaders-slice.mjs`, compiler lane 222fabff): 161,984 / 28,974 / 24,095 vs Oxc 159,098 / 28,638 /
+  24,044. This is byte-for-byte round 22's 23:57 number, and the `tl` counterfactual equals the build (no
+  double-quoted multi-line string is left). The open-world loss is still issue 7 (table placement).
+- App c (`measure-shaders-closed.mjs c`, compiler lane 222fabff): 89,564 / 19,174 / 15,481, against 91,742 /
+  20,108 / 16,224 on `~/lilscript` 19:04 (−2,178 / −934 / −743). GLSL kept: 36 strings / 38,510 B (was 40,478 B),
+  so the gain is issue 1's template literals. Terser 71,878 / 14,857 / 12,333 is still ahead. The rest of the gap
+  is core's Matrix4/Euler anchors (round 25, −12,628 / −3,854 / −3,009 counterfactual) and issue 8.
+- Next: the same waits. When e07d89fd reaches `~/lilscript`: rebuild the dist, run the breakdown and `npm test`,
+  close issue 1. Still waiting on issues 3/4/7/8 (compiler lane), core's lazy `_m1` and the Euler installs, and
+  WebGLRenderer for the DFGLUTData verify.
