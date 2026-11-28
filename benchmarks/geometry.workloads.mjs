@@ -93,4 +93,8 @@ export const workloads = {
     }
     return () => { const sh = sp.toShapes(); return sh.length * 100 + sh[3].holes.length; };
   },
+  'PlaneGeometry(1, 1, 200, 200)': (T) => () => { const g = new T.PlaneGeometry(1, 1, 200, 200); return g.attributes.position.array[1234] + g.index.array[999]; },
+  'BoxGeometry(1, 1, 1, 10, 10, 10) x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) { const g = new T.BoxGeometry(1, 1, 1, 10, 10, 10); s += g.attributes.uv.array[77] + g.groups.length; } return s; },
+  'SphereGeometry(1, 128, 64)': (T) => () => { const g = new T.SphereGeometry(1, 128, 64); return g.attributes.normal.array[4321] + g.index.count; },
+  'SphereGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.SphereGeometry().attributes.position.array[100]; return s; },
 };

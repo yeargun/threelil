@@ -23,3 +23,12 @@
    per 1000. Measured from the curves, where it made LineCurve.getPoints 1.11-1.16x. The curves avoid it when no
    target is passed; with a caller's target they keep upstream's calls (core lane's Vector2, compiler's lowering).
 
+8. **A constructor can't be re-exported from `src/three.lil` unless the leaf module exports it too.** The brief's
+   leaf-purity rule (`export constructor Foo;` in `src/three.lil` only) doesn't compile: removing the leaf's
+   `export constructor DataUtils;` gives "constructor re-export requires an imported constructor value"
+   (`src/check/modules.rs`, the re-export needs an `InterfaceTarget::Value` from the leaf). Repro:
+   `// a.lil` `export class A { init() {} }` and `// main.lil` `import { A } from "./a.lil"; export { A }; export constructor A;`.
+   Status in the geometry files: the static installs (ShapeUtils, DataUtils, the three geometries' `fromJSON`) moved into
+   `export void init<Name>ABI()` functions called from `src/three.lil` only; the leaf `export constructor` lines stay
+   until the compiler accepts the re-export. Curve's `getTangent`/`getPoint` prototype installs stay at module top level:
+   they are behaviour, not ABI (every curve's getTangentAt and computeFrenetFrames call them through the prototype).

@@ -3,7 +3,7 @@
 // The lookup tables are typed arrays filled once at module start (upstream: one `_tables` object whose
 // fields are read on every call; here they are module bindings). `DataUtils` is upstream's public class
 // with the two static methods; `toHalfFloat`/`fromHalfFloat` are the typed functions for static calls.
-import { Object, defineMethod } from "../host.lil";
+import { defineStatic } from "./statics.lil";
 import { warn } from "../utils.lil";
 
 ArrayBuffer _buffer = new ArrayBuffer(4);
@@ -111,11 +111,6 @@ export class DataUtils {
 }
 export constructor DataUtils;
 
-// Upstream's static methods, with their `name` (a class body would give it; non-writable, configurable).
-void defineStatic(JsValue ctor, string key, JsValue fn) {
-  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
-  defineMethod(ctor, key, fn);
-}
 // The public statics are closures over the tables passed as parameters: module-level bindings are emitted as
 // `let`, and V8 reads those through checked context slots on every call (compiler issue 4, 3.7x slower here).
 JsValue makeToHalfFloat(Float32Array floatView, Uint32Array uint32View, Uint32Array baseTable, Uint32Array shiftTable) {
@@ -135,6 +130,9 @@ JsValue makeFromHalfFloat(Float32Array floatView, Uint32Array uint32View, Uint32
     return floatView[0];
   }) as JsValue;
 }
-JsValue _ctor = DataUtils as JsValue;
-defineStatic(_ctor, "toHalfFloat", makeToHalfFloat(_floatView, _uint32View, _baseTable, _shiftTable));
-defineStatic(_ctor, "fromHalfFloat", makeFromHalfFloat(_floatView, _uint32View, _mantissaTable, _exponentTable, _offsetTable));
+// Public statics, installed from src/three.lil only, so closed-world builds keep the class dissolvable.
+export void initDataUtilsABI() {
+  JsValue _ctor = DataUtils as JsValue;
+  defineStatic(_ctor, "toHalfFloat", makeToHalfFloat(_floatView, _uint32View, _baseTable, _shiftTable));
+  defineStatic(_ctor, "fromHalfFloat", makeFromHalfFloat(_floatView, _uint32View, _mantissaTable, _exponentTable, _offsetTable));
+}

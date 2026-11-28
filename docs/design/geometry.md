@@ -2,6 +2,60 @@
 
 Decisions with their measurements, newest first within a section.
 
+## PlaneGeometry, BoxGeometry, SphereGeometry (round 4)
+
+**Public surface.** Public classes users build, subclass and serialise: constructor defaults and `length` 0,
+`type`, `parameters` (the raw arguments, same key order), `copy` (BufferGeometry's copy read from the prototype at
+call time, then `Object.assign({}, source.parameters)`), static `fromJSON` (name, `length` 1). Every call upstream
+makes on `this` while building (`setIndex`, `setAttribute`, `addGroup` on the box sides) goes through the
+instance, in upstream's order, so a JS subclass or a patched `BufferGeometry.prototype` sees each call.
+
+**Native shape** (`src/geometries/Primitives.lil`, one module). Upstream pushes into four JS arrays, then
+`setIndex(array)` scans the indices for one >= 65535 and `Float32BufferAttribute(array)` copies each array into a
+typed array. Here the vertex and index counts follow from the parameters (upstream's own loop bounds: none for a
+side <= 0 or NaN, Sphere's first/last row skip their top/bottom triangles unless `thetaStart > 0` /
+`thetaEnd < PI`), so each attribute is one preallocated `Float32Array` written in upstream's vertex order with
+upstream's float expressions (same float32 bits), and the indices go into a `Float64Array` of exact integers. The
+Uint16/Uint32 choice comes from the largest index, known in advance (Box: the last vertex of the last side that
+has faces). When `setIndex` is not BufferGeometry's own, it receives upstream's plain array (`Array.from`). Loop
+counters and index values stay floats as upstream's (NaN and fractional segment counts behave the same), only the
+typed-array write offsets are ints stepping by 3/2/6 (typed-array subscripts must be `int`; fewer `|0`). The box
+sides share one `buildPlane` with component offsets 0..2 instead of upstream's `vector[u]` string keys, and the
+quads one `gridQuads` (c = b + 1, d = a + 1). Sphere's normal is upstream's `normalize()`: `x * (1 / (len || 1))`.
+`parameters` is set through `this as JsValue` rather than declared, which avoids compiler issue 6's null pre-fill
+(66 B). The `fromJSON` statics are installed by `initPrimitivesABI()`, called from `src/three.lil` only; the
+`defineStatic` helper is one shared module (`src/extras/statics.lil`, also used by ShapeUtils and DataUtils:
+-81 raw on the bundle).
+
+**Known deviation.** Numeric parameters are converted once with ToNumber. Upstream's arithmetic does the same
+for every Plane/Box parameter, but SphereGeometry adds `thetaStart + v * thetaLength` and
+`phiStart + u * phiLength` with `+`, so a *string* angle concatenates upstream (and `thetaStart === 0` is false for
+`"0"`). Numbers, `undefined` and `null` behave identically; the differential covers strings for segments and sizes.
+
+**Evidence.** `test/differential/geometries-primitives.diff.mjs`: class shapes; 3,000 random constructions
+(sizes with 0/-0/NaN/±Infinity/null/'2'/1e300, segments 0/0.5/2.9/-1/NaN/null/'3'/'x', angles with NaN/±PI/2PI,
+partial argument lists, 18 cases over 65,535 vertices so the index is Uint32), each followed by clone, toJSON +
+fromJSON, computeBoundingSphere + computeVertexNormals + rotateX (console output compared), or copy into another
+geometry class; every attribute array compared element by element with `Object.is`, its classes, itemSize,
+count, normalized, usage, version; index; groups; parameters; drawRange; instance keys. Plus plain-JS subclasses
+logging setIndex/setAttribute/addGroup with their arguments. Upstream geometries+extras suites 210/210 with the
+three files redirected; full suite 1331/1334, same list.
+
+**Speed** (prod effort 16, load average 10-14): PlaneGeometry(1, 1, 200, 200) 0.33, BoxGeometry(10x10x10
+segments) x20 0.15, SphereGeometry(1, 128, 64) 0.53, default SphereGeometry x20 0.56. The remaining time is
+mostly the attribute constructors copying each typed array (core's Float32BufferAttribute always copies) and
+Sphere's cos/sin/sqrt.
+
+**Size: loss.** Bundle delta (same tree with and without the three exports, prod): +3,923 raw / +1,463 gzip /
++1,267 brotli. Upstream through esbuild, bundled with BufferGeometry/BufferAttribute and measured as the delta
+the three files add: 3,303 / 1,129 / 948. The module's own code is about 3.5 KB plus 306 B of static installs
+(upstream's in-class `static fromJSON` is about the same). Where the rest goes: the count precomputation and
+largest-index logic (~350 B, the price of preallocation, which is what makes it 2-7x faster), the
+`setIndex`-overridden fallback (~60 B), `,void 0` for the attribute constructors' `normalized` (6 x 7 B, core's
+signature has no default), `|0` on offsets (~50 B, geometry issue 4), and full-precision PI literals in Sphere's
+defaults (~60 B raw, `Math.PI` upstream). Bundle deltas move by a few hundred raw bytes between prod builds of
+the same source (the round's first build measured +3,598 raw for a slightly larger module).
+
 ## CurvePath, Path, Shape, ShapePath (round 3)
 
 **Public surface.** All four are public classes users build, subclass and serialise (FontLoader/SVGLoader and

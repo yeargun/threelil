@@ -4,7 +4,7 @@
 // ExtrudeGeometry). Native shape: triangulateShape writes the contour and hole coordinates straight into
 // Earcut's Float64Array input (upstream pushes them into a JS array, earcut copies them into node objects,
 // returns a JS triangle array that is sliced into faces); faces are built from Earcut's Int32Array output.
-import { Object, defineMethod } from "../host.lil";
+import { defineStatic } from "./statics.lil";
 import { earcut, earcutData, earcutHoles, earcutTriangles } from "./Earcut.lil";
 
 export float shapeArea(JsValue contour) {
@@ -77,12 +77,10 @@ export class ShapeUtils {
 }
 export constructor ShapeUtils;
 
-// Upstream's static methods, with their `name` (a class body would give it; non-writable, configurable).
-void defineStatic(JsValue ctor, string key, JsValue fn) {
-  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
-  defineMethod(ctor, key, fn);
+// Public statics, installed from src/three.lil only, so closed-world builds keep the class dissolvable.
+export void initShapeUtilsABI() {
+  JsValue _ctor = ShapeUtils as JsValue;
+  defineStatic(_ctor, "area", ((JsValue contour) => shapeArea(contour)) as JsValue);
+  defineStatic(_ctor, "isClockWise", ((JsValue pts) => isClockWise(pts)) as JsValue);
+  defineStatic(_ctor, "triangulateShape", ((JsValue contour, JsValue holes) => triangulateShape(contour, holes)) as JsValue);
 }
-JsValue _ctor = ShapeUtils as JsValue;
-defineStatic(_ctor, "area", ((JsValue contour) => shapeArea(contour)) as JsValue);
-defineStatic(_ctor, "isClockWise", ((JsValue pts) => isClockWise(pts)) as JsValue);
-defineStatic(_ctor, "triangulateShape", ((JsValue contour, JsValue holes) => triangulateShape(contour, holes)) as JsValue);

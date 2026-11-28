@@ -1,0 +1,8 @@
+// A class body's `static name(...) {}`: a non-enumerable, writable, configurable function property whose
+// `name` is the key. Shared by the geometry lane's classes with public statics (one helper in the bundle).
+import { Object, defineMethod } from "../host.lil";
+
+export void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}

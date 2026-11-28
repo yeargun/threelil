@@ -1,0 +1,322 @@
+// Port of src/geometries/{PlaneGeometry,BoxGeometry,SphereGeometry}.js (three r187).
+// Upstream pushes every vertex into four JS arrays and copies them into typed arrays at the end. Here the
+// counts are known from the parameters, so each attribute is one preallocated Float32Array (the index one a
+// Float64Array of exact integers, converted by the Uint16/Uint32 attribute constructor) filled with scalar code
+// in upstream's loops, vertex order and float operation order: the stored float32 values are the same bits.
+// Loop counters and index values are floats, as upstream's (NaN/fractional parameters behave the same); only
+// the typed-array write offsets are ints.
+// Calls upstream makes on `this` (setIndex, setAttribute, addGroup) still go through the instance, so JS
+// subclasses and prototype patches see them; when `setIndex` is not BufferGeometry's own it receives
+// upstream's plain array of indices.
+// Numeric parameters are read with ToNumber once (upstream's arithmetic does the same conversion), the raw
+// values stay in `parameters`. SphereGeometry with a string angle differs (upstream concatenates), see
+// docs/design/geometry.md.
+import { defineStatic } from "../extras/statics.lil";
+import { Object } from "../host.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute } from "../core/BufferAttribute.lil";
+
+// `super.copy(source)` reads BufferGeometry.prototype at call time (compiler issue 16).
+JsValue _base = (BufferGeometry as JsValue).prototype;
+JsValue _setIndex = _base.setIndex;
+JsValue _Array = ([] as JsValue).constructor;
+
+// `this.setIndex(indices)` with upstream's choice of Uint16/Uint32 (some index >= 65535), then the three
+// attributes in upstream's order.
+void setBuffers(JsValue self, Float64Array indices, float maxIndex, Float32Array vertices, Float32Array normals, Float32Array uvs) {
+  JsValue list = indices as JsValue;
+  if (self.setIndex === _setIndex) {
+    if (maxIndex >= 65535.0) {
+      self.setIndex(new Uint32BufferAttribute(list, 1.0, undefined) as JsValue);
+    } else {
+      self.setIndex(new Uint16BufferAttribute(list, 1.0, undefined) as JsValue);
+    }
+  } else {
+    self.setIndex(_Array.from(list));
+  }
+  self.setAttribute("position", new Float32BufferAttribute(vertices as JsValue, 3.0, undefined) as JsValue);
+  self.setAttribute("normal", new Float32BufferAttribute(normals as JsValue, 3.0, undefined) as JsValue);
+  self.setAttribute("uv", new Float32BufferAttribute(uvs as JsValue, 2.0, undefined) as JsValue);
+}
+
+// Vertices of upstream's `for (iy < gridY + 1) for (ix < gridX + 1)` (none when a side is <= 0 or NaN).
+float gridVertices(float gridX, float gridY) {
+  if (gridX + 1.0 > 0.0 && gridY + 1.0 > 0.0) return (gridX + 1.0) * (gridY + 1.0);
+  return 0.0;
+}
+
+float gridIndices(float gridX, float gridY) {
+  if (gridX > 0.0 && gridY > 0.0) return 6.0 * gridX * gridY;
+  return 0.0;
+}
+
+// The quads of a (gridX + 1)-wide vertex grid starting at vertex `start`, written from `k`; returns the end.
+int gridQuads(Float64Array indices, int k, float start, float gridX, float gridY) {
+  float gridX1 = gridX + 1.0;
+  for (float iy = 0.0; iy < gridY; iy += 1.0) {
+    for (float ix = 0.0; ix < gridX; ix += 1.0) {
+      float a = start + ix + gridX1 * iy;
+      float b = start + ix + gridX1 * (iy + 1.0);
+      indices[k] = a;
+      indices[k + 1] = b;
+      indices[k + 2] = a + 1.0;
+      indices[k + 3] = b;
+      indices[k + 4] = b + 1.0;
+      indices[k + 5] = a + 1.0;
+      k += 6;
+    }
+  }
+  return k;
+}
+
+BufferGeometry copyGeometry(BufferGeometry self, JsValue source) {
+  JsValue g = self as JsValue;
+  _base.copy.call(g, source);
+  g.parameters = Object.assign(JS.object(), source.parameters);
+  return self;
+}
+
+// ---------------------------------------------------------------- PlaneGeometry
+
+export class PlaneGeometry extends BufferGeometry {
+  init(JsValue width = 1.0, JsValue height = 1.0, JsValue widthSegments = 1.0, JsValue heightSegments = 1.0) {
+    super();
+    this.type = "PlaneGeometry";
+    // Not a declared field: a derived class pre-fills declared fields with null (compiler issue 6).
+    (this as JsValue).parameters = JS.object("width", width, "height", height, "widthSegments", widthSegments, "heightSegments", heightSegments);
+    float w = float(width);
+    float h = float(height);
+    float widthHalf = w / 2.0;
+    float heightHalf = h / 2.0;
+    float gridX = float(widthSegments).floor();
+    float gridY = float(heightSegments).floor();
+    float segmentWidth = w / gridX;
+    float segmentHeight = h / gridY;
+
+    float vertexCount = gridVertices(gridX, gridY);
+    float indexCount = gridIndices(gridX, gridY);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((indexCount).toInt());
+
+    int o = 0;
+    int t = 0;
+    for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
+      float y = iy * segmentHeight - heightHalf;
+      float v = 1.0 - iy / gridY;
+      for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
+        vertices[o] = ix * segmentWidth - widthHalf;
+        vertices[o + 1] = -y;
+        normals[o + 2] = 1.0;
+        uvs[t] = ix / gridX;
+        uvs[t + 1] = v;
+        o += 3;
+        t += 2;
+      }
+    }
+    gridQuads(indices, 0, 0.0, gridX, gridY);
+
+    setBuffers(this as JsValue, indices, if (indexCount > 0.0) { vertexCount - 1.0 } else { -1.0 }, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    return copyGeometry(this, source);
+  }
+}
+export constructor PlaneGeometry;
+
+// ---------------------------------------------------------------- BoxGeometry
+
+// One side of the box: u, v, w are component offsets 0..2 (x, y, z). Returns the index end.
+int buildPlane(JsValue self, Float32Array vertices, Float32Array normals, Float32Array uvs, Float64Array indices,
+                 int u, int v, int w, float udir, float vdir, float width, float height, float depth,
+                 float gridX, float gridY, float materialIndex, float vertexStart, int indexStart) {
+  float segmentWidth = width / gridX;
+  float segmentHeight = height / gridY;
+  float widthHalf = width / 2.0;
+  float heightHalf = height / 2.0;
+  float depthHalf = depth / 2.0;
+  float normalW = if (depth > 0.0) { 1.0 } else { -1.0 };
+
+  int o = (vertexStart * 3.0).toInt();
+  int t = (vertexStart * 2.0).toInt();
+  for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
+    float y = iy * segmentHeight - heightHalf;
+    float uvY = 1.0 - (iy / gridY);
+    for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
+      vertices[o + u] = (ix * segmentWidth - widthHalf) * udir;
+      vertices[o + v] = y * vdir;
+      vertices[o + w] = depthHalf;
+      normals[o + w] = normalW;
+      uvs[t] = ix / gridX;
+      uvs[t + 1] = uvY;
+      o += 3;
+      t += 2;
+    }
+  }
+
+  int end = gridQuads(indices, indexStart, vertexStart, gridX, gridY);
+  // add a group to the geometry. this will ensure multi material support
+  self.addGroup(float(indexStart), float(end - indexStart), materialIndex);
+  return end;
+}
+
+export class BoxGeometry extends BufferGeometry {
+  init(JsValue width = 1.0, JsValue height = 1.0, JsValue depth = 1.0, JsValue widthSegments = 1.0,
+       JsValue heightSegments = 1.0, JsValue depthSegments = 1.0) {
+    super();
+    this.type = "BoxGeometry";
+    (this as JsValue).parameters = JS.object("width", width, "height", height, "depth", depth, "widthSegments", widthSegments,
+      "heightSegments", heightSegments, "depthSegments", depthSegments);
+    float w = float(width);
+    float h = float(height);
+    float d = float(depth);
+    float ws = float(widthSegments).floor();
+    float hs = float(heightSegments).floor();
+    float ds = float(depthSegments).floor();
+
+    // Sides px, nx use (depth, height) segments, py, ny (width, depth), pz, nz (width, height).
+    float vx = gridVertices(ds, hs);
+    float vy = gridVertices(ws, ds);
+    float vz = gridVertices(ws, hs);
+    float vertexCount = 2.0 * (vx + vy + vz);
+    // The largest index is the last vertex of the last side that has indices.
+    float maxIndex = -1.0;
+    if (ds > 0.0 && hs > 0.0) maxIndex = 2.0 * vx - 1.0;
+    if (ws > 0.0 && ds > 0.0) maxIndex = 2.0 * (vx + vy) - 1.0;
+    if (ws > 0.0 && hs > 0.0) maxIndex = vertexCount - 1.0;
+
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((2.0 * (gridIndices(ds, hs) + gridIndices(ws, ds) + gridIndices(ws, hs))).toInt());
+
+    JsValue self = this as JsValue;
+    int k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, -1.0, -1.0, d, h, w, ds, hs, 0.0, 0.0, 0); // px
+    k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, 1.0, -1.0, d, h, -w, ds, hs, 1.0, vx, k); // nx
+    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, 1.0, w, d, h, ws, ds, 2.0, 2.0 * vx, k); // py
+    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, -1.0, w, d, -h, ws, ds, 3.0, 2.0 * vx + vy, k); // ny
+    k = buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, 1.0, -1.0, w, h, d, ws, hs, 4.0, 2.0 * (vx + vy), k); // pz
+    buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, -1.0, -1.0, w, h, -d, ws, hs, 5.0, 2.0 * (vx + vy) + vz, k); // nz
+
+    setBuffers(self, indices, maxIndex, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    return copyGeometry(this, source);
+  }
+}
+export constructor BoxGeometry;
+
+// ---------------------------------------------------------------- SphereGeometry
+
+export class SphereGeometry extends BufferGeometry {
+  init(JsValue radius = 1.0, JsValue widthSegments = 32.0, JsValue heightSegments = 16.0, JsValue phiStart = 0.0,
+       JsValue phiLength = 6.283185307179586, JsValue thetaStart = 0.0, JsValue thetaLength = 3.141592653589793) {
+    super();
+    this.type = "SphereGeometry";
+    (this as JsValue).parameters = JS.object("radius", radius, "widthSegments", widthSegments, "heightSegments", heightSegments,
+      "phiStart", phiStart, "phiLength", phiLength, "thetaStart", thetaStart, "thetaLength", thetaLength);
+    float pi = 3.141592653589793;
+    float r = float(radius);
+    float ws = (3.0).max(float(widthSegments).floor());
+    float hs = (2.0).max(float(heightSegments).floor());
+    float p0 = float(phiStart);
+    float pl = float(phiLength);
+    float t0 = float(thetaStart);
+    float tl = float(thetaLength);
+    float thetaEnd = (t0 + tl).min(pi);
+    // The first row has no top triangles unless thetaStart > 0, the last no bottom ones unless thetaEnd < PI.
+    bool top = t0 > 0.0;
+    bool bottom = thetaEnd < pi;
+
+    // NaN segment counts: upstream's loops do not run (no vertices, no indices).
+    float vertexCount = (hs + 1.0) * (ws + 1.0);
+    float rows = 2.0 * hs - (if (top) { 0.0 } else { 1.0 }) - (if (bottom) { 0.0 } else { 1.0 });
+    if (!(vertexCount > 0.0)) {
+      vertexCount = 0.0;
+      rows = 0.0;
+    }
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((3.0 * ws * rows).toInt());
+
+    int o = 0;
+    int t = 0;
+    for (float iy = 0.0; iy <= hs; iy += 1.0) {
+      float v = iy / hs;
+      float y = r * (t0 + v * tl).cos();
+      float ringRadius = (r * r - y * y).sqrt();
+      // special case for the poles
+      float uOffset = 0.0;
+      if (iy == 0.0 && t0 == 0.0) {
+        uOffset = 0.5 / ws;
+      } else if (iy == hs && thetaEnd == pi) {
+        uOffset = -0.5 / ws;
+      }
+      for (float ix = 0.0; ix <= ws; ix += 1.0) {
+        float u = ix / ws;
+        float phi = p0 + u * pl;
+        float x = -ringRadius * phi.cos();
+        float z = ringRadius * phi.sin();
+        vertices[o] = x;
+        vertices[o + 1] = y;
+        vertices[o + 2] = z;
+        // Vector3.normalize: multiplyScalar(1 / (length() || 1))
+        float len = (x * x + y * y + z * z).sqrt();
+        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+        normals[o] = x * inv;
+        normals[o + 1] = y * inv;
+        normals[o + 2] = z * inv;
+        uvs[t] = u + uOffset;
+        uvs[t + 1] = 1.0 - v;
+        o += 3;
+        t += 2;
+      }
+    }
+
+    // grid[iy][ix] is iy * (ws + 1) + ix
+    int k = 0;
+    for (float iy = 0.0; iy < hs; iy += 1.0) {
+      for (float ix = 0.0; ix < ws; ix += 1.0) {
+        float b = iy * (ws + 1.0) + ix;
+        float c = b + ws + 1.0;
+        if (iy != 0.0 || top) {
+          indices[k] = b + 1.0;
+          indices[k + 1] = b;
+          indices[k + 2] = c + 1.0;
+          k += 3;
+        }
+        if (iy != hs - 1.0 || bottom) {
+          indices[k] = b;
+          indices[k + 1] = c;
+          indices[k + 2] = c + 1.0;
+          k += 3;
+        }
+      }
+    }
+
+    setBuffers(this as JsValue, indices, if (k > 0) { vertexCount - 1.0 } else { -1.0 }, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    return copyGeometry(this, source);
+  }
+}
+export constructor SphereGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initPrimitivesABI() {
+  defineStatic(PlaneGeometry as JsValue, "fromJSON", ((JsValue data) =>
+    new PlaneGeometry(data.width, data.height, data.widthSegments, data.heightSegments) as JsValue) as JsValue);
+  defineStatic(BoxGeometry as JsValue, "fromJSON", ((JsValue data) =>
+    new BoxGeometry(data.width, data.height, data.depth, data.widthSegments, data.heightSegments, data.depthSegments) as JsValue) as JsValue);
+  defineStatic(SphereGeometry as JsValue, "fromJSON", ((JsValue data) =>
+    new SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength,
+      data.thetaStart, data.thetaLength) as JsValue) as JsValue);
+}

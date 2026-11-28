@@ -88,7 +88,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/extras/curves/QuadraticBezierCurve3.js` | 2,117 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
 | `src/extras/curves/SplineCurve.js` | 2,963 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
 | `src/extras/lib/earcut.js` | 21,364 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
-| `src/geometries/BoxGeometry.js` | 5,933 | todo |  |
+| `src/geometries/BoxGeometry.js` | 5,933 | converted | geometries-primitives.diff.mjs 3,009 cases (random/degenerate/NaN/null/string parameters, >65535-vertex Uint32 cases) every attribute and index bit-equal, groups, parameters, clone/copy/toJSON/fromJSON, console; JS subclasses see upstream's setIndex/setAttribute/addGroup calls; upstream geometries suite green with the file redirected; bench Plane 0.33x, Box 0.15x, Sphere 0.53x of upstream |
 | `src/geometries/CapsuleGeometry.js` | 5,763 | todo |  |
 | `src/geometries/CircleGeometry.js` | 3,522 | todo |  |
 | `src/geometries/ConeGeometry.js` | 2,296 | todo |  |
@@ -100,11 +100,11 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/geometries/IcosahedronGeometry.js` | 1,955 | todo |  |
 | `src/geometries/LatheGeometry.js` | 5,418 | todo |  |
 | `src/geometries/OctahedronGeometry.js` | 1,691 | todo |  |
-| `src/geometries/PlaneGeometry.js` | 3,142 | todo |  |
+| `src/geometries/PlaneGeometry.js` | 3,142 | converted | geometries-primitives.diff.mjs 3,009 cases (random/degenerate/NaN/null/string parameters, >65535-vertex Uint32 cases) every attribute and index bit-equal, groups, parameters, clone/copy/toJSON/fromJSON, console; JS subclasses see upstream's setIndex/setAttribute/addGroup calls; upstream geometries suite green with the file redirected; bench Plane 0.33x, Box 0.15x, Sphere 0.53x of upstream |
 | `src/geometries/PolyhedronGeometry.js` | 7,514 | todo |  |
 | `src/geometries/RingGeometry.js` | 4,123 | todo |  |
 | `src/geometries/ShapeGeometry.js` | 4,882 | todo |  |
-| `src/geometries/SphereGeometry.js` | 4,551 | todo |  |
+| `src/geometries/SphereGeometry.js` | 4,551 | converted | geometries-primitives.diff.mjs 3,009 cases (random/degenerate/NaN/null/string parameters, >65535-vertex Uint32 cases) every attribute and index bit-equal, groups, parameters, clone/copy/toJSON/fromJSON, console; JS subclasses see upstream's setIndex/setAttribute/addGroup calls; upstream geometries suite green with the file redirected; bench Plane 0.33x, Box 0.15x, Sphere 0.53x of upstream |
 | `src/geometries/TetrahedronGeometry.js` | 1,649 | todo |  |
 | `src/geometries/TorusGeometry.js` | 4,173 | todo |  |
 | `src/geometries/TorusKnotGeometry.js` | 5,767 | todo |  |
