@@ -40,3 +40,13 @@ Measured in the effort-16 build of the module alone (test project, round 2):
   no `switch` (use `match` expressions), no integer literal above 2^31-1 (`4294967295.0`).
 - Replacing ten `(JsValue... a) => { try { gl.x(...a) } catch ... }` closures by one factory call each
   changed the public object from a literal to member assignments: gz +93 B overall.
+
+## W5. The public build fails outright when the work budget runs out in the baseline candidate
+
+At `[policy.resources] logical_work = 2000000000` (root `lilscript.toml`, effort 16), `origin/main` at 48e5729
+builds, and adding one more export (`WebGLUtils`, ~2.4 KB of output) makes it fail with
+`compiler (javascript): Candidate(Budget(WorkExhausted(Baseline)))`: no output at all instead of a less searched
+one. At `4000000000` it builds in 16 s. Every lane adds code, so a fixed budget turns into a build failure for
+whoever lands next. Ask: when the budget is exhausted in the baseline, emit the baseline (or scale the budget
+with input size) and warn. Raised to 4e9 in the webgl lane's round 3 commit (compile time is not a concern per
+the owner).

@@ -301,6 +301,6 @@ caught.
 objects on a no-op GL, info counters; median of 7 alternating processes): upstream 0.430 ms, threelil 0.365 ms,
 ratio 0.85. The renderer will call the native functions directly, without the test's forwarding closures.
 
-Size: `WebGLUtils` in dist adds raw 3,323 / gz 752 / br 592 B (whole-bundle delta at effort 16, brotli objective; a first build without the default parameter measured 2,455 / 705 / 656); upstream's module costs raw
+Size: `WebGLUtils` in dist adds raw 2,356 / gz 695 / br 610 B (whole-bundle delta, both builds at effort 16 and `logical_work = 4e9`); upstream's module costs raw
 4,828 / gz 1,136 / br 1,002 (esbuild, bundle with ColorManagement minus ColorManagement alone). The other seven
 modules are not in dist until WebGLRenderer lands.
