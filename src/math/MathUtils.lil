@@ -1,0 +1,6 @@
+// Port of src/math/MathUtils.js (partial: only what converted files use so far; the public
+// MathUtils namespace stays upstream until this file is converted in full).
+
+export float clamp(float value, float min, float max) {
+  return min.max(max.min(value));
+}

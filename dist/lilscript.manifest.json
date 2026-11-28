@@ -1,0 +1,144 @@
+{
+  "version": 3,
+  "codec": "brotli",
+  "outputs": [
+    {
+      "mode": "single",
+      "format": "esm",
+      "entries": [
+        {
+          "name": "public",
+          "file": "three.module.js",
+          "dynamic": false,
+          "closure": [
+            "three.module.js"
+          ],
+          "row": 1149,
+          "raw_row": 3759
+        }
+      ],
+      "files": [
+        {
+          "file": "three.module.js",
+          "role": "entry",
+          "source_map_for": null,
+          "label": [
+            "public"
+          ],
+          "modules": [
+            "three.lil",
+            "math/Vector2.lil",
+            "host.lil",
+            "math/MathUtils.lil"
+          ],
+          "anchored": true,
+          "imports": [],
+          "dynamic_imports": [],
+          "bytes": 3759,
+          "codec_bytes": 1149,
+          "sha256": "225a4df2053f1e2c818b82b3d42415743a214dd3903a2f651fe99080f18b02f0"
+        }
+      ],
+      "side_effects": [
+        "three.module.js"
+      ],
+      "codec_total": 1149,
+      "rows_total": 1149,
+      "setters": 0,
+      "output": "primary",
+      "codec": "brotli",
+      "codec_settings": {
+        "brotli": {
+          "quality": 11,
+          "window": 22,
+          "mode": "generic"
+        },
+        "gzip": {
+          "level": 9,
+          "window": 15
+        }
+      },
+      "policy_fingerprint": [
+        134,
+        76,
+        233,
+        213,
+        43,
+        201,
+        232,
+        144,
+        27,
+        63,
+        190,
+        165,
+        42,
+        245,
+        191,
+        94,
+        62,
+        41,
+        123,
+        213,
+        15,
+        166,
+        133,
+        8,
+        49,
+        119,
+        92,
+        37,
+        255,
+        228,
+        55,
+        163
+      ]
+    }
+  ],
+  "source_sha256": "7223ee35bee20c29aadad3e7d704c86293c32722d38baaf36fcdef50ddf2b863",
+  "inputs": {
+    "root": 0,
+    "entries": [
+      {
+        "name": "public",
+        "module": 0
+      }
+    ],
+    "modules": [
+      {
+        "path": "/Users/yeargun/threelil/src/three.lil",
+        "bytes": 262,
+        "sha256": "48c73fcc602cd7008ed74b1806a5e68d1e3c34c1eb8684d2b990817335ca7928",
+        "dependencies": [
+          1
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Vector2.lil",
+        "bytes": 6850,
+        "sha256": "5a2a33d2cb86fb210298556a2a0d7129a40a361b6a547a7bf071933cc236e6ad",
+        "dependencies": [
+          2,
+          3
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/host.lil",
+        "bytes": 976,
+        "sha256": "fcf5b550aff7b3ed0959350233e5b7ba1eb872e47456ec0af0d484f5b4031313",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/MathUtils.lil",
+        "bytes": 262,
+        "sha256": "94c4c7569dcd995a28e728869e33b36a56060c3dfa57ddcb429b34de0a5abe68",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      }
+    ],
+    "host_modules": [],
+    "host_reserved": []
+  }
+}

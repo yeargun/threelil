@@ -1,0 +1,5 @@
+// Public entry: the `three` module API. Converted files are exported from LilScript;
+// the rest is still upstream (see PORT_STATUS.md) until every file is converted.
+import { Vector2 } from "./math/Vector2.lil";
+export { Vector2 };
+export constructor Vector2;

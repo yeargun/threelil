@@ -1,0 +1,179 @@
+// Port of src/math/Vector2.js (three r187).
+import { Math, Error, defineMethod, defineAccessor, iteratorKey } from "../host.lil";
+import { clamp } from "./MathUtils.lil";
+
+export class Vector2 {
+  float x;
+  float y;
+
+  init(float x = 0.0, float y = 0.0) {
+    this.x = x;
+    this.y = y;
+  }
+
+  Vector2 set(float x, float y) { this.x = x; this.y = y; return this; }
+  Vector2 setScalar(float scalar) { this.x = scalar; this.y = scalar; return this; }
+  Vector2 setX(float x) { this.x = x; return this; }
+  Vector2 setY(float y) { this.y = y; return this; }
+
+  Vector2 setComponent(JsValue index, float value) {
+    if (JS.strictEqual(index, 0)) { this.x = value; }
+    else if (JS.strictEqual(index, 1)) { this.y = value; }
+    else { throw JS.construct(Error, "THREE.Vector2: index is out of range: " + index); }
+    return this;
+  }
+
+  float getComponent(JsValue index) {
+    if (JS.strictEqual(index, 0)) return this.x;
+    if (JS.strictEqual(index, 1)) return this.y;
+    throw JS.construct(Error, "THREE.Vector2: index is out of range: " + index);
+  }
+
+  Vector2 clone() {
+    Vector2 c = JS.assume(JS.construct(JS.get(this, "constructor"), this.x, this.y));
+    return c;
+  }
+
+  Vector2 copy(Vector2 v) { this.x = v.x; this.y = v.y; return this; }
+  Vector2 add(Vector2 v) { this.x += v.x; this.y += v.y; return this; }
+  Vector2 addScalar(float s) { this.x += s; this.y += s; return this; }
+  Vector2 addVectors(Vector2 a, Vector2 b) { this.x = a.x + b.x; this.y = a.y + b.y; return this; }
+  Vector2 addScaledVector(Vector2 v, float s) { this.x += v.x * s; this.y += v.y * s; return this; }
+  Vector2 sub(Vector2 v) { this.x -= v.x; this.y -= v.y; return this; }
+  Vector2 subScalar(float s) { this.x -= s; this.y -= s; return this; }
+  Vector2 subVectors(Vector2 a, Vector2 b) { this.x = a.x - b.x; this.y = a.y - b.y; return this; }
+  Vector2 multiply(Vector2 v) { this.x *= v.x; this.y *= v.y; return this; }
+  Vector2 multiplyScalar(float scalar) { this.x *= scalar; this.y *= scalar; return this; }
+  Vector2 divide(Vector2 v) { this.x /= v.x; this.y /= v.y; return this; }
+  Vector2 divideScalar(float scalar) { return this.multiplyScalar(1.0 / scalar); }
+
+  Vector2 applyMatrix3(JsValue m) {
+    float x = this.x;
+    float y = this.y;
+    JsValue e = JS.get(m, "elements");
+    float e0 = JS.assume(e[0]); float e1 = JS.assume(e[1]); float e3 = JS.assume(e[3]);
+    float e4 = JS.assume(e[4]); float e6 = JS.assume(e[6]); float e7 = JS.assume(e[7]);
+    this.x = e0 * x + e3 * y + e6;
+    this.y = e1 * x + e4 * y + e7;
+    return this;
+  }
+
+  Vector2 min(Vector2 v) { this.x = this.x.min(v.x); this.y = this.y.min(v.y); return this; }
+  Vector2 max(Vector2 v) { this.x = this.x.max(v.x); this.y = this.y.max(v.y); return this; }
+
+  Vector2 clamp(Vector2 min, Vector2 max) {
+    this.x = clamp(this.x, min.x, max.x);
+    this.y = clamp(this.y, min.y, max.y);
+    return this;
+  }
+
+  Vector2 clampScalar(float minVal, float maxVal) {
+    this.x = clamp(this.x, minVal, maxVal);
+    this.y = clamp(this.y, minVal, maxVal);
+    return this;
+  }
+
+  Vector2 clampLength(float min, float max) {
+    float length = this.length();
+    return this.divideScalar(orOne(length)).multiplyScalar(clamp(length, min, max));
+  }
+
+  Vector2 floor() { this.x = this.x.floor(); this.y = this.y.floor(); return this; }
+  Vector2 ceil() { this.x = this.x.ceil(); this.y = this.y.ceil(); return this; }
+  Vector2 round() { this.x = this.x.round(); this.y = this.y.round(); return this; }
+  Vector2 roundToZero() { this.x = Math.trunc(this.x); this.y = Math.trunc(this.y); return this; }
+  Vector2 negate() { this.x = -this.x; this.y = -this.y; return this; }
+
+  float dot(Vector2 v) { return this.x * v.x + this.y * v.y; }
+  float cross(Vector2 v) { return this.x * v.y - this.y * v.x; }
+  float lengthSq() { return this.x * this.x + this.y * this.y; }
+  float length() { return (this.x * this.x + this.y * this.y).sqrt(); }
+  float manhattanLength() { return this.x.abs() + this.y.abs(); }
+  Vector2 normalize() { return this.divideScalar(orOne(this.length())); }
+
+  float angle() {
+    float angle = (-this.y).atan2(-this.x) + 3.141592653589793;
+    return angle;
+  }
+
+  float angleTo(Vector2 v) {
+    float denominator = (this.lengthSq() * v.lengthSq()).sqrt();
+    if (denominator == 0.0) return 3.141592653589793 / 2.0;
+    float theta = this.dot(v) / denominator;
+    return clamp(theta, -1.0, 1.0).acos();
+  }
+
+  float distanceTo(Vector2 v) { return this.distanceToSquared(v).sqrt(); }
+  float distanceToSquared(Vector2 v) {
+    float dx = this.x - v.x;
+    float dy = this.y - v.y;
+    return dx * dx + dy * dy;
+  }
+  float manhattanDistanceTo(Vector2 v) { return (this.x - v.x).abs() + (this.y - v.y).abs(); }
+  Vector2 setLength(float length) { return this.normalize().multiplyScalar(length); }
+
+  Vector2 lerp(Vector2 v, float alpha) {
+    this.x += (v.x - this.x) * alpha;
+    this.y += (v.y - this.y) * alpha;
+    return this;
+  }
+
+  Vector2 lerpVectors(Vector2 v1, Vector2 v2, float alpha) {
+    this.x = v1.x + (v2.x - v1.x) * alpha;
+    this.y = v1.y + (v2.y - v1.y) * alpha;
+    return this;
+  }
+
+  bool equals(Vector2 v) { return v.x == this.x && v.y == this.y; }
+
+  Vector2 fromArray(JsValue array, float offset = 0.0) {
+    this.x = JS.assume(array[offset]);
+    this.y = JS.assume(array[offset + 1.0]);
+    return this;
+  }
+
+  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+    array[offset] = this.x;
+    array[offset + 1.0] = this.y;
+    return array;
+  }
+
+  Vector2 fromBufferAttribute(JsValue attribute, JsValue index) {
+    this.x = JS.assume(JS.invoke(attribute, "getX", index));
+    this.y = JS.assume(JS.invoke(attribute, "getY", index));
+    return this;
+  }
+
+  Vector2 rotateAround(Vector2 center, float angle) {
+    float c = angle.cos();
+    float s = angle.sin();
+    float x = this.x - center.x;
+    float y = this.y - center.y;
+    this.x = x * c - y * s + center.x;
+    this.y = x * s + y * c + center.y;
+    return this;
+  }
+
+  Vector2 random() { this.x = Math.random(); this.y = Math.random(); return this; }
+}
+export constructor Vector2;
+
+// `length || 1`: 0 and NaN become 1.
+float orOne(float v) {
+  return if (v == 0.0 || v != v) { 1.0 } else { v };
+}
+
+generator float components(Vector2 v) {
+  yield v.x;
+  yield v.y;
+}
+
+JsValue proto = JS.get(Vector2, "prototype");
+JS.set(proto, "isVector2", true);
+defineAccessor(proto, "width",
+  JS.method0((JsValue self) => JS.get(self, "x")),
+  JS.method1((JsValue self, JsValue value) => { JS.set(self, "x", value); return JS.undefined(); }));
+defineAccessor(proto, "height",
+  JS.method0((JsValue self) => JS.get(self, "y")),
+  JS.method1((JsValue self, JsValue value) => { JS.set(self, "y", value); return JS.undefined(); }));
+defineMethod(proto, iteratorKey(), JS.method0((JsValue self) => { Vector2 v = JS.assume(self); return components(v); }));

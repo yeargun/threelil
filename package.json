@@ -1,0 +1,32 @@
+{
+  "name": "threelil",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Three.js r187 reimplemented in LilScript, same API as three.",
+  "homepage": "https://yeargun.github.io/threelil/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yeargun/threelil.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "status": "node scripts/port-status.mjs",
+    "test": "npm run test:upstream && npm run test:differential",
+    "test:upstream": "node scripts/test-upstream.mjs",
+    "test:upstream:baseline": "node scripts/test-upstream.mjs --baseline",
+    "test:differential": "node scripts/test-differential.mjs"
+  },
+  "devDependencies": {
+    "qunit": "2.25.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./dist/three.module.js",
+    "./package.json": "./package.json"
+  },
+  "module": "./dist/three.module.js"
+}

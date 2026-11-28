@@ -1,0 +1,25 @@
+// Host bindings shared by every module of the port. Names are the JavaScript globals.
+export extern class MathHost {
+  float trunc(float x);
+  float random();
+  float sign(float x);
+  float log2(float x);
+}
+export extern MathHost Math;
+export extern JsValue Object;
+export extern JsValue Symbol;
+export extern JsValue Error;
+
+// Installs a non-enumerable, writable, configurable data property: what a class body method is.
+export void defineMethod(JsValue target, JsValue key, JsValue fn) {
+  JS.invoke(Object, "defineProperty", target, key, JS.object("value", fn, "writable", true, "configurable", true));
+}
+
+// Installs a configurable, non-enumerable accessor pair: what a class body get/set is.
+export void defineAccessor(JsValue target, string key, JsValue getter, JsValue setter) {
+  JS.invoke(Object, "defineProperty", target, key, JS.object("get", getter, "set", setter, "configurable", true));
+}
+
+export JsValue iteratorKey() {
+  return JS.get(Symbol, "iterator");
+}

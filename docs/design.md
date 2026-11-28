@@ -1,0 +1,67 @@
+# threelil design
+
+Decisions with their evidence. Newest measurements win; superseded decisions stay with a note.
+
+## Public ABI through published LilScript classes (round 1, measured on Vector2)
+
+Each upstream class is a LilScript `class` with `export constructor Name;`. The compiler emits a real
+ES `class Name { constructor(...) {...} method(...) {...} }`, so `instanceof`, JS subclassing
+(`class MyMesh extends Mesh`), `.name`, constructor/method arity (defaults keep upstream `length`) and
+prototype patching from JS work as upstream. Fields keep their names (no property renaming exists in
+the compiler today, so public names like `x`, `elements`, `matrixWorld` stay exact).
+
+What the class syntax cannot say is installed once at module start on the prototype, through
+`src/host.lil` helpers (`Object.defineProperty` with upstream's descriptor flags):
+
+| Upstream construct | threelil |
+| --- | --- |
+| `static { this.prototype.isVector2 = true }` | `JS.set(JS.get(Vector2, "prototype"), "isVector2", true)` |
+| `get width()` / `set width(v)` | `defineAccessor(proto, "width", JS.method0(...), JS.method1(...))` (configurable, non-enumerable) |
+| `*[Symbol.iterator]()` | module `generator float components(Vector2 v)` + `defineMethod(proto, Symbol.iterator, ...)` (writable, configurable, non-enumerable) |
+| `new this.constructor(...)` in `clone()` | `JS.construct(JS.get(this, "constructor"), ...)` |
+| `throw new Error(...)` | `throw JS.construct(Error, ...)`; same message text |
+| `switch (index) { case 0: ...}` (strict) | `JS.strictEqual(index, 0)` on a `JsValue` index, so `'0'` or `0.5` throw like upstream |
+| `length \|\| 1` | `orOne(v)`: `v == 0 \|\| v != v ? 1 : v` |
+
+Any method on a published class becomes a public prototype member, so internal helpers (the
+iterator body, `orOne`) are module functions: the prototype's own-name list equals upstream's (the
+differential test checks names, descriptors and arity).
+
+### Dispatch rule
+
+Calls from LilScript to a method of a LilScript class are statically bound (the language's default;
+the compiler inlines or shares the body). Upstream calls `this.multiplyScalar(...)` dynamically, so a
+JS subclass overriding `multiplyScalar` would see a difference. Rule:
+
+- math/value classes (`Vector*`, `Matrix*`, `Quaternion`, `Euler`, `Color`, `Box*`, `Sphere`, `Ray`,
+  `Plane`, `Triangle`, `Frustum`...): static internal calls. Nothing in three or its addons overrides
+  their methods; this is where static binding wins speed.
+- known override points (`Object3D.raycast`, `updateMatrix`, `updateMatrixWorld`, `updateWorldMatrix`,
+  `copy`/`clone` of subclassable scene classes, `onBeforeRender`/`onAfterRender`, `onBeforeShadow`,
+  `Material.onBeforeCompile`, `customProgramCacheKey`, `Loader.load/parse`, `Curve.getPoint`, ...):
+  dynamic, `JS.invoke(obj, "name", ...)`, so JS overrides and `Mesh.prototype.raycast = ...` patching
+  (three-mesh-bvh) behave as upstream. Probe: `JS.invoke` on a published-class instance calls the JS
+  subclass's override (scratch probe p2, round 1).
+
+Calls on *arguments* (`v.lengthSq()` in `angleTo(v)`) follow the declared parameter type statically.
+
+### Typed parameters stay duck-typed
+
+A `Vector2 v` parameter compiles to plain property reads (`v.x`), so plain objects and other classes
+still work as upstream (e.g. `copy({x, y})`). Values whose JS type is open (`fromArray(array)` accepts
+any array-like, `applyMatrix3(m)` any `{elements}`, `fromBufferAttribute(attr)`) are `JsValue` until
+their class is converted; then they take the LilScript class type.
+
+## Verification harness (round 1)
+
+- `npm run test:upstream`: `vendor/three/test/unit` unchanged, in Node with QUnit 2.25.0 (the version
+  upstream's UnitTests.html loads). Baseline on upstream r187 sources in Node: 203 files, 1334 tests,
+  1331 passed, 2 failed (`ImageBitmapLoader > load`, `ImageLoader > image request priority`: need a
+  DOM), 1 todo (`Mesh > raycast`). `test/upstream-baseline.json` holds the per-test list; the run with
+  threelil must match it exactly.
+- `test/redirect-loader.mjs` redirects every `vendor/three/src/**` module whose export names the
+  threelil build provides in full to `dist/three.module.js`, for test files *and* for unconverted
+  upstream modules (mixed mode: upstream `Box2` runs on threelil's `Vector2`).
+- `npm run test:differential`: random operation sequences through upstream and threelil classes,
+  every number compared with `Object.is` after every step, plus prototype names, descriptors and arity.
+- Browser runs of the unit page and the rendering suite come later (puppeteer, own Chrome).
