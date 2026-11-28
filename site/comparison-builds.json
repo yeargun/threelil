@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T13:25:12.750Z",
+ "measuredAt": "2026-11-28T13:35:33.082Z",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -28,7 +28,7 @@
     "--out-dir",
     ".tmp/comparison/raw"
    ],
-   "buildSeconds": 10.872192,
+   "buildSeconds": 10.554521375,
    "config": "./comparison-artifacts/lilscript-raw.toml"
   },
   {
@@ -46,7 +46,7 @@
     "--out-dir",
     ".tmp/comparison/gzip"
    ],
-   "buildSeconds": 7.607638458,
+   "buildSeconds": 6.25843625,
    "config": "./comparison-artifacts/lilscript-gzip.toml"
   },
   {
@@ -64,7 +64,7 @@
     "--out-dir",
     ".tmp/comparison/brotli"
    ],
-   "buildSeconds": 12.13292925,
+   "buildSeconds": 13.952541291,
    "config": "./comparison-artifacts/lilscript-brotli.toml"
   }
  ],
@@ -78,6 +78,7 @@
   "report": {
    "entry": "converted-entry.js",
    "files": [
+    "src/audio/AudioContext.js",
     "src/constants.js",
     "src/core/BufferAttribute.js",
     "src/core/Clock.js",
@@ -92,6 +93,12 @@
     "src/core/Uniform.js",
     "src/core/UniformsGroup.js",
     "src/extras/DataUtils.js",
+    "src/loaders/Cache.js",
+    "src/loaders/FileLoader.js",
+    "src/loaders/ImageLoader.js",
+    "src/loaders/Loader.js",
+    "src/loaders/LoaderUtils.js",
+    "src/loaders/LoadingManager.js",
     "src/math/Box2.js",
     "src/math/Box3.js",
     "src/math/Color.js",
@@ -121,9 +128,138 @@
     "src/math/interpolants/DiscreteInterpolant.js",
     "src/math/interpolants/LinearInterpolant.js",
     "src/math/interpolants/QuaternionLinearInterpolant.js",
+    "src/renderers/shaders/ShaderChunk.js",
+    "src/renderers/shaders/ShaderChunk/alphahash_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/alphahash_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/alphamap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/alphamap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/alphatest_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/alphatest_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/aomap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/aomap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/batching_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/batching_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/begin_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/beginnormal_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/bsdfs.glsl.js",
+    "src/renderers/shaders/ShaderChunk/bumpmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_begin.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_maps.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clearcoat_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clipping_planes_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clipping_planes_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clipping_planes_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/clipping_planes_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/color_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/color_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/color_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/color_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/colorspace_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/colorspace_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/common.glsl.js",
+    "src/renderers/shaders/ShaderChunk/default_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/default_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/defaultnormal_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/displacementmap_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/displacementmap_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/dithering_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/dithering_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/emissivemap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/emissivemap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_common_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_physical_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/envmap_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/fog_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/fog_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/fog_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/fog_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/gradientmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/iridescence_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/iridescence_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lightmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lightprobes_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_fragment_end.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_fragment_maps.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_lambert_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_lambert_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_pars_begin.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_phong_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_phong_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_physical_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_toon_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/lights_toon_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/logdepthbuf_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/logdepthbuf_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/logdepthbuf_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/logdepthbuf_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/map_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/map_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/map_particle_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/map_particle_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/metalnessmap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/metalnessmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/morphcolor_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/morphinstance_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/morphnormal_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/morphtarget_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/morphtarget_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normal_fragment_begin.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normal_fragment_maps.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normal_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normal_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normal_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/normalmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/opaque_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/packing.glsl.js",
+    "src/renderers/shaders/ShaderChunk/premultiplied_alpha_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/project_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/roughnessmap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/roughnessmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/shadowmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/shadowmap_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/shadowmap_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/shadowmask_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/skinbase_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/skinning_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/skinning_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/skinnormal_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/specularmap_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/specularmap_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/tonemapping_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/transmission_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/transmission_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/uv_pars_fragment.glsl.js",
+    "src/renderers/shaders/ShaderChunk/uv_pars_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/uv_vertex.glsl.js",
+    "src/renderers/shaders/ShaderChunk/worldpos_vertex.glsl.js",
+    "src/renderers/shaders/ShaderLib/background.glsl.js",
+    "src/renderers/shaders/ShaderLib/backgroundCube.glsl.js",
+    "src/renderers/shaders/ShaderLib/cube.glsl.js",
+    "src/renderers/shaders/ShaderLib/depth.glsl.js",
+    "src/renderers/shaders/ShaderLib/distance.glsl.js",
+    "src/renderers/shaders/ShaderLib/equirect.glsl.js",
+    "src/renderers/shaders/ShaderLib/linedashed.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshbasic.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshlambert.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshmatcap.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshnormal.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshphong.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshphysical.glsl.js",
+    "src/renderers/shaders/ShaderLib/meshtoon.glsl.js",
+    "src/renderers/shaders/ShaderLib/points.glsl.js",
+    "src/renderers/shaders/ShaderLib/shadow.glsl.js",
+    "src/renderers/shaders/ShaderLib/sprite.glsl.js",
+    "src/renderers/shaders/ShaderLib/vsm.glsl.js",
+    "src/renderers/shaders/UniformsUtils.js",
     "src/utils.js"
    ],
-   "expectedExports": 269,
+   "expectedExports": 279,
    "lanes": [
     {
      "lane": "vite",
@@ -133,14 +269,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 105275,
-      "gzip9": 30420,
-      "brotli11": 24513
+      "raw": 262994,
+      "gzip9": 59875,
+      "brotli11": 49214
      },
-     "sha256": "0a2e36dc6a846f29e5bce2c2053618d4cbf84d09346036ce86320709142e14d2",
-     "buildSeconds": 0.214,
+     "sha256": "4c10064fced3ee85f57c38416eb7ce95a83357ddac3500a459b408133b89186f",
+     "buildSeconds": 0.212,
      "minified": true,
-     "exports": 269,
+     "exports": 279,
      "missingExports": [],
      "extraExports": []
     },
@@ -152,14 +288,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 106534,
-      "gzip9": 30440,
-      "brotli11": 24719
+      "raw": 264331,
+      "gzip9": 59902,
+      "brotli11": 49442
      },
-     "sha256": "05fd8dd0dd1eee79270cc412615d2d91af69268081d1e617b950829e5021faee",
-     "buildSeconds": 0.081,
+     "sha256": "0ea6edf7051e24d2b8b8aaa680b51263239e94c0251efbead120999408968dd9",
+     "buildSeconds": 0.103,
      "minified": true,
-     "exports": 269,
+     "exports": 279,
      "missingExports": [],
      "extraExports": []
     },
@@ -171,14 +307,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 106161,
-      "gzip9": 30650,
-      "brotli11": 24701
+      "raw": 265276,
+      "gzip9": 60781,
+      "brotli11": 50094
      },
-     "sha256": "6673be00c8820da6dace71c71d86e24d3f139f3f48d632ddeff5fd47dd476161",
-     "buildSeconds": 0.213,
+     "sha256": "cf72398323ecb08612883ff3d42dbd360442379ab26f9514ab12a58cec5fa602",
+     "buildSeconds": 0.11,
      "minified": true,
-     "exports": 269,
+     "exports": 279,
      "missingExports": [],
      "extraExports": []
     },
@@ -190,14 +326,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 106458,
-      "gzip9": 30474,
-      "brotli11": 24421
+      "raw": 272522,
+      "gzip9": 60301,
+      "brotli11": 49357
      },
-     "sha256": "1e15679d5a43d80543dd8594614107173651ca4d4c685e0eb53036ca8c3eba94",
-     "buildSeconds": 0.616,
+     "sha256": "4799c4bd53280dd48dd3cd473be961f714673232113643ee20c9dd27ee2800e9",
+     "buildSeconds": 0.841,
      "minified": true,
-     "exports": 269,
+     "exports": 279,
      "missingExports": [],
      "extraExports": []
     },
@@ -209,14 +345,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 105160,
-      "gzip9": 30306,
-      "brotli11": 24481
+      "raw": 262879,
+      "gzip9": 59766,
+      "brotli11": 49219
      },
-     "sha256": "5ea28e3963e3542411824a15d690106b4b7d9be5dd016dd999630ba5907ce809",
-     "buildSeconds": 0.065,
+     "sha256": "7ffad49f061dcdbcb6e6b33ca97f11c12192a2acea345e55b5a1f49b5bd59b4f",
+     "buildSeconds": 0.061,
      "minified": true,
-     "exports": 269,
+     "exports": 279,
      "missingExports": [],
      "extraExports": []
     }
@@ -224,15 +360,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 105160
+     "bytes": 262879
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 30306
+     "bytes": 59766
     },
     "brotli11": {
-     "lane": "terser",
-     "bytes": 24421
+     "lane": "vite",
+     "bytes": 49214
     }
    }
   }
@@ -351,6 +487,7 @@
     ],
     "ok": false
    }
-  ]
+  ],
+  "note": "Mixed-mode harness limit, not a build defect: an upstream file is redirected only when the artifact exports all its names. src/math/ColorManagement.js also exports LinearToSRGB/SRGBToLinear, which `three` does not, so against an original artifact the tests keep upstream ColorManagement (separate state from the artifact Color) and 12 Color tests differ."
  }
 }

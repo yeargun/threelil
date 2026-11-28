@@ -31,3 +31,15 @@ test('built Pages artifact contains the current data', () => {
   for (const row of data.objectives) for (const item of [row.lilscript, row.original]) assert.ok(existsSync(join(root, '_site', item.artifact)));
   for (const file of ['app.js', 'styles.css', 'objective-comparison.js', 'objective-comparison.css', 'original-lanes.json', '.nojekyll']) assert.ok(existsSync(join(root, '_site', file)), file);
 });
+test('checked package snapshot is validated, hash-checked and packed into the site', () => {
+  const facts = JSON.parse(readFileSync(join(root, 'site/package-build.json'), 'utf8'));
+  assert.equal(facts.schemaVersion, 1); assert.ok(facts.validation.ok);
+  assert.deepEqual(facts.validation.checks.map((c) => c.suite), ['test', 'pack']);
+  assert.ok(facts.artifacts.some((a) => a.path === 'dist/three.module.js'));
+  const built = JSON.parse(readFileSync(join(root, '_site/package-build.json'), 'utf8'));
+  assert.ok(built.validation.ok); assert.equal(built.download, './downloads/package.tgz');
+  assert.ok(built.files.some((f) => f.path === 'dist/three.module.js'));
+  assert.ok(existsSync(join(root, '_site/downloads/package.tgz')));
+  for (const c of facts.validation.checks) assert.ok(existsSync(join(root, '_site', c.log)), c.log);
+  assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="package-build"/);
+});

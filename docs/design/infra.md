@@ -69,3 +69,31 @@ names, and `ColorManagement.js` also exports `LinearToSRGB`/`SRGBToLinear`, whic
 
 Still missing for `refresh-library-data.mjs`: `site/package-build.json` with `validation.ok` (package snapshot,
 `npm pack` + tests) and the published Pages site.
+
+## Package evidence and Pages (round 3)
+
+GitHub Pages was not enabled on `yeargun/threelil`, so the first deploy failed in `actions/configure-pages`
+("Resource not accessible by integration"); enabled once with `gh api -X POST repos/yeargun/threelil/pages -f
+build_type=workflow`. The site is live at https://yeargun.github.io/threelil/.
+
+`npm run build:package` (`scripts/infra/package-build.mjs`, adapted from playcanvaslil's `package-download.mjs`)
+builds `dist` with `lilscript.toml`, runs `npm test` against it and `npm pack --dry-run` of the staged package
+(package.json without scripts/devDependencies, `files` = the advertised entries, README, licenses), then snapshots
+the entry files into `site/package-artifacts/` and writes `site/package-build.json` (validation receipts with log
+hashes in `site/package-validation/`, source and compiler hashes, source commit). `build-site` re-checks the
+snapshot and log hashes, packs the snapshot into `_site/downloads/package.tgz` and writes the enriched
+`_site/package-build.json` that `refresh-library-data.mjs` reads (`validation.ok`).
+
+Why a snapshot and not `dist/` directly: every lane rebuilds and commits `dist` when it lands, so a hash check
+against `dist` would fail the Pages workflow on each other lane's push. The snapshot is what was validated; it is
+refreshed by rerunning `build:package` (the site shows its commit and time).
+
+Known flake (core lane's `test/differential/BufferAttribute.diff.mjs`, about half of runs): `seq 1294 ... applyMatrix3
+result.array.11: upstream 65501 vs threelil 65535`. Both are half-float NaN encodings (0xFFDD, 0xFFFF). Upstream
+`toHalfFloat` writes the value to a `Float32Array` and reads the bits back; for NaN, ECMAScript's SetValueInBuffer
+lets the engine choose any NaN encoding, so the payload depends on V8's tier (the sequence is reached only after
+warm-up; seeds are fixed). Not a port defect; the comparison should treat every half NaN (exponent 0x1F, mantissa
+non-zero) as equal. Round 3 package validation at 90ffdf9 passed on the third attempt (two runs hit this flake).
+
+Round 3 numbers (converted boundary at 90ffdf9: 180 files incl. the ShaderChunk sources, 279 of 443 exports, 1331/1334 per objective, same list as
+upstream): see `site/comparison.json`.

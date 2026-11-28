@@ -21,7 +21,8 @@
     "build:original": "node scripts/infra/build-original.mjs",
     "build:comparison": "node scripts/infra/build-comparison.mjs",
     "build:site": "node scripts/infra/build-site.mjs",
-    "test:site": "node --test --test-concurrency=1 test/site/site.test.mjs"
+    "test:site": "node --test --test-concurrency=1 test/site/site.test.mjs",
+    "build:package": "node scripts/infra/package-build.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
