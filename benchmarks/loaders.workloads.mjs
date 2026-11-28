@@ -115,6 +115,32 @@ export const workloads = {
     const json = sceneJSON(100000); const l = new T.ObjectLoader();
     return () => { const o = l.parse(json); let s = 0; o.traverse((c) => { s += c.position.x; }); return s + o.children.length; };
   },
+  // Parametric geometries rebuilt from parameters (Box/Sphere/Plane/Circle/Ring/Cylinder/Cone/Torus/TorusKnot/Lathe/
+  // Capsule/Icosahedron/Dodecahedron):
+  // 500 geometries, 2k meshes sharing them.
+  'ObjectLoader.parse 500 parametric geometries': (T) => {
+    const kinds = [
+      (i) => ({ type: 'BoxGeometry', width: 1, height: 2, depth: 1, widthSegments: 1 + (i % 3), heightSegments: 2, depthSegments: 1 }),
+      (i) => ({ type: 'SphereGeometry', radius: 1, widthSegments: 16 + (i % 8), heightSegments: 12, phiStart: 0, phiLength: Math.PI * 2, thetaStart: 0, thetaLength: Math.PI }),
+      (i) => ({ type: 'PlaneGeometry', width: 1, height: 1, widthSegments: 4 + (i % 4), heightSegments: 4 }),
+      (i) => ({ type: 'CircleGeometry', radius: 1, segments: 24 + (i % 8), thetaStart: 0, thetaLength: Math.PI * 2 }),
+      (i) => ({ type: 'RingGeometry', innerRadius: 0.5, outerRadius: 1, thetaSegments: 24 + (i % 8), phiSegments: 2, thetaStart: 0, thetaLength: Math.PI * 2 }),
+      (i) => ({ type: 'CylinderGeometry', radiusTop: 1, radiusBottom: 1, height: 2, radialSegments: 16 + (i % 8), heightSegments: 2, openEnded: false, thetaStart: 0, thetaLength: Math.PI * 2 }),
+      (i) => ({ type: 'ConeGeometry', radius: 1, height: 2, radialSegments: 16 + (i % 8), heightSegments: 1, openEnded: false, thetaStart: 0, thetaLength: Math.PI * 2 }),
+      (i) => ({ type: 'TorusGeometry', radius: 1, tube: 0.4, radialSegments: 12, tubularSegments: 24 + (i % 8), arc: Math.PI * 2 }),
+      (i) => ({ type: 'TorusKnotGeometry', radius: 1, tube: 0.4, tubularSegments: 48 + (i % 8), radialSegments: 8, p: 2, q: 3 }),
+      (i) => ({ type: 'LatheGeometry', points: seq(8, (k) => ({ x: Math.sin(k * 0.3) + 0.5, y: k * 0.2 })), segments: 12 + (i % 8), phiStart: 0, phiLength: Math.PI * 2 }),
+      (i) => ({ type: 'CapsuleGeometry', radius: 1, height: 1, capSegments: 4, radialSegments: 8 + (i % 8), heightSegments: 1 }),
+      (i) => ({ type: 'IcosahedronGeometry', radius: 1, detail: i % 3 }),
+      (i) => ({ type: 'DodecahedronGeometry', radius: 1, detail: i % 2 }),
+    ];
+    const geometries = seq(500, (i) => ({ uuid: 'pg' + i, ...kinds[i % kinds.length](i) }));
+    const json = { metadata: { version: 4.7, type: 'Object' }, geometries, materials: [{ uuid: 'm', type: 'MeshBasicMaterial', color: 0xffffff }],
+      object: { uuid: 'root', type: 'Group', layers: 1, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], up: [0, 1, 0],
+        children: seq(2000, (i) => ({ uuid: 'pm' + i, type: 'Mesh', layers: 1, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, i, 0, 0, 1], up: [0, 1, 0], geometry: 'pg' + (i % 500), material: 'm' })) } };
+    const l = new T.ObjectLoader();
+    return () => { const o = l.parse(json); let s = 0; for (const c of o.children) s += c.geometry.attributes.position.count; return s; };
+  },
   // Per-frame audio: a listener and 200 playing PositionalAudio under one root, updateMatrixWorld (mock WebAudio).
   'Audio: listener + 200 PositionalAudio updateMatrixWorld': (T) => {
     const ctx = audioMock(); T.AudioContext.setContext(ctx);

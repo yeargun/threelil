@@ -322,3 +322,24 @@ On main 131f4fd: 518,283 / 129,680 / 106,743 -> 532,591 / 134,118 / 109,762 (+14
   1.52 -> 1.28 ms against upstream's 1.25-1.31. TextureLoader 1.68-2.09 -> 1.46-1.80 against 1.35-1.46 (noisy).
   FileLoader 1.80 -> 1.66 against 1.66. Suite row `Loader construct + setters`: 1.17 -> 1.03.
 - Size: 532,591/133,219/109,762 -> 532,321/133,178/109,794 (raw/gzip -9/brotli 11: -270/-41/+32).
+
+## Round 9: radial, profile and polyhedron geometries in ObjectLoader
+
+- **builtinGeometry** now also returns the geometry lane's Circle, Ring, Cylinder, Cone, Torus, TorusKnot
+  (`Radial.lil`), Lathe, Capsule (`Profiles.lil`), Polyhedron, Tetrahedron, Octahedron, Icosahedron and
+  Dodecahedron (`Polyhedra.lil`) classes. That is 16 built-in types. Upstream's `type in Geometries` finds them,
+  and so does ours. A JS `registerGeometry` with one of these names still never shadows the built-in class.
+  Still on upstream through `registerGeometry` in the differential: Shape, Extrude, Tube, Edges and Wireframe
+  (todo in the geometry lane). Until they land, the Geometries.js barrel keeps ObjectLoader on upstream in the
+  redirected upstream suite.
+- `loaders-object.diff.mjs` builds random instances of all 13 in its upstream scenes and requires a `geo:` path
+  for each: 1,402 steps equal. The step count changed (1,409 to 1,402) because the random scene mix changed.
+- New benchmark row `ObjectLoader.parse 500 parametric geometries`: 500 geometries of 13 built-in types rebuilt
+  from parameters, plus 2k meshes. Upstream 10.43 ms, threelil 7.25 ms (0.70). The geometry lane's builders do
+  the work. Same run (9 runs, load avg about 5): ObjectLoader.parse 10k 0.99, 100k 1.01.
+- The earlier full-suite run (round-9 Radial-only build) gave: MaterialLoader 0.88, BGL 100k 0.61,
+  resolveURL 0.92. Still losing there: BGL 2k small 1.60 (L4, core), createDataTexture 1.09 (mostly
+  `new DataTexture()`, materials), Audio listener 1.06, Audio construct 1.04, Loader construct 1.05.
+- Size (prod effort 16, whole bundle vs main a50dd70's dist): 546,403 / 138,897 / 113,415 -> 546,311 / 138,514 /
+  113,343 raw/gzip/brotli (-92 / -383 / -72). The Radial-only step measured against a rebuilt base, which
+  matched main's dist byte for byte: -619 / -302 / +3.

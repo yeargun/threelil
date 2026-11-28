@@ -7,7 +7,7 @@
 // compare: the parsed tree (classes, own keys, every serialized field via each side's own toJSON, light targets,
 // skeleton bindings, LOD levels), warnings, thrown errors, onLoad timing, ImageLoader traffic through a mocked
 // document, and `load`/`loadAsync` through a mocked fetch. Round trips both ways.
-// Box/Plane/SphereGeometry are threelil's own (geometry lane); primitives not converted yet (ShapeGeometry) reach
+// Box/Plane/Sphere and Circle/Ring/Cylinder/Cone/Torus/TorusKnot, Lathe/Capsule and Polyhedron/Tetra/Octa/Icosa/DodecahedronGeometry are threelil's own (geometry lane); primitives not converted yet (ShapeGeometry) reach
 // threelil through the public `ObjectLoader.registerGeometry` with upstream's class.
 import { shape } from './class-shape.mjs';
 import { assertSame, rng } from './harness.mjs';
@@ -71,6 +71,16 @@ function buildSource(r) {
     else if (k < 0.18) g = new U.ShapeGeometry(heart(), 1 + r.int(3));
     else if (k < 0.22) g = new U.SphereGeometry(1, 4 + r.int(4), 3 + r.int(3));
     else if (k < 0.26) g = new U.PlaneGeometry(1 + r.int(3), 2, 1 + r.int(3), 1);
+    else if (k < 0.28) g = new U.CircleGeometry(1 + r.int(2), 3 + r.int(6), r.next(), 1 + 5 * r.next());
+    else if (k < 0.30) g = new U.RingGeometry(0.5, 1 + r.int(2), 3 + r.int(5), 1 + r.int(3), r.next(), 1 + 5 * r.next());
+    else if (k < 0.32) g = new U.CylinderGeometry(1, 0.5 + r.int(2), 2, 3 + r.int(5), 1 + r.int(3), r.next() < 0.3, r.next(), 1 + 5 * r.next());
+    else if (k < 0.34) g = new U.ConeGeometry(1, 2, 3 + r.int(5), 1 + r.int(3), r.next() < 0.3, r.next(), 1 + 5 * r.next());
+    else if (k < 0.36) g = new U.TorusGeometry(1, 0.3, 3 + r.int(4), 4 + r.int(6), 1 + 5 * r.next());
+    else if (k < 0.38) g = new U.TorusKnotGeometry(1, 0.3, 8 + r.int(16), 3 + r.int(4), 2 + r.int(2), 3 + r.int(2));
+    else if (k < 0.40) g = new U.LatheGeometry(Array.from({ length: 2 + r.int(4) }, (_, i) => new U.Vector2(r.next(), i)), 3 + r.int(6), r.next(), 1 + 5 * r.next());
+    else if (k < 0.42) g = new U.CapsuleGeometry(0.5 + r.next(), r.next() * 2, 1 + r.int(4), 3 + r.int(6), 1 + r.int(3));
+    else if (k < 0.44) g = new U.PolyhedronGeometry([1, 1, 1, -1, -1, 1, -1, 1, -1, 1, -1, -1], [2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1], 0.5 + r.next(), r.int(3));
+    else if (k < 0.46) g = new (r.pick([U.TetrahedronGeometry, U.OctahedronGeometry, U.IcosahedronGeometry, U.DodecahedronGeometry]))(0.5 + r.next(), r.int(3));
     else {
       g = r.next() < 0.15 ? new U.InstancedBufferGeometry() : new U.BufferGeometry();
       const n = 3 + r.int(6);
@@ -474,6 +484,8 @@ const need = ['parse:sync', 'parse:onLoad', 'parseAsync', 'onLoad', 'roundtrip',
   'type:Points', 'type:PointCloud', 'type:Sprite', 'type:Group', 'type:Bone', 'type:Object3D', 'type:PerspectiveCamera', 'type:OrthographicCamera',
   'type:AmbientLight', 'type:DirectionalLight', 'type:PointLight', 'type:SpotLight', 'type:HemisphereLight', 'type:RectAreaLight', 'type:LightProbe',
   'geo:BufferGeometry', 'geo:InstancedBufferGeometry', 'geo:BoxGeometry', 'geo:ShapeGeometry', 'geo:SphereGeometry', 'geo:PlaneGeometry',
+  'geo:CircleGeometry', 'geo:RingGeometry', 'geo:CylinderGeometry', 'geo:ConeGeometry', 'geo:TorusGeometry', 'geo:TorusKnotGeometry',
+  'geo:LatheGeometry', 'geo:CapsuleGeometry', 'geo:PolyhedronGeometry', 'geo:TetrahedronGeometry', 'geo:OctahedronGeometry', 'geo:IcosahedronGeometry', 'geo:DodecahedronGeometry',
   'load:onLoad', 'load:onError:SyntaxError', 'load:onError:Error', 'load:onError:HttpError', 'loadAsync:ok', 'loadAsync:reject:Error', 'loadAsync:reject:HttpError', 'console'];
 for (const k of need) if (!seen.has(k)) throw new Error(`path not covered: ${k} (${[...seen].sort()})`);
 delete globalThis.document; delete globalThis.HTMLImageElement;
