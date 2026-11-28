@@ -160,6 +160,33 @@ Ours:
   `vertexShader`, `fragmentShader`, `defines`, ...) and the parameters object for `customProgramCacheKey`/
   `onBeforeCompile`'s second use: on that path we materialize the upstream-shaped parameters object (miss path).
 
+**Program build (round 6, `src/renderers/webgl/Program.lil`).** WebGLProgram, WebGLShader and WebGLShaderCache
+in one module. Program builds happen only on a cache-key miss, so size matters here, not speed:
+
+- The ~150 `parameters.x ? '#define Y' : ''` ternaries of the two prefixes become eight `key NAME` string tables
+  read by one loop (`flags`) into one accumulator (`put` appends a non-empty line plus `"\n"`, which is
+  upstream's filter + join). Keys ending in `Uv` (the map channels) put their value after the name. The
+  compound conditions (fog, tangents, envMap mode/blending, morph counts, tone mapping, colour space) stay as
+  code between the table runs, in upstream's order.
+- `parameters` is read by name: it is the object `onBeforeCompile(shader)` receives and may edit, so it is the
+  upstream-shaped object `WebGLPrograms.getParameters` builds, not a typed struct. If property mangling arrives
+  and a typed parameters struct measures smaller in closed builds, `Programs.lil` can switch then.
+- The light-count and clipping tokens use `split(token).join(value)` (literal replaceAll, upstream's order kept
+  so `NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS` goes before `NUM_SPOT_LIGHT_SHADOWS`). `#include` resolution, loop unrolling
+  and the error-line scan keep upstream's regular expressions (`Regex` values): their edge cases (`^` after `\r`
+  in multiline mode, lazy loop bodies, `\s` as Unicode white space) are what the shaders lane and users' custom
+  shaders rely on, and a hand-written scanner would be larger.
+- Lookup tables keyed by constants (`toneMappingFunctions`, `shadowMapTypeDefines`, `envMap*Defines`) are
+  compared on the property key (`string(v)`), so a string `'1'` behaves as upstream's object lookup does.
+- The program object is `renderer.info.programs[i]` and keeps upstream's public fields. The methods are closure
+  fields (W7), and `diagnostics` is an own key only once set, as upstream. `destroy()` calls `bindReleaseProgram`
+  on the native binding cache.
+- Shader cache: `Map<JsValue, ShaderStage>` by code (SameValueZero as upstream). A material's stage set is a
+  `ShaderStage[]` in insertion order (upstream's `Set`, at most a handful of entries). Stage ids count from 0 per
+  module as upstream; they are public through ShaderMaterial cache keys.
+- The GLSL produced is upstream's text byte for byte. The brief no longer requires that, but it is the cheapest
+  proof while the renderer is not assembled.
+
 ## 6. Uniform upload (round 5, `src/renderers/webgl/Uniforms.lil`)
 
 Upstream: per program a tree of `SingleUniform` / `PureArrayUniform` / `StructuredUniform` objects built from
@@ -397,3 +424,33 @@ change; no-op GL), min of 30, load 14-16:
 Module size (Uniforms slice, textures and constants external; upstream esbuild-minified): raw 5,717 vs 8,780,
 gzip 2,141 vs 2,117 (+24), brotli 1,894 vs 1,828 (+66). Gzip/brotli still lose: open for a later pass (the
 per-type setter tables upstream compress well; our branches do not repeat as much).
+
+### Round 6: program build and shader cache
+
+`test/differential/webgl-Program.diff.mjs`: 1,000 random upstream-shaped parameter sets. Each uses a ShaderLib
+pair or random custom shaders (`#include` chains with odd white space and missing chunks, unroll loops bounded by
+tokens, every `NUM_*` token), with odd flag values (`0`, `''`, `NaN`, `null`, string channels), unsupported tone
+mappings, precisions and colour spaces, and raw and GLSL3 variants. The fake context scripts link and compile
+status, info logs, active attributes and parallel-compile status. Compared: the full GL call stream (29.2 MB of
+`shaderSource` text), console output (54 shader-error reports, 522 warnings), thrown errors (69), public fields,
+`diagnostics` (550), `getAttributes()`, uniform ids, `isReady()` twice, `onShaderError` calls (19) and
+`destroy()`. All identical. Shader cache: 200 random scripts, 3,960 operations, identical. Both sides read
+`three`'s shipped minified chunks, which is what threelil's ShaderChunk equals.
+
+Mutation checks: 8 of 8 caught (precision define, `*Uv` value, the GLSL3 fragment header, token replacement
+order, `isReady` strictness, the stage-set duplicate check, the diagnostics condition, the error-line marker).
+
+`program 12 builds`: six ShaderLib programs with typical flags, prefix assembly through link on a no-op GL. The
+first version used `split(token).join(v)` and ran at 1.215 against upstream. With `replaceAll`, which also keeps
+upstream's `$` replacement semantics, it runs at 0.868 and 0.929 (min of 7 and 15 runs under load 23-71, so
+noisy).
+
+Size (the Program slice as the difference of two internal builds whose shared dependencies, ShaderChunk,
+Uniforms, Buffers, ColorManagement and Matrix3, are kept in both; upstream is the esbuild-minified
+WebGLProgram + WebGLShader + WebGLShaderCache, compressed after the same baseline so both get the same context):
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | 18,656 | 5,177 | 4,257 |
+| threelil | 14,293 | 4,629 | 3,789 |
+| ratio | 0.77 | 0.89 | 0.89 |

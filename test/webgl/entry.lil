@@ -129,3 +129,17 @@ import { WebGLUniforms, GLUniform, newUniforms, uniformsUpload, uniformsWithValu
 export JsValue uniNew(JsValue gl, JsValue program) { return newUniforms(gl, program) as JsValue; }
 export void uniUpload(JsValue gl, JsValue seq, JsValue values, JsValue textures) { uniformsUpload(gl, seq, values, textures); }
 export JsValue uniWithValue(JsValue seq, JsValue values) { return uniformsWithValue(seq as GLUniform[], values) as JsValue; }
+
+import { GLProgram, newProgram, ShaderCache, ShaderStage, stageOf, shaderCacheUpdate, shaderCacheRemove, shaderCacheDispose } from "../../src/renderers/webgl/Program.lil";
+// `new WebGLProgram(renderer, cacheKey, parameters, bindingStates)` with a fresh binding-state cache, and the
+// WebGLShaderCache operations WebGLPrograms uses.
+export JsValue progBindings(JsValue gl) { return new GLBindings(gl, new GLAttributes(gl)) as JsValue; }
+export JsValue progNew(JsValue renderer, JsValue gl, JsValue cacheKey, JsValue parameters, JsValue bindings) {
+  return newProgram(renderer, gl, cacheKey, parameters, bindings as GLBindings) as JsValue;
+}
+export JsValue scNew() { return new ShaderCache() as JsValue; }
+export JsValue scVertex(JsValue c, JsValue material) { return stageOf(c as ShaderCache, material.vertexShader) as JsValue; }
+export JsValue scFragment(JsValue c, JsValue material) { return stageOf(c as ShaderCache, material.fragmentShader) as JsValue; }
+export void scUpdate(JsValue c, JsValue material, JsValue v, JsValue f) { shaderCacheUpdate(c as ShaderCache, material, v as ShaderStage, f as ShaderStage); }
+export void scRemove(JsValue c, JsValue material) { shaderCacheRemove(c as ShaderCache, material); }
+export void scDispose(JsValue c) { shaderCacheDispose(c as ShaderCache); }

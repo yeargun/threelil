@@ -21,6 +21,9 @@ import { Matrix4 } from '../vendor/three/src/math/Matrix4.js';
 import { Matrix3 } from '../vendor/three/src/math/Matrix3.js';
 import { Vector3 } from '../vendor/three/src/math/Vector3.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
+import { WebGLProgram } from '../vendor/three/src/renderers/webgl/WebGLProgram.js';
+import { ShaderChunk as srcChunk } from '../vendor/three/src/renderers/shaders/ShaderChunk.js';
+import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
 const scene = (n, transparentShare, orders = 1) => {
@@ -189,7 +192,37 @@ const uniFrame = (T, draws) => {
     return objects.length;
   };
 };
+// Program builds as WebGLPrograms.acquireProgram does them on a cache miss: prefix assembly, #include
+// resolution, light/clipping token replacement, loop unrolling, createShader/shaderSource/compile/link on a
+// no-op GL. Both sides read `three`'s shipped (minified) chunks: upstream's source ShaderChunk is filled with them.
+Object.assign(srcChunk, builtChunk);
+const programBuilds = (T, n) => {
+  const gl = noopGL();
+  for (const m of ['createProgram', 'createShader', 'shaderSource', 'compileShader', 'attachShader', 'bindAttribLocation', 'linkProgram']) gl[m] = () => ({});
+  const renderer = { getContext: () => gl, debug: { checkShaderErrors: true } };
+  const libs = ['standard', 'physical', 'phong', 'basic', 'lambert', 'toon'];
+  const params = [];
+  for (let i = 0; i < n; i++) {
+    const lib = builtLib[libs[i % libs.length]];
+    params.push({ shaderType: 'MeshStandardMaterial', shaderName: 'MeshStandardMaterial', vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader,
+      defines: { STANDARD: '' }, precision: 'highp', isRawShaderMaterial: false, glslVersion: null, map: i % 2 === 0, mapUv: i % 2 === 0 && 'uv', envMap: i % 3 === 0, envMapMode: 301, envMapPMREM: i % 3 === 0,
+      envMapMaxLod: 8, envMapSize: 256, combine: 0, normalMap: i % 4 === 0, normalMapUv: i % 4 === 0 && 'uv', normalMapTangentSpace: i % 4 === 0, vertexNormals: true, hasPositionAttribute: true,
+      numDirLights: 1 + (i % 3), numPointLights: i % 4, numSpotLights: i % 2, numSpotLightMaps: 0, numRectAreaLights: 0, numHemiLights: 0, numSunLights: 0, numDirLightShadows: i % 2,
+      numPointLightShadows: 0, numSpotLightShadows: 0, numSpotLightShadowsWithMaps: 0, numSunLightShadows: 0, numLightProbes: 0, numLightProbeGrids: 0, numClippingPlanes: i % 3, numClipIntersection: 0,
+      shadowMapEnabled: i % 2 === 1, shadowMapType: 1, toneMapping: i % 5, outputColorSpace: 'srgb', useFog: true, fog: i % 2 === 0, fogExp2: false, premultipliedAlpha: false,
+      morphTargetsCount: 0, rendererExtensionParallelShaderCompile: false });
+  }
+  const bindings = T.progBindings ? T.progBindings(gl) : { releaseStatesOfProgram() {} };
+  return () => {
+    for (let i = 0; i < n; i++) {
+      if (T.progNew) T.progNew(renderer, gl, 'k' + i, params[i], bindings);
+      else new WebGLProgram(renderer, 'k' + i, params[i], bindings);
+    }
+    return n;
+  };
+};
 export const workloads = {
+  'program 12 builds': (T) => programBuilds(T, 12),
   'uniforms 1k draws': (T) => uniFrame(T, 1000),
   'uniforms 10k draws': (T) => uniFrame(T, 10000),
   'bind 1k draws': (T) => bindFrame(T, 1000),

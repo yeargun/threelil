@@ -1,0 +1,499 @@
+// Native redesign of three r187's WebGLProgram, WebGLShader and WebGLShaderCache (docs/design/webgl.md §5).
+// Upstream assembles each prefix as an array of ~150 `parameters.x ? '#define Y' : ''` ternaries, filtered and
+// joined. Ours: the plain flag defines are two string tables (`key NAME` pairs, `*_UV` names append the value),
+// read in order into one accumulator; the few compound conditions stay as code between the runs. The program
+// object keeps upstream's public fields (`type`, `name`, `id`, `cacheKey`, `usedTimes`, `program`,
+// `vertexShader`, `fragmentShader`, `diagnostics`, `getUniforms`, `getAttributes`, `isReady`, `destroy`): it is
+// `renderer.info.programs[i]`. `parameters` is the upstream-shaped object `onBeforeCompile` receives, so it
+// is read by name. The GLSL produced is the same text as upstream's.
+import { ShaderChunk } from "../shaders/ShaderChunk.lil";
+import { Error } from "../../host.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import { Matrix3 } from "../../math/Matrix3.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { warn, error } from "../../utils.lil";
+import { GLSL3, LinearTransfer, SRGBTransfer } from "../../constants.lil";
+import { newUniforms } from "./Uniforms.lil";
+import { GLBindings, bindReleaseProgram } from "./Buffers.lil";
+import { GL_VERTEX_SHADER, GL_FRAGMENT_SHADER } from "./GL.lil";
+
+extern JsValue parseInt;
+
+// --- WebGLShaderCache: stage ids are public through ShaderMaterial cache keys, so they count as upstream.
+int _stageId = 0;
+export class ShaderStage {
+  int id;
+  JsValue code;
+  int usedTimes;
+  init(JsValue code) {
+    this.id = _stageId;
+    _stageId = _stageId + 1;
+    this.code = code;
+    this.usedTimes = 0;
+  }
+}
+// Map keys as upstream (SameValueZero on code values and material objects); a material's stage set is an array
+// in insertion order (upstream's Set; at most a few entries).
+export class ShaderCache {
+  Map<JsValue, ShaderStage> shaderCache;
+  Map<JsValue, ShaderStage[]> materialCache;
+  init() {
+    this.shaderCache = new Map<JsValue, ShaderStage>();
+    this.materialCache = new Map<JsValue, ShaderStage[]>();
+  }
+}
+export ShaderStage stageOf(ShaderCache c, JsValue code) {
+  ShaderStage? s = c.shaderCache.get(code);
+  if (s == null) {
+    ShaderStage n = new ShaderStage(code);
+    c.shaderCache.set(code, n);
+    return n;
+  }
+  return s;
+}
+void stageAdd(ShaderStage[] set, ShaderStage s) {
+  for (ShaderStage t of set) if (t === s) return;
+  set.push(s);
+  s.usedTimes = s.usedTimes + 1;
+}
+export void shaderCacheUpdate(ShaderCache c, JsValue material, ShaderStage v, ShaderStage f) {
+  ShaderStage[]? found = c.materialCache.get(material);
+  ShaderStage[] set = found ?? [];
+  if (found == null) c.materialCache.set(material, set);
+  stageAdd(set, v);
+  stageAdd(set, f);
+}
+export void shaderCacheRemove(ShaderCache c, JsValue material) {
+  ShaderStage[] set = (c.materialCache as JsValue).get(material) as ShaderStage[];
+  for (ShaderStage s of set) {
+    s.usedTimes = s.usedTimes - 1;
+    if (s.usedTimes === 0) c.shaderCache.delete(s.code);
+  }
+  c.materialCache.delete(material);
+}
+export void shaderCacheDispose(ShaderCache c) {
+  c.shaderCache.clear();
+  c.materialCache.clear();
+}
+
+// --- source assembly
+// One accumulator: `put` appends a non-empty line and "\n", so `_src` is upstream's filter+join plus "\n".
+string _src = "";
+void put(JsValue t) {
+  if (t !== "") _src = _src + t + "\n";
+}
+// `key NAME` pairs; a `*Uv` key (the map channels) puts its value after the name.
+void flags(JsValue p, string table) {
+  string[] t = table.split(" ");
+  int n = t.length;
+  for (int i = 0; i < n; i = i + 2) {
+    string name = t[i + 1];
+    JsValue v = p[t[i]];
+    if (v.truthy()) put(if (t[i].endsWith("Uv")) { "#define " + name + " " + v } else { "#define " + name });
+  }
+}
+
+string V1 = "extensionClipCullDistance USE_CLIP_DISTANCE batching USE_BATCHING batchingColor USE_BATCHING_COLOR instancing USE_INSTANCING instancingColor USE_INSTANCING_COLOR instancingMorph USE_INSTANCING_MORPH";
+string V2 = "lightMap USE_LIGHTMAP aoMap USE_AOMAP bumpMap USE_BUMPMAP normalMap USE_NORMALMAP normalMapObjectSpace USE_NORMALMAP_OBJECTSPACE normalMapTangentSpace USE_NORMALMAP_TANGENTSPACE displacementMap USE_DISPLACEMENTMAP emissiveMap USE_EMISSIVEMAP anisotropy USE_ANISOTROPY anisotropyMap USE_ANISOTROPYMAP clearcoatMap USE_CLEARCOATMAP clearcoatRoughnessMap USE_CLEARCOAT_ROUGHNESSMAP clearcoatNormalMap USE_CLEARCOAT_NORMALMAP diffuseRoughnessMap USE_DIFFUSE_ROUGHNESSMAP iridescenceMap USE_IRIDESCENCEMAP iridescenceThicknessMap USE_IRIDESCENCE_THICKNESSMAP specularMap USE_SPECULARMAP specularColorMap USE_SPECULAR_COLORMAP specularIntensityMap USE_SPECULAR_INTENSITYMAP roughnessMap USE_ROUGHNESSMAP metalnessMap USE_METALNESSMAP alphaMap USE_ALPHAMAP alphaHash USE_ALPHAHASH transmission USE_TRANSMISSION transmissionMap USE_TRANSMISSIONMAP thicknessMap USE_THICKNESSMAP sheenColorMap USE_SHEEN_COLORMAP sheenRoughnessMap USE_SHEEN_ROUGHNESSMAP mapUv MAP_UV alphaMapUv ALPHAMAP_UV lightMapUv LIGHTMAP_UV aoMapUv AOMAP_UV emissiveMapUv EMISSIVEMAP_UV bumpMapUv BUMPMAP_UV normalMapUv NORMALMAP_UV displacementMapUv DISPLACEMENTMAP_UV metalnessMapUv METALNESSMAP_UV roughnessMapUv ROUGHNESSMAP_UV anisotropyMapUv ANISOTROPYMAP_UV clearcoatMapUv CLEARCOATMAP_UV clearcoatNormalMapUv CLEARCOAT_NORMALMAP_UV clearcoatRoughnessMapUv CLEARCOAT_ROUGHNESSMAP_UV diffuseRoughnessMapUv DIFFUSE_ROUGHNESSMAP_UV iridescenceMapUv IRIDESCENCEMAP_UV iridescenceThicknessMapUv IRIDESCENCE_THICKNESSMAP_UV sheenColorMapUv SHEEN_COLORMAP_UV sheenRoughnessMapUv SHEEN_ROUGHNESSMAP_UV specularMapUv SPECULARMAP_UV specularColorMapUv SPECULAR_COLORMAP_UV specularIntensityMapUv SPECULAR_INTENSITYMAP_UV transmissionMapUv TRANSMISSIONMAP_UV thicknessMapUv THICKNESSMAP_UV";
+string V3 = "vertexNormals HAS_NORMAL vertexColors USE_COLOR vertexAlphas USE_COLOR_ALPHA vertexUv1s USE_UV1 vertexUv2s USE_UV2 vertexUv3s USE_UV3 pointsUvs USE_POINTS_UV flatShading FLAT_SHADED skinning USE_SKINNING morphTargets USE_MORPHTARGETS";
+string SIDES = "doubleSided DOUBLE_SIDED flipSided FLIP_SIDED shadowMapEnabled USE_SHADOWMAP";
+string DEPTH = "logarithmicDepthBuffer USE_LOGARITHMIC_DEPTH_BUFFER reversedDepthBuffer USE_REVERSED_DEPTH_BUFFER";
+string F1 = "alphaToCoverage ALPHA_TO_COVERAGE map USE_MAP matcap USE_MATCAP envMap USE_ENVMAP";
+string F2 = "lightMap USE_LIGHTMAP aoMap USE_AOMAP bumpMap USE_BUMPMAP normalMap USE_NORMALMAP normalMapObjectSpace USE_NORMALMAP_OBJECTSPACE normalMapTangentSpace USE_NORMALMAP_TANGENTSPACE packedNormalMap USE_PACKED_NORMALMAP emissiveMap USE_EMISSIVEMAP anisotropy USE_ANISOTROPY anisotropyMap USE_ANISOTROPYMAP clearcoat USE_CLEARCOAT clearcoatMap USE_CLEARCOATMAP clearcoatRoughnessMap USE_CLEARCOAT_ROUGHNESSMAP clearcoatNormalMap USE_CLEARCOAT_NORMALMAP diffuseRoughness USE_DIFFUSE_ROUGHNESS diffuseRoughnessMap USE_DIFFUSE_ROUGHNESSMAP dispersion USE_DISPERSION retroreflection USE_RETROREFLECTION iridescence USE_IRIDESCENCE iridescenceMap USE_IRIDESCENCEMAP iridescenceThicknessMap USE_IRIDESCENCE_THICKNESSMAP specularMap USE_SPECULARMAP specularColorMap USE_SPECULAR_COLORMAP specularIntensityMap USE_SPECULAR_INTENSITYMAP roughnessMap USE_ROUGHNESSMAP metalnessMap USE_METALNESSMAP alphaMap USE_ALPHAMAP alphaTest USE_ALPHATEST alphaHash USE_ALPHAHASH sheen USE_SHEEN sheenColorMap USE_SHEEN_COLORMAP sheenRoughnessMap USE_SHEEN_ROUGHNESSMAP transmission USE_TRANSMISSION transmissionMap USE_TRANSMISSIONMAP thicknessMap USE_THICKNESSMAP";
+string F3 = "vertexUv1s USE_UV1 vertexUv2s USE_UV2 vertexUv3s USE_UV3 pointsUvs USE_POINTS_UV gradientMap USE_GRADIENTMAP flatShading FLAT_SHADED doubleSided DOUBLE_SIDED flipSided FLIP_SIDED shadowMapEnabled USE_SHADOWMAP";
+
+string VERTEX_TAIL = "uniform mat4 modelMatrix;\nuniform mat4 modelViewMatrix;\nuniform mat4 projectionMatrix;\nuniform mat4 viewMatrix;\nuniform mat3 normalMatrix;\nuniform vec3 cameraPosition;\nuniform bool isOrthographic;\n#ifdef USE_INSTANCING\n\tattribute mat4 instanceMatrix;\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tattribute vec3 instanceColor;\n#endif\n#ifdef USE_INSTANCING_MORPH\n\tuniform sampler2D morphTexture;\n#endif\nattribute vec3 position;\nattribute vec3 normal;\nattribute vec2 uv;\n#ifdef USE_UV1\n\tattribute vec2 uv1;\n#endif\n#ifdef USE_UV2\n\tattribute vec2 uv2;\n#endif\n#ifdef USE_UV3\n\tattribute vec2 uv3;\n#endif\n#ifdef USE_TANGENT\n\tattribute vec4 tangent;\n#endif\n#if defined( USE_COLOR_ALPHA )\n\tattribute vec4 color;\n#elif defined( USE_COLOR )\n\tattribute vec3 color;\n#endif\n#ifdef USE_SKINNING\n\tattribute vec4 skinIndex;\n\tattribute vec4 skinWeight;\n#endif";
+string FRAGMENT_UNIFORMS = "uniform mat4 viewMatrix;\nuniform vec3 cameraPosition;\nuniform bool isOrthographic;";
+string GLSL3_VERTEX = "\n#define attribute in\n#define varying out\n#define texture2D texture\n";
+string GLSL3_FRAGMENT = "\n#define gl_FragDepthEXT gl_FragDepth\n#define texture2D texture\n#define textureCube texture\n#define texture2DProj textureProj\n#define texture2DLodEXT textureLod\n#define texture2DProjLodEXT textureProjLod\n#define textureCubeLodEXT textureLod\n#define texture2DGradEXT textureGrad\n#define texture2DProjGradEXT textureProjGrad\n#define textureCubeGradEXT textureGrad\n";
+string SAMPLERS = "float int sampler2D samplerCube sampler3D sampler2DArray sampler2DShadow samplerCubeShadow sampler2DArrayShadow isampler2D isampler3D isamplerCube isampler2DArray usampler2D usampler3D usamplerCube usampler2DArray";
+string TONE_NAMES = " Linear Reinhard Cineon ACESFilmic Custom AgX Neutral";
+
+string precisionOf(JsValue precision) {
+  string[] t = SAMPLERS.split(" ");
+  string s = "";
+  for (int i = 0; i < 17; i++) s = s + "precision " + precision + " " + t[i] + ";\n\t";
+  return s + (if (precision === "highp") { "\n#define HIGH_PRECISION" } else { if (precision === "mediump") { "\n#define MEDIUM_PRECISION" } else { if (precision === "lowp") { "\n#define LOW_PRECISION" } else { "" } } });
+}
+
+void putDefines(JsValue defines) {
+  string s = "";
+  for (string name in defines) {
+    JsValue value = defines[name];
+    if (value === false) continue;
+    s = s + "\n#define " + name + " " + value;
+  }
+  put(s.slice(1));
+}
+
+// The property key an upstream lookup table would see.
+string keyOf(JsValue v) { return string(v); }
+
+string shadowDefine(JsValue t) {
+  string k = keyOf(t);
+  return if (k === "1") { "SHADOWMAP_TYPE_PCF" } else { if (k === "3") { "SHADOWMAP_TYPE_VSM" } else { "SHADOWMAP_TYPE_BASIC" } };
+}
+string envModeDefine(JsValue p) {
+  return if (p.envMap !== false && keyOf(p.envMapMode) === "302") { "ENVMAP_MODE_REFRACTION" } else { "ENVMAP_MODE_REFLECTION" };
+}
+string envBlendDefine(JsValue p) {
+  if (p.envMap === false) return "ENVMAP_BLENDING_NONE";
+  string k = keyOf(p.combine);
+  return if (k === "0") { "ENVMAP_BLENDING_MULTIPLY" } else { if (k === "1") { "ENVMAP_BLENDING_MIX" } else { if (k === "2") { "ENVMAP_BLENDING_ADD" } else { "ENVMAP_BLENDING_NONE" } } };
+}
+
+string toneMappingFunction(JsValue toneMapping) {
+  JsValue names = TONE_NAMES.split(" ") as JsValue;
+  JsValue n = names[toneMapping];
+  if (n === undefined || n === "") {
+    warn("WebGLProgram: Unsupported toneMapping:", toneMapping);
+    return "vec3 toneMapping( vec3 color ) { return LinearToneMapping( color ); }";
+  }
+  return "vec3 toneMapping( vec3 color ) { return " + n + "ToneMapping( color ); }";
+}
+
+Matrix3 _m0 = new Matrix3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+Vector3 _v0 = new Vector3();
+string fixed4(float v) { return (v as JsValue).toFixed(4) as string; }
+
+string texelEncoding(JsValue colorSpace) {
+  ColorManagement._getMatrix(_m0, ColorManagement.workingColorSpace, colorSpace);
+  float[] e = _m0.elements;
+  string m = fixed4(e[0]);
+  for (int i = 1; i < 9; i++) m = m + "," + fixed4(e[i]);
+  JsValue transfer = ColorManagement.getTransfer(colorSpace);
+  string oetf = "LinearTransferOETF";
+  if (transfer === SRGBTransfer) {
+    oetf = "sRGBTransferOETF";
+  } else if (transfer !== LinearTransfer) {
+    warn("WebGLProgram: Unsupported color space: ", colorSpace);
+  }
+  return "vec4 linearToOutputTexel( vec4 value ) {\n\treturn " + oetf + "( vec4( mat3( " + m + " ) * value.rgb, value.a ) );\n}";
+}
+
+string luminanceFunction() {
+  ColorManagement.getLuminanceCoefficients(_v0);
+  return "float luminance( const in vec3 rgb ) {\n\tconst vec3 weights = vec3( " + fixed4(_v0.x) + ", " + fixed4(_v0.y) + ", " + fixed4(_v0.z) + " );\n\treturn dot( weights, rgb );\n}";
+}
+
+// #include <x>, recursively, as upstream's `/^[ \t]*#include +<([\w\d./]+)>/gm` replace.
+Regex _includePattern = new Regex("^[ \\t]*#include +<([\\w\\d./]+)>", "gm");
+Regex _unrollPattern = new Regex("#pragma unroll_loop_start\\s+for\\s*\\(\\s*int\\s+i\\s*=\\s*(\\d+)\\s*;\\s*i\\s*<\\s*(\\d+)\\s*;\\s*i\\s*\\+\\+\\s*\\)\\s*{([\\s\\S]+?)}\\s+#pragma unroll_loop_end", "g");
+Regex _indexPattern = new Regex("\\[\\s*i\\s*\\]", "g");
+Regex _errorPattern = new Regex("ERROR: 0:(\\d+)");
+
+JsValue resolveIncludes(JsValue s) {
+  return s.replace(_includePattern as JsValue, ((JsValue m, JsValue include) => {
+    JsValue chunk = (ShaderChunk as JsValue)[include];
+    if (chunk === undefined) throw new Error("THREE.WebGLProgram: Can not resolve #include <" + include + ">");
+    return resolveIncludes(chunk);
+  }) as JsValue);
+}
+
+JsValue unrollLoops(JsValue s) {
+  return s.replace(_unrollPattern as JsValue, ((JsValue m, JsValue start, JsValue end, JsValue snippet) => {
+    string out = "";
+    for (JsValue i = parseInt(start); i < parseInt(end); i = i + 1) {
+      out = out + snippet.replace(_indexPattern as JsValue, "[ " + i + " ]").replaceAll("UNROLLED_LOOP_INDEX", i);
+    }
+    return out;
+  }) as JsValue);
+}
+
+// Literal replaceAll: the same `$` replacement patterns as upstream's `/NAME/g` replace.
+JsValue all(JsValue s, string name, JsValue v) { return s.replaceAll(name, v); }
+JsValue allf(JsValue s, string name, float v) { return s.replaceAll(name, v); }
+
+JsValue processBody(JsValue s, JsValue p) {
+  s = resolveIncludes(s);
+  s = all(s, "NUM_SUN_LIGHTS", p.numSunLights);
+  s = all(s, "NUM_DIR_LIGHTS", p.numDirLights);
+  s = all(s, "NUM_SPOT_LIGHTS", p.numSpotLights);
+  s = all(s, "NUM_SPOT_LIGHT_MAPS", p.numSpotLightMaps);
+  s = allf(s, "NUM_SPOT_LIGHT_COORDS", float(p.numSpotLightShadows) + float(p.numSpotLightMaps) - float(p.numSpotLightShadowsWithMaps));
+  s = all(s, "NUM_RECT_AREA_LIGHTS", p.numRectAreaLights);
+  s = all(s, "NUM_POINT_LIGHTS", p.numPointLights);
+  s = all(s, "NUM_HEMI_LIGHTS", p.numHemiLights);
+  s = all(s, "NUM_SUN_LIGHT_SHADOWS", p.numSunLightShadows);
+  s = all(s, "NUM_DIR_LIGHT_SHADOWS", p.numDirLightShadows);
+  s = all(s, "NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS", p.numSpotLightShadowsWithMaps);
+  s = all(s, "NUM_SPOT_LIGHT_SHADOWS", p.numSpotLightShadows);
+  s = all(s, "NUM_POINT_LIGHT_SHADOWS", p.numPointLightShadows);
+  s = all(s, "NUM_LIGHT_PROBE_GRIDS", p.numLightProbeGrids);
+  s = all(s, "NUM_CLIPPING_PLANES", p.numClippingPlanes);
+  return allf(s, "UNION_CLIPPING_PLANES", float(p.numClippingPlanes) - float(p.numClipIntersection));
+}
+
+void putHead(JsValue p, JsValue defines) {
+  put("#define SHADER_TYPE " + p.shaderType);
+  put("#define SHADER_NAME " + p.shaderName);
+  putDefines(defines);
+}
+void putFog(JsValue p) {
+  if (p.useFog.truthy() && p.fog.truthy()) put("#define USE_FOG");
+  if (p.useFog.truthy() && p.fogExp2.truthy()) put("#define FOG_EXP2");
+}
+bool tangent(JsValue p) { return p.vertexTangents.truthy() && p.flatShading === false; }
+
+string vertexPrefix(JsValue p, JsValue defines) {
+  _src = "";
+  put(precisionOf(p.precision));
+  putHead(p, defines);
+  flags(p, V1);
+  putFog(p);
+  if (p.map.truthy()) put("#define USE_MAP");
+  if (p.envMap.truthy()) {
+    put("#define USE_ENVMAP");
+    put("#define " + envModeDefine(p));
+  }
+  flags(p, V2);
+  if (tangent(p)) put("#define USE_TANGENT");
+  flags(p, V3);
+  if (p.morphNormals.truthy() && p.flatShading === false) put("#define USE_MORPHNORMALS");
+  if (p.morphColors.truthy()) put("#define USE_MORPHCOLORS");
+  if (p.morphTargetsCount > 0) {
+    put("#define MORPHTARGETS_TEXTURE_STRIDE " + p.morphTextureStride);
+    put("#define MORPHTARGETS_COUNT " + p.morphTargetsCount);
+  }
+  flags(p, SIDES);
+  if (p.shadowMapEnabled.truthy()) put("#define " + shadowDefine(p.shadowMapType));
+  if (p.sizeAttenuation.truthy()) put("#define USE_SIZEATTENUATION");
+  if (p.numLightProbes > 0) put("#define USE_LIGHT_PROBES");
+  flags(p, DEPTH);
+  put(VERTEX_TAIL);
+  return _src + "\n";
+}
+
+string fragmentPrefix(JsValue p, JsValue defines) {
+  _src = "";
+  put(precisionOf(p.precision));
+  putHead(p, defines);
+  putFog(p);
+  flags(p, F1);
+  if (p.envMap.truthy()) {
+    put("#define " + (if (p.envMapPMREM === true) { "ENVMAP_TYPE_PMREM" } else { "ENVMAP_TYPE_CUBE" }));
+    put("#define " + envModeDefine(p));
+    put("#define " + envBlendDefine(p));
+  }
+  if (p.envMapPMREM.truthy()) {
+    put("#define ENVMAP_MAX_LOD " + p.envMapMaxLod + ".0");
+    put("#define ENVMAP_SIZE " + p.envMapSize + ".0");
+  }
+  flags(p, F2);
+  if (tangent(p)) put("#define USE_TANGENT");
+  if (p.vertexColors.truthy() || p.instancingColor.truthy()) put("#define USE_COLOR");
+  if (p.vertexAlphas.truthy() || p.batchingColor.truthy()) put("#define USE_COLOR_ALPHA");
+  flags(p, F3);
+  if (p.shadowMapEnabled.truthy()) put("#define " + shadowDefine(p.shadowMapType));
+  if (p.premultipliedAlpha.truthy()) put("#define PREMULTIPLIED_ALPHA");
+  if (p.numLightProbes > 0) put("#define USE_LIGHT_PROBES");
+  if (p.decodeVideoTexture.truthy()) put("#define DECODE_VIDEO_TEXTURE");
+  if (p.decodeVideoTextureEmissive.truthy()) put("#define DECODE_VIDEO_TEXTURE_EMISSIVE");
+  flags(p, DEPTH);
+  put(FRAGMENT_UNIFORMS);
+  if (p.toneMapping !== 0) {
+    put("#define TONE_MAPPING");
+    put((ShaderChunk as JsValue).tonemapping_pars_fragment);
+    put(toneMappingFunction(p.toneMapping));
+  }
+  if (p.dithering.truthy()) put("#define DITHERING");
+  if (p.opaque.truthy()) put("#define OPAQUE");
+  put((ShaderChunk as JsValue).colorspace_pars_fragment);
+  put(texelEncoding(p.outputColorSpace));
+  put(luminanceFunction());
+  if (p.useDepthPacking.truthy()) put("#define DEPTH_PACKING " + p.depthPacking);
+  return _src + "\n";
+}
+
+string rawPrefix(JsValue p, JsValue defines) {
+  _src = "";
+  putHead(p, defines);
+  return _src;
+}
+
+// --- errors (first use with renderer.debug.checkShaderErrors)
+string handleSource(JsValue s, int errorLine) {
+  JsValue lines = s.split("\n");
+  float n = lines.length;
+  int from = if (errorLine - 6 > 0) { errorLine - 6 } else { 0 };
+  float to = if (errorLine + 6 < n) { errorLine + 6 } else { n };
+  string out = "";
+  for (int i = from; i < to; i++) {
+    int line = i + 1;
+    out = out + "\n" + (if (line === errorLine) { ">" } else { " " }) + " " + line + ": " + lines[i];
+  }
+  return out.slice(1);
+}
+
+JsValue shaderErrors(JsValue gl, JsValue shader, string type) {
+  JsValue status = gl.getShaderParameter(shader, gl.COMPILE_STATUS);
+  JsValue log = gl.getShaderInfoLog(shader);
+  if (!log.truthy()) log = "";
+  JsValue errors = log.trim();
+  if (status.truthy() && errors === "") return "";
+  JsValue m = (_errorPattern as JsValue).exec(errors);
+  if (m.truthy()) {
+    return type.toUpperCase() + "\n\n" + errors + "\n\n" + handleSource(gl.getShaderSource(shader), parseInt(m[1]) as int);
+  }
+  return errors;
+}
+
+JsValue trimmedLog(JsValue log) {
+  if (!log.truthy()) return "";
+  return log.trim();
+}
+
+// --- the program object (renderer.info.programs[i]); public methods are closure fields (compiler-issue W7)
+int _programId = 0;
+export class GLProgram {
+  JsValue getUniforms;
+  JsValue getAttributes;
+  JsValue isReady;
+  JsValue destroy;
+  JsValue type;
+  JsValue name;
+  int id;
+  JsValue cacheKey;
+  int usedTimes;
+  JsValue program;
+  JsValue vertexShader;
+  JsValue fragmentShader;
+}
+
+JsValue compileShader(JsValue gl, int type, string source) {
+  JsValue shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  return shader;
+}
+
+JsValue fetchAttributes(JsValue gl, JsValue program) {
+  JsValue attributes = JS.object();
+  int n = gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) as int;
+  for (int i = 0; i < n; i++) {
+    JsValue info = gl.getActiveAttrib(program, i);
+    JsValue name = info.name;
+    int size = 1;
+    if (info.type === gl.FLOAT_MAT2) size = 2;
+    if (info.type === gl.FLOAT_MAT3) size = 3;
+    if (info.type === gl.FLOAT_MAT4) size = 4;
+    JsValue a = JS.object();
+    a.type = info.type;
+    a.location = gl.getAttribLocation(program, name);
+    a.locationSize = size;
+    attributes[name] = a;
+  }
+  return attributes;
+}
+
+// renderer: the public WebGLRenderer (only `debug` is read); gl: its context.
+export GLProgram newProgram(JsValue renderer, JsValue gl, JsValue cacheKey, JsValue parameters, GLBindings bindings) {
+  JsValue defines = parameters.defines;
+  JsValue program = gl.createProgram();
+  bool raw = parameters.isRawShaderMaterial.truthy();
+  string version = if (parameters.glslVersion.truthy()) { "#version " + parameters.glslVersion + "\n" } else { "" };
+  string prefixVertex = "";
+  string prefixFragment = "";
+  if (raw) {
+    prefixVertex = rawPrefix(parameters, defines);
+    prefixFragment = prefixVertex;
+  } else {
+    prefixVertex = vertexPrefix(parameters, defines);
+    prefixFragment = fragmentPrefix(parameters, defines);
+  }
+  JsValue vertexShader = unrollLoops(processBody(parameters.vertexShader, parameters));
+  JsValue fragmentShader = unrollLoops(processBody(parameters.fragmentShader, parameters));
+  if (parameters.isRawShaderMaterial !== true) {
+    version = "#version 300 es\n";
+    string ext = "";
+    if (parameters.extensionClipCullDistance.truthy()) ext = "#extension GL_ANGLE_clip_cull_distance : require";
+    if (parameters.extensionMultiDraw.truthy()) ext = (if (ext === "") { "" } else { ext + "\n" }) + "#extension GL_ANGLE_multi_draw : require";
+    prefixVertex = ext + GLSL3_VERTEX + prefixVertex;
+    string out = if (parameters.glslVersion === GLSL3) { "\n\n" } else { "\nlayout(location = 0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor" };
+    prefixFragment = "#define varying in" + out + GLSL3_FRAGMENT + prefixFragment;
+  }
+  JsValue glVertexShader = compileShader(gl, GL_VERTEX_SHADER, version + prefixVertex + vertexShader);
+  JsValue glFragmentShader = compileShader(gl, GL_FRAGMENT_SHADER, version + prefixFragment + fragmentShader);
+  gl.attachShader(program, glVertexShader);
+  gl.attachShader(program, glFragmentShader);
+  if (parameters.index0AttributeName !== undefined) {
+    gl.bindAttribLocation(program, 0, parameters.index0AttributeName);
+  } else if (parameters.hasPositionAttribute === true) {
+    gl.bindAttribLocation(program, 0, "position");
+  }
+  gl.linkProgram(program);
+
+  GLProgram self = new GLProgram();
+  JsValue uniforms = undefined;
+  JsValue attributes = undefined;
+  JsValue ready = parameters.rendererExtensionParallelShaderCompile === false;
+  JsValue firstUse = (() => {
+    JsValue debug = renderer.debug;
+    if (debug.checkShaderErrors.truthy()) {
+      JsValue programLog = trimmedLog(gl.getProgramInfoLog(program));
+      JsValue vertexLog = trimmedLog(gl.getShaderInfoLog(glVertexShader));
+      JsValue fragmentLog = trimmedLog(gl.getShaderInfoLog(glFragmentShader));
+      bool runnable = true;
+      bool haveDiagnostics = true;
+      if (gl.getProgramParameter(program, gl.LINK_STATUS) === false) {
+        runnable = false;
+        if (typeof debug.onShaderError === "function") {
+          debug.onShaderError(gl, program, glVertexShader, glFragmentShader);
+        } else {
+          JsValue vertexErrors = shaderErrors(gl, glVertexShader, "vertex");
+          JsValue fragmentErrors = shaderErrors(gl, glFragmentShader, "fragment");
+          error("WebGLProgram: Shader Error " + gl.getError() + " - VALIDATE_STATUS " + gl.getProgramParameter(program, gl.VALIDATE_STATUS) + "\n\nMaterial Name: " + self.name + "\nMaterial Type: " + self.type + "\n\nProgram Info Log: " + programLog + "\n" + vertexErrors + "\n" + fragmentErrors);
+        }
+      } else if (programLog !== "") {
+        warn("WebGLProgram: Program Info Log:", programLog);
+      } else if (vertexLog === "" || fragmentLog === "") {
+        haveDiagnostics = false;
+      }
+      if (haveDiagnostics) {
+        JsValue d = JS.object();
+        d.runnable = runnable;
+        d.programLog = programLog;
+        JsValue v = JS.object();
+        v.log = vertexLog;
+        v.prefix = prefixVertex;
+        d.vertexShader = v;
+        JsValue f = JS.object();
+        f.log = fragmentLog;
+        f.prefix = prefixFragment;
+        d.fragmentShader = f;
+        (self as JsValue).diagnostics = d; // own key only when there are diagnostics, as upstream
+      }
+    }
+    gl.deleteShader(glVertexShader);
+    gl.deleteShader(glFragmentShader);
+    uniforms = newUniforms(gl, program) as JsValue;
+    attributes = fetchAttributes(gl, program);
+  }) as JsValue;
+  self.getUniforms = (() => {
+    if (uniforms === undefined) firstUse();
+    return uniforms;
+  }) as JsValue;
+  self.getAttributes = (() => {
+    if (attributes === undefined) firstUse();
+    return attributes;
+  }) as JsValue;
+  self.isReady = (() => {
+    if (ready === false) ready = gl.getProgramParameter(program, 37297);
+    return ready;
+  }) as JsValue;
+  self.destroy = (() => {
+    bindReleaseProgram(bindings, self as JsValue);
+    gl.deleteProgram(program);
+    self.program = undefined;
+  }) as JsValue;
+  self.type = parameters.shaderType;
+  self.name = parameters.shaderName;
+  self.id = _programId;
+  _programId = _programId + 1;
+  self.cacheKey = cacheKey;
+  self.usedTimes = 1;
+  self.program = program;
+  self.vertexShader = glVertexShader;
+  self.fragmentShader = glFragmentShader;
+  return self;
+}

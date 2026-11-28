@@ -366,13 +366,13 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLMorphtargets.js` | 4,569 | todo |  |
 | `src/renderers/webgl/WebGLObjects.js` | 1,650 | converted | native `src/renderers/webgl/Buffers.lil` (`GLObjects`: geometry frame check on the record, WeakMap for instanced meshes and skeletons); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLOutput.js` | 8,907 | todo |  |
-| `src/renderers/webgl/WebGLProgram.js` | 30,488 | todo |  |
+| `src/renderers/webgl/WebGLProgram.js` | 30,488 | converted | native `src/renderers/webgl/Program.lil` (`newProgram`: define tables + one accumulator, upstream regexes as `Regex`, closure-field program object); `test/differential/webgl-Program` (GL call streams incl. every shaderSource text, console, public fields, diagnostics, attributes, 1,000 random parameter sets with ShaderLib and custom shaders, scripted link/compile logs) on the internal build `test/webgl`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
 | `src/renderers/webgl/WebGLProperties.js` | 639 | converted | native `src/renderers/webgl/Context.lil` (`GLProperties`, WeakMap of plain records); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | converted | native `src/renderers/webgl/RenderLists.lil` (SoA + key sort); `test/differential/webgl-RenderLists` (30,650 items over 600 cases, incl. NaN and custom-sort paths) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |
-| `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
-| `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | todo |  |
+| `src/renderers/webgl/WebGLShader.js` | 196 | converted | native `src/renderers/webgl/Program.lil` (`compileShader`); `test/differential/webgl-Program`; internal until WebGLRenderer lands |
+| `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | converted | native `src/renderers/webgl/Program.lil` (`ShaderCache`: `Map` by code, per-material `ShaderStage[]`); `test/differential/webgl-Program` (stage ids, codes, usedTimes, throws over 200 random update/remove/dispose scripts); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLShadowMap.js` | 17,630 | todo |  |
 | `src/renderers/webgl/WebGLState.js` | 27,216 | converted | native `src/renderers/webgl/State.lil` (typed fields + known-bitmask, typed texture units, GL enum constants `GL.lil`); `test/differential/webgl-State` (GL call streams on the recording fake context `test/webgl/fake-gl.mjs`, 400 scripts, 120,656 calls) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |

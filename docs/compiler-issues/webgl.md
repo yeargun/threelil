@@ -83,3 +83,17 @@ the owner).
   / `new Float32Array(0)` per node before `init` assigns them.
 - A helper called from one site (`newNode`) is inlined as an IIFE wrapping the constructor body instead of a
   plain call or flat inline, costing bytes.
+
+## W8. Gaps met in `src/renderers/webgl/Program.lil` (round 6)
+
+- A regex literal (`JsValue p = /^[ \t]*#include +<([\w\d./]+)>/gm;`) is a lexer error ("unrecognized token");
+  `new Regex("…", "gm")` works but every backslash is doubled in the string, and `s.replace(re as JsValue, fn)` /
+  `(re as JsValue).exec(x)` need the view because `Regex` has no `replace`/`exec` with a callback on JsValue strings.
+- `new Matrix3()` is refused ("constructor expects 9 arguments"): the converted class declares upstream's
+  optional `n11..n33` as required, so a module scratch matrix spells out the identity.
+- `extern JsValue Map;` does not shadow the builtin: `new Map()` still asks for type arguments. The typed
+  `Map<K, V>.get` returns `V?`, which `===`/`as` refuse (`as` wants `x as JsValue as T`); `== null` narrows.
+- `string.split(" ")` is `string[]` but `JsValue.length` is `float`, so `JsValue.length as int` is refused
+  ("view it as JsValue first"); loops over a dynamic array's length run on a `float` bound.
+- `constructor(...)` in a class body is "expected class member name"; internal classes use `init(...)` (as
+  Buffers.lil), which W7 already notes dissolve without prototype methods.
