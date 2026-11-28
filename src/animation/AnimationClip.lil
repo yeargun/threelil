@@ -2,7 +2,7 @@
 // A clip is a construction-time container; tracks are open JS values (any KeyframeTrack subclass), read
 // dynamically. The static factories use `this` as upstream (`new this(...)`), so subclasses get their own type.
 import { Object, Error, defineMethod } from "../host.lil";
-import { getKeyframeOrder, sortedArray, flattenJSON, hasTangents, convertArray } from "./AnimationUtils.lil";
+import { getKeyframeOrder, sortedArray, flattenJSON, hasTangents, convertArray, _Float32Array } from "./AnimationUtils.lil";
 import { KeyframeTrack } from "./KeyframeTrack.lil";
 import { BooleanKeyframeTrack } from "./tracks/BooleanKeyframeTrack.lil";
 import { ColorKeyframeTrack } from "./tracks/ColorKeyframeTrack.lil";
@@ -14,7 +14,6 @@ import { generateUUID } from "../math/MathUtils.lil";
 import { NormalAnimationBlendMode } from "../constants.lil";
 
 extern JsValue JSON;
-JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
 extern JsValue RegExp;
 JsValue _pattern = new RegExp("^([\\w-]*?)([\\d]+)$");
 

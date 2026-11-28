@@ -10,6 +10,7 @@ import { isTypedArray } from "../utils.lil";
 JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
 JsValue _slice = _Array.prototype.slice;
 float _infinity = 1.0 / 0.0;
+export JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
 
 export JsValue convertArray(JsValue array, JsValue type) {
   if (!(array as bool) || array.constructor === type) return array;
@@ -104,22 +105,39 @@ export JsValue subclip(JsValue sourceClip, JsValue name, JsValue startFrame, JsV
   for (float i = 0.0; i < clip.tracks.length; i += 1.0) {
     JsValue track = clip.tracks[i];
     JsValue valueSize = track.getValueSize();
-    JsValue times = JS.array();
-    JsValue values = JS.array();
+    float vs = valueSize as float;
+    JsValue srcTimes = track.times;
+    JsValue srcValues = track.values;
+    float n = srcTimes.length;
 
-    for (float j = 0.0; j < track.times.length; j += 1.0) {
-      JsValue frame = track.times[j] * fps;
+    // Count the kept keys first, so the default Float32Array buffers are filled in place instead of
+    // collected in Arrays and converted; any other buffer type goes through convertArray as upstream.
+    float count = 0.0;
+    for (float j = 0.0; j < n; j += 1.0) {
+      JsValue frame = srcTimes[j] * fps;
+      if (!(frame < startFrame || frame >= endFrame)) count += 1.0;
+    }
+    if (count == 0.0) continue;
+
+    JsValue timeType = srcTimes.constructor;
+    JsValue valueType = srcValues.constructor;
+    bool typed = timeType === _Float32Array && valueType === _Float32Array && vs == vs.floor();
+    JsValue times = typed ? new timeType(count) : JS.array();
+    JsValue values = typed ? new valueType(count * vs) : JS.array();
+    float t = 0.0;
+    float v = 0.0;
+    for (float j = 0.0; j < n; j += 1.0) {
+      JsValue frame = srcTimes[j] * fps;
       if (frame < startFrame || frame >= endFrame) continue;
-      times.push(track.times[j]);
-      for (float k = 0.0; k < (valueSize as float); k += 1.0) {
-        values.push(track.values[j * (valueSize as float) + k]);
+      times[t] = srcTimes[j];
+      t += 1.0;
+      for (float k = 0.0; k < vs; k += 1.0) {
+        values[v] = srcValues[j * vs + k];
+        v += 1.0;
       }
     }
-
-    if (times.length === 0) continue;
-
-    track.times = convertArray(times, track.times.constructor);
-    track.values = convertArray(values, track.values.constructor);
+    track.times = convertArray(times, timeType); // typed: already of that type, returned as is
+    track.values = convertArray(values, valueType);
     tracks.push(track);
   }
 

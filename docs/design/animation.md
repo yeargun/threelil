@@ -475,3 +475,33 @@ position + quaternion clip, 60 updates; raw / gzip -9 / brotli 11). A6 still blo
   The emitted bodies are the same. The mixer drops a property load (`zw.findByName(…)` → `Mm(…)`) and the static
   becomes `(a,b)=>Mm(a,b)`, so the brotli +53 is the search placing the relocated install differently (the same kind of
   move gave −51 in round 7). The closed-world win (−2.2% brotli) is kept for it.
+
+## Round 15: `AnimationUtils.subclip` fills the default Float32Array buffers in place (runtime)
+
+Benchmarks rerun at load 7–8 (`benchmarks/run.mjs animation`, 7 runs; the rows that looked like losses rerun with 15):
+parse 1.01, toJSON 1.05, clone 1.03 (15 runs: 1.00), subclip 1.09 (15 runs: 1.02), makeClipAdditive 1.01, optimize 0.94,
+mixer core 1.07 (15 runs: 0.99), PropertyBinding create+bind 0.94, `AnimationMixer.update` 1k actions 0.88, mixer setup
+0.99, tracks construct+validate 0.99. Everything was at parity or a win. `subclip` was published as 1.174 in reports/bench.json.
+
+`subclip` was upstream's shape: push the kept keys into two Arrays, then `convertArray` them into new typed arrays.
+It now counts the kept keys first. When both buffers are exactly `Float32Array` (the default `TimeBufferType` /
+`ValueBufferType`) and the value size is an integer, it allocates the result arrays and fills them in place.
+For any other buffer type (Float64Array, Arrays of string/bool tracks, user subclasses whose constructor would see
+a length instead of an array), the same loop writes into `[]` sequentially, which is the same as `push`, and goes
+through `convertArray` as upstream does. Results are the same: the same kept entries in order, the same float32
+rounding, and NaN times kept in both passes. The `_Float32Array` constant is now shared from AnimationUtils with
+KeyframeTrack and AnimationClip.
+
+| variant (installed 02035fd0, effort 16) | slice `test/animation/size` | delta |
+| --- | --- | --- |
+| base (origin/main b52c845) | 46,837 / 14,176 / 12,572 | |
+| v3: Float32Array or Float64Array, helper `isFloatArrayType` | 46,955 / 14,341 / 12,643 | +118 / +165 / +71 |
+| **v4 (landed)**: Float32Array only | 46,872 / 14,271 / 12,651 | +35 / +95 / +79 |
+
+- Runtime: a plain-JS prototype was 0.42 → 0.33 ms, of which `clone` is 0.085. The compiled dist (v3 shape,
+  same loop) measured subclip 0.791 against upstream (15 runs). The landed v4 dist measured 0.643 (15 runs, under heavier load: upstream 0.94 ms). `npm test` green: upstream 1331/2, same list; animation differentials 21,000 + 28,800 equal. Public dist 555,332 / 142,343 / 116,881 → 555,348 / 142,447 / 116,970 (+16 / +104 / +89).
+- The whole dist under v3 was 555,332 / 142,343 / 116,881 → 555,158 / 142,533 / 117,241. The compiler switched the dist's
+  key pool to a prefix-coded encoding, so whole-dist deltas from this change are placement, not code. The slice
+  numbers above are the code's cost.
+- Trade-off: ~80 B brotli on the slice for a 21% `subclip` win. The slice already loses gzip/brotli to Oxc
+  (11,956 br), mostly from the Quaternion→Euler/Matrix deps (core/math lane) and the prototype data (A8).

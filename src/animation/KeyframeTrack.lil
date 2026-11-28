@@ -10,12 +10,11 @@ import { CubicInterpolant } from "../math/interpolants/CubicInterpolant.lil";
 import { LinearInterpolant } from "../math/interpolants/LinearInterpolant.lil";
 import { DiscreteInterpolant } from "../math/interpolants/DiscreteInterpolant.lil";
 import { BezierInterpolant } from "../math/interpolants/BezierInterpolant.lil";
-import { convertArray, hasTangents } from "./AnimationUtils.lil";
+import { convertArray, hasTangents, _Float32Array } from "./AnimationUtils.lil";
 import { warn, error, isTypedArray } from "../utils.lil";
 
 extern JsValue isNaN;
 JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
-JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
 
 export class KeyframeTrack {
   JsValue name;
