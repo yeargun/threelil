@@ -39,7 +39,7 @@ import { newState, publicState } from "../../src/renderers/webgl/State.lil";
 // renderer.state for a context: the public object over the native state.
 export JsValue stateNew(JsValue gl, JsValue extensions) { return publicState(newState(gl, extensions)); }
 
-import { GLExtensions, publicExtensions, newCapabilities, WebGLUtils, InfoRender, newInfo, GLDraw, drawSetIndex, drawRender, drawInstances, drawMulti, GLProperties, publicProperties, GLAnimation, newAnimation, animStart, animStop } from "../../src/renderers/webgl/Context.lil";
+import { GLExtensions, publicExtensions, newCapabilities, WebGLUtils, InfoRender, InfoMemory, newInfo, GLDraw, drawSetIndex, drawRender, drawInstances, drawMulti, GLProperties, publicProperties, GLAnimation, newAnimation, animStart, animStop } from "../../src/renderers/webgl/Context.lil";
 // Upstream's per-context helpers as the renderer builds them, shaped like upstream's objects for the test.
 export JsValue ctxNew(JsValue gl, JsValue parameters) {
   GLExtensions e = new GLExtensions(gl);
@@ -49,7 +49,7 @@ export JsValue ctxNew(JsValue gl, JsValue parameters) {
   o.utils = WebGLUtils(gl, extensions);
   o.capabilities = newCapabilities(gl, e, parameters);
   InfoRender r = new InfoRender();
-  o.info = newInfo(r);
+  o.info = newInfo(r, new InfoMemory());
   o.bufferRenderer = drawObject(new GLDraw(gl, e, r), false);
   o.indexedBufferRenderer = drawObject(new GLDraw(gl, e, r), true);
   o.properties = publicProperties(new GLProperties());
@@ -70,4 +70,56 @@ JsValue drawObject(GLDraw d, bool indexed) {
   o.renderInstances = ((float s, float c, float p) => { drawInstances(d, indexed, s, c, p); }) as JsValue;
   o.renderMultiDraw = ((JsValue s, JsValue c, int n) => { drawMulti(d, indexed, s, c, n); }) as JsValue;
   return o;
+}
+
+import { GLAttributes, GLBuffer, attrGet, attrRemove, attrUpdate, GLBindings, bindSetup, bindReset, bindDispose, bindReleaseGeometry, bindReleaseObject, bindReleaseProgram, GLGeometries, newGeometries, geoGet, geoUpdate, geoWireframe, geoDispose, GLObjects, newObjects, objUpdate, objDispose } from "../../src/renderers/webgl/Buffers.lil";
+// Upstream's WebGLAttributes / WebGLBindingStates / WebGLGeometries / WebGLObjects as the renderer builds them,
+// shaped like upstream's objects for the test. `attributes.get` returns [buffer, type, bytesPerElement, version, size].
+export JsValue bufNew(JsValue gl) {
+  InfoRender r = new InfoRender();
+  InfoMemory m = new InfoMemory();
+  GLAttributes at = new GLAttributes(gl);
+  GLBindings b = new GLBindings(gl, at);
+  GLGeometries g = newGeometries(gl, at, m, b);
+  GLObjects ob = newObjects(g, at, b, r);
+  JsValue o = JS.object();
+  JsValue info = JS.object();
+  info.render = r as JsValue;
+  info.memory = m as JsValue;
+  o.info = info;
+  JsValue a = JS.object();
+  a.get = ((JsValue x) => recordRow(attrGet(at, x))) as JsValue;
+  a.remove = ((JsValue x) => { attrRemove(at, x); }) as JsValue;
+  a.update = ((JsValue x, int t) => { attrUpdate(at, x, t); }) as JsValue;
+  o.attributes = a;
+  JsValue bs = JS.object();
+  bs.setup = ((JsValue object, JsValue material, JsValue program, JsValue geometry, JsValue index) => { bindSetup(b, object, material, program, geometry, index); }) as JsValue;
+  bs.reset = (() => { bindReset(b); }) as JsValue;
+  bs.dispose = (() => { bindDispose(b); }) as JsValue;
+  bs.releaseStatesOfGeometry = ((JsValue x) => { bindReleaseGeometry(b, x); }) as JsValue;
+  bs.releaseStatesOfObject = ((JsValue x) => { bindReleaseObject(b, x); }) as JsValue;
+  bs.releaseStatesOfProgram = ((JsValue x) => { bindReleaseProgram(b, x); }) as JsValue;
+  o.bindingStates = bs;
+  JsValue gs = JS.object();
+  gs.get = ((JsValue object, JsValue geometry) => geoGet(g, object, geometry)) as JsValue;
+  gs.update = ((JsValue geometry) => { geoUpdate(g, geometry); }) as JsValue;
+  gs.getWireframeAttribute = ((JsValue geometry) => geoWireframe(g, geometry)) as JsValue;
+  gs.dispose = (() => { geoDispose(g); }) as JsValue;
+  o.geometries = gs;
+  JsValue os = JS.object();
+  os.update = ((JsValue object) => objUpdate(ob, object)) as JsValue;
+  os.dispose = (() => { objDispose(ob); }) as JsValue;
+  o.objects = os;
+  return o;
+}
+JsValue recordRow(JsValue rec) {
+  if (rec === undefined) return undefined;
+  GLBuffer x = rec as GLBuffer;
+  JsValue row = [];
+  row.push(x.buffer);
+  row.push(x.type);
+  row.push(x.bytesPerElement);
+  row.push(x.version);
+  row.push(x.size);
+  return row;
 }

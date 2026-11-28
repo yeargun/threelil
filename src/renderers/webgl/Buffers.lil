@@ -1,0 +1,740 @@
+// Native redesign of three r187's WebGLAttributes, WebGLBindingStates, WebGLGeometries and WebGLObjects.
+// See docs/design/webgl.md §7. None of the four is reachable from user code upstream (the renderer keeps them in
+// closure locals), so they are typed objects plus module functions; the inputs (attributes, geometries, objects,
+// materials, programs) are user objects and stay `JsValue`, read through upstream's public field names.
+import { Uint16BufferAttribute, Uint32BufferAttribute } from "../../core/BufferAttribute.lil";
+import { IntType } from "../../constants.lil";
+import { Math, Object, Error } from "../../host.lil";
+import {
+  GL_ARRAY_BUFFER, GL_ELEMENT_ARRAY_BUFFER, GL_FLOAT, GL_HALF_FLOAT, GL_UNSIGNED_SHORT, GL_SHORT,
+  GL_UNSIGNED_INT, GL_INT, GL_BYTE, GL_UNSIGNED_BYTE, GL_MAX_VERTEX_ATTRIBS
+} from "./GL.lil";
+import { InfoRender, InfoMemory } from "./Context.lil";
+
+extern JsValue WeakMap;
+extern JsValue WeakRef;
+extern JsValue FinalizationRegistry;
+extern JsValue Boolean;
+extern JsValue Float16Array;
+
+JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+// Float16Array is missing in older engines: upstream tests `typeof` first, so a missing global is no error.
+JsValue _Float16Array = if (typeof Float16Array !== "undefined") { Float16Array } else { undefined };
+JsValue _Uint16Array = (new Uint16Array(0) as JsValue).constructor;
+JsValue _Int16Array = (new Int16Array(0) as JsValue).constructor;
+JsValue _Uint32Array = (new Uint32Array(0) as JsValue).constructor;
+JsValue _Int32Array = (new Int32Array(0) as JsValue).constructor;
+JsValue _Int8Array = (new Int8Array(0) as JsValue).constructor;
+JsValue _Uint8Array = (new Uint8Array(0) as JsValue).constructor;
+JsValue _Uint8ClampedArray = (new Uint8ClampedArray(0) as JsValue).constructor;
+
+// JavaScript truthiness, without the Boolean() call for the values the renderer sees (flags, objects, undefined).
+bool truthy(JsValue v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true || typeof v === "object" || typeof v === "function") return true;
+  return Boolean(v) as bool;
+}
+
+// --- attributes: one GL buffer record per BufferAttribute / InterleavedBuffer (WeakMap: user objects as keys)
+
+export class GLBuffer {
+  JsValue buffer;
+  int type;
+  float bytesPerElement;
+  float version;
+  float size;
+  init(JsValue buffer, int type, float bytesPerElement, float version, float size) {
+    this.buffer = buffer;
+    this.type = type;
+    this.bytesPerElement = bytesPerElement;
+    this.version = version;
+    this.size = size;
+  }
+}
+
+export class GLAttributes {
+  JsValue gl;
+  JsValue buffers;
+  JsValue byStart;
+  init(JsValue gl) {
+    this.gl = gl;
+    this.buffers = new WeakMap();
+    this.byStart = ((JsValue a, JsValue b) => (a.start as float) - (b.start as float)) as JsValue;
+  }
+}
+
+int bufferType(JsValue attribute, JsValue array) {
+  if (array instanceof _Float32Array) return GL_FLOAT;
+  if (_Float16Array !== undefined && array instanceof _Float16Array) return GL_HALF_FLOAT;
+  if (array instanceof _Uint16Array) {
+    if (truthy(attribute.isFloat16BufferAttribute)) return GL_HALF_FLOAT;
+    return GL_UNSIGNED_SHORT;
+  }
+  if (array instanceof _Int16Array) return GL_SHORT;
+  if (array instanceof _Uint32Array) return GL_UNSIGNED_INT;
+  if (array instanceof _Int32Array) return GL_INT;
+  if (array instanceof _Int8Array) return GL_BYTE;
+  if (array instanceof _Uint8Array) return GL_UNSIGNED_BYTE;
+  if (array instanceof _Uint8ClampedArray) return GL_UNSIGNED_BYTE;
+  throw new Error("THREE.WebGLAttributes: Unsupported buffer data format: " + array);
+}
+
+GLBuffer createBuffer(GLAttributes at, JsValue attribute, int target) {
+  JsValue gl = at.gl;
+  JsValue array = attribute.array;
+  float size = array.byteLength as float;
+  JsValue buffer = gl.createBuffer();
+  gl.bindBuffer(target, buffer);
+  gl.bufferData(target, array, attribute.usage);
+  attribute.onUploadCallback();
+  int type = bufferType(attribute, array);
+  return new GLBuffer(buffer, type, array.BYTES_PER_ELEMENT as float, attribute.version as float, size);
+}
+
+void updateBuffer(GLAttributes at, JsValue buffer, JsValue attribute, int target) {
+  JsValue gl = at.gl;
+  JsValue array = attribute.array;
+  JsValue ranges = attribute.updateRanges;
+  gl.bindBuffer(target, buffer);
+  int n = ranges.length as JsValue as int;
+  if (n === 0) {
+    gl.bufferSubData(target, 0, array);
+  } else {
+    // Merge adjacent / overlapping ranges in place (upstream's algorithm), then upload each.
+    ranges.sort(at.byStart);
+    int m = 0;
+    for (int i = 1; i < n; i++) {
+      JsValue prev = ranges[m];
+      JsValue range = ranges[i];
+      float ps = prev.start as float;
+      float rs = range.start as float;
+      if (rs <= ps + (prev.count as float) + 1.0) {
+        float c = prev.count as float;
+        float v = rs + (range.count as float) - ps;
+        prev.count = if (v > c || v !== v) { v } else { c };
+      } else {
+        m++;
+        ranges[m] = range;
+      }
+    }
+    ranges.length = m + 1;
+    float bpe = array.BYTES_PER_ELEMENT as float;
+    for (int i = 0; i <= m; i++) {
+      JsValue range = ranges[i];
+      gl.bufferSubData(target, (range.start as float) * bpe, array, range.start, range.count);
+    }
+    attribute.clearUpdateRanges();
+  }
+  attribute.onUploadCallback();
+}
+
+// The record of an attribute (`undefined` when it has none); interleaved attributes share their buffer's.
+export JsValue attrGet(GLAttributes at, JsValue attribute) {
+  JsValue a = if (truthy(attribute.isInterleavedBufferAttribute)) { attribute.data } else { attribute };
+  return at.buffers.get(a);
+}
+
+export void attrRemove(GLAttributes at, JsValue attribute) {
+  JsValue a = if (truthy(attribute.isInterleavedBufferAttribute)) { attribute.data } else { attribute };
+  JsValue d = at.buffers.get(a);
+  if (truthy(d)) {
+    at.gl.deleteBuffer((d as GLBuffer).buffer);
+    at.buffers.delete(a);
+  }
+}
+
+export void attrUpdate(GLAttributes at, JsValue attribute, int target) {
+  JsValue a = if (truthy(attribute.isInterleavedBufferAttribute)) { attribute.data } else { attribute };
+  JsValue buffers = at.buffers;
+  if (truthy(a.isGLBufferAttribute)) {
+    JsValue cached = buffers.get(a);
+    if (!truthy(cached) || (cached as GLBuffer).version < (a.version as float)) {
+      buffers.set(a, new GLBuffer(a.buffer, a.type as int, a.elementSize as float, a.version as float, 0.0) as JsValue);
+    }
+    return;
+  }
+  JsValue d = buffers.get(a);
+  if (d === undefined) {
+    buffers.set(a, createBuffer(at, a, target) as JsValue);
+  } else {
+    GLBuffer b = d as GLBuffer;
+    if (b.version < (a.version as float)) {
+      if (b.size !== (a.array.byteLength as float)) {
+        throw new Error("THREE.WebGLAttributes: The size of the buffer attribute's array buffer does not match the original size. Resizing buffer attributes is not supported.");
+      }
+      updateBuffer(at, b.buffer, a, target);
+      b.version = a.version as float;
+    }
+  }
+}
+
+// --- binding states: one VAO per (geometry, instanced mesh or 0, program, wireframe)
+
+export class BindingState {
+  JsValue vao;
+  float geometryId;
+  float objectId;
+  float programId;
+  int slot;
+  Uint8Array newAttributes;
+  Uint8Array enabledAttributes;
+  Float64Array attributeDivisors;
+  // The program's active attributes (location >= 0) in its key order: name, location, locationSize. Read once per
+  // program attributes object (WebGLProgram builds it once and never mutates it).
+  JsValue programAttributes;
+  JsValue names;
+  Int32Array locations;
+  Int32Array locationSizes;
+  // The last setup's active attributes, in program order: name, geometry attribute, its `data`.
+  JsValue cachedNames;
+  JsValue cachedAttributes;
+  JsValue cachedData;
+  int attributesNum;
+  JsValue index;
+  init(JsValue vao, int max, float geometryId, float objectId, float programId, int slot) {
+    this.vao = vao;
+    this.geometryId = geometryId;
+    this.objectId = objectId;
+    this.programId = programId;
+    this.slot = slot;
+    this.newAttributes = new Uint8Array(max);
+    this.enabledAttributes = new Uint8Array(max);
+    this.attributeDivisors = new Float64Array(max);
+    this.programAttributes = null;
+    this.names = null;
+    this.locations = new Int32Array(0);
+    this.locationSizes = new Int32Array(0);
+    this.cachedNames = [];
+    this.cachedAttributes = [];
+    this.cachedData = [];
+    this.attributesNum = -1;
+    this.index = null;
+  }
+}
+
+export class GLBindings {
+  JsValue gl;
+  GLAttributes attributes;
+  int maxVertexAttributes;
+  // geometry.id -> GeometryBindings (a plain object with integer keys, as upstream's first level).
+  JsValue geometries;
+  // Every state in creation order (the release functions walk it).
+  BindingState[] all;
+  BindingState defaultState;
+  BindingState current;
+  bool forceUpdate;
+  init(JsValue gl, GLAttributes attributes) {
+    this.gl = gl;
+    this.attributes = attributes;
+    int max = gl.getParameter(GL_MAX_VERTEX_ATTRIBS) as int;
+    this.maxVertexAttributes = max;
+    this.geometries = JS.object();
+    this.all = [];
+    BindingState d = new BindingState(null, max, -1.0, 0.0, 0.0, 0);
+    this.defaultState = d;
+    this.current = d;
+    this.forceUpdate = false;
+  }
+}
+
+// The states of one geometry: dense arrays indexed by programId * 2 + wireframe (program ids are the renderer's
+// sequential ints), one for every non-instanced object and one per InstancedMesh (its own instanced attributes).
+export class GeometryBindings {
+  JsValue shared;
+  JsValue instanced;
+  int live;
+  init() {
+    this.shared = [];
+    this.instanced = null;
+    this.live = 0;
+  }
+}
+
+BindingState bindingState(GLBindings b, JsValue object, JsValue geometry, JsValue program, JsValue material) {
+  JsValue gid = geometry.id;
+  JsValue geometries = b.geometries;
+  JsValue gv = geometries[gid];
+  GeometryBindings g;
+  if (gv !== undefined) {
+    g = gv as GeometryBindings;
+  } else {
+    g = new GeometryBindings();
+    geometries[gid] = g as JsValue;
+  }
+  bool instanced = object.isInstancedMesh === true;
+  JsValue slots = g.shared;
+  if (instanced) {
+    if (g.instanced === null) g.instanced = JS.object();
+    slots = g.instanced[object.id];
+    if (slots === undefined) {
+      slots = [];
+      g.instanced[object.id] = slots;
+    }
+  }
+  int slot = (program.id as int) * 2 + (if (material.wireframe === true) { 1 } else { 0 });
+  JsValue hit = slots[slot];
+  if (hit !== undefined) return hit as BindingState;
+  float objectId = if (instanced) { object.id as float } else { 0.0 };
+  BindingState st = new BindingState(b.gl.createVertexArray(), b.maxVertexAttributes, gid as float, objectId, program.id as float, slot);
+  slots[slot] = st as JsValue;
+  g.live++;
+  b.all.push(st);
+  return st;
+}
+
+// The active attribute count of the program (and the names/locations/sizes on the state).
+int programAttributes(BindingState st, JsValue program) {
+  JsValue pa = program.getAttributes();
+  if (st.programAttributes !== pa) {
+    st.programAttributes = pa;
+    JsValue keys = Object.keys(pa);
+    int len = keys.length as JsValue as int;
+    JsValue names = [];
+    Int32Array locations = new Int32Array(len);
+    Int32Array sizes = new Int32Array(len);
+    int n = 0;
+    for (int i = 0; i < len; i++) {
+      JsValue name = keys[i];
+      JsValue p = pa[name];
+      if ((p.location as float) >= 0.0) {
+        names.push(name);
+        locations[n] = p.location as int;
+        sizes[n] = p.locationSize as int;
+        n++;
+      }
+    }
+    st.names = names;
+    st.locations = locations;
+    st.locationSizes = sizes;
+  }
+  return st.names.length as JsValue as int;
+}
+
+JsValue geometryAttribute(JsValue object, JsValue geometryAttributes, JsValue name) {
+  JsValue a = geometryAttributes[name];
+  if (a === undefined) {
+    if (name === "instanceMatrix" && truthy(object.instanceMatrix)) a = object.instanceMatrix;
+    if (name === "instanceColor" && truthy(object.instanceColor)) a = object.instanceColor;
+  }
+  return a;
+}
+
+bool needsUpdate(BindingState st, JsValue object, JsValue geometry, JsValue program, JsValue index) {
+  JsValue geometryAttributes = geometry.attributes;
+  int n = programAttributes(st, program);
+  if (st.attributesNum !== n) return true;
+  JsValue names = st.names;
+  JsValue cachedNames = st.cachedNames;
+  JsValue cachedAttributes = st.cachedAttributes;
+  JsValue cachedData = st.cachedData;
+  for (int i = 0; i < n; i++) {
+    JsValue name = names[i];
+    if (cachedNames[i] !== name) return true;
+    JsValue a = geometryAttribute(object, geometryAttributes, name);
+    if (cachedAttributes[i] !== a) return true;
+    if (truthy(a) && cachedData[i] !== a.data) return true;
+  }
+  return st.index !== index;
+}
+
+void saveCache(BindingState st, JsValue object, JsValue geometry, JsValue program, JsValue index) {
+  JsValue geometryAttributes = geometry.attributes;
+  int n = programAttributes(st, program);
+  JsValue names = st.names;
+  for (int i = 0; i < n; i++) {
+    JsValue name = names[i];
+    JsValue a = geometryAttribute(object, geometryAttributes, name);
+    st.cachedNames[i] = name;
+    st.cachedAttributes[i] = a;
+    st.cachedData[i] = if (truthy(a) && truthy(a.data)) { a.data } else { undefined };
+  }
+  st.attributesNum = n;
+  st.index = index;
+}
+
+void enableAttribute(GLBindings b, int location, float meshPerAttribute) {
+  BindingState st = b.current;
+  st.newAttributes[location] = 1;
+  if (st.enabledAttributes[location] === 0) {
+    b.gl.enableVertexAttribArray(location);
+    st.enabledAttributes[location] = 1;
+  }
+  if (st.attributeDivisors[location] !== meshPerAttribute) {
+    b.gl.vertexAttribDivisor(location, meshPerAttribute);
+    st.attributeDivisors[location] = meshPerAttribute;
+  }
+}
+
+void vertexAttribPointer(JsValue gl, int index, float size, int type, JsValue normalized, float stride, float offset, bool integer) {
+  if (integer) {
+    gl.vertexAttribIPointer(index, size, type, stride, offset);
+  } else {
+    gl.vertexAttribPointer(index, size, type, normalized, stride, offset);
+  }
+}
+
+void setupVertexAttributes(GLBindings b, JsValue object, JsValue material, JsValue program, JsValue geometry) {
+  JsValue gl = b.gl;
+  BindingState st = b.current;
+  st.newAttributes.fill(0);
+  JsValue geometryAttributes = geometry.attributes;
+  JsValue defaults = material.defaultAttributeValues;
+  int len = programAttributes(st, program);
+  JsValue names = st.names;
+  for (int k = 0; k < len; k++) {
+    JsValue name = names[k];
+    int location = st.locations[k];
+    JsValue ga = geometryAttribute(object, geometryAttributes, name);
+    if (ga !== undefined) {
+      JsValue normalized = ga.normalized;
+      float size = ga.itemSize as float;
+      JsValue rec = attrGet(b.attributes, ga);
+      if (rec === undefined) continue;
+      GLBuffer buf = rec as GLBuffer;
+      int type = buf.type;
+      float bpe = buf.bytesPerElement;
+      bool integer = type === GL_INT || type === GL_UNSIGNED_INT || ga.gpuType === IntType;
+      int locationSize = st.locationSizes[k];
+      float part = size / float(locationSize);
+      bool interleaved = truthy(ga.isInterleavedBufferAttribute);
+      // Interleaved attributes can also view a buffer attribute, e.g. the columns of instance matrices.
+      JsValue src = if (interleaved) { ga.data } else { ga };
+      bool instanced = if (interleaved) { truthy(src.isInstancedInterleavedBuffer) || truthy(src.isInstancedBufferAttribute) } else { truthy(ga.isInstancedBufferAttribute) };
+      float mpa = if (instanced) { src.meshPerAttribute as float } else { 0.0 };
+      for (int i = 0; i < locationSize; i++) enableAttribute(b, location + i, mpa);
+      if (instanced && object.isInstancedMesh !== true && geometry._maxInstanceCount === undefined) {
+        geometry._maxInstanceCount = (src.meshPerAttribute as float) * (src.count as float);
+      }
+      gl.bindBuffer(GL_ARRAY_BUFFER, buf.buffer);
+      float stride = if (interleaved) { (if (src.isInterleavedBuffer === true) { src.stride as float } else { src.itemSize as float }) * bpe } else { size * bpe };
+      float offset = if (interleaved) { ga.offset as float } else { 0.0 };
+      for (int i = 0; i < locationSize; i++) {
+        vertexAttribPointer(gl, location + i, part, type, normalized, stride, (offset + part * float(i)) * bpe, integer);
+      }
+    } else if (defaults !== undefined) {
+      JsValue value = defaults[name];
+      if (value !== undefined) {
+        JsValue l = value.length;
+        if (l === 2) gl.vertexAttrib2fv(location, value);
+        else if (l === 3) gl.vertexAttrib3fv(location, value);
+        else if (l === 4) gl.vertexAttrib4fv(location, value);
+        else gl.vertexAttrib1fv(location, value);
+      }
+    }
+  }
+  Uint8Array na = st.newAttributes;
+  Uint8Array ea = st.enabledAttributes;
+  int max = ea.length;
+  for (int i = 0; i < max; i++) {
+    if (ea[i] !== na[i]) {
+      gl.disableVertexAttribArray(i);
+      ea[i] = 0;
+    }
+  }
+}
+
+export void bindSetup(GLBindings b, JsValue object, JsValue material, JsValue program, JsValue geometry, JsValue index) {
+  BindingState st = bindingState(b, object, geometry, program, material);
+  if (b.current !== st) {
+    b.current = st;
+    b.gl.bindVertexArray(st.vao);
+  }
+  bool update = needsUpdate(st, object, geometry, program, index);
+  if (update) saveCache(st, object, geometry, program, index);
+  if (index !== null) attrUpdate(b.attributes, index, GL_ELEMENT_ARRAY_BUFFER);
+  if (update || b.forceUpdate) {
+    b.forceUpdate = false;
+    setupVertexAttributes(b, object, material, program, geometry);
+    if (index !== null) b.gl.bindBuffer(GL_ELEMENT_ARRAY_BUFFER, (attrGet(b.attributes, index) as GLBuffer).buffer);
+  }
+}
+
+export void bindReset(GLBindings b) {
+  b.forceUpdate = true;
+  if (b.current === b.defaultState) return;
+  b.current = b.defaultState;
+  b.gl.bindVertexArray(null);
+}
+
+// Deletes the VAOs of the states `drop` selects, in creation order, and forgets them.
+void releaseWhere(GLBindings b, int kind, float id) {
+  BindingState[] all = b.all;
+  int n = all.length;
+  int kept = 0;
+  for (int i = 0; i < n; i++) {
+    BindingState s = all[i];
+    bool drop = kind === 0 || (kind === 1 && s.geometryId === id) || (kind === 2 && s.programId === id) || (kind === 3 && s.objectId === id);
+    if (drop) {
+      b.gl.deleteVertexArray(s.vao);
+      JsValue gv = b.geometries[s.geometryId];
+      if (gv !== undefined) {
+        GeometryBindings g = gv as GeometryBindings;
+        JsValue slots = if (s.objectId === 0.0) { g.shared } else { g.instanced[s.objectId] };
+        slots[s.slot] = undefined;
+        g.live--;
+        if (g.live === 0) delete b.geometries[s.geometryId];
+      }
+    } else {
+      all[kept] = s;
+      kept++;
+    }
+  }
+  all.length = kept;
+}
+
+export void bindDispose(GLBindings b) {
+  bindReset(b);
+  releaseWhere(b, 0, 0.0);
+}
+
+export void bindReleaseGeometry(GLBindings b, JsValue geometry) {
+  releaseWhere(b, 1, geometry.id as float);
+}
+
+export void bindReleaseProgram(GLBindings b, JsValue program) {
+  releaseWhere(b, 2, program.id as float);
+}
+
+export void bindReleaseObject(GLBindings b, JsValue object) {
+  releaseWhere(b, 3, if (object.isInstancedMesh === true) { object.id as float } else { 0.0 });
+}
+
+// --- geometries: listener + memory count per live geometry, wireframe index per geometry
+
+// A live geometry: its WeakRef (dispose() walks them) and the frame WebGLObjects last updated it in, so the
+// per-draw "once per frame" check is a field compare instead of upstream's WeakMap lookup. `generation` is
+// WebGLObjects.dispose()'s count (upstream forgets every frame there by replacing its map).
+export class GeometryRecord {
+  JsValue ref;
+  float frame;
+  int generation;
+  init(JsValue ref) {
+    this.ref = ref;
+    this.frame = 0.0 / 0.0;
+    this.generation = -1;
+  }
+}
+
+export class GLGeometries {
+  JsValue gl;
+  GLAttributes attributes;
+  InfoMemory memory;
+  GLBindings bindings;
+  JsValue geometries;
+  JsValue wireframe;
+  JsValue registry;
+  JsValue onDispose;
+  int generation;
+  // Destroyed geometries' last frames: upstream's map keeps them, so a geometry disposed and drawn again in the
+  // same frame is not re-uploaded there either (read only when a geometry registers).
+  JsValue frames;
+  init(JsValue gl, GLAttributes attributes, InfoMemory memory, GLBindings bindings) {
+    this.gl = gl;
+    this.attributes = attributes;
+    this.memory = memory;
+    this.bindings = bindings;
+    JsValue geometries = JS.object();
+    this.geometries = geometries;
+    this.wireframe = new WeakMap();
+    this.registry = new FinalizationRegistry(((JsValue id) => { delete geometries[id]; }) as JsValue);
+    this.onDispose = null;
+    this.generation = 0;
+    this.frames = new WeakMap();
+  }
+}
+
+export GLGeometries newGeometries(JsValue gl, GLAttributes attributes, InfoMemory memory, GLBindings bindings) {
+  GLGeometries g = new GLGeometries(gl, attributes, memory, bindings);
+  g.onDispose = ((JsValue event) => { destroyGeometry(g, event.target); }) as JsValue;
+  return g;
+}
+
+void destroyGeometry(GLGeometries g, JsValue geometry) {
+  GLAttributes at = g.attributes;
+  if (geometry.index !== null) attrRemove(at, geometry.index);
+  JsValue attributes = geometry.attributes;
+  JsValue names = Object.keys(attributes);
+  int n = names.length as JsValue as int;
+  for (int i = 0; i < n; i++) attrRemove(at, attributes[names[i]]);
+  geometry.removeEventListener("dispose", g.onDispose);
+  JsValue r = g.geometries[geometry.id];
+  if (r !== undefined) {
+    GeometryRecord rec = r as GeometryRecord;
+    if (rec.generation === g.generation) g.frames.set(geometry, rec.frame);
+  }
+  delete g.geometries[geometry.id];
+  g.registry.unregister(geometry);
+  JsValue w = g.wireframe.get(geometry);
+  if (truthy(w)) {
+    attrRemove(at, w);
+    g.wireframe.delete(geometry);
+  }
+  bindReleaseGeometry(g.bindings, geometry);
+  if (geometry.isInstancedBufferGeometry === true) delete geometry._maxInstanceCount;
+  g.memory.geometries = g.memory.geometries - 1.0;
+}
+
+GeometryRecord geoRecord(GLGeometries g, JsValue geometry) {
+  JsValue id = geometry.id;
+  JsValue r = g.geometries[id];
+  if (r !== undefined) return r as GeometryRecord;
+  geometry.addEventListener("dispose", g.onDispose);
+  GeometryRecord rec = new GeometryRecord(new WeakRef(geometry));
+  JsValue f = g.frames.get(geometry);
+  if (f !== undefined) {
+    rec.frame = f as float;
+    rec.generation = g.generation;
+  }
+  g.geometries[id] = rec as JsValue;
+  g.registry.register(geometry, id, geometry);
+  g.memory.geometries = g.memory.geometries + 1.0;
+  return rec;
+}
+
+export JsValue geoGet(GLGeometries g, JsValue object, JsValue geometry) {
+  geoRecord(g, geometry);
+  return geometry;
+}
+
+export void geoUpdate(GLGeometries g, JsValue geometry) {
+  // The index buffer is updated by the binding states (bindSetup).
+  JsValue attributes = geometry.attributes;
+  JsValue names = Object.keys(attributes);
+  int n = names.length as JsValue as int;
+  for (int i = 0; i < n; i++) attrUpdate(g.attributes, attributes[names[i]], GL_ARRAY_BUFFER);
+}
+
+void updateWireframe(GLGeometries g, JsValue geometry) {
+  JsValue index = geometry.index;
+  JsValue position = geometry.attributes.position;
+  if (position === undefined) return;
+  bool indexed = index !== null;
+  float count = if (indexed) { index.array.length } else { (position.array.length) / 3.0 - 1.0 };
+  // 32-bit indices when 16 bits could hit PRIMITIVE_RESTART_FIXED_INDEX (#24565).
+  float q = count / 3.0;
+  float t = Math.trunc(q);
+  float n = (if (q > t) { t + 1.0 } else { t }) * 6.0;
+  JsValue attribute = if ((position.count as float) >= 65535.0) { new Uint32BufferAttribute(n as JsValue, 1.0 as JsValue, false as JsValue) as JsValue } else { new Uint16BufferAttribute(n as JsValue, 1.0 as JsValue, false as JsValue) as JsValue };
+  JsValue indices = attribute.array;
+  float version = 0.0;
+  if (indexed) {
+    JsValue array = index.array;
+    version = index.version as float;
+    int j = 0;
+    for (float i = 0.0; i < count; i += 3.0) {
+      JsValue a = array[i];
+      JsValue b = array[i + 1.0];
+      JsValue c = array[i + 2.0];
+      indices[j] = a; indices[j + 1] = b;
+      indices[j + 2] = b; indices[j + 3] = c;
+      indices[j + 4] = c; indices[j + 5] = a;
+      j += 6;
+    }
+  } else {
+    version = position.version as float;
+    int j = 0;
+    for (float i = 0.0; i < count; i += 3.0) {
+      indices[j] = i; indices[j + 1] = i + 1.0;
+      indices[j + 2] = i + 1.0; indices[j + 3] = i + 2.0;
+      indices[j + 4] = i + 2.0; indices[j + 5] = i;
+      j += 6;
+    }
+  }
+  attribute.version = version;
+  JsValue previous = g.wireframe.get(geometry);
+  if (truthy(previous)) attrRemove(g.attributes, previous);
+  g.wireframe.set(geometry, attribute);
+}
+
+export JsValue geoWireframe(GLGeometries g, JsValue geometry) {
+  JsValue current = g.wireframe.get(geometry);
+  if (truthy(current)) {
+    JsValue index = geometry.index;
+    if (index !== null && (current.version as float) < (index.version as float)) updateWireframe(g, geometry);
+  } else {
+    updateWireframe(g, geometry);
+  }
+  return g.wireframe.get(geometry);
+}
+
+export void geoDispose(GLGeometries g) {
+  JsValue geometries = g.geometries;
+  JsValue ids = Object.keys(geometries);
+  int n = ids.length as JsValue as int;
+  for (int i = 0; i < n; i++) {
+    JsValue r = geometries[ids[i]];
+    // upstream's for-in skips keys deleted during the walk
+    if (r === undefined) continue;
+    JsValue geometry = (r as GeometryRecord).ref.deref();
+    if (geometry !== undefined) destroyGeometry(g, geometry);
+  }
+}
+
+// --- objects: geometry / instance buffers / skeleton updated once per frame
+
+export class GLObjects {
+  GLGeometries geometries;
+  GLAttributes attributes;
+  GLBindings bindings;
+  InfoRender info;
+  JsValue updateMap;
+  JsValue onInstancedDispose;
+  init(GLGeometries geometries, GLAttributes attributes, GLBindings bindings, InfoRender info) {
+    this.geometries = geometries;
+    this.attributes = attributes;
+    this.bindings = bindings;
+    this.info = info;
+    this.updateMap = new WeakMap();
+    this.onInstancedDispose = null;
+  }
+}
+
+export GLObjects newObjects(GLGeometries geometries, GLAttributes attributes, GLBindings bindings, InfoRender info) {
+  GLObjects o = new GLObjects(geometries, attributes, bindings, info);
+  o.onInstancedDispose = ((JsValue event) => {
+    JsValue mesh = event.target;
+    mesh.removeEventListener("dispose", o.onInstancedDispose);
+    bindReleaseObject(o.bindings, mesh);
+    attrRemove(o.attributes, mesh.instanceMatrix);
+    if (mesh.instanceColor !== null) attrRemove(o.attributes, mesh.instanceColor);
+  }) as JsValue;
+  return o;
+}
+
+export JsValue objUpdate(GLObjects o, JsValue object) {
+  JsValue frame = o.info.frame as JsValue;
+  JsValue updateMap = o.updateMap;
+  GLGeometries g = o.geometries;
+  JsValue geometry = object.geometry;
+  GeometryRecord rec = geoRecord(g, geometry);
+  float f = o.info.frame;
+  if (rec.frame !== f || rec.generation !== g.generation) {
+    geoUpdate(g, geometry);
+    rec.frame = f;
+    rec.generation = g.generation;
+  }
+  if (truthy(object.isInstancedMesh)) {
+    if (object.hasEventListener("dispose", o.onInstancedDispose) === false) {
+      object.addEventListener("dispose", o.onInstancedDispose);
+    }
+    if (updateMap.get(object) !== frame) {
+      attrUpdate(o.attributes, object.instanceMatrix, GL_ARRAY_BUFFER);
+      if (object.instanceColor !== null) attrUpdate(o.attributes, object.instanceColor, GL_ARRAY_BUFFER);
+      updateMap.set(object, frame);
+    }
+  }
+  if (truthy(object.isSkinnedMesh)) {
+    JsValue skeleton = object.skeleton;
+    if (updateMap.get(skeleton) !== frame) {
+      skeleton.update();
+      updateMap.set(skeleton, frame);
+    }
+  }
+  return geometry;
+}
+
+export void objDispose(GLObjects o) {
+  o.updateMap = new WeakMap();
+  o.geometries.generation++;
+  o.geometries.frames = new WeakMap();
+}

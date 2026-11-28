@@ -310,9 +310,9 @@ export void infoReset(InfoRender r) {
 }
 
 // `renderer.info`: { memory, render, programs, autoReset, reset, update }.
-export JsValue newInfo(InfoRender r) {
+export JsValue newInfo(InfoRender r, InfoMemory m) {
   JsValue o = JS.object();
-  o.memory = new InfoMemory() as JsValue;
+  o.memory = m as JsValue;
   o.render = r as JsValue;
   o.programs = null;
   o.autoReset = true;

@@ -8,6 +8,14 @@ import { WebGLExtensions } from '../vendor/three/src/renderers/webgl/WebGLExtens
 import { WebGLInfo } from '../vendor/three/src/renderers/webgl/WebGLInfo.js';
 import { WebGLBufferRenderer } from '../vendor/three/src/renderers/webgl/WebGLBufferRenderer.js';
 import { WebGLIndexedBufferRenderer } from '../vendor/three/src/renderers/webgl/WebGLIndexedBufferRenderer.js';
+import { WebGLAttributes } from '../vendor/three/src/renderers/webgl/WebGLAttributes.js';
+import { WebGLBindingStates } from '../vendor/three/src/renderers/webgl/WebGLBindingStates.js';
+import { WebGLGeometries } from '../vendor/three/src/renderers/webgl/WebGLGeometries.js';
+import { WebGLObjects } from '../vendor/three/src/renderers/webgl/WebGLObjects.js';
+import { BufferAttribute } from '../vendor/three/src/core/BufferAttribute.js';
+import { InstancedBufferAttribute } from '../vendor/three/src/core/InstancedBufferAttribute.js';
+import { BufferGeometry } from '../vendor/three/src/core/BufferGeometry.js';
+import { EventDispatcher } from '../vendor/three/src/core/EventDispatcher.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -79,7 +87,49 @@ const drawFrame = (T, draws) => {
     return x.info.render.calls;
   };
 };
+// Per-draw geometry work of renderBufferDirect: objects.update + bindingStates.setup, as the renderer calls them,
+// draws grouped by program as a sorted render list leaves them. 200 geometries (position/normal/uv, 70% indexed),
+// 8 programs, 10% instanced meshes, 1% of the attributes re-uploaded per frame; no-op GL.
+const bindFrame = (T, draws) => {
+  const gl = noopGL();
+  for (const m of ['createBuffer', 'createVertexArray']) gl[m] = () => ({});
+  for (const m of ['bindBuffer', 'bufferData', 'bufferSubData', 'bindVertexArray', 'deleteVertexArray', 'deleteBuffer', 'enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribDivisor', 'vertexAttribPointer', 'vertexAttribIPointer', 'vertexAttrib1fv', 'vertexAttrib2fv', 'vertexAttrib3fv', 'vertexAttrib4fv']) gl[m] = () => {};
+  const getParameter = gl.getParameter; gl.getParameter = (n) => (n === GL.MAX_VERTEX_ATTRIBS ? 16 : getParameter(n));
+  let x;
+  if (T.bufNew) x = T.bufNew(gl);
+  else { const info = new WebGLInfo(gl), attributes = new WebGLAttributes(gl), bindingStates = new WebGLBindingStates(gl, attributes), geometries = new WebGLGeometries(gl, attributes, info, bindingStates); x = { info, bindingStates, objects: new WebGLObjects(gl, geometries, attributes, bindingStates, info) }; }
+  let seed = 4242; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const geometries = [], attrs = [];
+  for (let i = 0; i < 200; i++) {
+    const g = new BufferGeometry(), n = 24 + Math.floor(rnd() * 500);
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new BufferAttribute(new Float32Array(n * size), size); g.setAttribute(name, a); attrs.push(a); }
+    if (rnd() < 0.7) g.setIndex(new BufferAttribute(new Uint16Array(n * 3), 1));
+    geometries.push(g);
+  }
+  const programs = []; for (let i = 0; i < 8; i++) { const a = { position: { location: 0, locationSize: 1 }, normal: { location: i % 3 === 0 ? -1 : 1, locationSize: 1 }, uv: { location: 2, locationSize: 1 } }; if (i % 2) a.instanceMatrix = { location: 3, locationSize: 4 }; programs.push({ id: i + 1, getAttributes: () => a }); }
+  const materials = []; for (let i = 0; i < 20; i++) materials.push({ wireframe: false, defaultAttributeValues: undefined });
+  const list = [];
+  for (let i = 0; i < draws; i++) {
+    const o = new EventDispatcher(); o.id = i + 1; o.geometry = geometries[Math.floor(rnd() * 200)];
+    if (rnd() < 0.1) { o.isInstancedMesh = true; o.instanceMatrix = new InstancedBufferAttribute(new Float32Array(16 * 4), 16); o.instanceColor = null; }
+    const m = Math.floor(rnd() * 20);
+    list.push([o, materials[m], programs[m % 8]]);
+  }
+  list.sort((a, b) => a[2].id - b[2].id);
+  return () => {
+    x.info.render.frame++;
+    for (let i = 0; i < attrs.length; i += 97) attrs[(i + x.info.render.frame) % attrs.length].needsUpdate = true;
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      const geometry = x.objects.update(d[0]);
+      x.bindingStates.setup(d[0], d[1], d[2], geometry, geometry.index);
+    }
+    return list.length;
+  };
+};
 export const workloads = {
+  'bind 1k draws': (T) => bindFrame(T, 1000),
+  'bind 10k draws': (T) => bindFrame(T, 10000),
   'draw 10k': (T) => drawFrame(T, 10000),
   'state 1k draws': (T) => stateFrame(T, 1000),
   'state 10k draws': (T) => stateFrame(T, 10000),

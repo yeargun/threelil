@@ -50,3 +50,24 @@ one. At `4000000000` it builds in 16 s. Every lane adds code, so a fixed budget 
 whoever lands next. Ask: when the budget is exhausted in the baseline, emit the baseline (or scale the budget
 with input size) and warn. Raised to 4e9 in the webgl lane's round 3 commit (compile time is not a concern per
 the owner).
+
+## W6. Spelling gaps met in `src/renderers/webgl/Buffers.lil` (round 4)
+
+- `for (k, v of map)` over a `Map<K, V>` (language.md §R11 "`for (k, v of map)` … iterate in insertion
+  order") is a parse error (`expected ';' after statement`); `m.values()` on a typed map is not accepted
+  either. Worked around with a parallel creation-ordered `BindingState[]`.
+- `new Map()` needs explicit type arguments even when the field it is assigned to is declared
+  (`Map<float, Map<float, BindingState>> states; … this.states = new Map();` -> "cannot infer `Map` type
+  arguments").
+- `JsValue.length` is typed `float`, so `int n = v.length as int` is refused; the spelling is
+  `v.length as JsValue as int` (or a `float`). `x.length as float` is refused too ("view it as JsValue first").
+- `extern JsValue globalThis` conflicts with `MathUtils.lil`'s private `extern GlobalHost globalThis`, and
+  `GlobalHost` is not exported, so another module cannot read `globalThis.Float16Array`; used
+  `extern JsValue Float16Array` behind `typeof Float16Array !== "undefined"` (emitted as written).
+- `extern JsValue Math` conflicts with `host.lil`'s `MathHost`, which has no `ceil`/`max`; wrote both by hand
+  (exact for the ranges involved). Core lane: consider adding `ceil`, `floor`, `max`, `min` to `MathHost`.
+- Class construction is emitted as an object literal with placeholder values, then the `init` body:
+  `{newAttributes:new Uint8Array(0), …}` followed by `newAttributes = new Uint8Array(max)` allocates three
+  throwaway typed arrays per binding state (cold path here, but the same pattern on a hot constructor would
+  cost). Ask: use the field's type default (`null`) for placeholders that `init` assigns unconditionally.
+

@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 180 | 1,324,048 |
-| todo | 76 | 694,392 |
+| converted | 185 | 1,353,641 |
+| todo | 71 | 664,799 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -350,26 +350,26 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/shaders/UniformsLib.js` | 5,011 | verified | UniformsLib.lil; differential ShaderLib (full object graph vs build: 1442 lines, keys, numbers, math values, shared/distinct identity); upstream tests same list (1331/1334); rendering suite (shaders lane r5, dist 92712465): all 43 examples program sets equal with upstream WebGLRenderer reading threelil ShaderChunk, 43/43 pixels equal once core BufferGeometry module-load randoms are restored (32/43 as is, 11 traced to that) |
 | `src/renderers/shaders/UniformsUtils.js` | 2,980 | verified | differential UniformsUtils (3000 random sets, clone/merge); UniformsUtils-internal (4000 cases, cloneUniformsGroups + getUnlitUniformColorSpace via test/shaders); upstream UniformsUtils tests; benchmarks/uniforms; rendering suite (shaders lane r5): UniformsUtils.merge/clone from threelil via addons (LineMaterial in webgl_lines_fat, OutputPass/UnrealBloomPass/OutlinePass), pixels equal; cloneUniformsGroups/getUnlitUniformColorSpace differential only (renderer-internal) |
 | `src/renderers/webgl/WebGLAnimation.js` | 826 | converted | native `src/renderers/webgl/Context.lil` (`GLAnimation`, one frame closure); `test/differential/webgl-Context` (rAF/cancel sequences on a fake context); internal until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLAttributes.js` | 5,087 | todo |  |
+| `src/renderers/webgl/WebGLAttributes.js` | 5,087 | converted | native `src/renderers/webgl/Buffers.lil` (`GLAttributes`: WeakMap of typed `GLBuffer` records, in-place update-range merge); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLBackground.js` | 7,570 | todo |  |
-| `src/renderers/webgl/WebGLBindingStates.js` | 14,037 | todo |  |
+| `src/renderers/webgl/WebGLBindingStates.js` | 14,037 | converted | native `src/renderers/webgl/Buffers.lil` (`GLBindings`: per-geometry dense arrays indexed by programId*2+wireframe, per-program active attribute names/locations cached as typed arrays, `Uint8Array`/`Float64Array` attribute caches); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLBufferRenderer.js` | 978 | converted | native `src/renderers/webgl/Context.lil` (`GLDraw` + `drawRender/drawInstances/drawMulti`, shared with the indexed renderer); `test/differential/webgl-Context` (draw call streams + info counters); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLCapabilities.js` | 4,265 | converted | native `src/renderers/webgl/Context.lil` (`newCapabilities`, GL enum constants, the public object is the store); `test/differential/webgl-Context` (keys, values, warnings over 7 parameter sets × context variants); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLClipping.js` | 3,372 | todo |  |
 | `src/renderers/webgl/WebGLEnvironments.js` | 4,777 | todo |  |
 | `src/renderers/webgl/WebGLExtensions.js` | 987 | converted | native `src/renderers/webgl/Context.lil` (`GLExtensions`, plain-object cache as upstream); `test/differential/webgl-Context` (GL call streams, warnings, returns on the fake context); internal until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLGeometries.js` | 4,260 | todo |  |
+| `src/renderers/webgl/WebGLGeometries.js` | 4,260 | converted | native `src/renderers/webgl/Buffers.lil` (`GLGeometries`: per-geometry record holding the last update frame, wireframe indices); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLIndexedBufferRenderer.js` | 1,209 | converted | native `src/renderers/webgl/Context.lil` (`GLDraw` with `indexed`); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLInfo.js` | 1,052 | converted | native `src/renderers/webgl/Context.lil` (`InfoRender`/`InfoMemory` typed classes as `info.render`/`info.memory`); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLLights.js` | 15,540 | todo |  |
 | `src/renderers/webgl/WebGLMaterials.js` | 14,600 | todo |  |
 | `src/renderers/webgl/WebGLMorphtargets.js` | 4,569 | todo |  |
-| `src/renderers/webgl/WebGLObjects.js` | 1,650 | todo |  |
+| `src/renderers/webgl/WebGLObjects.js` | 1,650 | converted | native `src/renderers/webgl/Buffers.lil` (`GLObjects`: geometry frame check on the record, WeakMap for instanced meshes and skeletons); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLOutput.js` | 8,907 | todo |  |
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | todo |  |
 | `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
 | `src/renderers/webgl/WebGLProperties.js` | 639 | converted | native `src/renderers/webgl/Context.lil` (`GLProperties`, WeakMap of plain records); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | todo |  |
+| `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | converted | native `src/renderers/webgl/RenderLists.lil` (SoA + key sort); `test/differential/webgl-RenderLists` (30,650 items over 600 cases, incl. NaN and custom-sort paths) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |
 | `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
 | `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | todo |  |

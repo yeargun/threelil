@@ -207,12 +207,33 @@ from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
   state of §5, uniforms list) live in a typed `MaterialRenderState` object stored in the same WeakMap entry
   under upstream key names for the fields addons read (`currentProgram`, `program`, `uniforms`, `envMap`,
   `lightsStateVersion`); ours are extra keys.
-- `WebGLObjects.update`: per-frame dedup by frame number in a `WeakMap<geometry|object|skeleton, frame>` as
-  upstream (user objects as keys).
-- `WebGLBindingStates`: VAO cache keyed geometry.id → program.id → wireframe as nested objects upstream;
-  ours `Map<int, ...>` keyed by `geometry.id * K + program.id` where the ids are renderer-assigned ints;
-  attribute caches as `Int32Array` (newAttributes/enabledAttributes/attributeDivisors are already typed
-  upstream).
+- **Attributes, binding states, geometries, objects** (round 4, `src/renderers/webgl/Buffers.lil`). None of
+  the four is reachable from user code upstream, so they are typed objects and module functions; their inputs
+  (attributes, geometries, objects, materials, programs) are user objects read through upstream's field names.
+  - `GLAttributes`: `WeakMap` (user objects as keys, GC semantics kept) of typed `GLBuffer` records
+    (`buffer`, `type: int`, `bytesPerElement`, `version`, `size`); array type by the same `instanceof` chain,
+    `Float16Array` read once behind a `typeof` test; update ranges merged in place as upstream.
+  - `GLBindings`: geometry.id -> `GeometryBindings` in a plain object with integer keys (upstream's first
+    level), then a dense array indexed by `programId * 2 + wireframe` (program ids are the renderer's sequential
+    ints), one array for non-instanced objects and one per InstancedMesh. Upstream's four nested objects and
+    the `"true"`/`"false"` string key become two element loads. A first version keyed one `Map<float,…>` by
+    `(objectId * 2^22 + programId) * 2 + wireframe` was slower than upstream (double keys hash slowly).
+    Each state caches, per program attributes object (WebGLProgram builds it once and never mutates it), the
+    active attributes (location >= 0) as names + `Int32Array` locations and sizes, so the per-draw
+    `needsUpdate` walks only active names with no `programAttributes[name]` lookups (upstream gets V8's
+    for-in fast path there; an `Object.keys` loop does not). The last setup is three parallel arrays (name,
+    attribute, `data`) instead of an object of `{attribute, data}` records. `newAttributes`/`enabledAttributes`
+    are `Uint8Array`, divisors `Float64Array` (upstream compares them with `!==`). Release walks one creation-
+    ordered list of states, so VAOs are deleted in creation order (upstream: object-key order; internal).
+  - `GLGeometries`: geometry.id -> `GeometryRecord` (WeakRef, last update frame, `WebGLObjects.dispose`
+    generation) in a plain object as upstream, `FinalizationRegistry` as upstream. `WebGLObjects.update`'s
+    "once per frame" check for the geometry is a field compare on that record instead of a `WeakMap` get/set
+    per draw. Upstream's map outlives a geometry's dispose, so a geometry disposed and drawn again in the same
+    frame is not re-uploaded there; we keep that: the destroyed record's frame goes to a side `WeakMap` read
+    only when a geometry registers.
+  - `GLObjects`: instanced meshes and skeletons keep upstream's `WeakMap` frame check.
+  - Truthiness (`if (object.isInstancedMesh)`) is exact: `undefined`/`null`/booleans/objects answer without
+    the `Boolean()` call (it was ~10% of the profile), anything else goes through `Boolean()`.
 - `WebGLTextures`: upload logic unchanged in call order (it is the GL call stream); internal maps keyed by
   texture id; format/type conversion tables as `switch` over ints (`WebGLUtils.convert`).
 
@@ -304,3 +325,32 @@ ratio 0.85. The renderer will call the native functions directly, without the te
 Size: `WebGLUtils` in dist adds raw 2,356 / gz 695 / br 610 B (whole-bundle delta, both builds at effort 16 and `logical_work = 4e9`); upstream's module costs raw
 4,828 / gz 1,136 / br 1,002 (esbuild, bundle with ColorManagement minus ColorManagement alone). The other seven
 modules are not in dist until WebGLRenderer lands.
+
+### Round 4: attributes, binding states, geometries, objects
+
+`test/differential/webgl-Buffers.diff.mjs`: 400 random worlds (1-4 geometries with plain attributes of all
+nine array types, Float16BufferAttribute, `gpuType = IntType`, interleaved and instanced-interleaved buffers,
+InstancedBufferAttribute, interleaved views of instanced attributes, GLBufferAttribute, 16/32-bit indices,
+geometries of 65,535+ vertices; 1-4 fake programs with inactive and multi-location attributes; wireframe
+materials with default attribute values; instanced and skinned objects), 20,756 renderer-shaped calls (update,
+setup with wireframe index, version bumps with update ranges, resizes that throw, buffer swaps of interleaved
+attributes, frames, geometry and InstancedMesh dispose events, release by program/object/geometry, reset,
+attribute get/remove, objects/geometries/bindingStates dispose): 87,347 GL calls, results, `onUpload` and
+skeleton logs identical (runs of `deleteVertexArray` compared as sets). Mutation checks on the built output
+(range merge `+ 1`, `forceUpdate` after reset, wireframe edge order, cached index compare, cached `data`
+compare): 5 of 5 caught (the last only after adding the buffer-swap op).
+
+`benchmarks/webgl.workloads.mjs` `bind *` (per draw `objects.update` + `bindingStates.setup` as
+renderBufferDirect calls them, draws grouped by program; 200 geometries, 8 programs, 10% instanced, 1% of the
+attributes re-uploaded per frame; no-op GL). The machine ran at load 25-44 on 12 cores this round, so the
+numbers are min-of-5 alternating processes (1,000 frames each after 300 warm-up):
+
+| Workload | upstream ms | threelil ms | ratio |
+| --- | ---: | ---: | ---: |
+| bind 1k draws | 0.165 | 0.152 | 0.92 |
+| bind 10k draws | 2.22 | 2.03 | 0.91 |
+
+Steps (same method): `Map<float>` keys 0.98 / 1.02; dense per-geometry arrays 0.98 / 1.00; cached active
+attributes 0.82 / 0.90; geometry frame on the record 0.84 / 1.01 (noisy); call-free truthiness 0.92 / 0.91.
+Not in dist until WebGLRenderer lands.
+
