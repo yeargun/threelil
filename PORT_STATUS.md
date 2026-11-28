@@ -348,7 +348,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/shaders/ShaderLib/sprite.glsl.js` | 1,834 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/ShaderLib/vsm.glsl.js` | 1,152 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/UniformsLib.js` | 5,011 | converted | UniformsLib.lil; differential ShaderLib (full object graph vs build: 1442 lines, keys, numbers, math values, shared/distinct identity); upstream tests same list (1331/1334) |
-| `src/renderers/shaders/UniformsUtils.js` | 2,980 | converted | differential UniformsUtils (3000 random sets); upstream UniformsUtils tests; benchmarks/uniforms |
+| `src/renderers/shaders/UniformsUtils.js` | 2,980 | converted | differential UniformsUtils (3000 random sets, clone/merge); UniformsUtils-internal (4000 cases, cloneUniformsGroups + getUnlitUniformColorSpace via test/shaders); upstream UniformsUtils tests; benchmarks/uniforms |
 | `src/renderers/webgl/WebGLAnimation.js` | 826 | todo |  |
 | `src/renderers/webgl/WebGLAttributes.js` | 5,087 | todo |  |
 | `src/renderers/webgl/WebGLBackground.js` | 7,570 | todo |  |

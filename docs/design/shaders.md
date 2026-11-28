@@ -2,6 +2,40 @@
 
 ShaderChunk, ShaderLib, UniformsLib, UniformsUtils, DFGLUTData. Decisions with their measurements, newest first.
 
+## Round 4: UniformsUtils review, chunk-table startup, what `verified` needs
+
+**UniformsUtils stays `JsValue`, by design.** Its inputs are user data: `material.uniforms` objects that users
+build by hand, extend, and fill with their own classes (anything with `isColor`/`isTexture`… and a `clone()`),
+walked with `for…in` (inherited keys count) and truthiness tests. A typed uniform struct would need a conversion
+on the way in and out, which is the kind of overhead the owner's rule forbids. The emitted code is upstream's
+loop, with no extra objects or calls (checked in dist: `for(let c in a){let d={};b[c]=d;…}`). This round
+`JS.object()` became the R12 literal `object{}`: dist is byte-identical. `Array` is still reached as
+`Object.getPrototypeOf([]).constructor` because `src/core/UniformsGroup.lil`'s `extern ArrayHost Array` is not
+exported and a second extern conflicts (issue 2, core lane's cleanup).
+
+**The temporary dist exports are gone.** dist exports only `ShaderChunk`, `UniformsLib`, `ShaderLib`,
+`UniformsUtils` from this slice (same as `three`). The test redirect takes the names `three` does not export
+(`cloneUniforms`, `mergeUniforms`, `cloneUniformsGroups`, `getUnlitUniformColorSpace`) from upstream's own file.
+threelil's copies are tested directly instead: `UniformsUtils.diff.mjs` (clone/merge through `UniformsUtils`)
+and, new this round, `UniformsUtils-internal.diff.mjs` through the `test/shaders` build: 4000 random cases of
+`cloneUniformsGroups` (arrays with holes and non-clonables, array-likes, non-arrays; clone() call order, `this`,
+arguments) and `getUnlitUniformColorSpace` (null/undefined/falsy targets, `isXRRenderTarget` of several types,
+working colour space set on each side's own ColorManagement): results, renderer reads and error classes equal.
+4 of 4 behaviour-changing mutants of the built code fail it (the fifth, `length-0`/`+=1`, is equivalent).
+
+**Chunk table startup.** The compiler's `t("k1|…","v1~…")` split call against upstream's two shapes, the same
+147,485 chars, each evaluated 400× in one process from distinct source text (`new Function`, no code cache),
+median of three runs: split 1.43–1.70 ms, object literal 1.43–1.68 ms, `var` per chunk + object (upstream's
+build) 1.54–1.80 ms. The split costs nothing measurable at startup (string allocation and GC dominate all three).
+
+**What `verified` needs for this slice.** Every file is `converted` with differential tests on its public (or,
+for DFGLUTData and the UniformsUtils internals, internal) results. The ledger's `verified` also needs the
+rendering suite: `test/render` (infra lane, not on main yet) with WebGLRenderer converted (webgl lane), so that
+pages built from threelil's ShaderChunk/ShaderLib/UniformsLib render with zero differing pixels. Nothing in the
+slice blocks that; the remaining work here is to mark the rows `verified` once the suite runs on main, and
+compiler issue 1 (−211 B) when the compiler lands it (still open: the current compiler emits the table
+double-quoted).
+
 ## DFGLUTData (round 3)
 
 `getDFGLUT()` is internal (not a `three` export; `WebGLRenderer` sets `dfgLUT` uniforms with it) and returns one

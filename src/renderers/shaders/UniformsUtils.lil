@@ -16,9 +16,9 @@ bool isThreeObject(JsValue p) {
 }
 
 export JsValue cloneUniforms(JsValue src) {
-  JsValue dst = JS.object();
+  JsValue dst = object{};
   for (string u in src) {
-    JsValue d = JS.object();
+    JsValue d = object{};
     dst[u] = d;
     JsValue s = src[u];
     for (string p in s) {
@@ -50,7 +50,7 @@ export JsValue cloneUniforms(JsValue src) {
 }
 
 export JsValue mergeUniforms(JsValue uniforms) {
-  JsValue merged = JS.object();
+  JsValue merged = object{};
   for (float u = 0.0; u < uniforms.length; u += 1.0) {
     JsValue tmp = cloneUniforms(uniforms[u]);
     for (string p in tmp) {
@@ -81,7 +81,7 @@ export JsValue getUnlitUniformColorSpace(JsValue renderer) {
 
 // Legacy namespace object, as upstream.
 JsValue makeUniformsUtils() {
-  JsValue o = JS.object();
+  JsValue o = object{};
   o.clone = cloneUniforms;
   o.merge = mergeUniforms;
   return o;
