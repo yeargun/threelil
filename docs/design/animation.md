@@ -437,3 +437,12 @@ that can be measured here. Most importantly, the lane binary's method-call build
 module-call build (after), so round 11's "+4–8% from A7" doesn't reproduce either. On the binary about to be installed,
 the change makes the whole dist bigger on every codec. **Dropped** (source reverted). compiler-issues A7: the runtime ask
 is withdrawn until a quiet-machine run shows a difference.
+
+## Round 13 (28 Nov 23:40): A6 status, no source change
+
+Installed `~/lilscript` binary is still 02035fd0 (19:04), so the dist rebuild on 82a6b587 is still waiting. Load is 42,
+so no benchmarks were run. A6 was rechecked on the compiler lane's 23:16 binary and is still open (the repro emits
+`{time:0}` with no methods). A source-side fix was considered: typing the action→mixer calls as `AnimationMixer`
+instead of `as JsValue`. It was rejected. Language R8 gives unsealed classes static dispatch, and upstream's
+AnimationAction tests replace `mixer._activateAction` / `_deactivateAction` on the instance, so these calls are a real
+dynamic override point. The repro was sent to the compiler lane session directly.

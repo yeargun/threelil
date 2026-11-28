@@ -56,6 +56,10 @@ would fix both and save the null stores (8 for AnimationObjectGroup, 26 for Anim
 
 Re-checked 28 Nov 22:35 on the compiler lane's binary (82a6b587 + e07d89fd, not yet installed): still open, the
 closed app throws `TypeError: <x>._mixer._activateAction is not a function` the same way.
+Re-checked 28 Nov 23:40 on the compiler lane's 23:16 binary: the minimal repro below still emits `{time:0}` and throws
+`play is not a function`. Sent to the compiler lane session (threelil-compiler) with the repro; A6 is not in its P-list.
+Not fixable in source: R8 says unsealed classes keep static dispatch, so the instance-replaced `_activateAction` /
+`_deactivateAction` (upstream AnimationAction tests :80, :110) need the dynamic call the issue breaks.
 
 Compiler 02035fd0, effort 16, closed-world app (`test/animation/closed/lilscript.toml`). R6 says `v as JsValue`
 marks the nominal reflected, but the class is still dissolved into an object literal without its methods, so a
