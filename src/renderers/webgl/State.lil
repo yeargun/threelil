@@ -1,0 +1,1030 @@
+// Native redesign of src/renderers/webgl/WebGLState.js (three r187). See docs/design/webgl.md §7.
+// One typed object per renderer instead of upstream's three buffer closures plus a method bag. Upstream's
+// `null` ("unknown, always call GL") states are bits of `known`; enabled capabilities are a tri-state byte per
+// known capability; texture units are typed arrays indexed by unit. The GL call stream is upstream's, call for
+// call (test/differential/webgl-State.diff.mjs). `publicState(s)` builds the `renderer.state` object addons use.
+import { Vector4 } from "../../math/Vector4.lil";
+import { Color } from "../../math/Color.lil";
+import { error } from "../../utils.lil";
+import {
+  GL_DEPTH_TEST, GL_CULL_FACE, GL_BLEND, GL_STENCIL_TEST, GL_SCISSOR_TEST, GL_POLYGON_OFFSET_FILL,
+  GL_SAMPLE_ALPHA_TO_COVERAGE, GL_FRAMEBUFFER, GL_DRAW_FRAMEBUFFER, GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+  GL_BACK, GL_FRONT, GL_FRONT_AND_BACK, GL_CW, GL_CCW, GL_NEVER, GL_ALWAYS, GL_LESS, GL_LEQUAL, GL_EQUAL,
+  GL_GEQUAL, GL_GREATER, GL_NOTEQUAL, GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX,
+  GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_SRC_ALPHA, GL_SRC_ALPHA_SATURATE, GL_DST_COLOR, GL_DST_ALPHA,
+  GL_ONE_MINUS_SRC_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_DST_ALPHA,
+  GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA, GL_TEXTURE0,
+  GL_TEXTURE_2D, GL_TEXTURE_CUBE_MAP, GL_TEXTURE_2D_ARRAY, GL_TEXTURE_3D, GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+  GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER, GL_NEAREST, GL_RGBA, GL_UNSIGNED_BYTE,
+  GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, GL_VERSION, GL_SCISSOR_BOX, GL_VIEWPORT, GL_UNIFORM_BUFFER, GL_KEEP,
+  GL_PACK_ALIGNMENT, GL_UNPACK_ALIGNMENT, GL_UNPACK_FLIP_Y_WEBGL, GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL,
+  GL_UNPACK_COLORSPACE_CONVERSION_WEBGL, GL_BROWSER_DEFAULT_WEBGL, GL_PACK_ROW_LENGTH, GL_PACK_SKIP_PIXELS,
+  GL_PACK_SKIP_ROWS, GL_UNPACK_ROW_LENGTH, GL_UNPACK_IMAGE_HEIGHT, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS,
+  GL_UNPACK_SKIP_IMAGES
+} from "./GL.lil";
+
+extern JsValue WeakMap;
+extern JsValue RegExp;
+extern JsValue parseFloat;
+extern JsValue Boolean;
+
+// three constants (src/constants.js), the values the state machine branches on.
+const int NoBlending = 0;
+const int NormalBlending = 1;
+const int AdditiveBlending = 2;
+const int SubtractiveBlending = 3;
+const int MultiplyBlending = 4;
+const int CustomBlending = 5;
+const int AddEquation = 100;
+const int CullFaceNone = 0;
+const int CullFaceBack = 1;
+const int CullFaceFront = 2;
+const int FrontSide = 0;
+const int BackSide = 1;
+const int DoubleSide = 2;
+const int LessEqualDepth = 3;
+
+// Placeholder for setBlending calls that do not reach the custom path.
+Color _noColor = new Color(0.0, 0.0, 0.0);
+
+// Bits of `known`: set when the cached value is valid (upstream: the variable is not null).
+const int K_COLOR_MASK = 1;
+const int K_DEPTH_MASK = 2;
+const int K_DEPTH_FUNC = 4;
+const int K_DEPTH_CLEAR = 8;
+const int K_STENCIL_MASK = 16;
+const int K_STENCIL_FUNC = 32;
+const int K_STENCIL_OP = 64;
+const int K_STENCIL_CLEAR = 128;
+const int K_BLENDING = 256;
+const int K_BLEND_EQ = 512;
+const int K_BLEND_FUNC = 1024;
+const int K_FLIP_SIDED = 2048;
+const int K_CULL_FACE = 4096;
+const int K_LINE_WIDTH = 8192;
+const int K_POLYGON_OFFSET = 16384;
+const int K_TEXTURE_SLOT = 32768;
+const int K_DEPTH_FUNC_UNDEFINED = 65536; // setFunc stored `ReversedDepthFuncs[f]` === undefined
+
+// `v` without `bits` (no unary ~ in LilScript).
+int unset(int v, int bits) {
+  return (v | bits) ^ bits;
+}
+
+// Capability slots of `caps` (0 = unknown, 1 = enabled, 2 = disabled); other enums go to `otherCaps`.
+int capSlot(float id) {
+  if (id == GL_DEPTH_TEST) return 0;
+  if (id == GL_CULL_FACE) return 1;
+  if (id == GL_BLEND) return 2;
+  if (id == GL_STENCIL_TEST) return 3;
+  if (id == GL_SCISSOR_TEST) return 4;
+  if (id == GL_POLYGON_OFFSET_FILL) return 5;
+  if (id == GL_SAMPLE_ALPHA_TO_COVERAGE) return 6;
+  return -1;
+}
+
+export class GLState {
+  JsValue gl;
+  JsValue extensions;
+  int known;
+  // color buffer
+  bool colorLocked;
+  bool colorMask;
+  float clearR;
+  float clearG;
+  float clearB;
+  float clearA;
+  // depth buffer
+  bool depthLocked;
+  bool depthReversed;
+  bool depthMask;
+  int depthFunc;
+  float depthClear;
+  // stencil buffer
+  bool stencilLocked;
+  float stencilMask;
+  float stencilFunc;
+  float stencilRef;
+  float stencilFuncMask;
+  float stencilFail;
+  float stencilZFail;
+  float stencilZPass;
+  float stencilClear;
+  // capabilities, pixel store, framebuffers
+  Int8Array caps;
+  Map<float, int> otherCaps;
+  Map<float, JsValue> parameters;
+  JsValue fbDraw;
+  JsValue fbRead;
+  Map<float, JsValue> fbOther;
+  JsValue currentDrawbuffers;
+  JsValue defaultDrawbuffers;
+  JsValue currentProgram;
+  JsValue uboBindings;
+  JsValue uboProgramMap;
+  // blending
+  bool blendingEnabled;
+  int blending;
+  int blendEquation;
+  int blendEquationAlpha;
+  int blendSrc;
+  int blendDst;
+  int blendSrcAlpha;
+  int blendDstAlpha;
+  float blendColorR;
+  float blendColorG;
+  float blendColorB;
+  float blendAlpha;
+  bool premultipliedAlpha;
+  // rasterizer
+  bool flipSided;
+  int cullFace;
+  float lineWidth;
+  float polygonOffsetFactor;
+  float polygonOffsetUnits;
+  int maxTextures;
+  bool lineWidthAvailable;
+  // textures: unit i = TEXTURE0 + i; type 0 = nothing bound yet (upstream: `type: undefined`)
+  int textureSlot;
+  Int32Array boundType;
+  JsValue[] boundTexture;
+  Map<float, int> otherBoundType;
+  Map<float, JsValue> otherBoundTexture;
+  JsValue emptyTexture2D;
+  JsValue emptyTextureCube;
+  JsValue emptyTexture2DArray;
+  JsValue emptyTexture3D;
+  float scissorX;
+  float scissorY;
+  float scissorZ;
+  float scissorW;
+  float viewportX;
+  float viewportY;
+  float viewportZ;
+  float viewportW;
+  JsValue publicObject;
+
+  init(JsValue gl, JsValue extensions) {
+    this.gl = gl;
+    this.extensions = extensions;
+    this.known = 0;
+    this.colorLocked = false;
+    this.colorMask = false;
+    this.clearR = 0.0;
+    this.clearG = 0.0;
+    this.clearB = 0.0;
+    this.clearA = 0.0;
+    this.depthLocked = false;
+    this.depthReversed = false;
+    this.depthMask = false;
+    this.depthFunc = 0;
+    this.depthClear = 0.0;
+    this.stencilLocked = false;
+    this.stencilMask = 0.0;
+    this.stencilFunc = 0.0;
+    this.stencilRef = 0.0;
+    this.stencilFuncMask = 0.0;
+    this.stencilFail = 0.0;
+    this.stencilZFail = 0.0;
+    this.stencilZPass = 0.0;
+    this.stencilClear = 0.0;
+    this.caps = new Int8Array(7);
+    this.otherCaps = new Map<float, int>();
+    this.parameters = new Map<float, JsValue>();
+    this.fbDraw = undefined;
+    this.fbRead = undefined;
+    this.fbOther = new Map<float, JsValue>();
+    this.currentDrawbuffers = new WeakMap();
+    this.defaultDrawbuffers = [];
+    this.currentProgram = null;
+    this.uboBindings = JS.object();
+    this.uboProgramMap = new WeakMap();
+    this.blendingEnabled = false;
+    this.blending = 0;
+    this.blendEquation = 0;
+    this.blendEquationAlpha = 0;
+    this.blendSrc = 0;
+    this.blendDst = 0;
+    this.blendSrcAlpha = 0;
+    this.blendDstAlpha = 0;
+    this.blendColorR = 0.0;
+    this.blendColorG = 0.0;
+    this.blendColorB = 0.0;
+    this.blendAlpha = 0.0;
+    this.premultipliedAlpha = false;
+    this.flipSided = false;
+    this.cullFace = 0;
+    this.lineWidth = 0.0;
+    this.polygonOffsetFactor = 0.0;
+    this.polygonOffsetUnits = 0.0;
+    this.maxTextures = gl.getParameter(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS) as int;
+    this.lineWidthAvailable = false;
+    JsValue glVersion = gl.getParameter(GL_VERSION);
+    if (glVersion.indexOf("WebGL") !== -1.0) {
+      float version = parseFloat(new RegExp("^WebGL (\\d)").exec(glVersion)[1]) as float;
+      this.lineWidthAvailable = version >= 1.0;
+    } else if (glVersion.indexOf("OpenGL ES") !== -1.0) {
+      float version = parseFloat(new RegExp("^OpenGL ES (\\d)").exec(glVersion)[1]) as float;
+      this.lineWidthAvailable = version >= 2.0;
+    }
+    this.textureSlot = 0;
+    int units = this.maxTextures;
+    if (units < 0) units = 0;
+    this.boundType = new Int32Array(units);
+    this.boundTexture = [];
+    for (int i = 0; i < units; i++) this.boundTexture.push(undefined);
+    this.otherBoundType = new Map<float, int>();
+    this.otherBoundTexture = new Map<float, JsValue>();
+    JsValue scissorParam = gl.getParameter(GL_SCISSOR_BOX);
+    JsValue viewportParam = gl.getParameter(GL_VIEWPORT);
+    this.scissorX = scissorParam[0] as float;
+    this.scissorY = scissorParam[1] as float;
+    this.scissorZ = scissorParam[2] as float;
+    this.scissorW = scissorParam[3] as float;
+    this.viewportX = viewportParam[0] as float;
+    this.viewportY = viewportParam[1] as float;
+    this.viewportZ = viewportParam[2] as float;
+    this.viewportW = viewportParam[3] as float;
+    this.emptyTexture2D = createTexture(gl, GL_TEXTURE_2D, GL_TEXTURE_2D, 1, 0);
+    this.emptyTextureCube = createTexture(gl, GL_TEXTURE_CUBE_MAP, GL_TEXTURE_CUBE_MAP_POSITIVE_X, 6, 0);
+    this.emptyTexture2DArray = createTexture(gl, GL_TEXTURE_2D_ARRAY, GL_TEXTURE_2D_ARRAY, 1, 1);
+    this.emptyTexture3D = createTexture(gl, GL_TEXTURE_3D, GL_TEXTURE_3D, 1, 1);
+    this.publicObject = null;
+  }
+}
+
+JsValue createTexture(JsValue gl, int type, int target, int count, int dimensions) {
+  Uint8Array data = new Uint8Array(4); // 4 is required to match default unpack alignment of 4.
+  JsValue texture = gl.createTexture();
+  gl.bindTexture(type, texture);
+  gl.texParameteri(type, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  gl.texParameteri(type, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  for (int i = 0; i < count; i++) {
+    if (type == GL_TEXTURE_3D || type == GL_TEXTURE_2D_ARRAY) {
+      gl.texImage3D(target, 0, GL_RGBA, 1, 1, dimensions, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    } else {
+      gl.texImage2D(target + i, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    }
+  }
+  return texture;
+}
+
+export GLState newState(JsValue gl, JsValue extensions) {
+  GLState s = new GLState(gl, extensions);
+  colorSetClear(s, 0.0, 0.0, 0.0, 1.0, false);
+  depthSetClear(s, 1.0);
+  stencilSetClear(s, 0.0);
+  stEnable(s, GL_DEPTH_TEST);
+  depthSetFunc(s, LessEqualDepth);
+  setFlipSided(s, false);
+  setCullFace(s, CullFaceBack);
+  stEnable(s, GL_CULL_FACE);
+  setBlending(s, NoBlending, 0, 0, 0, 0, 0, 0, _noColor, 0.0, false);
+  return s;
+}
+
+// --- color buffer
+
+export void colorSetMask(GLState s, bool colorMask) {
+  if (((s.known & K_COLOR_MASK) == 0 || s.colorMask !== colorMask) && !s.colorLocked) {
+    s.gl.colorMask(colorMask, colorMask, colorMask, colorMask);
+    s.colorMask = colorMask;
+    s.known = s.known | K_COLOR_MASK;
+  }
+}
+
+export void colorSetClear(GLState s, float r0, float g0, float b0, float a, bool premultipliedAlpha) {
+  float r = r0;
+  float g = g0;
+  float b = b0;
+  if (premultipliedAlpha === true) {
+    r *= a; g *= a; b *= a;
+  }
+  if (!(r == s.clearR && g == s.clearG && b == s.clearB && a == s.clearA)) {
+    s.gl.clearColor(r, g, b, a);
+    s.clearR = r;
+    s.clearG = g;
+    s.clearB = b;
+    s.clearA = a;
+  }
+}
+
+void colorReset(GLState s) {
+  s.colorLocked = false;
+  s.known = unset(s.known, K_COLOR_MASK);
+  s.clearR = -1.0; // invalid state
+  s.clearG = 0.0;
+  s.clearB = 0.0;
+  s.clearA = 0.0;
+}
+
+// --- depth buffer
+
+export void depthSetReversed(GLState s, bool reversed) {
+  if (s.depthReversed !== reversed) {
+    JsValue ext = s.extensions.get("EXT_clip_control");
+    if (reversed) {
+      ext.clipControlEXT(ext.LOWER_LEFT_EXT, ext.ZERO_TO_ONE_EXT);
+    } else {
+      ext.clipControlEXT(ext.LOWER_LEFT_EXT, ext.NEGATIVE_ONE_TO_ONE_EXT);
+    }
+    s.depthReversed = reversed;
+    // upstream: setClear(old) after clearing the cache; with no cached value it is setClear(null) === no call
+    if ((s.known & K_DEPTH_CLEAR) != 0) {
+      s.known = unset(s.known, K_DEPTH_CLEAR);
+      depthSetClear(s, s.depthClear);
+    }
+  }
+}
+
+export void depthSetTest(GLState s, bool depthTest) {
+  if (depthTest) stEnable(s, GL_DEPTH_TEST);
+  else stDisable(s, GL_DEPTH_TEST);
+}
+
+export void depthSetMask(GLState s, bool depthMask) {
+  if (((s.known & K_DEPTH_MASK) == 0 || s.depthMask !== depthMask) && !s.depthLocked) {
+    s.gl.depthMask(depthMask);
+    s.depthMask = depthMask;
+    s.known = s.known | K_DEPTH_MASK;
+  }
+}
+
+// ReversedDepthFuncs (src/utils.js); -1 for keys it does not have (upstream reads `undefined`).
+int reversedDepthFunc(int f) {
+  return match (f) { 0 => 0, 1 => 1, 2 => 6, 3 => 5, 4 => 4, 5 => 3, 6 => 2, 7 => 7, _ => -1 };
+}
+
+export void depthSetFunc(GLState s, int depthFunc0) {
+  int depthFunc = depthFunc0;
+  int undefinedBit = 0;
+  if (s.depthReversed) {
+    depthFunc = reversedDepthFunc(depthFunc0);
+    if (depthFunc < 0) undefinedBit = K_DEPTH_FUNC_UNDEFINED;
+  }
+  bool same = false;
+  if ((s.known & K_DEPTH_FUNC) != 0) {
+    if (undefinedBit != 0) same = (s.known & K_DEPTH_FUNC_UNDEFINED) != 0;
+    else same = (s.known & K_DEPTH_FUNC_UNDEFINED) == 0 && s.depthFunc == depthFunc;
+  }
+  if (!same) {
+    int glFunc = GL_LEQUAL;
+    if (undefinedBit == 0) {
+      glFunc = match (depthFunc) { 0 => GL_NEVER, 1 => GL_ALWAYS, 2 => GL_LESS, 3 => GL_LEQUAL, 4 => GL_EQUAL, 5 => GL_GEQUAL, 6 => GL_GREATER, 7 => GL_NOTEQUAL, _ => GL_LEQUAL };
+    }
+    s.gl.depthFunc(glFunc);
+    s.depthFunc = depthFunc;
+    s.known = (unset(s.known, K_DEPTH_FUNC_UNDEFINED)) | K_DEPTH_FUNC | undefinedBit;
+  }
+}
+
+export void depthSetClear(GLState s, float depth) {
+  if ((s.known & K_DEPTH_CLEAR) == 0 || s.depthClear !== depth) {
+    s.depthClear = depth;
+    s.known = s.known | K_DEPTH_CLEAR;
+    if (s.depthReversed) s.gl.clearDepth(1.0 - depth);
+    else s.gl.clearDepth(depth);
+  }
+}
+
+void depthReset(GLState s) {
+  s.depthLocked = false;
+  s.known = unset(s.known, K_DEPTH_MASK | K_DEPTH_FUNC | K_DEPTH_FUNC_UNDEFINED | K_DEPTH_CLEAR);
+  s.depthReversed = false;
+}
+
+// --- stencil buffer
+
+export void stencilSetTest(GLState s, bool stencilTest) {
+  if (!s.stencilLocked) {
+    if (stencilTest) stEnable(s, GL_STENCIL_TEST);
+    else stDisable(s, GL_STENCIL_TEST);
+  }
+}
+
+export void stencilSetMask(GLState s, float stencilMask) {
+  if (((s.known & K_STENCIL_MASK) == 0 || s.stencilMask !== stencilMask) && !s.stencilLocked) {
+    s.gl.stencilMask(stencilMask);
+    s.stencilMask = stencilMask;
+    s.known = s.known | K_STENCIL_MASK;
+  }
+}
+
+export void stencilSetFunc(GLState s, float stencilFunc, float stencilRef, float stencilMask) {
+  if ((s.known & K_STENCIL_FUNC) == 0 || s.stencilFunc !== stencilFunc || s.stencilRef !== stencilRef || s.stencilFuncMask !== stencilMask) {
+    s.gl.stencilFunc(stencilFunc, stencilRef, stencilMask);
+    s.stencilFunc = stencilFunc;
+    s.stencilRef = stencilRef;
+    s.stencilFuncMask = stencilMask;
+    s.known = s.known | K_STENCIL_FUNC;
+  }
+}
+
+export void stencilSetOp(GLState s, float stencilFail, float stencilZFail, float stencilZPass) {
+  if ((s.known & K_STENCIL_OP) == 0 || s.stencilFail !== stencilFail || s.stencilZFail !== stencilZFail || s.stencilZPass !== stencilZPass) {
+    s.gl.stencilOp(stencilFail, stencilZFail, stencilZPass);
+    s.stencilFail = stencilFail;
+    s.stencilZFail = stencilZFail;
+    s.stencilZPass = stencilZPass;
+    s.known = s.known | K_STENCIL_OP;
+  }
+}
+
+export void stencilSetClear(GLState s, float stencil) {
+  if ((s.known & K_STENCIL_CLEAR) == 0 || s.stencilClear !== stencil) {
+    s.gl.clearStencil(stencil);
+    s.stencilClear = stencil;
+    s.known = s.known | K_STENCIL_CLEAR;
+  }
+}
+
+void stencilReset(GLState s) {
+  s.stencilLocked = false;
+  s.known = unset(s.known, K_STENCIL_MASK | K_STENCIL_FUNC | K_STENCIL_OP | K_STENCIL_CLEAR);
+}
+
+// --- capabilities
+
+export void stEnable(GLState s, float id) {
+  int slot = capSlot(id);
+  if (slot >= 0) {
+    if (s.caps[slot] != 1) {
+      s.gl.enable(id);
+      s.caps[slot] = 1;
+    }
+  } else if ((s.otherCaps.get(id) ?? 0) != 1) {
+    s.gl.enable(id);
+    s.otherCaps.set(id, 1);
+  }
+}
+
+export void stDisable(GLState s, float id) {
+  int slot = capSlot(id);
+  if (slot >= 0) {
+    if (s.caps[slot] != 2) {
+      s.gl.disable(id);
+      s.caps[slot] = 2;
+    }
+  } else if ((s.otherCaps.get(id) ?? 0) != 2) {
+    s.gl.disable(id);
+    s.otherCaps.set(id, 2);
+  }
+}
+
+// --- framebuffers and programs
+
+JsValue boundFramebuffer(GLState s, float target) {
+  if (target == GL_DRAW_FRAMEBUFFER || target == GL_FRAMEBUFFER) return s.fbDraw;
+  if (target == GL_READ_FRAMEBUFFER) return s.fbRead;
+  if (s.fbOther.has(target)) return s.fbOther.get(target) ?? null;
+  return undefined;
+}
+
+export bool bindFramebuffer(GLState s, float target, JsValue framebuffer) {
+  if (boundFramebuffer(s, target) !== framebuffer) {
+    s.gl.bindFramebuffer(target, framebuffer);
+    // gl.DRAW_FRAMEBUFFER is equivalent to gl.FRAMEBUFFER: both share one cache slot
+    if (target == GL_DRAW_FRAMEBUFFER || target == GL_FRAMEBUFFER) s.fbDraw = framebuffer;
+    else if (target == GL_READ_FRAMEBUFFER) s.fbRead = framebuffer;
+    else s.fbOther.set(target, framebuffer);
+    return true;
+  }
+  return false;
+}
+
+export void drawBuffers(GLState s, JsValue renderTarget, JsValue framebuffer) {
+  JsValue buffers = s.defaultDrawbuffers;
+  bool needsUpdate = false;
+  if (Boolean(renderTarget) as bool) {
+    buffers = s.currentDrawbuffers.get(framebuffer);
+    if (buffers === undefined) {
+      buffers = [];
+      s.currentDrawbuffers.set(framebuffer, buffers);
+    }
+    JsValue textures = renderTarget.textures;
+    if (buffers.length !== textures.length || buffers[0] !== GL_COLOR_ATTACHMENT0) {
+      int il = textures.length.toInt();
+      for (int i = 0; i < il; i++) buffers[i] = GL_COLOR_ATTACHMENT0 + i;
+      buffers.length = textures.length;
+      needsUpdate = true;
+    }
+  } else if (buffers[0] !== GL_BACK) {
+    buffers[0] = GL_BACK;
+    needsUpdate = true;
+  }
+  if (needsUpdate) s.gl.drawBuffers(buffers);
+}
+
+export bool useProgram(GLState s, JsValue program) {
+  if (s.currentProgram !== program) {
+    s.gl.useProgram(program);
+    s.currentProgram = program;
+    return true;
+  }
+  return false;
+}
+
+// --- blending
+
+// equationToGL / factorToGL of upstream; `undefined` for keys they do not have.
+JsValue equationToGL(int e) {
+  if (e == 100) return GL_FUNC_ADD;
+  if (e == 101) return GL_FUNC_SUBTRACT;
+  if (e == 102) return GL_FUNC_REVERSE_SUBTRACT;
+  if (e == 103) return GL_MIN;
+  if (e == 104) return GL_MAX;
+  return undefined;
+}
+
+// 200..214 in order: ZeroFactor, OneFactor, SrcColor, OneMinusSrcColor, SrcAlpha, OneMinusSrcAlpha, DstAlpha,
+// OneMinusDstAlpha, DstColor, OneMinusDstColor, SrcAlphaSaturate, ConstantColor, OneMinusConstantColor,
+// ConstantAlpha, OneMinusConstantAlpha (src/constants.js).
+Int32Array _factorGL = makeFactorGL();
+Int32Array makeFactorGL() {
+  Int32Array t = new Int32Array(15);
+  t[0] = GL_ZERO; t[1] = GL_ONE; t[2] = GL_SRC_COLOR; t[3] = GL_ONE_MINUS_SRC_COLOR; t[4] = GL_SRC_ALPHA;
+  t[5] = GL_ONE_MINUS_SRC_ALPHA; t[6] = GL_DST_ALPHA; t[7] = GL_ONE_MINUS_DST_ALPHA; t[8] = GL_DST_COLOR;
+  t[9] = GL_ONE_MINUS_DST_COLOR; t[10] = GL_SRC_ALPHA_SATURATE; t[11] = GL_CONSTANT_COLOR;
+  t[12] = GL_ONE_MINUS_CONSTANT_COLOR; t[13] = GL_CONSTANT_ALPHA; t[14] = GL_ONE_MINUS_CONSTANT_ALPHA;
+  return t;
+}
+JsValue factorToGL(int f) {
+  if (f >= 200 && f <= 214) return _factorGL[f - 200];
+  return undefined;
+}
+
+// Custom blending's equation/factors arrive with upstream's `x || fallback` already applied for the alpha ones.
+export void setBlending(GLState s, int blending, int blendEquation, int blendSrc, int blendDst, int blendEquationAlpha, int blendSrcAlpha, int blendDstAlpha, Color blendColor, float blendAlpha, bool premultipliedAlpha) {
+  JsValue gl = s.gl;
+  if (blending == NoBlending) {
+    if (s.blendingEnabled === true) {
+      stDisable(s, GL_BLEND);
+      s.blendingEnabled = false;
+    }
+    return;
+  }
+  if (s.blendingEnabled === false) {
+    stEnable(s, GL_BLEND);
+    s.blendingEnabled = true;
+  }
+  if (blending != CustomBlending) {
+    if ((s.known & K_BLENDING) == 0 || blending != s.blending || premultipliedAlpha !== s.premultipliedAlpha) {
+      if ((s.known & K_BLEND_EQ) == 0 || s.blendEquation != AddEquation || s.blendEquationAlpha != AddEquation) {
+        gl.blendEquation(GL_FUNC_ADD);
+        s.blendEquation = AddEquation;
+        s.blendEquationAlpha = AddEquation;
+        s.known = s.known | K_BLEND_EQ;
+      }
+      if (premultipliedAlpha) {
+        if (blending == NormalBlending) gl.blendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else if (blending == AdditiveBlending) gl.blendFunc(GL_ONE, GL_ONE);
+        else if (blending == SubtractiveBlending) gl.blendFuncSeparate(GL_ZERO, GL_ONE_MINUS_SRC_COLOR, GL_ZERO, GL_ONE);
+        else if (blending == MultiplyBlending) gl.blendFuncSeparate(GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        else error("WebGLState: Invalid blending: ", blending);
+      } else {
+        if (blending == NormalBlending) gl.blendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else if (blending == AdditiveBlending) gl.blendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
+        else if (blending == SubtractiveBlending) error("WebGLState: SubtractiveBlending requires material.premultipliedAlpha = true");
+        else if (blending == MultiplyBlending) error("WebGLState: MultiplyBlending requires material.premultipliedAlpha = true");
+        else error("WebGLState: Invalid blending: ", blending);
+      }
+      s.known = unset(s.known, K_BLEND_FUNC);
+      s.blendColorR = 0.0;
+      s.blendColorG = 0.0;
+      s.blendColorB = 0.0;
+      s.blendAlpha = 0.0;
+      s.blending = blending;
+      s.known = s.known | K_BLENDING;
+      s.premultipliedAlpha = premultipliedAlpha;
+    }
+    return;
+  }
+  // custom blending
+  if ((s.known & K_BLEND_EQ) == 0 || blendEquation != s.blendEquation || blendEquationAlpha != s.blendEquationAlpha) {
+    gl.blendEquationSeparate(equationToGL(blendEquation), equationToGL(blendEquationAlpha));
+    s.blendEquation = blendEquation;
+    s.blendEquationAlpha = blendEquationAlpha;
+    s.known = s.known | K_BLEND_EQ;
+  }
+  if ((s.known & K_BLEND_FUNC) == 0 || blendSrc != s.blendSrc || blendDst != s.blendDst || blendSrcAlpha != s.blendSrcAlpha || blendDstAlpha != s.blendDstAlpha) {
+    gl.blendFuncSeparate(factorToGL(blendSrc), factorToGL(blendDst), factorToGL(blendSrcAlpha), factorToGL(blendDstAlpha));
+    s.blendSrc = blendSrc;
+    s.blendDst = blendDst;
+    s.blendSrcAlpha = blendSrcAlpha;
+    s.blendDstAlpha = blendDstAlpha;
+    s.known = s.known | K_BLEND_FUNC;
+  }
+  Color c = blendColor;
+  if (!(c.r == s.blendColorR && c.g == s.blendColorG && c.b == s.blendColorB) || blendAlpha !== s.blendAlpha) {
+    gl.blendColor(c.r, c.g, c.b, blendAlpha);
+    s.blendColorR = c.r;
+    s.blendColorG = c.g;
+    s.blendColorB = c.b;
+    s.blendAlpha = blendAlpha;
+  }
+  s.blending = blending;
+  s.known = s.known | K_BLENDING;
+  s.premultipliedAlpha = false;
+}
+
+// upstream's `blendEquationAlpha || blendEquation` (and the two factors) on the material's values
+int orInt(JsValue v, JsValue fallback) {
+  return (v || fallback) as int;
+}
+
+export void setMaterial(GLState s, JsValue material, bool frontFaceCW) {
+  int side = material.side as int;
+  if (side == DoubleSide) stDisable(s, GL_CULL_FACE);
+  else stEnable(s, GL_CULL_FACE);
+  bool flipSided = side == BackSide;
+  if (frontFaceCW) flipSided = !flipSided;
+  setFlipSided(s, flipSided);
+  int blending = material.blending as int;
+  if (blending == NormalBlending && material.transparent === false) {
+    setBlending(s, NoBlending, 0, 0, 0, 0, 0, 0, _noColor, 0.0, false);
+  } else {
+    JsValue eq = material.blendEquation;
+    JsValue src = material.blendSrc;
+    JsValue dst = material.blendDst;
+    setBlending(s, blending, eq as int, src as int, dst as int, orInt(material.blendEquationAlpha, eq), orInt(material.blendSrcAlpha, src), orInt(material.blendDstAlpha, dst), material.blendColor as Color, material.blendAlpha as float, material.premultipliedAlpha as bool);
+  }
+  depthSetFunc(s, material.depthFunc as int);
+  depthSetTest(s, material.depthTest as bool);
+  depthSetMask(s, material.depthWrite as bool);
+  colorSetMask(s, material.colorWrite as bool);
+  bool stencilWrite = material.stencilWrite as bool;
+  stencilSetTest(s, stencilWrite);
+  if (stencilWrite) {
+    stencilSetMask(s, material.stencilWriteMask as float);
+    stencilSetFunc(s, material.stencilFunc as float, material.stencilRef as float, material.stencilFuncMask as float);
+    stencilSetOp(s, material.stencilFail as float, material.stencilZFail as float, material.stencilZPass as float);
+  }
+  setPolygonOffset(s, material.polygonOffset as bool, material.polygonOffsetFactor as float, material.polygonOffsetUnits as float);
+  if (material.alphaToCoverage === true) stEnable(s, GL_SAMPLE_ALPHA_TO_COVERAGE);
+  else stDisable(s, GL_SAMPLE_ALPHA_TO_COVERAGE);
+}
+
+// --- rasterizer
+
+export void setFlipSided(GLState s, bool flipSided) {
+  if ((s.known & K_FLIP_SIDED) == 0 || s.flipSided !== flipSided) {
+    if (flipSided) s.gl.frontFace(GL_CW);
+    else s.gl.frontFace(GL_CCW);
+    s.flipSided = flipSided;
+    s.known = s.known | K_FLIP_SIDED;
+  }
+}
+
+export void setCullFace(GLState s, int cullFace) {
+  if (cullFace != CullFaceNone) {
+    stEnable(s, GL_CULL_FACE);
+    if ((s.known & K_CULL_FACE) == 0 || cullFace != s.cullFace) {
+      if (cullFace == CullFaceBack) s.gl.cullFace(GL_BACK);
+      else if (cullFace == CullFaceFront) s.gl.cullFace(GL_FRONT);
+      else s.gl.cullFace(GL_FRONT_AND_BACK);
+    }
+  } else {
+    stDisable(s, GL_CULL_FACE);
+  }
+  s.cullFace = cullFace;
+  s.known = s.known | K_CULL_FACE;
+}
+
+export void setLineWidth(GLState s, float width) {
+  if ((s.known & K_LINE_WIDTH) == 0 || width !== s.lineWidth) {
+    if (s.lineWidthAvailable) s.gl.lineWidth(width);
+    s.lineWidth = width;
+    s.known = s.known | K_LINE_WIDTH;
+  }
+}
+
+export void setPolygonOffset(GLState s, bool polygonOffset, float factor, float units) {
+  if (polygonOffset) {
+    stEnable(s, GL_POLYGON_OFFSET_FILL);
+    if ((s.known & K_POLYGON_OFFSET) == 0 || s.polygonOffsetFactor !== factor || s.polygonOffsetUnits !== units) {
+      s.polygonOffsetFactor = factor;
+      s.polygonOffsetUnits = units;
+      s.known = s.known | K_POLYGON_OFFSET;
+      if (s.depthReversed) s.gl.polygonOffset(-factor, -units);
+      else s.gl.polygonOffset(factor, units);
+    }
+  } else {
+    stDisable(s, GL_POLYGON_OFFSET_FILL);
+  }
+}
+
+export void setScissorTest(GLState s, bool scissorTest) {
+  if (scissorTest) stEnable(s, GL_SCISSOR_TEST);
+  else stDisable(s, GL_SCISSOR_TEST);
+}
+
+// --- textures
+
+int defaultSlot(GLState s) {
+  return GL_TEXTURE0 + s.maxTextures - 1;
+}
+
+// webglSlot < 0: upstream's `undefined` (the last unit).
+export void activeTexture(GLState s, int webglSlot0) {
+  int webglSlot = webglSlot0;
+  if (webglSlot < 0) webglSlot = defaultSlot(s);
+  if ((s.known & K_TEXTURE_SLOT) == 0 || s.textureSlot != webglSlot) {
+    s.gl.activeTexture(webglSlot);
+    s.textureSlot = webglSlot;
+    s.known = s.known | K_TEXTURE_SLOT;
+  }
+}
+
+JsValue emptyTexture(GLState s, int type) {
+  if (type == GL_TEXTURE_2D) return s.emptyTexture2D;
+  if (type == GL_TEXTURE_CUBE_MAP) return s.emptyTextureCube;
+  if (type == GL_TEXTURE_2D_ARRAY) return s.emptyTexture2DArray;
+  if (type == GL_TEXTURE_3D) return s.emptyTexture3D;
+  return undefined;
+}
+
+// webglSlot < 0: upstream's `undefined` (the active unit, or the last unit before any activeTexture).
+export void bindTexture(GLState s, int webglType, JsValue webglTexture, int webglSlot0) {
+  int webglSlot = webglSlot0;
+  if (webglSlot < 0) {
+    if ((s.known & K_TEXTURE_SLOT) == 0) webglSlot = defaultSlot(s);
+    else webglSlot = s.textureSlot;
+  }
+  int unit = webglSlot - GL_TEXTURE0;
+  bool inRange = unit >= 0 && unit < s.maxTextures;
+  int boundType = 0;
+  JsValue bound = undefined;
+  if (inRange) {
+    boundType = s.boundType[unit];
+    bound = s.boundTexture[unit];
+  } else if (s.otherBoundType.has(webglSlot)) {
+    boundType = s.otherBoundType.get(webglSlot) ?? 0;
+    bound = s.otherBoundTexture.get(webglSlot) ?? null;
+  }
+  if (boundType != webglType || bound !== webglTexture) {
+    if ((s.known & K_TEXTURE_SLOT) == 0 || s.textureSlot != webglSlot) {
+      s.gl.activeTexture(webglSlot);
+      s.textureSlot = webglSlot;
+      s.known = s.known | K_TEXTURE_SLOT;
+    }
+    s.gl.bindTexture(webglType, webglTexture || emptyTexture(s, webglType));
+    if (inRange) {
+      s.boundType[unit] = webglType;
+      s.boundTexture[unit] = webglTexture;
+    } else {
+      s.otherBoundType.set(webglSlot, webglType);
+      s.otherBoundTexture.set(webglSlot, webglTexture);
+    }
+  }
+}
+
+export void unbindTexture(GLState s) {
+  if ((s.known & K_TEXTURE_SLOT) == 0) return;
+  int slot = s.textureSlot;
+  int unit = slot - GL_TEXTURE0;
+  if (unit >= 0 && unit < s.maxTextures) {
+    int type = s.boundType[unit];
+    if (type != 0) {
+      s.gl.bindTexture(type, null);
+      s.boundType[unit] = 0;
+      s.boundTexture[unit] = undefined;
+    }
+  } else {
+    int type = s.otherBoundType.get(slot) ?? 0;
+    if (type != 0) {
+      s.gl.bindTexture(type, null);
+      s.otherBoundType.set(slot, 0);
+      s.otherBoundTexture.set(slot, undefined);
+    }
+  }
+}
+
+export JsValue getParameter(GLState s, float name) {
+  JsValue v = s.parameters.get(name) ?? undefined;
+  if (v !== undefined) return v;
+  return s.gl.getParameter(name);
+}
+
+export void pixelStorei(GLState s, float name, JsValue value) {
+  if ((s.parameters.get(name) ?? undefined) !== value) {
+    s.gl.pixelStorei(name, value);
+    s.parameters.set(name, value);
+  }
+}
+
+// --- scissor, viewport
+
+export void scissor(GLState s, Vector4 v) {
+  if (!(v.x == s.scissorX && v.y == s.scissorY && v.z == s.scissorZ && v.w == s.scissorW)) {
+    s.gl.scissor(v.x, v.y, v.z, v.w);
+    s.scissorX = v.x;
+    s.scissorY = v.y;
+    s.scissorZ = v.z;
+    s.scissorW = v.w;
+  }
+}
+
+export void viewport(GLState s, Vector4 v) {
+  if (!(v.x == s.viewportX && v.y == s.viewportY && v.z == s.viewportZ && v.w == s.viewportW)) {
+    s.gl.viewport(v.x, v.y, v.z, v.w);
+    s.viewportX = v.x;
+    s.viewportY = v.y;
+    s.viewportZ = v.z;
+    s.viewportW = v.w;
+  }
+}
+
+// --- uniform buffer objects
+
+export void updateUBOMapping(GLState s, JsValue uniformsGroup, JsValue program) {
+  JsValue mapping = s.uboProgramMap.get(program);
+  if (mapping === undefined) {
+    mapping = new WeakMap();
+    s.uboProgramMap.set(program, mapping);
+  }
+  JsValue blockIndex = mapping.get(uniformsGroup);
+  if (blockIndex === undefined) {
+    blockIndex = s.gl.getUniformBlockIndex(program, uniformsGroup.name);
+    // use the block index as the binding point
+    s.gl.uniformBlockBinding(program, blockIndex, blockIndex);
+    mapping.set(uniformsGroup, blockIndex);
+  }
+}
+
+export void uniformBlockBinding(GLState s, JsValue uniformsGroup, JsValue program, JsValue buffer) {
+  JsValue mapping = s.uboProgramMap.get(program);
+  JsValue blockIndex = mapping.get(uniformsGroup);
+  if (s.uboBindings[blockIndex] !== buffer) {
+    s.gl.bindBufferBase(GL_UNIFORM_BUFFER, blockIndex, buffer);
+    s.uboBindings[blockIndex] = buffer;
+  }
+}
+
+// --- reset
+
+export void stReset(GLState s) {
+  JsValue gl = s.gl;
+  gl.disable(GL_BLEND);
+  gl.disable(GL_CULL_FACE);
+  gl.disable(GL_DEPTH_TEST);
+  gl.disable(GL_POLYGON_OFFSET_FILL);
+  gl.disable(GL_SCISSOR_TEST);
+  gl.disable(GL_STENCIL_TEST);
+  gl.disable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+  gl.blendEquation(GL_FUNC_ADD);
+  gl.blendFunc(GL_ONE, GL_ZERO);
+  gl.blendFuncSeparate(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
+  gl.blendColor(0, 0, 0, 0);
+  gl.colorMask(true, true, true, true);
+  gl.clearColor(0, 0, 0, 0);
+  gl.depthMask(true);
+  gl.depthFunc(GL_LESS);
+  depthSetReversed(s, false);
+  gl.clearDepth(1);
+  gl.stencilMask(4294967295.0);
+  gl.stencilFunc(GL_ALWAYS, 0, 4294967295.0);
+  gl.stencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+  gl.clearStencil(0);
+  gl.cullFace(GL_BACK);
+  gl.frontFace(GL_CCW);
+  gl.polygonOffset(0, 0);
+  gl.activeTexture(GL_TEXTURE0);
+  gl.bindFramebuffer(GL_FRAMEBUFFER, null);
+  gl.bindFramebuffer(GL_DRAW_FRAMEBUFFER, null);
+  gl.bindFramebuffer(GL_READ_FRAMEBUFFER, null);
+  gl.useProgram(null);
+  gl.lineWidth(1);
+  JsValue canvas = gl.canvas;
+  gl.scissor(0, 0, canvas.width, canvas.height);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.pixelStorei(GL_PACK_ALIGNMENT, 4);
+  gl.pixelStorei(GL_UNPACK_ALIGNMENT, 4);
+  gl.pixelStorei(GL_UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(GL_UNPACK_COLORSPACE_CONVERSION_WEBGL, GL_BROWSER_DEFAULT_WEBGL);
+  gl.pixelStorei(GL_PACK_ROW_LENGTH, 0);
+  gl.pixelStorei(GL_PACK_SKIP_PIXELS, 0);
+  gl.pixelStorei(GL_PACK_SKIP_ROWS, 0);
+  gl.pixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+  gl.pixelStorei(GL_UNPACK_IMAGE_HEIGHT, 0);
+  gl.pixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+  gl.pixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+  gl.pixelStorei(GL_UNPACK_SKIP_IMAGES, 0);
+  // reset internals
+  for (int i = 0; i < 7; i++) s.caps[i] = 0;
+  s.otherCaps.clear();
+  s.parameters.clear();
+  s.known = 0;
+  for (int i = 0; i < s.maxTextures; i++) {
+    s.boundType[i] = 0;
+    s.boundTexture[i] = undefined;
+  }
+  s.otherBoundType.clear();
+  s.otherBoundTexture.clear();
+  s.fbDraw = undefined;
+  s.fbRead = undefined;
+  s.fbOther.clear();
+  s.uboBindings = JS.object();
+  s.currentDrawbuffers = new WeakMap();
+  s.defaultDrawbuffers = [];
+  s.currentProgram = null;
+  s.blendingEnabled = false;
+  s.blendColorR = 0.0;
+  s.blendColorG = 0.0;
+  s.blendColorB = 0.0;
+  s.blendAlpha = 0.0;
+  s.premultipliedAlpha = false;
+  s.scissorX = 0.0;
+  s.scissorY = 0.0;
+  s.scissorZ = canvas.width as float;
+  s.scissorW = canvas.height as float;
+  s.viewportX = 0.0;
+  s.viewportY = 0.0;
+  s.viewportZ = canvas.width as float;
+  s.viewportW = canvas.height as float;
+  colorReset(s);
+  depthReset(s);
+  stencilReset(s);
+}
+
+// --- texture upload wrappers: upstream catches and reports GL exceptions
+
+void report(JsValue e) {
+  error("WebGLState:", e);
+}
+
+// --- the public object (`renderer.state`), upstream's keys in upstream's order
+
+int slotArg(JsValue v) {
+  if (v === undefined) return -1;
+  return v as int;
+}
+
+export JsValue publicState(GLState s) {
+  if (s.publicObject !== null) return s.publicObject;
+  JsValue gl = s.gl;
+  JsValue color = JS.object();
+  color.setMask = ((bool m) => { colorSetMask(s, m); }) as JsValue;
+  color.setLocked = ((bool l) => { s.colorLocked = l; }) as JsValue;
+  color.setClear = ((float r, float g, float b, float a, bool p) => { colorSetClear(s, r, g, b, a, p); }) as JsValue;
+  color.reset = (() => { colorReset(s); }) as JsValue;
+  JsValue depth = JS.object();
+  depth.setReversed = ((bool r) => { depthSetReversed(s, r); }) as JsValue;
+  depth.getReversed = (() => s.depthReversed) as JsValue;
+  depth.setTest = ((bool t) => { depthSetTest(s, t); }) as JsValue;
+  depth.setMask = ((bool m) => { depthSetMask(s, m); }) as JsValue;
+  depth.setFunc = ((int f) => { depthSetFunc(s, f); }) as JsValue;
+  depth.setLocked = ((bool l) => { s.depthLocked = l; }) as JsValue;
+  depth.setClear = ((float d) => { depthSetClear(s, d); }) as JsValue;
+  depth.reset = (() => { depthReset(s); }) as JsValue;
+  JsValue stencil = JS.object();
+  stencil.setTest = ((bool t) => { stencilSetTest(s, t); }) as JsValue;
+  stencil.setMask = ((float m) => { stencilSetMask(s, m); }) as JsValue;
+  stencil.setFunc = ((float f, float r, float m) => { stencilSetFunc(s, f, r, m); }) as JsValue;
+  stencil.setOp = ((float f, float zf, float zp) => { stencilSetOp(s, f, zf, zp); }) as JsValue;
+  stencil.setLocked = ((bool l) => { s.stencilLocked = l; }) as JsValue;
+  stencil.setClear = ((float c) => { stencilSetClear(s, c); }) as JsValue;
+  stencil.reset = (() => { stencilReset(s); }) as JsValue;
+  JsValue buffers = JS.object();
+  buffers.color = color;
+  buffers.depth = depth;
+  buffers.stencil = stencil;
+  JsValue o = JS.object();
+  o.buffers = buffers;
+  o.enable = ((float id) => { stEnable(s, id); }) as JsValue;
+  o.disable = ((float id) => { stDisable(s, id); }) as JsValue;
+  o.bindFramebuffer = ((float t, JsValue f) => bindFramebuffer(s, t, f)) as JsValue;
+  o.drawBuffers = ((JsValue rt, JsValue f) => { drawBuffers(s, rt, f); }) as JsValue;
+  o.useProgram = ((JsValue p) => useProgram(s, p)) as JsValue;
+  o.setBlending = ((int blending, JsValue eq, JsValue src, JsValue dst, JsValue eqA, JsValue srcA, JsValue dstA, JsValue blendColor, float blendAlpha, bool premultipliedAlpha) => {
+    setBlending(s, blending, eq as int, src as int, dst as int, orInt(eqA, eq), orInt(srcA, src), orInt(dstA, dst), blendColor as Color, blendAlpha, premultipliedAlpha);
+  }) as JsValue;
+  o.setMaterial = ((JsValue m, bool cw) => { setMaterial(s, m, cw); }) as JsValue;
+  o.setFlipSided = ((bool f) => { setFlipSided(s, f); }) as JsValue;
+  o.setCullFace = ((int c) => { setCullFace(s, c); }) as JsValue;
+  o.setLineWidth = ((float w) => { setLineWidth(s, w); }) as JsValue;
+  o.setPolygonOffset = ((bool p, float f, float u) => { setPolygonOffset(s, p, f, u); }) as JsValue;
+  o.setScissorTest = ((bool t) => { setScissorTest(s, t); }) as JsValue;
+  o.activeTexture = ((JsValue slot) => { activeTexture(s, slotArg(slot)); }) as JsValue;
+  o.bindTexture = ((int type, JsValue tex, JsValue slot) => { bindTexture(s, type, tex, slotArg(slot)); }) as JsValue;
+  o.unbindTexture = (() => { unbindTexture(s); }) as JsValue;
+  o.compressedTexImage2D = ((JsValue... a) => { try { gl.compressedTexImage2D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.compressedTexImage3D = ((JsValue... a) => { try { gl.compressedTexImage3D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.texImage2D = ((JsValue... a) => { try { gl.texImage2D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.texImage3D = ((JsValue... a) => { try { gl.texImage3D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.pixelStorei = ((float n, JsValue v) => { pixelStorei(s, n, v); }) as JsValue;
+  o.getParameter = ((float n) => getParameter(s, n)) as JsValue;
+  o.updateUBOMapping = ((JsValue g, JsValue p) => { updateUBOMapping(s, g, p); }) as JsValue;
+  o.uniformBlockBinding = ((JsValue g, JsValue p, JsValue b) => { uniformBlockBinding(s, g, p, b); }) as JsValue;
+  o.texStorage2D = ((JsValue... a) => { try { gl.texStorage2D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.texStorage3D = ((JsValue... a) => { try { gl.texStorage3D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.texSubImage2D = ((JsValue... a) => { try { gl.texSubImage2D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.texSubImage3D = ((JsValue... a) => { try { gl.texSubImage3D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.compressedTexSubImage2D = ((JsValue... a) => { try { gl.compressedTexSubImage2D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.compressedTexSubImage3D = ((JsValue... a) => { try { gl.compressedTexSubImage3D(...a); } catch (JsValue e) { report(e); } }) as JsValue;
+  o.scissor = ((Vector4 v) => { scissor(s, v); }) as JsValue;
+  o.viewport = ((Vector4 v) => { viewport(s, v); }) as JsValue;
+  o.reset = (() => { stReset(s); }) as JsValue;
+  s.publicObject = o;
+  return o;
+}

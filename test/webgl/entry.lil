@@ -34,3 +34,7 @@ JsValue rows(RenderList l, Int32Array idx, int n) {
 export JsValue rlsNew() { return newRenderLists() as JsValue; }
 export JsValue rlsGet(JsValue ls, JsValue scene, int depth) { return listsGet(ls as RenderLists, scene, depth) as JsValue; }
 export void rlsDispose(JsValue ls) { listsDispose(ls as RenderLists); }
+
+import { newState, publicState } from "../../src/renderers/webgl/State.lil";
+// renderer.state for a context: the public object over the native state.
+export JsValue stateNew(JsValue gl, JsValue extensions) { return publicState(newState(gl, extensions)); }

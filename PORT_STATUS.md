@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 213 | 838,487 |
-| todo | 174 | 1,388,723 |
+| converted | 217 | 890,229 |
+| todo | 170 | 1,336,981 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -374,7 +374,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
 | `src/renderers/webgl/WebGLShaderCache.js` | 1,781 | todo |  |
 | `src/renderers/webgl/WebGLShadowMap.js` | 17,630 | todo |  |
-| `src/renderers/webgl/WebGLState.js` | 27,216 | todo |  |
+| `src/renderers/webgl/WebGLState.js` | 27,216 | converted | native `src/renderers/webgl/State.lil` (typed fields + known-bitmask, typed texture units, GL enum constants `GL.lil`); `test/differential/webgl-State` (GL call streams on the recording fake context `test/webgl/fake-gl.mjs`, 400 scripts, 120,656 calls) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |
 | `src/renderers/webgl/WebGLUniforms.js` | 22,126 | todo |  |
 | `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | todo |  |

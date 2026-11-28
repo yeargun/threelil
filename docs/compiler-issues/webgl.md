@@ -25,3 +25,18 @@ know it is pure on the receiver and drop the `JsValue` crossing. No measured cos
 `b?((a,b,c)=>{...})(a,c,d):((a,b,c)=>{...})(a,c,d)`: a closure literal per call in the merge sort's inner
 loop. V8 usually inlines it, but the shape depends on that. Not measured separately (the merge sort is the
 fallback path now).
+
+## W4. Small shapes in the State module's output (`src/renderers/webgl/State.lil`)
+
+Measured in the effort-16 build of the module alone (test project, round 2):
+- Single-use helpers become IIFEs inside closures: `unbindTexture:()=>{(a=>{...})(a)}`,
+  `bindFramebuffer:(b,c)=>((a,b,c)=>{if(((a,b)=>{...})(a,b)!==c)...})(a,b,c)`.
+- `(m.get(k) ?? undefined)` on a `Map<float, JsValue>` keeps the `??void 0`.
+- `Boolean(v) as bool` stays a `Boolean(v)` call (JsValue truthiness is not in force yet, so this is the only
+  spelling); `!!v` is 4 bytes shorter.
+- A small int helper `int unset(int v, int bits) { return (v | bits) ^ bits; }` (no unary `~`) is kept as a
+  call with constant `bits`; `v & -9` would be shorter.
+- Language gaps met (not bugs, noted for porters): no unary `~`, no `?:` (use `if` expressions / `match`),
+  no `switch` (use `match` expressions), no integer literal above 2^31-1 (`4294967295.0`).
+- Replacing ten `(JsValue... a) => { try { gl.x(...a) } catch ... }` closures by one factory call each
+  changed the public object from a literal to member assignments: gz +93 B overall.

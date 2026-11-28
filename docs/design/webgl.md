@@ -173,10 +173,22 @@ from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
 
 ## 7. State cache, attributes, bindings, textures
 
-- `WebGLState`: every cached GL state is a typed field (`int` enums, `float` clear values, `bool`
-  enables) on the per-renderer state; enabled capabilities as an `Int32Array` indexed by a small capability
-  index (not a `{[glenum]: bool}` object); `currentBoundTextures` as `Int32Array` per unit (target) +
-  `JsValue[]` (texture). Call stream identical.
+- `WebGLState` (round 2, `src/renderers/webgl/State.lil`): one `GLState` object per renderer with every
+  cached GL state as a typed field. Upstream's `null` ("unknown: always call GL") is a bit of one `known: int`
+  (17 bits), so `reset()` is `known = 0` plus the typed resets. Enabled capabilities: `Int8Array(7)` tri-state
+  (0 unknown / 1 on / 2 off) for the seven capabilities the renderer toggles, a `Map<float,int>` for any other
+  enum a user passes. Texture units: `Int32Array` bound target (0 = nothing, no GL target is 0) +
+  `JsValue[]` bound texture, indexed by `slot - TEXTURE0`, a Map for out-of-range slots. Framebuffer cache:
+  two fields (DRAW and FRAMEBUFFER share one slot, as upstream keeps them equal) + a Map for other targets.
+  Scissor/viewport/clear colour/blend colour as scalar fields, not `Vector4`/`Color` objects. GL enums are
+  compile-time constants (`src/renderers/webgl/GL.lil`, values checked against Chrome's
+  `WebGL2RenderingContext`, `test/webgl/gl-constants.json`) instead of `gl.X` reads.
+  `publicState(s)` builds `renderer.state` once: upstream's keys in upstream's order, each a closure over the
+  native state; internal renderer code will call the module functions directly.
+  Values pass through untyped (`v as T` is a no-code view), so the comparisons and GL arguments are upstream's
+  even for odd inputs (`stencilWriteMask = 0xffffffff`, `null` alpha factors, undefined depth funcs under
+  reversed depth). One knowing difference: `depth.setReversed` calls the native `setClear`, not
+  `this.setClear`, so a user who replaces `state.buffers.depth.setClear` on the object does not see that call.
 - `WebGLProperties`: textures, render targets, geometries keep a `WeakMap` of plain objects (addons read them:
   `renderer.properties.get(texture).__webglTexture`). Materials' render properties (program, version, packed
   state of §5, uniforms list) live in a typed `MaterialRenderState` object stored in the same WeakMap entry
@@ -198,9 +210,12 @@ from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
   `node scripts/build.mjs --project test/webgl` into `test/webgl/dist/`. Each `test/differential/webgl-*.diff.mjs`
   drives the upstream module (`vendor/three/src/renderers/webgl/*.js`) and ours with the same random inputs and
   compares results exactly.
-- **GL call streams (Node).** A recording fake `WebGL2RenderingContext` (every call appended as
-  `[name, ...args]` with objects replaced by creation ids) runs upstream's renderer pieces and ours; streams must
-  be equal. Then whole frames of `WebGLRenderer.render` once the renderer is converted.
+- **GL call streams (Node).** `test/webgl/fake-gl.mjs`: a recording fake `WebGL2RenderingContext` with
+  Chrome's real enum values and method list (`test/webgl/gl-constants.json`, dumped once from
+  chrome-headless-shell 1243), every call appended as a string with GL objects replaced by creation ids and
+  arrays copied at call time; extensions from the same dump. Runs upstream's renderer pieces and ours; streams,
+  `console.error` output and return values must be equal. Then whole frames of `WebGLRenderer.render` once
+  the renderer is converted.
 - **Browser.** The infra lane's `test/render/` suite: program sources, call streams and screenshots against
   upstream in headless Chrome.
 - **Benchmarks.** `benchmarks/webgl.*`: render lists (Node), then `render()` CPU frame time on 1k/10k/50k
@@ -229,3 +244,30 @@ non-uniform renderOrder 0.99 (10k) / 0.83 (50k); the first merge-sort version (g
 13.6–18.2 ms between runs), so compare ratios, not absolute times.
 
 Internal build size (test-only, all of RenderLists + test exports): 9,214 B raw.
+
+### Round 2: state cache
+
+`test/differential/webgl-State.diff.mjs`: 400 random scripts (setMaterial over every blending, factor,
+equation, side, depth func, stencil and polygon-offset combination incl. invalid values; capabilities incl.
+unknown enums; framebuffers on the three targets; drawBuffers; programs; textures on implicit, explicit and
+out-of-range units; unbind; pixel store; get/setParameter; scissor/viewport; UBO mapping; reversed depth;
+locks; clears; throwing tex uploads; reset) on four context variants (default, 640x480, "OpenGL ES" version
+string, 8 texture units): 120,656 GL calls identical. Mutation checks on the built output (sign of
+reversed polygon offset, active-unit check in bindTexture, reversed clearDepth, polygon-offset cache bit,
+one call dropped from reset): 5 of 5 caught.
+
+`benchmarks/webgl.workloads.mjs` `state *` (no-op GL, per draw: setMaterial + useProgram + 3 bindTexture;
+20 materials, 8 programs, 30 textures; median of 7 alternating processes):
+
+| Workload | upstream ms | threelil ms | ratio |
+| --- | ---: | ---: | ---: |
+| state 1k draws | 0.676 | 0.301 | 0.45 |
+| state 10k draws | 5.15 | 2.96 | 0.57 |
+
+Size (module alone, delta over a build holding only its imports Color/Vector4/utils, both sides minified):
+upstream (esbuild) raw 9,182 / gz 2,971 / br 2,694; threelil (effort 16) raw 11,375 / gz 4,111 / br 3,599.
+Larger: the ~45 forwarding closures of the public object (upstream's bag references its functions directly),
+compiler-made IIFEs and helper shapes (W4). Folding the ten try/catch upload wrappers into one factory made
+it worse (gz +93: the compiler then emits the object as assignments, not a literal), so they stay
+separate. Not in dist yet; the size pass happens when WebGLRenderer assembles the pieces (the public object
+may become a class with upstream method names on its prototype if the compiler can keep those names).
