@@ -784,3 +784,9 @@ now 222fabff (01:15, a "wip" commit on top of e07d89fd, 82a6b587 and 937dec66).
   top-level installs (src/math/Euler.lil:176-190) are unchanged.
 - Main since round 27 only has animation-lane commits (AnimationUtils), which nothing in this slice imports, so the
   rounds 22–27 numbers stand.
+
+## Round 29: nothing to re-measure
+
+- Checked at 01:3x on 29 Nov: ~/lilscript still 62a4d082 (binary 19:04, no e07d89fd); compiler lane binary still
+  01:16 (eecdf9b0 "wip a6" unbuilt). WebGLRenderer.js `todo`. Core's eager `_m1` (src/math/Matrix4.lil:20)
+  unchanged. Main's src/dist commits since round 27 are the animation lane's only, so the rounds 22–27 numbers stand.
