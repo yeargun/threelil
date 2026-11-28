@@ -136,15 +136,11 @@ JsValue readBody(JsValue response, JsValue responseType, JsValue mimeType) {
 }
 
 export class FileLoader extends Loader {
-  JsValue mimeType;
-  JsValue responseType;
-  JsValue _abortController;
-
   init(JsValue manager) {
     super(manager);
-    this.mimeType = "";
-    this.responseType = "";
-    this._abortController = new AbortController();
+    (this as JsValue).mimeType = "";
+    (this as JsValue).responseType = "";
+    (this as JsValue)._abortController = new AbortController();
   }
 
   void load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
@@ -174,9 +170,9 @@ export class FileLoader extends Loader {
 
     JsValue signal = undefined;
     if (typeof AbortSignal.any === "function") {
-      signal = AbortSignal.any([this._abortController.signal, this.manager.abortController.signal]);
+      signal = AbortSignal.any([(this as JsValue)._abortController.signal, this.manager.abortController.signal]);
     } else {
-      signal = this._abortController.signal;
+      signal = (this as JsValue)._abortController.signal;
     }
     JsValue credentials = "same-origin";
     if (this.withCredentials as bool) credentials = "include";
@@ -189,8 +185,8 @@ export class FileLoader extends Loader {
     ));
 
     // record states ( avoid data race )
-    JsValue mimeType = this.mimeType;
-    JsValue responseType = this.responseType;
+    JsValue mimeType = (this as JsValue).mimeType;
+    JsValue responseType = (this as JsValue).responseType;
 
     fetch(req)
       .then((JsValue response) => checkResponse(u, response))
@@ -232,18 +228,18 @@ export class FileLoader extends Loader {
   }
 
   FileLoader setResponseType(JsValue value) {
-    this.responseType = value;
+    (this as JsValue).responseType = value;
     return this;
   }
 
   FileLoader setMimeType(JsValue value) {
-    this.mimeType = value;
+    (this as JsValue).mimeType = value;
     return this;
   }
 
   FileLoader abort() {
-    this._abortController.abort();
-    this._abortController = new AbortController();
+    (this as JsValue)._abortController.abort();
+    (this as JsValue)._abortController = new AbortController();
     return this;
   }
 }

@@ -27,13 +27,19 @@ JsValue findGlobal() {
 }
 export JsValue _global = findGlobal();
 
-JsValue devtools() {
-  if (_global !== undefined) return _global.__THREE_DEVTOOLS__;
+JsValue devtoolsBare() {
   try {
     return __THREE_DEVTOOLS__;
   } catch (auto e) {
     return undefined;
   }
+}
+
+// The constructor's devtools announcement (upstream: `if (typeof __THREE_DEVTOOLS__ !== 'undefined')`), the
+// last statement of `init`, so the field writes before it stay straight-line.
+export void observeDevtools(JsValue o) {
+  JsValue d = if (_global !== undefined) { _global.__THREE_DEVTOOLS__ } else { devtoolsBare() };
+  if (d !== undefined) d.dispatchEvent(new CustomEvent("observe", object { detail: o }));
 }
 
 export sealed class Loader {
@@ -47,11 +53,7 @@ export sealed class Loader {
   JsValue cache;
 
   init(JsValue manager) {
-    if (manager !== undefined) {
-      this.manager = manager;
-    } else {
-      this.manager = DefaultLoadingManager as JsValue;
-    }
+    this.manager = if (manager !== undefined) { manager } else { DefaultLoadingManager as JsValue };
     this.crossOrigin = "anonymous";
     this.withCredentials = false;
     this.path = "";
@@ -59,10 +61,7 @@ export sealed class Loader {
     this.requestHeader = JS.object();
     this.priority = "auto";
     this.cache = "default";
-    JsValue d = devtools();
-    if (typeof d !== "undefined") {
-      d.dispatchEvent(new CustomEvent("observe", JS.object("detail", this as JsValue)));
-    }
+    observeDevtools(this as JsValue);
   }
 
   virtual JsValue loadAsync(JsValue url, JsValue onProgress) {

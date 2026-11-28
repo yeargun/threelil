@@ -37,21 +37,17 @@ bool noFetch() {
 }
 
 export class ImageBitmapLoader extends Loader {
-  bool isImageBitmapLoader;
-  JsValue options;
-  JsValue _abortController;
-
   init(JsValue manager) {
     super(manager);
-    this.isImageBitmapLoader = true;
+    (this as JsValue).isImageBitmapLoader = true;
     if (noCreateImageBitmap()) warn("ImageBitmapLoader: createImageBitmap() not supported.");
     if (noFetch()) warn("ImageBitmapLoader: fetch() not supported.");
-    this.options = JS.object("premultiplyAlpha", "none");
-    this._abortController = new AbortController();
+    (this as JsValue).options = JS.object("premultiplyAlpha", "none");
+    (this as JsValue)._abortController = new AbortController();
   }
 
   ImageBitmapLoader setOptions(JsValue options) {
-    this.options = options;
+    (this as JsValue).options = options;
     return this;
   }
 
@@ -97,9 +93,9 @@ export class ImageBitmapLoader extends Loader {
     fetchOptions.priority = this.priority;
     fetchOptions.cache = this.cache;
     if (typeof AbortSignal.any === "function") {
-      fetchOptions.signal = AbortSignal.any([this._abortController.signal, this.manager.abortController.signal]);
+      fetchOptions.signal = AbortSignal.any([(this as JsValue)._abortController.signal, this.manager.abortController.signal]);
     } else {
-      fetchOptions.signal = this._abortController.signal;
+      fetchOptions.signal = (this as JsValue)._abortController.signal;
     }
 
     JsValue promise = undefined;
@@ -125,8 +121,8 @@ export class ImageBitmapLoader extends Loader {
   }
 
   ImageBitmapLoader abort() {
-    this._abortController.abort();
-    this._abortController = new AbortController();
+    (this as JsValue)._abortController.abort();
+    (this as JsValue)._abortController = new AbortController();
     return this;
   }
 }

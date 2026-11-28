@@ -307,3 +307,18 @@ Size (prod effort 16, whole bundle vs main's dist at afef994): 515,784 / 129,305
 109,693 raw/gzip/brotli (+15,275 / +4,577 / +3,054). Upstream ObjectLoader.js minified alone with esbuild is
 17,126 B.
 On main 131f4fd: 518,283 / 129,680 / 106,743 -> 532,591 / 134,118 / 109,762 (+14,308 / +4,438 / +3,019).
+
+## Round 8: straight-line Loader construction
+
+- **Loader.init is straight-line.** The `if/else` on `manager` is an expression `if`, and the devtools probe moved
+  to `observeDevtools(this)`, the last statement. The prod build no longer pre-fills the 8 fields with `null`. The
+  per-call IIFE (the inlined `try` of the bare `__THREE_DEVTOOLS__` read) now sits only in the branch for a host
+  with neither `self` nor `global`. Browsers and Node read `_global.__THREE_DEVTOOLS__`, as Scene does.
+- **FileLoader and ImageBitmapLoader are fieldless.** They write `mimeType`/`responseType`/`_abortController` and
+  `isImageBitmapLoader`/`options`/`_abortController` through `this as JsValue`. This is core's Mesh pattern for
+  derived-class pre-fill (materials compiler issue 1). Own-key order is unchanged: loaders-file checks
+  `Object.keys`.
+- Measured (prod effort 16, load avg about 24, median of 15 x 100k constructions plus 3 setters): Loader
+  1.52 -> 1.28 ms against upstream's 1.25-1.31. TextureLoader 1.68-2.09 -> 1.46-1.80 against 1.35-1.46 (noisy).
+  FileLoader 1.80 -> 1.66 against 1.66. Suite row `Loader construct + setters`: 1.17 -> 1.03.
+- Size: 532,591/133,219/109,762 -> 532,321/133,178/109,794 (raw/gzip -9/brotli 11: -270/-41/+32).
