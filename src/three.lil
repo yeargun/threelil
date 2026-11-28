@@ -212,3 +212,8 @@ export constructor VideoTexture;
 export constructor VideoFrameTexture;
 export constructor HTMLTexture;
 // --- end lane materials ---
+// --- lane geometry ---
+import { ShapeUtils } from "./extras/ShapeUtils.lil";
+export { ShapeUtils };
+export constructor ShapeUtils;
+// --- end lane geometry ---

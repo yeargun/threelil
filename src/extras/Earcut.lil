@@ -1,0 +1,773 @@
+// Port of src/extras/Earcut.js and src/extras/lib/earcut.js (three r187 = mapbox/earcut 3.0.2).
+// Internal: `three` does not export Earcut; its one caller is ShapeUtils.triangulateShape (dim 2).
+// Native shape: upstream allocates one `{ i, x, y, prev, next, z, prevZ, nextZ, steiner }` object per
+// node; here nodes are int ids into module struct-of-arrays typed buffers, -1 is null. The caller writes
+// the flat 2D coordinates into `earcutData(len)` and hole starts into `earcutHoles(n)`; triangles come
+// back as vertex indices in `earcutTriangles()`. Same operations in the same order as upstream, so the
+// triangle list is identical (test/differential/ShapeUtils.diff.mjs).
+extern JsValue TypeError;
+
+int _cap = 0;
+int _n = 0;
+Int32Array _vi = new Int32Array(0);
+Float64Array _vx = new Float64Array(0);
+Float64Array _vy = new Float64Array(0);
+Int32Array _prev = new Int32Array(0);
+Int32Array _next = new Int32Array(0);
+Int32Array _pz = new Int32Array(0);
+Int32Array _nz = new Int32Array(0);
+Int32Array _z = new Int32Array(0);
+Uint8Array _st = new Uint8Array(0);
+
+Float64Array _data = new Float64Array(64);
+Int32Array _holes = new Int32Array(8);
+Int32Array _tri = new Int32Array(192);
+int _tn = 0;
+
+// Input buffer for `len` coordinates (contents are overwritten by the caller).
+export Float64Array earcutData(int len) {
+  if (_data.length < len) _data = new Float64Array(len + (len >> 1));
+  return _data;
+}
+export Int32Array earcutHoles(int count) {
+  if (_holes.length < count) _holes = new Int32Array(count + (count >> 1));
+  return _holes;
+}
+export Int32Array earcutTriangles() {
+  return _tri;
+}
+
+void reserve(int need) {
+  if (need <= _cap) return;
+  int cap = _cap * 2;
+  if (cap < need) cap = need;
+  Int32Array vi = new Int32Array(cap); vi.set(_vi.subarray(0, _n)); _vi = vi;
+  Float64Array vx = new Float64Array(cap); vx.set(_vx.subarray(0, _n)); _vx = vx;
+  Float64Array vy = new Float64Array(cap); vy.set(_vy.subarray(0, _n)); _vy = vy;
+  Int32Array pr = new Int32Array(cap); pr.set(_prev.subarray(0, _n)); _prev = pr;
+  Int32Array nx = new Int32Array(cap); nx.set(_next.subarray(0, _n)); _next = nx;
+  Int32Array pz = new Int32Array(cap); pz.set(_pz.subarray(0, _n)); _pz = pz;
+  Int32Array nz = new Int32Array(cap); nz.set(_nz.subarray(0, _n)); _nz = nz;
+  Int32Array z = new Int32Array(cap); z.set(_z.subarray(0, _n)); _z = z;
+  Uint8Array st = new Uint8Array(cap); st.set(_st.subarray(0, _n)); _st = st;
+  _cap = cap;
+}
+
+void pushTri(int a, int b, int c) {
+  if (_tn + 3 > _tri.length) {
+    Int32Array t = new Int32Array(_tri.length * 2);
+    t.set(_tri);
+    _tri = t;
+  }
+  _tri[_tn] = a;
+  _tri[_tn + 1] = b;
+  _tri[_tn + 2] = c;
+  _tn += 3;
+}
+
+// Triangulates `len` coordinates of `earcutData` with `holeCount` hole starts (vertex indices) of
+// `earcutHoles`; returns the number of indices written to `earcutTriangles()`.
+export int earcut(int len, int holeCount) {
+  _n = 0;
+  _tn = 0;
+  // Nodes: one per vertex plus two per bridge or split; growth stays possible, this avoids it in practice.
+  reserve((len >> 1) * 2 + holeCount * 2 + 16);
+  bool hasHoles = holeCount > 0;
+  int outerLen = len;
+  if (hasHoles) outerLen = _holes[0] * 2;
+  int outerNode = linkedList(0, outerLen, true);
+
+  if (outerNode == -1 || _next[outerNode] == _prev[outerNode]) return 0;
+
+  float minX = 0.0;
+  float minY = 0.0;
+  float invSize = 0.0;
+
+  if (hasHoles) outerNode = eliminateHoles(len, holeCount, outerNode);
+
+  // if the shape is not too simple, we'll use z-order curve hash later; calculate polygon bbox
+  if (len > 160) {
+    minX = _data[0];
+    minY = _data[1];
+    float maxX = minX;
+    float maxY = minY;
+    for (int i = 2; i < outerLen; i += 2) {
+      float x = _data[i];
+      float y = _data[i + 1];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    // minX, minY and invSize are later used to transform coords into integers for z-order calculation
+    invSize = (maxX - minX).max(maxY - minY);
+    if (invSize != 0.0) invSize = 32767.0 / invSize; else invSize = 0.0;
+  }
+  // upstream tests `invSize` for truthiness (undefined for simple shapes, NaN for NaN input)
+  bool hashed = invSize != 0.0 && invSize == invSize;
+
+  earcutLinked(outerNode, minX, minY, invSize, hashed, 0);
+  return _tn;
+}
+
+// create a circular doubly linked list from polygon points in the specified winding order
+int linkedList(int start, int end, bool clockwise) {
+  int last = -1;
+  if (clockwise == (signedArea(start, end) > 0.0)) {
+    for (int i = start; i < end; i += 2) last = insertNode(i / 2, _data[i], _data[i + 1], last);
+  } else {
+    for (int i = end - 2; i >= start; i -= 2) last = insertNode(i / 2, _data[i], _data[i + 1], last);
+  }
+  if (last != -1 && equals(last, _next[last])) {
+    removeNode(last);
+    last = _next[last];
+  }
+  return last;
+}
+
+// eliminate colinear or duplicate points
+int filterPoints(int start, int end0) {
+  if (start == -1) return start;
+  int end = end0;
+  if (end == -1) end = start;
+  int p = start;
+  bool scanAgain = false;
+  while (true) {
+    scanAgain = false;
+    if (_st[p] == 0 && (equals(p, _next[p]) || area(_prev[p], p, _next[p]) == 0.0)) {
+      removeNode(p);
+      p = _prev[p];
+      end = p;
+      if (p == _next[p]) break;
+      scanAgain = true;
+    } else {
+      p = _next[p];
+    }
+    if (!(scanAgain || p != end)) break;
+  }
+  return end;
+}
+
+// main ear slicing loop which triangulates a polygon (given as a linked list)
+void earcutLinked(int ear0, float minX, float minY, float invSize, bool hashed, int pass) {
+  if (ear0 == -1) return;
+  int ear = ear0;
+
+  // interlink polygon nodes in z-order
+  if (pass == 0 && hashed) indexCurve(ear, minX, minY, invSize);
+
+  int stop = ear;
+
+  // iterate through ears, slicing them one by one
+  while (_prev[ear] != _next[ear]) {
+    int prev = _prev[ear];
+    int next = _next[ear];
+    bool isAnEar = false;
+    if (hashed) isAnEar = isEarHashed(ear, minX, minY, invSize); else isAnEar = isEar(ear);
+    if (isAnEar) {
+      pushTri(_vi[prev], _vi[ear], _vi[next]); // cut off the triangle
+      removeNode(ear);
+      // skipping the next vertex leads to less sliver triangles
+      ear = _next[next];
+      stop = _next[next];
+      continue;
+    }
+
+    ear = next;
+
+    // if we looped through the whole remaining polygon and can't find any more ears
+    if (ear == stop) {
+      if (pass == 0) {
+        // try filtering points and slicing scanAgain
+        earcutLinked(filterPoints(ear, -1), minX, minY, invSize, hashed, 1);
+      } else if (pass == 1) {
+        // if this didn't work, try curing all small self-intersections locally
+        ear = cureLocalIntersections(filterPoints(ear, -1));
+        earcutLinked(ear, minX, minY, invSize, hashed, 2);
+      } else if (pass == 2) {
+        // as a last resort, try splitting the remaining polygon into two
+        splitEarcut(ear, minX, minY, invSize, hashed);
+      }
+      break;
+    }
+  }
+}
+
+// check whether a polygon node forms a valid ear with adjacent nodes
+// (the point-in-ear test of upstream's pointInTriangleExceptFirst and area is written inline: same expressions)
+bool isEar(int ear) {
+  Float64Array vx = _vx;
+  Float64Array vy = _vy;
+  Int32Array nxt = _next;
+  Int32Array prv = _prev;
+  int a = prv[ear];
+  int c = nxt[ear];
+  float ax = vx[a];
+  float bx = vx[ear];
+  float cx = vx[c];
+  float ay = vy[a];
+  float by = vy[ear];
+  float cy = vy[c];
+
+  if ((by - ay) * (cx - bx) - (bx - ax) * (cy - by) >= 0.0) return false; // reflex, can't be an ear
+
+  // triangle bbox
+  float x0 = ax.min(bx).min(cx);
+  float y0 = ay.min(by).min(cy);
+  float x1 = ax.max(bx).max(cx);
+  float y1 = ay.max(by).max(cy);
+
+  // now make sure we don't have other points inside the potential ear
+  int p = nxt[c];
+  while (p != a) {
+    {
+      float px = vx[p];
+      float py = vy[p];
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1 &&
+          !(ax == px && ay == py) &&
+          (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+          (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+          (bx - px) * (cy - py) >= (cx - px) * (by - py)) {
+        int pp = prv[p];
+        int pn = nxt[p];
+        if ((py - vy[pp]) * (vx[pn] - px) - (px - vx[pp]) * (vy[pn] - py) >= 0.0) return false;
+      }
+    }
+    p = nxt[p];
+  }
+  return true;
+}
+
+bool isEarHashed(int ear, float minX, float minY, float invSize) {
+  Float64Array vx = _vx;
+  Float64Array vy = _vy;
+  Int32Array nxt = _next;
+  Int32Array prv = _prev;
+  Int32Array zs = _z;
+  Int32Array pzs = _pz;
+  Int32Array nzs = _nz;
+  int a = prv[ear];
+  int c = nxt[ear];
+  float ax = vx[a];
+  float bx = vx[ear];
+  float cx = vx[c];
+  float ay = vy[a];
+  float by = vy[ear];
+  float cy = vy[c];
+
+  if ((by - ay) * (cx - bx) - (bx - ax) * (cy - by) >= 0.0) return false; // reflex, can't be an ear
+
+  // triangle bbox
+  float x0 = ax.min(bx).min(cx);
+  float y0 = ay.min(by).min(cy);
+  float x1 = ax.max(bx).max(cx);
+  float y1 = ay.max(by).max(cy);
+
+  // z-order range for the current triangle bbox;
+  int minZ = zOrder(x0, y0, minX, minY, invSize);
+  int maxZ = zOrder(x1, y1, minX, minY, invSize);
+
+  int p = pzs[ear];
+  int n = nzs[ear];
+
+  // look for points inside the triangle in both directions
+  while (p != -1 && zs[p] >= minZ && n != -1 && zs[n] <= maxZ) {
+    {
+      float px = vx[p];
+      float py = vy[p];
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && p != a && p != c &&
+          !(ax == px && ay == py) &&
+          (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+          (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+          (bx - px) * (cy - py) >= (cx - px) * (by - py)) {
+        int pp = prv[p];
+        int pn = nxt[p];
+        if ((py - vy[pp]) * (vx[pn] - px) - (px - vx[pp]) * (vy[pn] - py) >= 0.0) return false;
+      }
+    }
+    p = pzs[p];
+    {
+      float px = vx[n];
+      float py = vy[n];
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && n != a && n != c &&
+          !(ax == px && ay == py) &&
+          (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+          (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+          (bx - px) * (cy - py) >= (cx - px) * (by - py)) {
+        int pp = prv[n];
+        int pn = nxt[n];
+        if ((py - vy[pp]) * (vx[pn] - px) - (px - vx[pp]) * (vy[pn] - py) >= 0.0) return false;
+      }
+    }
+    n = nzs[n];
+  }
+
+  // look for remaining points in decreasing z-order
+  while (p != -1 && zs[p] >= minZ) {
+    {
+      float px = vx[p];
+      float py = vy[p];
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && p != a && p != c &&
+          !(ax == px && ay == py) &&
+          (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+          (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+          (bx - px) * (cy - py) >= (cx - px) * (by - py)) {
+        int pp = prv[p];
+        int pn = nxt[p];
+        if ((py - vy[pp]) * (vx[pn] - px) - (px - vx[pp]) * (vy[pn] - py) >= 0.0) return false;
+      }
+    }
+    p = pzs[p];
+  }
+
+  // look for remaining points in increasing z-order
+  while (n != -1 && zs[n] <= maxZ) {
+    {
+      float px = vx[n];
+      float py = vy[n];
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && n != a && n != c &&
+          !(ax == px && ay == py) &&
+          (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+          (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+          (bx - px) * (cy - py) >= (cx - px) * (by - py)) {
+        int pp = prv[n];
+        int pn = nxt[n];
+        if ((py - vy[pp]) * (vx[pn] - px) - (px - vx[pp]) * (vy[pn] - py) >= 0.0) return false;
+      }
+    }
+    n = nzs[n];
+  }
+  return true;
+}
+
+// go through all polygon nodes and cure small local self-intersections
+int cureLocalIntersections(int start0) {
+  int start = start0;
+  int p = start;
+  while (true) {
+    int a = _prev[p];
+    int b = _next[_next[p]];
+    if (!equals(a, b) && intersects(a, p, _next[p], b) && locallyInside(a, b) && locallyInside(b, a)) {
+      pushTri(_vi[a], _vi[p], _vi[b]);
+      // remove two nodes involved
+      removeNode(p);
+      removeNode(_next[p]);
+      p = b;
+      start = b;
+    }
+    p = _next[p];
+    if (!(p != start)) break;
+  }
+  return filterPoints(p, -1);
+}
+
+// try splitting polygon into two and triangulate them independently
+void splitEarcut(int start, float minX, float minY, float invSize, bool hashed) {
+  // look for a valid diagonal that divides the polygon into two
+  int a = start;
+  while (true) {
+    int b = _next[_next[a]];
+    while (b != _prev[a]) {
+      if (_vi[a] != _vi[b] && isValidDiagonal(a, b)) {
+        // split the polygon in two by the diagonal
+        int c = splitPolygon(a, b);
+        // filter colinear points around the cuts
+        a = filterPoints(a, _next[a]);
+        c = filterPoints(c, _next[c]);
+        // run earcut on each half
+        earcutLinked(a, minX, minY, invSize, hashed, 0);
+        earcutLinked(c, minX, minY, invSize, hashed, 0);
+        return;
+      }
+      b = _next[b];
+    }
+    a = _next[a];
+    if (!(a != start)) break;
+  }
+}
+
+// link every hole into the outer loop, producing a single-ring polygon without holes
+int eliminateHoles(int len, int holeCount, int outerNode0) {
+  int outerNode = outerNode0;
+  Int32Array queue = new Int32Array(holeCount);
+  for (int i = 0; i < holeCount; i += 1) {
+    int start = _holes[i] * 2;
+    int end = len;
+    if (i < holeCount - 1) end = _holes[i + 1] * 2;
+    int list = linkedList(start, end, false);
+    // upstream reads `list.next` of an empty hole's undefined list
+    if (list == -1) throw new TypeError("Cannot read properties of undefined (reading 'next')");
+    if (list == _next[list]) _st[list] = 1;
+    queue[i] = getLeftmost(list);
+  }
+
+  if (holeCount > 1) {
+    // Array.prototype.sort keeps upstream's order exactly, also for inconsistent (NaN) comparisons
+    JsValue q = [] as JsValue;
+    for (int i = 0; i < holeCount; i += 1) q.push(queue[i]);
+    q.sort(((JsValue a, JsValue b) => compareXYSlope(a as int, b as int)) as JsValue);
+    for (int i = 0; i < holeCount; i += 1) queue[i] = q[i] as int;
+  }
+
+  // process holes from left to right
+  for (int i = 0; i < holeCount; i += 1) {
+    outerNode = eliminateHole(queue[i], outerNode);
+  }
+  return outerNode;
+}
+
+float compareXYSlope(int a, int b) {
+  float result = _vx[a] - _vx[b];
+  // when the left-most point of 2 holes meet at a vertex, sort the holes counterclockwise so that when we find
+  // the bridge to the outer shell is always the point that they meet at.
+  if (result == 0.0) {
+    result = _vy[a] - _vy[b];
+    if (result == 0.0) {
+      int an = _next[a];
+      int bn = _next[b];
+      float aSlope = (_vy[an] - _vy[a]) / (_vx[an] - _vx[a]);
+      float bSlope = (_vy[bn] - _vy[b]) / (_vx[bn] - _vx[b]);
+      result = aSlope - bSlope;
+    }
+  }
+  return result;
+}
+
+// find a bridge between vertices that connects hole with an outer ring and link it
+int eliminateHole(int hole, int outerNode) {
+  int bridge = findHoleBridge(hole, outerNode);
+  if (bridge == -1) return outerNode;
+  int bridgeReverse = splitPolygon(bridge, hole);
+  // filter collinear points around the cuts
+  filterPoints(bridgeReverse, _next[bridgeReverse]);
+  return filterPoints(bridge, _next[bridge]);
+}
+
+// David Eberly's algorithm for finding a bridge between hole and outer polygon
+int findHoleBridge(int hole, int outerNode) {
+  Float64Array vx = _vx;
+  Float64Array vy = _vy;
+  Int32Array nxt = _next;
+  int p = outerNode;
+  float hx = vx[hole];
+  float hy = vy[hole];
+  float qx = -1.0 / 0.0;
+  int m = -1;
+
+  // find a segment intersected by a ray from the hole's leftmost point to the left;
+  // segment's endpoint with lesser x will be potential connection point
+  // unless they intersect at a vertex, then choose the vertex
+  if (equals(hole, p)) return p;
+  while (true) {
+    int pn = nxt[p];
+    if (equals(hole, pn)) return pn;
+    else if (hy <= vy[p] && hy >= vy[pn] && vy[pn] != vy[p]) {
+      float x = vx[p] + (hy - vy[p]) * (vx[pn] - vx[p]) / (vy[pn] - vy[p]);
+      if (x <= hx && x > qx) {
+        qx = x;
+        if (vx[p] < vx[pn]) m = p; else m = pn;
+        if (x == hx) return m; // hole touches outer segment; pick leftmost endpoint
+      }
+    }
+    p = pn;
+    if (!(p != outerNode)) break;
+  }
+
+  if (m == -1) return -1;
+
+  // look for points inside the triangle of hole point, segment intersection and endpoint;
+  // if there are no points found, we have a valid connection;
+  // otherwise choose the point of the minimum angle with the ray as connection point
+  int stop = m;
+  float mx = vx[m];
+  float my = vy[m];
+  float tanMin = 1.0 / 0.0;
+  float tax = qx;
+  float tcx = hx;
+  if (hy < my) { tax = hx; tcx = qx; }
+
+  p = m;
+  while (true) {
+    float px = vx[p];
+    float py = vy[p];
+    if (hx >= px && px >= mx && hx != px && pointInTriangle(tax, hy, mx, my, tcx, hy, px, py)) {
+      float tan = (hy - py).abs() / (hx - px); // tangential
+      if (locallyInside(p, hole) &&
+          (tan < tanMin || (tan == tanMin && (px > vx[m] || (px == vx[m] && sectorContainsSector(m, p)))))) {
+        m = p;
+        tanMin = tan;
+      }
+    }
+    p = nxt[p];
+    if (!(p != stop)) break;
+  }
+  return m;
+}
+
+// whether sector in vertex m contains sector in vertex p in the same coordinates
+bool sectorContainsSector(int m, int p) {
+  return area(_prev[m], m, _prev[p]) < 0.0 && area(_next[p], m, _next[m]) < 0.0;
+}
+
+// interlink polygon nodes in z-order
+void indexCurve(int start, float minX, float minY, float invSize) {
+  int p = start;
+  while (true) {
+    if (_z[p] == 0) _z[p] = zOrder(_vx[p], _vy[p], minX, minY, invSize);
+    _pz[p] = _prev[p];
+    _nz[p] = _next[p];
+    p = _next[p];
+    if (!(p != start)) break;
+  }
+  _nz[_pz[p]] = -1;
+  _pz[p] = -1;
+  sortLinked(p);
+}
+
+// Simon Tatham's linked list merge sort algorithm
+// http://www.chiark.greenend.org.uk/~sgtatham/algorithms/listsort.html
+void sortLinked(int list0) {
+  Int32Array zs = _z;
+  Int32Array pzs = _pz;
+  Int32Array nzs = _nz;
+  int list = list0;
+  int numMerges = 0;
+  int inSize = 1;
+  while (true) {
+    int p = list;
+    int e = -1;
+    list = -1;
+    int tail = -1;
+    numMerges = 0;
+    while (p != -1) {
+      numMerges += 1;
+      int q = p;
+      int pSize = 0;
+      for (int i = 0; i < inSize; i += 1) {
+        pSize += 1;
+        q = nzs[q];
+        if (q == -1) break;
+      }
+      int qSize = inSize;
+      while (pSize > 0 || (qSize > 0 && q != -1)) {
+        if (pSize != 0 && (qSize == 0 || q == -1 || zs[p] <= zs[q])) {
+          e = p;
+          p = nzs[p];
+          pSize -= 1;
+        } else {
+          e = q;
+          q = nzs[q];
+          qSize -= 1;
+        }
+        if (tail != -1) nzs[tail] = e; else list = e;
+        pzs[e] = tail;
+        tail = e;
+      }
+      p = q;
+    }
+    nzs[tail] = -1;
+    inSize *= 2;
+    if (!(numMerges > 1)) break;
+  }
+}
+
+// z-order of a point given coords and inverse of the longer side of data bbox
+int zOrder(float fx, float fy, float minX, float minY, float invSize) {
+  // coords are transformed into non-negative 15-bit integer range
+  int x = ((fx - minX) * invSize).toInt();
+  int y = ((fy - minY) * invSize).toInt();
+
+  x = (x | (x << 8)) & 0x00FF00FF;
+  x = (x | (x << 4)) & 0x0F0F0F0F;
+  x = (x | (x << 2)) & 0x33333333;
+  x = (x | (x << 1)) & 0x55555555;
+
+  y = (y | (y << 8)) & 0x00FF00FF;
+  y = (y | (y << 4)) & 0x0F0F0F0F;
+  y = (y | (y << 2)) & 0x33333333;
+  y = (y | (y << 1)) & 0x55555555;
+
+  return x | (y << 1);
+}
+
+// find the leftmost node of a polygon ring
+int getLeftmost(int start) {
+  int p = start;
+  int leftmost = start;
+  while (true) {
+    if (_vx[p] < _vx[leftmost] || (_vx[p] == _vx[leftmost] && _vy[p] < _vy[leftmost])) leftmost = p;
+    p = _next[p];
+    if (!(p != start)) break;
+  }
+  return leftmost;
+}
+
+// check if a point lies within a convex triangle
+bool pointInTriangle(float ax, float ay, float bx, float by, float cx, float cy, float px, float py) {
+  return (cx - px) * (ay - py) >= (ax - px) * (cy - py) &&
+    (ax - px) * (by - py) >= (bx - px) * (ay - py) &&
+    (bx - px) * (cy - py) >= (cx - px) * (by - py);
+}
+
+// upstream's `area(...) || area(...)`: a float is truthy when it is neither 0 nor NaN
+bool truthy(float v) {
+  return v != 0.0 && v == v;
+}
+
+// check if a diagonal between two polygon nodes is valid (lies in polygon interior)
+bool isValidDiagonal(int a, int b) {
+  return _vi[_next[a]] != _vi[b] && _vi[_prev[a]] != _vi[b] && !intersectsPolygon(a, b) && // doesn't intersect other edges
+    ((locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && // locally visible
+      (truthy(area(_prev[a], a, _prev[b])) || truthy(area(a, _prev[b], b)))) || // does not create opposite-facing sectors
+     (equals(a, b) && area(_prev[a], a, _next[a]) > 0.0 && area(_prev[b], b, _next[b]) > 0.0)); // special zero-length case
+}
+
+// signed area of a triangle
+float area(int p, int q, int r) {
+  return (_vy[q] - _vy[p]) * (_vx[r] - _vx[q]) - (_vx[q] - _vx[p]) * (_vy[r] - _vy[q]);
+}
+
+// check if two points are equal
+bool equals(int p1, int p2) {
+  return _vx[p1] == _vx[p2] && _vy[p1] == _vy[p2];
+}
+
+// check if two segments intersect
+bool intersects(int p1, int q1, int p2, int q2) {
+  int o1 = sign(area(p1, q1, p2));
+  int o2 = sign(area(p1, q1, q2));
+  int o3 = sign(area(p2, q2, p1));
+  int o4 = sign(area(p2, q2, q1));
+
+  if (o1 != o2 && o3 != o4) return true; // general case
+
+  if (o1 == 0 && onSegment(p1, p2, q1)) return true; // p1, q1 and p2 are collinear and p2 lies on p1q1
+  if (o2 == 0 && onSegment(p1, q2, q1)) return true; // p1, q1 and q2 are collinear and q2 lies on p1q1
+  if (o3 == 0 && onSegment(p2, p1, q2)) return true; // p2, q2 and p1 are collinear and p1 lies on p2q2
+  if (o4 == 0 && onSegment(p2, q1, q2)) return true; // p2, q2 and q1 are collinear and q1 lies on p2q2
+
+  return false;
+}
+
+// for collinear points p, q, r, check if point q lies on segment pr
+bool onSegment(int p, int q, int r) {
+  float qx = _vx[q];
+  float qy = _vy[q];
+  return qx <= _vx[p].max(_vx[r]) && qx >= _vx[p].min(_vx[r]) && qy <= _vy[p].max(_vy[r]) && qy >= _vy[p].min(_vy[r]);
+}
+
+int sign(float num) {
+  if (num > 0.0) return 1;
+  if (num < 0.0) return -1;
+  return 0;
+}
+
+// check if a polygon diagonal intersects any polygon segments
+bool intersectsPolygon(int a, int b) {
+  int ia = _vi[a];
+  int ib = _vi[b];
+  int p = a;
+  while (true) {
+    int pn = _next[p];
+    if (_vi[p] != ia && _vi[pn] != ia && _vi[p] != ib && _vi[pn] != ib && intersects(p, pn, a, b)) return true;
+    p = pn;
+    if (!(p != a)) break;
+  }
+  return false;
+}
+
+// check if a polygon diagonal is locally inside the polygon
+bool locallyInside(int a, int b) {
+  if (area(_prev[a], a, _next[a]) < 0.0) return area(a, b, _next[a]) >= 0.0 && area(a, _prev[a], b) >= 0.0;
+  return area(a, b, _prev[a]) < 0.0 || area(a, _next[a], b) < 0.0;
+}
+
+// check if the middle point of a polygon diagonal is inside the polygon
+bool middleInside(int a, int b) {
+  Float64Array vx = _vx;
+  Float64Array vy = _vy;
+  int p = a;
+  bool inside = false;
+  float px = (vx[a] + vx[b]) / 2.0;
+  float py = (vy[a] + vy[b]) / 2.0;
+  while (true) {
+    int pn = _next[p];
+    if (((vy[p] > py) != (vy[pn] > py)) && vy[pn] != vy[p] &&
+        (px < (vx[pn] - vx[p]) * (py - vy[p]) / (vy[pn] - vy[p]) + vx[p])) inside = !inside;
+    p = pn;
+    if (!(p != a)) break;
+  }
+  return inside;
+}
+
+// link two polygon vertices with a bridge; if the vertices belong to the same ring, it splits polygon into two;
+// if one belongs to the outer ring and another to a hole, it merges it into a single ring
+int splitPolygon(int a, int b) {
+  int a2 = createNode(_vi[a], _vx[a], _vy[a]);
+  int b2 = createNode(_vi[b], _vx[b], _vy[b]);
+  int an = _next[a];
+  int bp = _prev[b];
+
+  _next[a] = b;
+  _prev[b] = a;
+
+  _next[a2] = an;
+  _prev[an] = a2;
+
+  _next[b2] = a2;
+  _prev[a2] = b2;
+
+  _next[bp] = b2;
+  _prev[b2] = bp;
+
+  return b2;
+}
+
+// create a node and optionally link it with previous one (in a circular doubly linked list)
+int insertNode(int i, float x, float y, int last) {
+  int p = createNode(i, x, y);
+  if (last == -1) {
+    _prev[p] = p;
+    _next[p] = p;
+  } else {
+    _next[p] = _next[last];
+    _prev[p] = last;
+    _prev[_next[last]] = p;
+    _next[last] = p;
+  }
+  return p;
+}
+
+void removeNode(int p) {
+  _prev[_next[p]] = _prev[p];
+  _next[_prev[p]] = _next[p];
+  if (_pz[p] != -1) _nz[_pz[p]] = _nz[p];
+  if (_nz[p] != -1) _pz[_nz[p]] = _pz[p];
+}
+
+int createNode(int i, float x, float y) {
+  if (_n == _cap) reserve(_n + 1);
+  int p = _n;
+  _n += 1;
+  _vi[p] = i;
+  _vx[p] = x;
+  _vy[p] = y;
+  _prev[p] = -1;
+  _next[p] = -1;
+  _z[p] = 0;
+  _pz[p] = -1;
+  _nz[p] = -1;
+  _st[p] = 0;
+  return p;
+}
+
+// signed area of a ring of `_data`
+float signedArea(int start, int end) {
+  float sum = 0.0;
+  int j = end - 2;
+  for (int i = start; i < end; i += 2) {
+    sum += (_data[j] - _data[i]) * (_data[i + 1] + _data[j + 1]);
+    j = i;
+  }
+  return sum;
+}

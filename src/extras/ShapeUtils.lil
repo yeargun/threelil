@@ -1,0 +1,88 @@
+// Port of src/extras/ShapeUtils.js (three r187).
+// `ShapeUtils` is upstream's public class with three static methods; `shapeArea`/`isClockWise`/
+// `triangulateShape` are the typed module functions for static calls (ShapePath, ShapeGeometry,
+// ExtrudeGeometry). Native shape: triangulateShape writes the contour and hole coordinates straight into
+// Earcut's Float64Array input (upstream pushes them into a JS array, earcut copies them into node objects,
+// returns a JS triangle array that is sliced into faces); faces are built from Earcut's Int32Array output.
+import { Object, defineMethod } from "../host.lil";
+import { earcut, earcutData, earcutHoles, earcutTriangles } from "./Earcut.lil";
+
+export float shapeArea(JsValue contour) {
+  float n = contour.length;
+  float a = 0.0;
+  // `p` starts at `n - 1` as a JS number (contour.length may be any value upstream reads)
+  float p = n - 1.0;
+  for (float q = 0.0; q < n; q += 1.0) {
+    a += (contour[p].x as float) * (contour[q].y as float) - (contour[q].x as float) * (contour[p].y as float);
+    p = q;
+  }
+  return a * 0.5;
+}
+
+export bool isClockWise(JsValue pts) {
+  return shapeArea(pts) < 0.0;
+}
+
+void removeDupEndPts(JsValue points) {
+  float l = points.length;
+  if (l > 2.0 && (points[l - 1.0].equals(points[0]) as bool)) {
+    points.pop();
+  }
+}
+JsValue _removeDupEndPts = ((JsValue points) => { removeDupEndPts(points); }) as JsValue;
+
+int addContour(Float64Array data, int at, JsValue contour) {
+  int k = at;
+  int n = contour.length.toInt();
+  for (int i = 0; i < n; i += 1) {
+    JsValue pt = contour[i];
+    data[k] = pt.x as float;
+    data[k + 1] = pt.y as float;
+    k += 2;
+  }
+  return k;
+}
+
+export JsValue triangulateShape(JsValue contour, JsValue holes) {
+  JsValue faces = [] as JsValue; // final array of vertex indices like [ [ a,b,d ], [ b,c,d ] ]
+
+  removeDupEndPts(contour);
+  holes.forEach(_removeDupEndPts);
+
+  int holeCount = holes.length.toInt();
+  int total = contour.length.toInt();
+  for (int i = 0; i < holeCount; i += 1) total += holes[i].length.toInt();
+
+  Float64Array data = earcutData(total * 2); // flat array of vertices like [ x0,y0, x1,y1, x2,y2, ... ]
+  Int32Array holeIndices = earcutHoles(holeCount);
+  int k = addContour(data, 0, contour);
+  int holeIndex = contour.length.toInt();
+  for (int i = 0; i < holeCount; i += 1) {
+    holeIndices[i] = holeIndex;
+    JsValue hole = holes[i];
+    holeIndex += hole.length.toInt();
+    k = addContour(data, k, hole);
+  }
+
+  int count = earcut(k, holeCount);
+  Int32Array triangles = earcutTriangles();
+  for (int i = 0; i < count; i += 3) {
+    faces.push([triangles[i], triangles[i + 1], triangles[i + 2]] as JsValue);
+  }
+  return faces;
+}
+
+export class ShapeUtils {
+  init() {}
+}
+export constructor ShapeUtils;
+
+// Upstream's static methods, with their `name` (a class body would give it; non-writable, configurable).
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = ShapeUtils as JsValue;
+defineStatic(_ctor, "area", ((JsValue contour) => shapeArea(contour)) as JsValue);
+defineStatic(_ctor, "isClockWise", ((JsValue pts) => isClockWise(pts)) as JsValue);
+defineStatic(_ctor, "triangulateShape", ((JsValue contour, JsValue holes) => triangulateShape(contour, holes)) as JsValue);

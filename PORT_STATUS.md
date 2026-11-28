@@ -65,10 +65,10 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/core/UniformsGroup.js` | 3,640 | converted | UniformsGroup.tests.js green; UniformsGroup.diff.mjs 24,000 steps (id descriptor, key order) |
 | `src/extras/Controls.js` | 2,522 | todo |  |
 | `src/extras/DataUtils.js` | 4,553 | converted | DataUtils.tests.js green (namespace redirect); DataUtils.diff.mjs 335,220 conversions equal |
-| `src/extras/Earcut.js` | 850 | todo |  |
+| `src/extras/Earcut.js` | 850 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/extras/ImageUtils.js` | 2,850 | todo |  |
 | `src/extras/PMREMGenerator.js` | 21,072 | todo |  |
-| `src/extras/ShapeUtils.js` | 2,312 | todo |  |
+| `src/extras/ShapeUtils.js` | 2,312 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/extras/TextureUtils.js` | 10,486 | todo |  |
 | `src/extras/core/Curve.js` | 12,458 | todo |  |
 | `src/extras/core/CurvePath.js` | 5,960 | todo |  |
@@ -87,7 +87,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/extras/curves/QuadraticBezierCurve.js` | 2,546 | todo |  |
 | `src/extras/curves/QuadraticBezierCurve3.js` | 2,117 | todo |  |
 | `src/extras/curves/SplineCurve.js` | 2,963 | todo |  |
-| `src/extras/lib/earcut.js` | 21,364 | todo |  |
+| `src/extras/lib/earcut.js` | 21,364 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/geometries/BoxGeometry.js` | 5,933 | todo |  |
 | `src/geometries/CapsuleGeometry.js` | 5,763 | todo |  |
 | `src/geometries/CircleGeometry.js` | 3,522 | todo |  |
