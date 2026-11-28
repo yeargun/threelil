@@ -33,6 +33,16 @@ Workaround: `JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;`
 BufferAttribute does; the emitted call is `vk.isArray(b)`. The cleanup is a shared `Array` extern in `src/host.lil`
 (core lane).
 
+Round 9 (compiler d985d6ff): still a conflict when declared twice, but an extern binding **can be exported and
+imported**: `extern ArrayHost Array; export { Array };` in one module and `import { Array } from "…"` in another
+compiles to a bare `Array.isArray(x)` (scratch repro: two modules, `--dev`). So this needs no compiler change: the
+core lane declares the `Array` extern once (host.lil or utils.lil) with `export { Array }`, UniformsGroup.lil imports
+it, and every `_Array`-style workaround (BufferAttribute, BufferGeometry, Object3D, UniformsUtils, animation,
+loaders, textures) imports it too. Dist today has 9 mangled `X=Object.getPrototypeOf([]).constructor` bindings
+(plus animation's legitimate `ValueBufferType = Array`); a counterfactual on dist 18:29 that drops them and writes
+`Array` at their 17 uses: 511,970 / 126,356 / 104,044 → 511,652 / 126,293 / 104,060 (**−318 raw / −63 gz / +16 br**).
+Small, but it also removes glue the brief forbids.
+
 ## 3. A nested shape value imported from another module is never pruned (closed world)
 
 ```lil

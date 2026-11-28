@@ -288,3 +288,17 @@ matches. The slice must win all three codecs, and today it loses to Oxc by +7,77
 concatenation and make one chunk read keep its fragments in closed-world apps. Dropped; the table stays one
 literal of whole strings, and the fix for raw stays compiler issue 1 (template literals: −8,194 raw, −314 gzip,
 −193 brotli, a win on all three).
+
+## Round 9: re-checks at compiler d985d6ff, UniformsUtils speed, the `Array` extern
+
+- Compiler issues 1 (template literals) and 3 (nested shape pruning) are still open: dist has 3,822 escaped `\n`
+  and no template-literal chunks. Issue 1 is P2 in the compiler lane's queue; issue 3 is a closed-world item there.
+- The slice already follows the brief's pure-leaf-module rule: no `export constructor` or top-level prototype
+  installs in `src/renderers/shaders/*.lil`; the closed-world 41 KB of the UniformsUtils app is still core/math's
+  (Box2/Box3/Color/Euler/Matrix3/Matrix4/… keep `export constructor` in their leaf modules).
+- Issue 2 is a port fix, not a compiler fix: an exported extern binding can be imported (details and the
+  counterfactual, −318 raw / −63 gz / +16 br over the whole dist, in `docs/compiler-issues/shaders.md` 2). Left
+  to the core lane, which owns UniformsGroup.lil and host.lil; UniformsUtils switches to the import when it lands.
+- Speed (`node benchmarks/run.mjs uniforms --runs 9`, dist 18:29, ratio threelil / upstream, shared machine):
+  clone physical-shaped ×100 0.841, basic-shaped ×1000 0.881, merge 4 groups ×300 0.958, own ShaderLib.physical
+  ×100 0.902, own ShaderLib.lambert ×100 0.925. All five still faster than upstream.
