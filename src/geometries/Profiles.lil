@@ -1,0 +1,242 @@
+// Port of src/geometries/{LatheGeometry,CapsuleGeometry}.js (three r187), in the shape of Primitives.lil: one
+// preallocated typed array per attribute sized from the parameters, filled in upstream's loops, vertex order and
+// float operation order. Upstream's Vector2/Vector3 helpers are scalar locals.
+import { Object } from "../host.lil";
+import { defineStatic } from "../extras/statics.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { setBuffers, setIndexOf, adopt, upTo, below } from "./Primitives.lil";
+
+// ---------------------------------------------------------------- LatheGeometry
+
+export class LatheGeometry extends BufferGeometry {
+  init(JsValue points = undefined, JsValue segments = 12.0, JsValue phiStart = 0.0, JsValue phiLength = 6.283185307179586) {
+    super();
+    // upstream's default profile, written in the body so the other defaults stay in the parameter list
+    if (points === undefined) points = [new Vector2(0.0, -0.5) as JsValue, new Vector2(0.5, 0.0) as JsValue, new Vector2(0.0, 0.5) as JsValue] as JsValue;
+    this.type = "LatheGeometry";
+    (this as JsValue).parameters = object{ points: points, segments: segments, phiStart: phiStart, phiLength: phiLength };
+    float sg = float(segments).floor();
+    float p0 = float(phiStart);
+    // clamp phiLength so it's in range of [ 0, 2PI ]
+    float pl = (0.0).max((6.283185307179586).min(float(phiLength)));
+
+    // pre-compute normals for the initial "meridian"
+    float n = float(points.length);
+    float last = n - 1.0;
+    int size = (0.0).max(n).toInt();
+    Float64Array nx0 = new Float64Array(size);
+    Float64Array ny0 = new Float64Array(size);
+    float prevX = 0.0;
+    float prevY = 0.0;
+    float prevZ = 0.0;
+    int j = 0;
+    for (float jf = 0.0; jf <= last; jf += 1.0) {
+      // the last point keeps the previous segment's normal; the others average theirs with the previous one
+      float nx = prevX;
+      float ny = prevY;
+      float nz = prevZ;
+      if (jf == 0.0 || jf != last) {
+        JsValue next = points[j + 1];
+        JsValue here = points[j];
+        float dx = float(next.x) - float(here.x);
+        float dy = float(next.y) - float(here.y);
+        float cz = dy * 0.0;
+        // the first point has no previous normal (adding a zero one would turn -0 into 0)
+        bool first = jf == 0.0;
+        nx = if (first) { dy } else { dy + prevX };
+        ny = if (first) { -dx } else { -dx + prevY };
+        nz = if (first) { cz } else { cz + prevZ };
+        prevX = dy;
+        prevY = -dx;
+        prevZ = cz;
+      }
+      float len = (nx * nx + ny * ny + nz * nz).sqrt();
+      float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+      nx0[j] = nx * inv;
+      ny0[j] = ny * inv;
+      j += 1;
+    }
+
+    float vertexCount = upTo(sg) * (0.0).max(n);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((6.0 * below(sg) * below(last)).toInt());
+
+    float inverseSegments = 1.0 / sg;
+    int o = 0;
+    int t = 0;
+    for (float i = 0.0; i <= sg; i += 1.0) {
+      float phi = p0 + i * inverseSegments * pl;
+      float sin = phi.sin();
+      float cos = phi.cos();
+      j = 0;
+      for (float jf = 0.0; jf <= last; jf += 1.0) {
+        JsValue point = points[j];
+        float x = float(point.x);
+        vertices[o] = x * sin;
+        vertices[o + 1] = float(point.y);
+        vertices[o + 2] = x * cos;
+        uvs[t] = i / sg;
+        uvs[t + 1] = jf / last;
+        normals[o] = nx0[j] * sin;
+        normals[o + 1] = ny0[j];
+        normals[o + 2] = nx0[j] * cos;
+        o += 3;
+        t += 2;
+        j += 1;
+      }
+    }
+
+    int k = 0;
+    for (float i = 0.0; i < sg; i += 1.0) {
+      for (float jf = 0.0; jf < last; jf += 1.0) {
+        float base = jf + i * n;
+        float b = base + n;
+        indices[k] = base;
+        indices[k + 1] = b;
+        indices[k + 2] = base + 1.0;
+        indices[k + 3] = b + 1.0;
+        indices[k + 4] = base + 1.0;
+        indices[k + 5] = b;
+        k += 6;
+      }
+    }
+
+    JsValue self = this as JsValue;
+    setIndexOf(self, indices);
+    self.setAttribute("position", adopt(vertices, 3.0));
+    self.setAttribute("uv", adopt(uvs, 2.0));
+    self.setAttribute("normal", adopt(normals, 3.0));
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor LatheGeometry;
+
+// ---------------------------------------------------------------- CapsuleGeometry
+
+export class CapsuleGeometry extends BufferGeometry {
+  init(JsValue radius = 1.0, JsValue height = 1.0, JsValue capSegments = 4.0, JsValue radialSegments = 8.0,
+       JsValue heightSegments = 1.0) {
+    super();
+    this.type = "CapsuleGeometry";
+    (this as JsValue).parameters = object{ radius: radius, height: height, capSegments: capSegments,
+      radialSegments: radialSegments, heightSegments: heightSegments };
+    float r = float(radius);
+    float h = (0.0).max(float(height));
+    float cs = (1.0).max(float(capSegments).floor());
+    float rs = (3.0).max(float(radialSegments).floor());
+    float hs = (1.0).max(float(heightSegments).floor());
+    float pi = 3.141592653589793;
+
+    float halfHeight = h / 2.0;
+    float capArcLength = (pi / 2.0) * r;
+    float totalArcLength = 2.0 * capArcLength + h;
+    float rows = cs * 2.0 + hs;
+    float row = rs + 1.0;
+
+    float vertexCount = upTo(rows) * upTo(rs);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((6.0 * below(rows) * below(rs)).toInt());
+
+    int o = 0;
+    int t = 0;
+    int k = 0;
+    for (float iy = 0.0; iy <= rows; iy += 1.0) {
+      float arc = 0.0;
+      float profileY = 0.0;
+      float profileRadius = 0.0;
+      float normalY = 0.0;
+      if (iy <= cs) {
+        // bottom cap
+        float progress = iy / cs;
+        float angle = (progress * pi) / 2.0;
+        profileY = -halfHeight - r * angle.cos();
+        profileRadius = r * angle.sin();
+        normalY = -r * angle.cos();
+        arc = progress * capArcLength;
+      } else if (iy <= cs + hs) {
+        // middle section
+        float progress = (iy - cs) / hs;
+        profileY = -halfHeight + progress * h;
+        profileRadius = r;
+        arc = capArcLength + progress * h;
+      } else {
+        // top cap
+        float progress = (iy - cs - hs) / cs;
+        float angle = (progress * pi) / 2.0;
+        profileY = halfHeight + r * angle.sin();
+        profileRadius = r * angle.cos();
+        normalY = r * angle.sin();
+        arc = capArcLength + h + progress * capArcLength;
+      }
+      float v = (0.0).max((1.0).min(arc / totalArcLength));
+      // special case for the poles
+      float uOffset = if (iy == 0.0) { 0.5 / rs } else { if (iy == rows) { -0.5 / rs } else { 0.0 } };
+
+      for (float ix = 0.0; ix <= rs; ix += 1.0) {
+        float u = ix / rs;
+        float theta = u * pi * 2.0;
+        float sinTheta = theta.sin();
+        float cosTheta = theta.cos();
+        float x = -profileRadius * cosTheta;
+        float z = profileRadius * sinTheta;
+        vertices[o] = x;
+        vertices[o + 1] = profileY;
+        vertices[o + 2] = z;
+        float len = (x * x + normalY * normalY + z * z).sqrt();
+        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+        normals[o] = x * inv;
+        normals[o + 1] = normalY * inv;
+        normals[o + 2] = z * inv;
+        uvs[t] = u + uOffset;
+        uvs[t + 1] = v;
+        o += 3;
+        t += 2;
+      }
+
+      if (iy > 0.0) {
+        float prev = (iy - 1.0) * row;
+        float cur = iy * row;
+        for (float ix = 0.0; ix < rs; ix += 1.0) {
+          float i2 = prev + ix + 1.0;
+          float i3 = cur + ix;
+          indices[k] = prev + ix;
+          indices[k + 1] = i2;
+          indices[k + 2] = i3;
+          indices[k + 3] = i2;
+          indices[k + 4] = cur + ix + 1.0;
+          indices[k + 5] = i3;
+          k += 6;
+        }
+      }
+    }
+
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor CapsuleGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initProfilesABI() {
+  defineStatic(LatheGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new LatheGeometry(d.points, d.segments, d.phiStart, d.phiLength) as JsValue) as JsValue);
+  defineStatic(CapsuleGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new CapsuleGeometry(d.radius, d.height, d.capSegments, d.radialSegments, d.heightSegments) as JsValue) as JsValue);
+}

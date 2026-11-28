@@ -1,0 +1,251 @@
+// Port of src/geometries/{PolyhedronGeometry,TetrahedronGeometry,OctahedronGeometry,IcosahedronGeometry,
+// DodecahedronGeometry}.js (three r187). Upstream subdivides every face into a nested array of cloned Vector3s,
+// pushes the triangle corners into a JS array, then walks it three more times (radius, uvs, uv fixes). Here each
+// triangle corner is computed where it is emitted, with upstream's two lerps (no grid, no Vector3s), into a
+// Float64Array sized in advance (the count depends on `detail` only); the radius pass also writes the Float32
+// position and normal arrays, and the uv passes run in upstream's order with upstream's float operations
+// (normalize, divideScalar as a multiply by 1 / s), so the attributes get the same bits.
+// computeVertexNormals / normalizeNormals still go through `this`.
+import { Object } from "../host.lil";
+import { defineStatic } from "../extras/statics.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { adopt } from "./Primitives.lil";
+
+extern JsValue TypeError;
+
+// The corners a, b, c of the face being subdivided (x, y, z each).
+Float64Array _face = new Float64Array(9);
+
+// One corner of a subdivided face, upstream's v[p][q] = a.lerp(c, p / cols).lerp(b.lerp(c, p / cols), q / rows)
+// (v[cols][0] is the first lerp alone), written to buffer[o..o + 2]. Upstream's grid has rows p <= cols and
+// columns q <= rows = cols - p; with a fractional `detail` some reads miss and upstream throws, from `v[p][q]`
+// when the row is missing, from pushVertex when the vertex is. `i === cols` is false for a string cols.
+int corner(Float64Array buffer, int o, float p, float q, float cols, bool text) {
+  if (p > cols) throw new TypeError("Cannot read properties of undefined (reading '" + q.toInt() + "')");
+  float rows = cols - p;
+  if (q > rows) throw new TypeError("Cannot read properties of undefined (reading 'x')");
+  float s = p / cols;
+  float u = q / rows;
+  bool first = q == 0.0 && p == cols && !text;
+  for (int d = 0; d < 3; d += 1) {
+    float a = _face[d];
+    float c = _face[d + 6];
+    float aj = a + (c - a) * s;
+    float b = _face[d + 3];
+    buffer[o + d] = if (first) { aj } else { aj + (b + (c - b) * s - aj) * u };
+  }
+  return o + 3;
+}
+
+// a.clone() / b.clone(): the Vector3 constructor's defaults turn a missing coordinate into 0 (c is not cloned)
+float cloned(JsValue v) {
+  return if (v === undefined) { 0.0 } else { float(v) };
+}
+
+float azimuth(float x, float z) {
+  return z.atan2(-x);
+}
+
+export class PolyhedronGeometry extends BufferGeometry {
+  init(JsValue vertices = [] as JsValue, JsValue indices = [] as JsValue, JsValue radius = 1.0, JsValue detail = 0.0) {
+    super();
+    this.type = "PolyhedronGeometry";
+    (this as JsValue).parameters = object{ vertices: vertices, indices: indices, radius: radius, detail: detail };
+    float pi = 3.141592653589793;
+    // `detail + 1`: a string detail concatenates upstream
+    bool text = typeof detail === "string";
+    float cols = if (text) { float((detail as string + "1") as JsValue) } else { float(detail) + 1.0 };
+
+    // triangles per face
+    float perFace = 0.0;
+    for (float i = 0.0; i < cols; i += 1.0) {
+      float end = 2.0 * (cols - i) - 1.0;
+      if (end > 0.0) perFace += end.ceil();
+    }
+    float faces = float(indices.length);
+    faces = if (faces > 0.0) { (faces / 3.0).ceil() } else { 0.0 };
+    int total = (faces * perFace * 9.0).toInt();
+    Float64Array buffer = new Float64Array(total);
+
+    // subdivide every face
+    int o = 0;
+    for (int f = 0; float(f) < faces; f += 1) {
+      for (int n = 0; n < 3; n += 1) {
+        float at = float(indices[f * 3 + n]) * 3.0;
+        for (int d = 0; d < 3; d += 1) {
+          JsValue x = vertices[at + float(d)];
+          _face[n * 3 + d] = if (n < 2) { cloned(x) } else { float(x) };
+        }
+      }
+      if (perFace == 0.0) continue;
+      // the faces of the grid
+      for (float i = 0.0; i < cols; i += 1.0) {
+        float end = 2.0 * (cols - i) - 1.0;
+        for (float j = 0.0; j < end; j += 1.0) {
+          float k = (j / 2.0).floor();
+          bool even = j % 2.0 == 0.0;
+          o = corner(buffer, o, i, k + 1.0, cols, text);
+          o = corner(buffer, o, i + 1.0, if (even) { k } else { k + 1.0 }, cols, text);
+          o = corner(buffer, o, if (even) { i } else { i + 1.0 }, k, cols, text);
+        }
+      }
+    }
+
+    // all vertices should lie on a conceptual sphere with a given radius; then the uvs
+    float rr = float(radius);
+    int count = total / 3;
+    Float64Array uv = new Float64Array(count * 2);
+    Float32Array positions = new Float32Array(total);
+    Float32Array normals = new Float32Array(total);
+    int t = 0;
+    for (int v = 0; v < total; v += 3) {
+      float x = buffer[v];
+      float y = buffer[v + 1];
+      float z = buffer[v + 2];
+      float len = (x * x + y * y + z * z).sqrt();
+      float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+      x = x * inv * rr;
+      y = y * inv * rr;
+      z = z * inv * rr;
+      buffer[v] = x;
+      buffer[v + 1] = y;
+      buffer[v + 2] = z;
+      positions[v] = x;
+      positions[v + 1] = y;
+      positions[v + 2] = z;
+      normals[v] = x;
+      normals[v + 1] = y;
+      normals[v + 2] = z;
+      uv[t] = azimuth(x, z) / 2.0 / pi + 0.5;
+      uv[t + 1] = 1.0 - ((-y).atan2((x * x + z * z).sqrt()) / pi + 0.5);
+      t += 2;
+    }
+
+    // correctUVs: per triangle, against the azimuth of its centroid
+    float third = 1.0 / 3.0;
+    t = 0;
+    for (int v = 0; v < total; v += 9) {
+      float azi = azimuth((buffer[v] + buffer[v + 3] + buffer[v + 6]) * third,
+        (buffer[v + 2] + buffer[v + 5] + buffer[v + 8]) * third);
+      for (int c = 0; c < 9; c += 3) {
+        if (azi < 0.0 && uv[t] == 1.0) uv[t] = uv[t] - 1.0;
+        if (buffer[v + c] == 0.0 && buffer[v + c + 2] == 0.0) uv[t] = azi / 2.0 / pi + 0.5;
+        t += 2;
+      }
+    }
+
+    // correctSeam: a face straddling the seam, see #3269
+    for (int i = 0; i < count * 2; i += 6) {
+      float x0 = uv[i];
+      float x1 = uv[i + 2];
+      float x2 = uv[i + 4];
+      // 0.9 is somewhat arbitrary
+      if (x0.max(x1).max(x2) > 0.9 && x0.min(x1).min(x2) < 0.1) {
+        if (x0 < 0.2) uv[i] += 1.0;
+        if (x1 < 0.2) uv[i + 2] += 1.0;
+        if (x2 < 0.2) uv[i + 4] += 1.0;
+      }
+    }
+
+    // build non-indexed geometry
+    Float32Array uvs = new Float32Array(count * 2);
+    for (int v = 0; v < count * 2; v += 1) uvs[v] = uv[v];
+    JsValue self = this as JsValue;
+    self.setAttribute("position", adopt(positions, 3.0));
+    self.setAttribute("normal", adopt(normals, 3.0));
+    self.setAttribute("uv", adopt(uvs, 2.0));
+    if (detail === 0.0) {
+      self.computeVertexNormals(); // flat normals
+    } else {
+      self.normalizeNormals(); // smooth normals
+    }
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor PolyhedronGeometry;
+
+// ---------------------------------------------------------------- the platonic solids
+
+export class TetrahedronGeometry extends PolyhedronGeometry {
+  init(JsValue radius = 1.0, JsValue detail = 0.0) {
+    super([1, 1, 1, -1, -1, 1, -1, 1, -1, 1, -1, -1] as JsValue, [2, 1, 0, 0, 3, 2, 1, 3, 0, 2, 3, 1] as JsValue, radius, detail);
+    this.type = "TetrahedronGeometry";
+    (this as JsValue).parameters = object{ radius: radius, detail: detail };
+  }
+}
+export constructor TetrahedronGeometry;
+
+export class OctahedronGeometry extends PolyhedronGeometry {
+  init(JsValue radius = 1.0, JsValue detail = 0.0) {
+    super([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1] as JsValue,
+      [0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2] as JsValue, radius, detail);
+    this.type = "OctahedronGeometry";
+    (this as JsValue).parameters = object{ radius: radius, detail: detail };
+  }
+}
+export constructor OctahedronGeometry;
+
+JsValue icosahedronVertices() {
+  float t = (1.0 + (5.0).sqrt()) / 2.0;
+  return [-1.0, t, 0.0, 1.0, t, 0.0, -1.0, -t, 0.0, 1.0, -t, 0.0, 0.0, -1.0, t, 0.0, 1.0, t, 0.0, -1.0, -t, 0.0, 1.0, -t,
+    t, 0.0, -1.0, t, 0.0, 1.0, -t, 0.0, -1.0, -t, 0.0, 1.0] as JsValue;
+}
+
+export class IcosahedronGeometry extends PolyhedronGeometry {
+  init(JsValue radius = 1.0, JsValue detail = 0.0) {
+    super(icosahedronVertices(), [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6,
+      7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] as JsValue,
+      radius, detail);
+    this.type = "IcosahedronGeometry";
+    (this as JsValue).parameters = object{ radius: radius, detail: detail };
+  }
+}
+export constructor IcosahedronGeometry;
+
+JsValue dodecahedronVertices() {
+  float t = (1.0 + (5.0).sqrt()) / 2.0;
+  float r = 1.0 / t;
+  return [
+    // (±1, ±1, ±1)
+    -1.0, -1.0, -1.0, -1.0, -1.0, 1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0,
+    1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0,
+    // (0, ±1/φ, ±φ)
+    0.0, -r, -t, 0.0, -r, t, 0.0, r, -t, 0.0, r, t,
+    // (±1/φ, ±φ, 0)
+    -r, -t, 0.0, -r, t, 0.0, r, -t, 0.0, r, t, 0.0,
+    // (±φ, 0, ±1/φ)
+    -t, 0.0, -r, t, 0.0, -r, -t, 0.0, r, t, 0.0, r] as JsValue;
+}
+
+export class DodecahedronGeometry extends PolyhedronGeometry {
+  init(JsValue radius = 1.0, JsValue detail = 0.0) {
+    super(dodecahedronVertices(), [3, 11, 7, 3, 7, 15, 3, 15, 13, 7, 19, 17, 7, 17, 6, 7, 6, 15, 17, 4, 8, 17, 8, 10, 17, 10, 6,
+      8, 0, 16, 8, 16, 2, 8, 2, 10, 0, 12, 1, 0, 1, 18, 0, 18, 16, 6, 10, 2, 6, 2, 13, 6, 13, 15, 2, 16, 18, 2, 18, 3,
+      2, 3, 13, 18, 1, 9, 18, 9, 11, 18, 11, 3, 4, 14, 12, 4, 12, 0, 4, 0, 8, 11, 9, 5, 11, 5, 19, 11, 19, 7, 19, 5, 14,
+      19, 14, 4, 19, 4, 17, 1, 12, 14, 1, 14, 5, 1, 5, 9] as JsValue, radius, detail);
+    this.type = "DodecahedronGeometry";
+    (this as JsValue).parameters = object{ radius: radius, detail: detail };
+  }
+}
+export constructor DodecahedronGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initPolyhedraABI() {
+  defineStatic(PolyhedronGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new PolyhedronGeometry(d.vertices, d.indices, d.radius, d.detail) as JsValue) as JsValue);
+  defineStatic(TetrahedronGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new TetrahedronGeometry(d.radius, d.detail) as JsValue) as JsValue);
+  defineStatic(OctahedronGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new OctahedronGeometry(d.radius, d.detail) as JsValue) as JsValue);
+  defineStatic(IcosahedronGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new IcosahedronGeometry(d.radius, d.detail) as JsValue) as JsValue);
+  defineStatic(DodecahedronGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new DodecahedronGeometry(d.radius, d.detail) as JsValue) as JsValue);
+}

@@ -22,6 +22,13 @@ JsValue _Array = ([] as JsValue).constructor;
 // `this.setIndex(indices)` with upstream's choice of Uint16/Uint32 (arrayNeedsUint32: some index >= 65535,
 // scanned from the end), then the three attributes in upstream's order.
 export void setBuffers(JsValue self, Float64Array indices, Float32Array vertices, Float32Array normals, Float32Array uvs) {
+  setIndexOf(self, indices);
+  self.setAttribute("position", adopt(vertices, 3.0));
+  self.setAttribute("normal", adopt(normals, 3.0));
+  self.setAttribute("uv", adopt(uvs, 2.0));
+}
+
+export void setIndexOf(JsValue self, Float64Array indices) {
   JsValue list = indices as JsValue;
   if (self.setIndex === _setIndex) {
     bool big = false;
@@ -39,14 +46,11 @@ export void setBuffers(JsValue self, Float64Array indices, Float32Array vertices
   } else {
     self.setIndex(_Array.from(list));
   }
-  self.setAttribute("position", adopt(vertices, 3.0));
-  self.setAttribute("normal", adopt(normals, 3.0));
-  self.setAttribute("uv", adopt(uvs, 2.0));
 }
 
 // `new Float32BufferAttribute(array, itemSize)` without its copy: the array is ours and fresh, so the attribute
 // takes it (an empty Float32Array first, then upstream's `array` and `count = array.length / itemSize`).
-JsValue adopt(Float32Array array, float itemSize) {
+export JsValue adopt(Float32Array array, float itemSize) {
   Float32BufferAttribute a = new Float32BufferAttribute(undefined, itemSize, undefined);
   a.array = array as JsValue;
   a.count = float(array.length) / itemSize;

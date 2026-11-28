@@ -2,6 +2,51 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Lathe, Capsule, Polyhedron, Tetrahedron, Octahedron, Icosahedron, Dodecahedron (round 6)
+
+**Lathe and Capsule** (`src/geometries/Profiles.lil`): Primitives' pattern, one preallocated typed array per
+attribute. Lathe's meridian normals are two Float64Arrays (x, y; upstream's `initNormals` z is never read), the
+three cases (first, middle, last) share one normalize; the first point does not add the zero previous normal
+(that would turn a `-0` into `0`), `normal.z = dy * 0` is kept for the length (NaN for infinite `dy`). The profile
+is read through `points[j]` in both loops like upstream, so missing points throw the same TypeError. The default
+profile is built in the body (an object default in the parameter list made the compiler move all four defaults
+into the body, +60 B). Lathe sets its attributes in upstream's order (position, uv, normal): Primitives'
+`setBuffers` is split into `setIndexOf` + `adopt`. Capsule follows upstream's three profile sections and pole uv
+offsets in scalar form.
+
+**Polyhedron** (`src/geometries/Polyhedra.lil`): no nested arrays, no Vector3 clones. The triangle count per face
+depends on `detail` only (`sum over i < cols of ceil(2 (cols - i) - 1)`), so the vertex buffer is one Float64Array
+sized up front. Each emitted corner is computed where upstream pushes it, with upstream's two lerps
+(`a.lerp(c, i / cols)` then `.lerp(b.lerp(c, i / cols), j / rows)`, `v[cols][0]` the first lerp alone), from the
+face's corners kept in a module `Float64Array(9)`. A first version kept upstream's per-face grid in a scratch
+array: computing corners at emission removed the grid fill and its array, 6,740 -> 6,305 B raw for the seven
+classes' code (brotli 2,377 -> 2,217) at the same speed (Icosahedron(1,16) 0.57 -> 0.58). The radius pass writes
+the double buffer (the uv passes read it) and the Float32 position/normal arrays in one go; centroids are
+`(a + b + c) * (1 / 3)` (divideScalar), azimuth/inclination and both uv fixes in upstream's order on doubles.
+`computeVertexNormals` / `normalizeNormals` go through `this` (`detail === 0` strict).
+
+Upstream quirks kept, all covered by the differential: `a.clone()`/`b.clone()` turn an `undefined` coordinate into
+0 (Vector3 constructor defaults) while corner c stays undefined (NaN); a string `detail` concatenates
+(`"1" + 1` = 11 columns) and never hits the `i === cols` special case; a fractional `detail` makes upstream read
+missing grid entries and throw `TypeError: Cannot read properties of undefined (reading 'x')` (or `(reading 'k')`
+for a missing row) at the first face: `corner` checks the same bounds and throws the same message.
+**Known deviation:** numeric strings inside the `vertices` array concatenate in upstream's lerp (`this.x += ...`);
+here they are numbers. The differential uses numbers there (strings elsewhere).
+
+**Tests.** `geometries-polyhedra.diff.mjs`: 3,521 cases (191 throwing) bit-equal across the seven classes, class
+shapes, clone/copy/JSON round trips, JS subclasses, statics; upstream suite same list with all seven files redirected.
+
+**Speed** (prod, load 8-10): Lathe(32 points, 256) 0.41, Capsule(1,2,32,128,8) 0.61, Capsule default x20 0.86,
+Icosahedron(1,0) x50 0.78 (mostly core's computeVertexNormals, same code both sides), Icosahedron(1,16) 0.58,
+Dodecahedron(2,3) 0.48.
+
+**Size: near parity.** Bundle delta of the seven exports (prod, with vs without): +6,678 raw / +2,247 gzip / +1,890
+brotli; upstream's seven files through esbuild --minify as the delta over BufferGeometry + Float32BufferAttribute +
+Vector2/3: 6,556 / 2,246 / 1,870 (+122 / +1 / +20). The classes' own code is 6,305 raw; the rest is export and
+`fromJSON` glue and mangling shifts elsewhere in the bundle (the with/without delta moves by ~250 raw between
+builds of the same source). About 190 raw / 40 compressed of the code are `|0` on typed-array offsets the
+compiler could prove in range (same item as Earcut's).
+
 ## Circle, Ring, Cylinder, Cone, Torus, TorusKnot (round 5)
 
 **Native shape** (`src/geometries/Radial.lil`): Primitives' pattern. Counts come from upstream's loop bounds

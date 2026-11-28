@@ -390,6 +390,19 @@ export constructor ConeGeometry;
 export constructor TorusGeometry;
 export constructor TorusKnotGeometry;
 initRadialABI();
+import { LatheGeometry, CapsuleGeometry, initProfilesABI } from "./geometries/Profiles.lil";
+export { LatheGeometry, CapsuleGeometry };
+export constructor LatheGeometry;
+export constructor CapsuleGeometry;
+initProfilesABI();
+import { PolyhedronGeometry, TetrahedronGeometry, OctahedronGeometry, IcosahedronGeometry, DodecahedronGeometry, initPolyhedraABI } from "./geometries/Polyhedra.lil";
+export { PolyhedronGeometry, TetrahedronGeometry, OctahedronGeometry, IcosahedronGeometry, DodecahedronGeometry };
+export constructor PolyhedronGeometry;
+export constructor TetrahedronGeometry;
+export constructor OctahedronGeometry;
+export constructor IcosahedronGeometry;
+export constructor DodecahedronGeometry;
+initPolyhedraABI();
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";

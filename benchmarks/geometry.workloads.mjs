@@ -103,4 +103,10 @@ export const workloads = {
   'ConeGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.ConeGeometry().attributes.position.array[50]; return s; },
   'TorusGeometry(1, 0.4, 64, 256)': (T) => () => { const g = new T.TorusGeometry(1, 0.4, 64, 256); return g.attributes.normal.array[4321] + g.index.count; },
   'TorusKnotGeometry(1, 0.4, 512, 32)': (T) => () => { const g = new T.TorusKnotGeometry(1, 0.4, 512, 32); return g.attributes.position.array[4321] + g.index.count; },
+  'LatheGeometry(32-point profile, 256)': (T) => { const pts = []; for (let k = 0; k < 32; k++) pts.push(new T.Vector2(Math.sin(k * 0.2) * 3 + 4, k * 0.25 - 4)); return () => { const g = new T.LatheGeometry(pts, 256); return g.attributes.normal.array[4321] + g.index.count; }; },
+  'CapsuleGeometry(1, 2, 32, 128, 8)': (T) => () => { const g = new T.CapsuleGeometry(1, 2, 32, 128, 8); return g.attributes.normal.array[4321] + g.index.count; },
+  'CapsuleGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.CapsuleGeometry().attributes.position.array[50]; return s; },
+  'IcosahedronGeometry(1, 0) x50': (T) => () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.IcosahedronGeometry(1, 0).attributes.normal.array[50]; return s; },
+  'IcosahedronGeometry(1, 16)': (T) => () => { const g = new T.IcosahedronGeometry(1, 16); return g.attributes.uv.array[4321] + g.attributes.normal.array[999]; },
+  'DodecahedronGeometry(2, 3)': (T) => () => { const g = new T.DodecahedronGeometry(2, 3); return g.attributes.uv.array[1234] + g.attributes.normal.array[999]; },
 };
