@@ -505,3 +505,27 @@ KeyframeTrack and AnimationClip.
   numbers above are the code's cost.
 - Trade-off: ~80 B brotli on the slice for a 21% `subclip` win. The slice already loses gzip/brotli to Oxc
   (11,956 br), mostly from the Quaternion→Euler/Matrix deps (core/math lane) and the prototype data (A8).
+
+## Round 16: A6 fixed on the compiler lane's wip binary; first closed-world run (measurement only)
+
+Compiler lane binary 222fabff ("wip a6", 29 Nov 01:16), effort 16. No source change.
+
+| build | raw / gzip -9 / brotli 11 | runs |
+| --- | --- | --- |
+| closed app (`test/animation/closed`), installed 02035fd0 | 68,897 / 21,412 / 18,258 | throws (A6) |
+| closed app, 222fabff | 77,632 / 22,193 / 18,991 | prints `29.99999999999996 0.7070999741554254`, same as the twin |
+| JS twin `app.mjs`, esbuild 0.28.2 `--minify`, upstream src | 76,502 / 21,931 / 18,657 | same output |
+| JS twin, Vite 8.3.8 lib mode (Rolldown + Oxc) | 98,160 / 23,414 / 19,833 | same output |
+
+- The closed world now runs correctly. Size moves from a (broken) win to a loss against esbuild of +1,130 / +262 / +334.
+  The fix keeps every reflected class whole: all prototype methods, no property mangling. Per class (closed app
+  vs esbuild twin, raw): AnimationMixer 7,064 vs 6,046 (keeps the uncache*/existingAction/stopAllAction/setTime/getRoot
+  methods the app never calls), AnimationAction 5,444 vs 5,342, Matrix4 9,161 vs 8,809, Matrix3 3,580 vs 3,248, Vector3
+  6,640 vs 6,401. Wins: Object3D 10,238 vs 11,168, PropertyBinding 4,243 vs 5,680, PropertyMixer 1,436 vs 2,544,
+  AnimationClip 892 vs 2,093, Quaternion 4,476 vs 5,442, KeyframeTrack 3,846 vs 4,131. The narrower ask (keep only the
+  members a JsValue access names) went to the compiler lane, recorded under A6.
+- A10 filed: any `this` escape in a constructor (method call, module function, closure capture) pre-fills every
+  declared field. AnimationMixer's constructor pays 13 extra stores (~230 B raw) in the public dist. No source shape
+  avoids it, because the `stats` getters capture `this`.
+- Slice report refreshed (`reports/animation-size.json`, installed 02035fd0): threelil 46,872 / 14,271 / 12,651 vs Oxc
+  46,953 / 13,829 / 11,956, unchanged from round 15.

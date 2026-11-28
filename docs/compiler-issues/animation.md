@@ -56,6 +56,20 @@ would fix both and save the null stores (8 for AnimationObjectGroup, 26 for Anim
 
 Re-checked 28 Nov 22:35 on the compiler lane's binary (82a6b587 + e07d89fd, not yet installed): still open, the
 closed app throws `TypeError: <x>._mixer._activateAction is not a function` the same way.
+**Fixed on the compiler lane's wip binary 222fabff (29 Nov 01:16), measured 29 Nov 01:40:** the repro prints `1`
+(`class Action{…play(){…}}` kept), and the closed app (`test/animation/closed`, effort 16) runs and prints
+`29.99999999999996 0.7070999741554254`, the same as its JS twin `app.mjs` against upstream. Cost of the fix's shape (a
+reflected class is kept whole: every method on the prototype, no property mangling, closed over bases, descendants
+and fields): closed app 68,897 / 21,412 / 18,258 (02035fd0, broken) → 77,632 / 22,193 / 18,991 (+8,735 / +781 / +733,
+this also includes 82a6b587 and e07d89fd). The JS twin bundled by esbuild 0.28.2 `--minify` against upstream src is
+76,502 / 21,931 / 18,657, and by Vite 8.3.8 (Rolldown + Oxc, lib mode) 98,160 / 23,414 / 19,833, so the closed app now loses to
+esbuild by +1,130 / +262 / +334. Visible in the output: AnimationMixer keeps `uncacheClip`, `uncacheRoot`,
+`uncacheAction`, `existingAction`, `stopAllAction`, `setTime`, `getRoot` and every `_name` unmangled
+(7,064 B vs 6,046 in the twin), and AnimationAction, PropertyMixer, Layers are now classes. The narrower ask: keep
+and leave unmangled only the members that some JsValue access in the program names (here
+`_activateAction`/`_deactivateAction`/`_isActiveAction`/`_lendControlInterpolant`/`_takeBackControlInterpolant` on
+the mixer, reached through `(this._mixer as JsValue)`), the way the materials lane's free statics are handled.
+
 Re-checked 28 Nov 23:40 on the compiler lane's 23:16 binary: the minimal repro below still emits `{time:0}` and throws
 `play is not a function`. Sent to the compiler lane session (threelil-compiler) with the repro; A6 is not in its P-list.
 Not fixable in source: R8 says unsealed classes keep static dispatch, so the instance-replaced `_activateAction` /
@@ -173,3 +187,25 @@ In the threelil dist it is true and does not throw (AnimationClip `parse`, `Crea
 `CreateClipsFromMorphTargetSequences`, `KeyframeTrack.toJSON`, the PropertyBinding statics). It is reflection only
 and no upstream test sees it. The ask: a spelling for a `this`-receiving static, such as `static` members on an
 exported class, or `JS.method*` emitting a method shorthand (`{m(a){…}}.m`) when the name is installed anyway.
+
+## A10. A `this` escape in a constructor pre-fills every declared field, even the ones already assigned (size)
+
+```lil
+class M {
+  JsValue _root; JsValue _a; int _n; JsValue stats; int _k; float time;
+  init(JsValue root) { this._root = root; this._a = JS.array(); this._n = 0; M s = this;
+    this.stats = JS.object("total", (() => s._a.length) as JsValue); this._k = 0; this.time = 0.0; }
+}
+export constructor M;
+// effort 16: constructor(t){this._root=t;this._a=null;this._n=0;this.stats=null;this._k=0;this.time=0;
+//            this._a=[];this._n=0;let s=this;this.stats={total:…};this._k=0;this.time=0}
+```
+
+Measured 29 Nov on 222fabff, effort 16. With no escape (AnimationAction: 26 fields, all assigned before any call),
+nothing is pre-filled. Any escape before the last field store pre-fills all of them: a method call, a module
+function taking `this`, or a closure capturing `this`. Fields stored before the escape are pre-filled and stored
+again. AnimationMixer's constructor calls `_initMemoryManager()` after `_root`, so the public dist carries 13
+pre-fill stores (`this._root=null;…this.timeScale=0;`, ~230 B raw) per mixer. The ask: pre-fill only the fields
+that are not yet assigned on every path at the first escape. Same family as A1/A4 and core issue 18.
+Writing the mixer's memory-manager body inline in `init` would not avoid it, because the `stats` getters capture
+`this`.
