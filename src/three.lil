@@ -16,3 +16,59 @@ export constructor Quaternion;
 export constructor Euler;
 export constructor Matrix3;
 export constructor Matrix4;
+// --- group A (Box2, Box3, Sphere, Plane, Line3) ---
+import { Plane } from "./math/Plane.lil";
+import { Sphere } from "./math/Sphere.lil";
+import { Box3 } from "./math/Box3.lil";
+import { Box2 } from "./math/Box2.lil";
+import { Line3 } from "./math/Line3.lil";
+export { Plane, Sphere, Box3, Box2, Line3 };
+export constructor Plane;
+export constructor Sphere;
+export constructor Box3;
+export constructor Box2;
+export constructor Line3;
+// --- end group A ---
+// --- group B (Ray, Triangle, Frustum, FrustumArray, Interpolant + interpolants) ---
+import { Interpolant } from "./math/Interpolant.lil";
+import { LinearInterpolant } from "./math/interpolants/LinearInterpolant.lil";
+import { DiscreteInterpolant } from "./math/interpolants/DiscreteInterpolant.lil";
+import { CubicInterpolant } from "./math/interpolants/CubicInterpolant.lil";
+import { BezierInterpolant } from "./math/interpolants/BezierInterpolant.lil";
+import { QuaternionLinearInterpolant } from "./math/interpolants/QuaternionLinearInterpolant.lil";
+export { Interpolant, LinearInterpolant, DiscreteInterpolant, CubicInterpolant, BezierInterpolant, QuaternionLinearInterpolant };
+export constructor Interpolant;
+export constructor LinearInterpolant;
+export constructor DiscreteInterpolant;
+export constructor CubicInterpolant;
+export constructor BezierInterpolant;
+export constructor QuaternionLinearInterpolant;
+import { Triangle } from "./math/Triangle.lil";
+export { Triangle };
+export constructor Triangle;
+import { Ray } from "./math/Ray.lil";
+export { Ray };
+export constructor Ray;
+import { Frustum } from "./math/Frustum.lil";
+import { FrustumArray } from "./math/FrustumArray.lil";
+export { Frustum, FrustumArray };
+export constructor Frustum;
+export constructor FrustumArray;
+// --- end group B ---
+// --- group C (Color, ColorManagement, utils, Spherical, Cylindrical, Matrix2, SphericalHarmonics3) ---
+import { arrayMin, arrayMax, arrayNeedsUint32, getTypedArray, createElementNS, createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce, probeAsync, yieldToMain, toNormalizedProjectionMatrix, toReversedProjectionMatrix, isTypedArray, ReversedDepthFuncs } from "./utils.lil";
+export { arrayMin, arrayMax, arrayNeedsUint32, getTypedArray, createElementNS, createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce, probeAsync, yieldToMain, toNormalizedProjectionMatrix, toReversedProjectionMatrix, isTypedArray, ReversedDepthFuncs };
+import { Spherical } from "./math/Spherical.lil";
+import { Cylindrical } from "./math/Cylindrical.lil";
+import { Matrix2 } from "./math/Matrix2.lil";
+import { SphericalHarmonics3 } from "./math/SphericalHarmonics3.lil";
+export { Spherical, Cylindrical, Matrix2, SphericalHarmonics3 };
+export constructor Spherical;
+export constructor Cylindrical;
+export constructor Matrix2;
+export constructor SphericalHarmonics3;
+import { Color } from "./math/Color.lil";
+import { ColorManagement, SRGBToLinear, LinearToSRGB } from "./math/ColorManagement.lil";
+export { Color, ColorManagement, SRGBToLinear, LinearToSRGB };
+export constructor Color;
+// --- end group C ---

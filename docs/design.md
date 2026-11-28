@@ -93,3 +93,40 @@ applyMatrix4/normalize 1.32, lookAt/makePerspective 1.42, Matrix3 getNormalMatri
 The losses trace to module-level `let` bindings (compiler issue 4): the same build with its top-level
 `let` rewritten to `var` gives applyMatrix4/normalize 0.96 and setFromMatrix4 at upstream speed;
 lookAt (1.26) and getNormalMatrix (1.40) still lose after that and are the next thing to profile.
+
+## Rest of src/math + src/utils.js (round 3)
+
+Converted by three parallel agents (Box2/Box3/Sphere/Plane/Line3; Ray/Triangle/Frustum/FrustumArray/Interpolant
++ 5 interpolants; Color/ColorManagement/utils/Spherical/Cylindrical/Matrix2/SphericalHarmonics3). 30/387 files.
+
+- Scalar hot paths, same operations in upstream's order, scratch vectors no longer written (module-private):
+  `Matrix4.lookAt`, `Matrix3.getNormalMatrix` (setFromMatrix4+invert+transpose fused), `Box3.expandByPoint/
+  applyMatrix4/intersectsSphere/satForAxes`, `Plane.distanceToPoint`, `Sphere.intersectsSphere`, `Triangle.
+  getBarycoord/containsPoint/getInterpolation/isFrontFacing/getArea`, `Ray.distanceSqToPoint/intersectSphere`,
+  `Frustum.intersectsSphere/intersectsBox/containsPoint`.
+- Interpolant: `evaluate` keeps upstream's control flow (labelled blocks as flags, same read/write/call order);
+  `interpolate_`, `intervalChanged_`, `copySampleValue_`, `getSettings_` dispatch through the prototype (override
+  points, JS-subclass differential test). Abstract base methods are installed on the prototype.
+- Warnings go through `src/utils.lil` (`warn`, `warnOnce`), so `setConsoleFunction` is honoured (round-2
+  deviation removed).
+- Color calls colour-space conversion statically (`colorSpaceConvert`), honouring `enabled`, `workingColorSpace`
+  and `define()`. Deviation: replacing `ColorManagement.convert` from JS is not seen by Color, and
+  ColorManagement's methods have `.name === ''`.
+- Deviation, temporary: for the redirect loader, dist exports 13 internal names `three` does not
+  (`arrayMin`, `arrayMax`, `arrayNeedsUint32`, `getTypedArray`, `createElementNS`, `probeAsync`, `yieldToMain`,
+  `toNormalizedProjectionMatrix`, `toReversedProjectionMatrix`, `isTypedArray`, `ReversedDepthFuncs`,
+  `SRGBToLinear`, `LinearToSRGB`). To fix: a separate internal test entry, public entry = `three`'s exact list.
+- constants.js values are hardcoded where used (2000/2001, 2400–2402, colour-space strings) until it is converted.
+
+**let→var post-pass** (`scripts/build.mjs`, stopgap for compiler issue 4): top-level `let` lists of the emitted
+module become `var` (acorn 8.19.0). Same bytes. Measured on the same prod build, 9 alternating runs × 2:
+Vector3 applyMatrix4/normalize 1.69/1.71 → 1.05/1.03 vs upstream, applyQuaternion 1.09 → 1.02; other rows within
+noise. Kept.
+
+Size (prod, effort 13, all of src/math + utils): 88,677 B raw, 28,109 gzip, 23,078 brotli. Build 11.7 s.
+
+Speed (`node benchmarks/run.mjs math --runs 7`, threelil/upstream): lookAt/makePerspective 1.38 → 0.79,
+getNormalMatrix 1.44 → 0.82 (scalar rewrites), Triangle 0.74, Frustum 0.83, Box3 0.93, Ray 0.95, Color 0.96,
+Matrix4 multiply 0.99, invert 1.01, compose 1.01, Euler<->Quat 1.01, slerp 1.02, applyQuaternion 1.02,
+LinearInterpolant.evaluate 1.05, applyMatrix4/normalize 1.07, Vector3 add/scale/dot 1.17 (losses open: methods
+delegate to shared module helpers, e.g. `multiplyScalar(a){return x(this,a)}`).

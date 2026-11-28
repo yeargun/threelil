@@ -1,0 +1,233 @@
+// Port of src/utils.js (three r187). Every upstream export, same names and arity.
+import { Matrix4 } from "./math/Matrix4.lil";
+
+extern JsValue console;
+extern JsValue document;
+extern JsValue ArrayBuffer;
+extern JsValue DataView;
+extern JsValue Promise;
+extern JsValue setTimeout;
+extern JsValue requestAnimationFrame;
+extern JsValue Int8Array;
+extern JsValue Uint8Array;
+extern JsValue Uint8ClampedArray;
+extern JsValue Int16Array;
+extern JsValue Uint16Array;
+extern JsValue Int32Array;
+extern JsValue Uint32Array;
+extern JsValue Float32Array;
+extern JsValue Float64Array;
+
+float _infinity = 1.0 / 0.0;
+
+export JsValue arrayMin(JsValue array) {
+  if (array.length === 0) return _infinity;
+  JsValue min = array[0];
+  float l = array.length;
+  for (float i = 1.0; i < l; i += 1.0) {
+    if (array[i] < min) min = array[i];
+  }
+  return min;
+}
+
+export JsValue arrayMax(JsValue array) {
+  if (array.length === 0) return -_infinity;
+  JsValue max = array[0];
+  float l = array.length;
+  for (float i = 1.0; i < l; i += 1.0) {
+    if (array[i] > max) max = array[i];
+  }
+  return max;
+}
+
+export bool arrayNeedsUint32(JsValue array) {
+  // assumes larger values usually on last
+  for (float i = (array.length) - 1.0; i >= 0.0; i -= 1.0) {
+    if (array[i] >= 65535.0) return true; // account for PRIMITIVE_RESTART_FIXED_INDEX, #24565
+  }
+  return false;
+}
+
+JsValue makeTypedArrays() {
+  JsValue o = JS.object();
+  o["Int8Array"] = Int8Array;
+  o["Uint8Array"] = Uint8Array;
+  o["Uint8ClampedArray"] = Uint8ClampedArray;
+  o["Int16Array"] = Int16Array;
+  o["Uint16Array"] = Uint16Array;
+  o["Int32Array"] = Int32Array;
+  o["Uint32Array"] = Uint32Array;
+  o["Float32Array"] = Float32Array;
+  o["Float64Array"] = Float64Array;
+  return o;
+}
+JsValue TYPED_ARRAYS = makeTypedArrays();
+
+export JsValue getTypedArray(JsValue type, JsValue buffer) {
+  JsValue ctor = TYPED_ARRAYS[type];
+  return new ctor(buffer);
+}
+
+export bool isTypedArray(JsValue array) {
+  bool view = ArrayBuffer.isView(array) as bool;
+  return view && !(array instanceof DataView);
+}
+
+export JsValue createElementNS(JsValue name) {
+  return document.createElementNS("http://www.w3.org/1999/xhtml", name);
+}
+
+export JsValue createCanvasElement() {
+  JsValue canvas = createElementNS("canvas");
+  canvas.style.display = "block";
+  return canvas;
+}
+
+JsValue _cache = JS.object();
+JsValue _setConsoleFunction = null;
+
+export void setConsoleFunction(JsValue fn) {
+  _setConsoleFunction = fn;
+}
+
+export JsValue getConsoleFunction() {
+  return _setConsoleFunction;
+}
+
+export void log(JsValue... rest) {
+  JsValue params = rest as JsValue;
+  JsValue message = "THREE." + params.shift();
+  if (_setConsoleFunction.truthy()) {
+    _setConsoleFunction("log", message, ...params);
+  } else {
+    console.log(message, ...params);
+  }
+}
+
+// Enhances log/warn/error messages related to TSL.
+JsValue enhanceLogMessage(JsValue params) {
+  JsValue message = params[0];
+  if (typeof message === "string" && (message.startsWith("TSL:")).truthy()) {
+    JsValue stackTrace = params[1];
+    if (stackTrace.truthy() && stackTrace.isStackTrace.truthy()) {
+      params[0] = params[0] + " " + stackTrace.getLocation();
+    } else {
+      params[1] = "Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces.";
+    }
+  }
+  return params;
+}
+
+export void warn(JsValue... rest) {
+  JsValue params = enhanceLogMessage(rest as JsValue);
+  JsValue message = "THREE." + params.shift();
+  if (_setConsoleFunction.truthy()) {
+    _setConsoleFunction("warn", message, ...params);
+  } else {
+    JsValue stackTrace = params[0];
+    if (stackTrace.truthy() && stackTrace.isStackTrace.truthy()) {
+      console.warn(stackTrace.getError(message));
+    } else {
+      console.warn(message, ...params);
+    }
+  }
+}
+
+export void error(JsValue... rest) {
+  JsValue params = enhanceLogMessage(rest as JsValue);
+  JsValue message = "THREE." + params.shift();
+  if (_setConsoleFunction.truthy()) {
+    _setConsoleFunction("error", message, ...params);
+  } else {
+    JsValue stackTrace = params[0];
+    if (stackTrace.truthy() && stackTrace.isStackTrace.truthy()) {
+      console.error(stackTrace.getError(message));
+    } else {
+      console.error(message, ...params);
+    }
+  }
+}
+
+export void warnOnce(JsValue... params) {
+  JsValue message = (params as JsValue).join(" ");
+  if (message in _cache) return;
+  _cache[message] = true;
+  warn(...params);
+}
+
+// `typeof self` on an extern global is emitted through a temporary (`typeof (a=self,a)`), which throws a
+// ReferenceError where `self` is undeclared (Node); that throw is caught and read as "undefined".
+extern JsValue self;
+
+bool hasScheduler() {
+  try {
+    return typeof self !== "undefined" && typeof self.scheduler !== "undefined" && typeof self.scheduler.yield !== "undefined";
+  } catch (auto e) {
+    return false;
+  }
+}
+
+export JsValue yieldToMain() {
+  if (hasScheduler()) {
+    return self.scheduler.yield();
+  }
+  return new Promise((JsValue resolve) => {
+    requestAnimationFrame(resolve);
+  });
+}
+
+void probe(JsValue gl, JsValue sync, JsValue interval, JsValue resolve, JsValue reject) {
+  JsValue status = gl.clientWaitSync(sync, gl.SYNC_FLUSH_COMMANDS_BIT, 0.0);
+  if (status === gl.WAIT_FAILED) {
+    reject();
+  } else if (status === gl.TIMEOUT_EXPIRED) {
+    setTimeout(() => { probe(gl, sync, interval, resolve, reject); }, interval);
+  } else {
+    resolve();
+  }
+}
+
+export JsValue probeAsync(JsValue gl, JsValue sync, JsValue interval) {
+  return new Promise((JsValue resolve, JsValue reject) => {
+    setTimeout(() => { probe(gl, sync, interval, resolve, reject); }, interval);
+  });
+}
+
+export void toNormalizedProjectionMatrix(Matrix4 projectionMatrix) {
+  float[] m = projectionMatrix.elements;
+  // Convert [-1, 1] to [0, 1] projection matrix
+  m[2] = 0.5 * m[2] + 0.5 * m[3];
+  m[6] = 0.5 * m[6] + 0.5 * m[7];
+  m[10] = 0.5 * m[10] + 0.5 * m[11];
+  m[14] = 0.5 * m[14] + 0.5 * m[15];
+}
+
+export void toReversedProjectionMatrix(Matrix4 projectionMatrix) {
+  float[] m = projectionMatrix.elements;
+  bool isPerspectiveMatrix = m[11] == -1.0;
+  // Reverse [0, 1] projection matrix
+  if (isPerspectiveMatrix) {
+    m[10] = -m[10] - 1.0;
+    m[14] = -m[14];
+  } else {
+    m[10] = -m[10];
+    m[14] = -m[14] + 1.0;
+  }
+}
+
+JsValue makeReversedDepthFuncs() {
+  // NeverDepth 0, AlwaysDepth 1, LessDepth 2, LessEqualDepth 3, EqualDepth 4, GreaterEqualDepth 5,
+  // GreaterDepth 6, NotEqualDepth 7 (src/constants.js)
+  JsValue o = JS.object();
+  o[0.0] = 0.0;
+  o[2.0] = 6.0;
+  o[4.0] = 4.0;
+  o[3.0] = 5.0;
+  o[1.0] = 1.0;
+  o[6.0] = 2.0;
+  o[7.0] = 7.0;
+  o[5.0] = 3.0;
+  return o;
+}
+
+export JsValue ReversedDepthFuncs = makeReversedDepthFuncs();

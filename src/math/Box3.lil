@@ -1,0 +1,383 @@
+// Port of src/math/Box3.js (three r187).
+import { Vector3 } from "./Vector3.lil";
+import { Matrix4 } from "./Matrix4.lil";
+import { Plane } from "./Plane.lil";
+import { Sphere } from "./Sphere.lil";
+import { clamp } from "./MathUtils.lil";
+
+Vector3 _vector = new Vector3();
+Box3 _box = new Box3();
+Vector3 _v0 = new Vector3();
+Vector3 _v1 = new Vector3();
+Vector3 _v2 = new Vector3();
+Vector3 _f0 = new Vector3();
+Vector3 _f1 = new Vector3();
+Vector3 _f2 = new Vector3();
+Vector3 _center = new Vector3();
+Vector3 _extents = new Vector3();
+Vector3 _triangleNormal = new Vector3();
+Vector3 _testAxis = new Vector3();
+
+export class Box3 {
+  bool isBox3;
+  Vector3 min;
+  Vector3 max;
+
+  init(Vector3 min = new Vector3(1.0 / 0.0, 1.0 / 0.0, 1.0 / 0.0), Vector3 max = new Vector3(-1.0 / 0.0, -1.0 / 0.0, -1.0 / 0.0)) {
+    this.isBox3 = true;
+    this.min = min;
+    this.max = max;
+  }
+
+  Box3 set(Vector3 min, Vector3 max) {
+    this.min.copy(min);
+    this.max.copy(max);
+    return this;
+  }
+
+  Box3 setFromArray(JsValue array) {
+    this.makeEmpty();
+    float il = array.length;
+    for (float i = 0.0; i < il; i += 3.0) {
+      this.expandByPoint(_vector.fromArray(array, i));
+    }
+    return this;
+  }
+
+  Box3 setFromBufferAttribute(JsValue attribute) {
+    this.makeEmpty();
+    float il = attribute.count as float;
+    for (float i = 0.0; i < il; i += 1.0) {
+      this.expandByPoint(_vector.fromBufferAttribute(attribute, i));
+    }
+    return this;
+  }
+
+  Box3 setFromPoints(JsValue points) {
+    this.makeEmpty();
+    float il = points.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      this.expandByPoint(points[i] as Vector3);
+    }
+    return this;
+  }
+
+  Box3 setFromCenterAndSize(Vector3 center, Vector3 size) {
+    Vector3 halfSize = _vector.copy(size).multiplyScalar(0.5);
+    this.min.copy(center).sub(halfSize);
+    this.max.copy(center).add(halfSize);
+    return this;
+  }
+
+  Box3 setFromObject(JsValue object, JsValue precise = false) {
+    this.makeEmpty();
+    return this.expandByObject(object, precise);
+  }
+
+  Box3 clone() {
+    Box3 c = JS.construct(JS.get(this, "constructor")) as Box3;
+    return c.copy(this);
+  }
+
+  Box3 copy(Box3 box) {
+    this.min.copy(box.min);
+    this.max.copy(box.max);
+    return this;
+  }
+
+  Box3 makeEmpty() {
+    float inf = 1.0 / 0.0;
+    Vector3 mn = this.min;
+    mn.z = inf; mn.y = inf; mn.x = inf;
+    Vector3 mx = this.max;
+    mx.z = -inf; mx.y = -inf; mx.x = -inf;
+    return this;
+  }
+
+  bool isEmpty() {
+    return this.max.x < this.min.x || this.max.y < this.min.y || this.max.z < this.min.z;
+  }
+
+  Vector3 getCenter(Vector3 target) {
+    if (this.isEmpty()) return target.set(0.0, 0.0, 0.0);
+    return target.addVectors(this.min, this.max).multiplyScalar(0.5);
+  }
+
+  Vector3 getSize(Vector3 target) {
+    if (this.isEmpty()) return target.set(0.0, 0.0, 0.0);
+    return target.subVectors(this.max, this.min);
+  }
+
+  Box3 expandByPoint(Vector3 point) {
+    Vector3 mn = this.min;
+    mn.x = mn.x.min(point.x);
+    mn.y = mn.y.min(point.y);
+    mn.z = mn.z.min(point.z);
+    Vector3 mx = this.max;
+    mx.x = mx.x.max(point.x);
+    mx.y = mx.y.max(point.y);
+    mx.z = mx.z.max(point.z);
+    return this;
+  }
+
+  Box3 expandByVector(Vector3 vector) {
+    this.min.sub(vector);
+    this.max.add(vector);
+    return this;
+  }
+
+  Box3 expandByScalar(float scalar) {
+    this.min.addScalar(-scalar);
+    this.max.addScalar(scalar);
+    return this;
+  }
+
+  Box3 expandByObject(JsValue object, JsValue precise = false) {
+    object.updateWorldMatrix(false, false);
+    JsValue geometry = object.geometry;
+    if (geometry !== undefined) {
+      JsValue positionAttribute = geometry.getAttribute("position");
+      if (precise === true && positionAttribute !== undefined && object.isInstancedMesh !== true && object.isBatchedMesh !== true) {
+        float l = positionAttribute.count as float;
+        for (float i = 0.0; i < l; i += 1.0) {
+          if (object.isMesh === true) {
+            object.getVertexPosition(i, _vector);
+          } else {
+            _vector.fromBufferAttribute(positionAttribute, i);
+          }
+          _vector.applyMatrix4(object.matrixWorld as Matrix4);
+          this.expandByPoint(_vector);
+        }
+      } else {
+        if (object.boundingBox !== undefined) {
+          if (object.boundingBox === null) {
+            object.computeBoundingBox();
+          }
+          _box.copy(object.boundingBox as Box3);
+        } else {
+          if (geometry.boundingBox === null) {
+            geometry.computeBoundingBox();
+          }
+          _box.copy(geometry.boundingBox as Box3);
+        }
+        _box.applyMatrix4(object.matrixWorld as Matrix4);
+        this.union(_box);
+      }
+    }
+    JsValue children = object.children;
+    float cl = children.length;
+    for (float i = 0.0; i < cl; i += 1.0) {
+      this.expandByObject(children[i], precise);
+    }
+    return this;
+  }
+
+  bool containsPoint(Vector3 point) {
+    return point.x >= this.min.x && point.x <= this.max.x &&
+      point.y >= this.min.y && point.y <= this.max.y &&
+      point.z >= this.min.z && point.z <= this.max.z;
+  }
+
+  bool containsBox(Box3 box) {
+    return this.min.x <= box.min.x && box.max.x <= this.max.x &&
+      this.min.y <= box.min.y && box.max.y <= this.max.y &&
+      this.min.z <= box.min.z && box.max.z <= this.max.z;
+  }
+
+  Vector3 getParameter(Vector3 point, Vector3 target) {
+    return target.set(
+      (point.x - this.min.x) / (this.max.x - this.min.x),
+      (point.y - this.min.y) / (this.max.y - this.min.y),
+      (point.z - this.min.z) / (this.max.z - this.min.z));
+  }
+
+  bool intersectsBox(Box3 box) {
+    return box.max.x >= this.min.x && box.min.x <= this.max.x &&
+      box.max.y >= this.min.y && box.min.y <= this.max.y &&
+      box.max.z >= this.min.z && box.min.z <= this.max.z;
+  }
+
+  // clampPoint into _vector, then _vector.distanceToSquared(center), as scalars.
+  bool intersectsSphere(Sphere sphere) {
+    Vector3 c = sphere.center;
+    Vector3 mn = this.min;
+    Vector3 mx = this.max;
+    float cx = c.x;
+    float cy = c.y;
+    float cz = c.z;
+    float dx = clamp(cx, mn.x, mx.x) - cx;
+    float dy = clamp(cy, mn.y, mx.y) - cy;
+    float dz = clamp(cz, mn.z, mx.z) - cz;
+    float r = sphere.radius;
+    return dx * dx + dy * dy + dz * dz <= r * r;
+  }
+
+  bool intersectsPlane(Plane plane) {
+    Vector3 n = plane.normal;
+    float min;
+    float max;
+    if (n.x > 0.0) {
+      min = n.x * this.min.x;
+      max = n.x * this.max.x;
+    } else {
+      min = n.x * this.max.x;
+      max = n.x * this.min.x;
+    }
+    if (n.y > 0.0) {
+      min += n.y * this.min.y;
+      max += n.y * this.max.y;
+    } else {
+      min += n.y * this.max.y;
+      max += n.y * this.min.y;
+    }
+    if (n.z > 0.0) {
+      min += n.z * this.min.z;
+      max += n.z * this.max.z;
+    } else {
+      min += n.z * this.max.z;
+      max += n.z * this.min.z;
+    }
+    return min <= -plane.constant && max >= -plane.constant;
+  }
+
+  bool intersectsTriangle(JsValue triangle) {
+    if (this.isEmpty()) {
+      return false;
+    }
+    this.getCenter(_center);
+    _extents.subVectors(this.max, _center);
+    _v0.subVectors(triangle.a as Vector3, _center);
+    _v1.subVectors(triangle.b as Vector3, _center);
+    _v2.subVectors(triangle.c as Vector3, _center);
+    _f0.subVectors(_v1, _v0);
+    _f1.subVectors(_v2, _v1);
+    _f2.subVectors(_v0, _v2);
+    float[] axes = [
+      0.0, -_f0.z, _f0.y, 0.0, -_f1.z, _f1.y, 0.0, -_f2.z, _f2.y,
+      _f0.z, 0.0, -_f0.x, _f1.z, 0.0, -_f1.x, _f2.z, 0.0, -_f2.x,
+      -_f0.y, _f0.x, 0.0, -_f1.y, _f1.x, 0.0, -_f2.y, _f2.x, 0.0
+    ];
+    if (!satForAxes(axes, _v0, _v1, _v2, _extents)) {
+      return false;
+    }
+    axes = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    if (!satForAxes(axes, _v0, _v1, _v2, _extents)) {
+      return false;
+    }
+    _triangleNormal.crossVectors(_f0, _f1);
+    axes = [_triangleNormal.x, _triangleNormal.y, _triangleNormal.z];
+    return satForAxes(axes, _v0, _v1, _v2, _extents);
+  }
+
+  Vector3 clampPoint(Vector3 point, Vector3 target) {
+    return target.copy(point).clamp(this.min, this.max);
+  }
+
+  float distanceToPoint(Vector3 point) {
+    return this.clampPoint(point, _vector).distanceTo(point);
+  }
+
+  Sphere getBoundingSphere(Sphere target) {
+    if (this.isEmpty()) {
+      target.makeEmpty();
+    } else {
+      this.getCenter(target.center);
+      target.radius = this.getSize(_vector).length() * 0.5;
+    }
+    return target;
+  }
+
+  Box3 intersect(Box3 box) {
+    this.min.max(box.min);
+    this.max.min(box.max);
+    if (this.isEmpty()) this.makeEmpty();
+    return this;
+  }
+
+  Box3 union(Box3 box) {
+    this.min.min(box.min);
+    this.max.max(box.max);
+    return this;
+  }
+
+  // The 8 corners through applyMatrix4, then setFromPoints (makeEmpty + expandByPoint), as scalars.
+  Box3 applyMatrix4(Matrix4 matrix) {
+    if (this.isEmpty()) return this;
+    float[] e = matrix.elements;
+    float ax = this.min.x;
+    float ay = this.min.y;
+    float az = this.min.z;
+    float bx = this.max.x;
+    float by = this.max.y;
+    float bz = this.max.z;
+    float inf = 1.0 / 0.0;
+    float lx = inf;
+    float ly = inf;
+    float lz = inf;
+    float hx = -inf;
+    float hy = -inf;
+    float hz = -inf;
+    for (int k = 0; k < 8; k++) {
+      float x = if ((k & 4) == 0) { ax } else { bx };
+      float y = if ((k & 2) == 0) { ay } else { by };
+      float z = if ((k & 1) == 0) { az } else { bz };
+      float w = 1.0 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      float px = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+      float py = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+      float pz = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+      lx = lx.min(px);
+      ly = ly.min(py);
+      lz = lz.min(pz);
+      hx = hx.max(px);
+      hy = hy.max(py);
+      hz = hz.max(pz);
+    }
+    Vector3 mn = this.min;
+    mn.x = lx;
+    mn.y = ly;
+    mn.z = lz;
+    Vector3 mx = this.max;
+    mx.x = hx;
+    mx.y = hy;
+    mx.z = hz;
+    return this;
+  }
+
+  Box3 translate(Vector3 offset) {
+    this.min.add(offset);
+    this.max.add(offset);
+    return this;
+  }
+
+  bool equals(Box3 box) {
+    return box.min.equals(this.min) && box.max.equals(this.max);
+  }
+
+  JsValue toJSON() {
+    return JS.object("min", this.min.toArray(), "max", this.max.toArray());
+  }
+
+  Box3 fromJSON(JsValue json) {
+    this.min.fromArray(json.min);
+    this.max.fromArray(json.max);
+    return this;
+  }
+}
+export constructor Box3;
+
+bool satForAxes(float[] axes, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 extents) {
+  int j = axes.length - 3;
+  for (int i = 0; i <= j; i += 3) {
+    float tx = axes[i];
+    float ty = axes[i + 1];
+    float tz = axes[i + 2];
+    float r = extents.x * tx.abs() + extents.y * ty.abs() + extents.z * tz.abs();
+    float p0 = v0.x * tx + v0.y * ty + v0.z * tz;
+    float p1 = v1.x * tx + v1.y * ty + v1.z * tz;
+    float p2 = v2.x * tx + v2.y * ty + v2.z * tz;
+    if ((-(p0.max(p1).max(p2))).max(p0.min(p1).min(p2)) > r) {
+      return false;
+    }
+  }
+  return true;
+}

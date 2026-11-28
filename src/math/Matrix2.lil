@@ -1,0 +1,33 @@
+// Port of src/math/Matrix2.js (three r187).
+export class Matrix2 {
+  float[] elements = [1.0, 0.0, 0.0, 1.0];
+
+  // Upstream arity 4 with no defaults (compiler issue 7).
+  init(JsValue n11, JsValue n12, JsValue n21, JsValue n22) {
+    if (n11 !== undefined) {
+      this.set(n11 as float, n12 as float, n21 as float, n22 as float);
+    }
+  }
+
+  Matrix2 identity() {
+    this.set(1.0, 0.0, 0.0, 1.0);
+    return this;
+  }
+
+  Matrix2 fromArray(JsValue array, float offset = 0.0) {
+    for (int i = 0; i < 4; i += 1) {
+      this.elements[i] = array[i + offset] as float;
+    }
+    return this;
+  }
+
+  Matrix2 set(float n11, float n12, float n21, float n22) {
+    float[] te = this.elements;
+    te[0] = n11; te[2] = n12;
+    te[1] = n21; te[3] = n22;
+    return this;
+  }
+}
+export constructor Matrix2;
+
+(Matrix2 as JsValue).prototype.isMatrix2 = true;

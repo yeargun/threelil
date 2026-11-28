@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 9707,
-          "raw_row": 42019
+          "row": 23106,
+          "raw_row": 88677
         }
       ],
       "files": [
@@ -35,21 +35,43 @@
             "math/Matrix4.lil",
             "math/Vector3.lil",
             "math/Matrix3.lil",
-            "math/Vector4.lil"
+            "utils.lil",
+            "math/Vector4.lil",
+            "math/Plane.lil",
+            "math/Line3.lil",
+            "math/Box3.lil",
+            "math/Sphere.lil",
+            "math/Box2.lil",
+            "math/Interpolant.lil",
+            "math/interpolants/LinearInterpolant.lil",
+            "math/interpolants/DiscreteInterpolant.lil",
+            "math/interpolants/CubicInterpolant.lil",
+            "math/interpolants/BezierInterpolant.lil",
+            "math/interpolants/QuaternionLinearInterpolant.lil",
+            "math/Triangle.lil",
+            "math/Ray.lil",
+            "math/Frustum.lil",
+            "math/FrustumArray.lil",
+            "math/Spherical.lil",
+            "math/Cylindrical.lil",
+            "math/Matrix2.lil",
+            "math/SphericalHarmonics3.lil",
+            "math/Color.lil",
+            "math/ColorManagement.lil"
           ],
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 42019,
-          "codec_bytes": 9707,
-          "sha256": "f95f143d836a313f2fb18d1984142d53cb0aa999e4144a56c1bc7589aa840838"
+          "bytes": 88677,
+          "codec_bytes": 23106,
+          "sha256": "f387c5943d43f3cc44f473e7dfc47374b7a5b0ff7a1b46f44f90fc11d7e53772"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 9707,
-      "rows_total": 9707,
+      "codec_total": 23106,
+      "rows_total": 23106,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -100,7 +122,7 @@
       ]
     }
   ],
-  "source_sha256": "4c37b4bbd594266cd63e0b7c09b47719d0258832cc9a70dbe0c0b4ae2d8223fa",
+  "source_sha256": "074c2add3dad0c5a2aaeda6292c1db787442124008f4cbcafb733c6714f1bcca",
   "inputs": {
     "root": 0,
     "entries": [
@@ -112,17 +134,39 @@
     "modules": [
       {
         "path": "/Users/yeargun/threelil/src/three.lil",
-        "bytes": 825,
-        "sha256": "4c104f52e8af957005d203de0046b0eeaa36afa0c3ade63034da0e42d2a62718",
+        "bytes": 3957,
+        "sha256": "2ac06e46f6505723b70caa34e56e4a70018586658d2893ab9043e502f38a8aa6",
         "dependencies": [
           1,
           7,
-          9,
+          10,
           4,
           5,
           8,
           6,
-          3
+          3,
+          11,
+          14,
+          13,
+          15,
+          12,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          9,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
         ],
         "dynamic_dependencies": []
       },
@@ -139,18 +183,19 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/host.lil",
-        "bytes": 976,
-        "sha256": "fcf5b550aff7b3ed0959350233e5b7ba1eb872e47456ec0af0d484f5b4031313",
+        "bytes": 1007,
+        "sha256": "f13bb2f09e3f6f8e64a683a59381ee5db058028b562c72721a22e33624e93a85",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/math/MathUtils.lil",
-        "bytes": 9812,
-        "sha256": "e8c82c8ef419509edc531f4f2300b3ac2fde2583ec7e4184c0e56830c2e50326",
+        "bytes": 9748,
+        "sha256": "83ae13476fb77af5045aad26e86b4eecf0084b6fd5d824a2e15b1cd7ed44a25a",
         "dependencies": [
           2,
-          4
+          4,
+          9
         ],
         "dynamic_dependencies": []
       },
@@ -182,8 +227,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Matrix4.lil",
-        "bytes": 22778,
-        "sha256": "19b45690aa9f0cb91eff9f2836a2a1adcebe1ad1e8795c96d5e14497eb5026bf",
+        "bytes": 23535,
+        "sha256": "511b436a478e28c9036e6564096ae4180ed2cfd3013e8f62620d46ee24e44cb4",
         "dependencies": [
           2,
           7,
@@ -208,11 +253,21 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Matrix3.lil",
-        "bytes": 8141,
-        "sha256": "d42ba74f3d2debaae7f2962476608ff0d4795fbef80ce5437dcc7b23f26afb63",
+        "bytes": 8820,
+        "sha256": "903e8ad7639bfa0dd953cf8badcfbb2141e85721ba8afde4b645a0a8ba75bde7",
         "dependencies": [
           2,
           7,
+          6,
+          9
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/utils.lil",
+        "bytes": 6676,
+        "sha256": "0df7ce9015b4b33a11f6d96f457d0142e3ee9aa29ba29f23d5b4576a4568ae7e",
+        "dependencies": [
           6
         ],
         "dynamic_dependencies": []
@@ -225,6 +280,236 @@
           2,
           3,
           6
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Plane.lil",
+        "bytes": 4200,
+        "sha256": "59158aabac12261bb001d41fa87f252828df0b1c3c68a06373a497b1c4a30902",
+        "dependencies": [
+          7,
+          8,
+          6,
+          12,
+          13,
+          14
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Line3.lil",
+        "bytes": 3618,
+        "sha256": "c8f0d5320ef719c2ab4c3e4d00f72415cf17e140c104d37d67995c1dbd6f98a2",
+        "dependencies": [
+          7,
+          6,
+          3
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Box3.lil",
+        "bytes": 10983,
+        "sha256": "73f38113d4689049e0eda894c050ab11b49125e0c2f00fc1b3758f1cae67f411",
+        "dependencies": [
+          7,
+          6,
+          11,
+          14,
+          3
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Sphere.lil",
+        "bytes": 4389,
+        "sha256": "72639cc845eba167eb77fee69f653b042a46eeb61baec8ca0f73d0564d64c388",
+        "dependencies": [
+          7,
+          6,
+          13,
+          11
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Box2.lil",
+        "bytes": 3556,
+        "sha256": "00f1f696830bac1feb7a30457b8480b5714097c477f22b771b924b940e977395",
+        "dependencies": [
+          1
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Interpolant.lil",
+        "bytes": 4552,
+        "sha256": "650985c217b8bbf4d05cf45e489edddf803bf4f3621ec1ec8fd832eec5dc0bc5",
+        "dependencies": [
+          2,
+          2
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/interpolants/LinearInterpolant.lil",
+        "bytes": 939,
+        "sha256": "b901af5b04ff16e768429aaf914e337d377805e9dd5e9d43cd3b581abbd24a34",
+        "dependencies": [
+          16
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/interpolants/DiscreteInterpolant.lil",
+        "bytes": 578,
+        "sha256": "c95865ca320184f8e3ec07baff7b0550de8c7ea6b9d7fb93210527bed1864ac8",
+        "dependencies": [
+          16
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/interpolants/CubicInterpolant.lil",
+        "bytes": 3616,
+        "sha256": "10810917f82cea8a999ea1c85a2158bab92765e14121da9f211794ba71c66453",
+        "dependencies": [
+          16
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/interpolants/BezierInterpolant.lil",
+        "bytes": 3194,
+        "sha256": "46b9d50e81d1608d42e0119af3084a1f0e5631fb76333f4cba7027cebe1cac4d",
+        "dependencies": [
+          16
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/interpolants/QuaternionLinearInterpolant.lil",
+        "bytes": 938,
+        "sha256": "77a2dae293d020b18dc847faf49706d5c19d46edc5569024d29bf5796859fede",
+        "dependencies": [
+          16,
+          4
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Triangle.lil",
+        "bytes": 10705,
+        "sha256": "0022bf8259524b8969a0d466cd8c27b8b201a364bc3fd6a1917ecfdd590867c2",
+        "dependencies": [
+          2,
+          7,
+          10,
+          11,
+          13
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Ray.lil",
+        "bytes": 14203,
+        "sha256": "a92df47f1bb737682be951e137346afe0ebc66ac10ab0e70cf42f6226e6e344d",
+        "dependencies": [
+          7,
+          6,
+          14,
+          11,
+          13
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Frustum.lil",
+        "bytes": 5711,
+        "sha256": "51658795ed2bd00a95024a417f2e176447c98a64fea40e920559526ef37f9c52",
+        "dependencies": [
+          2,
+          1,
+          7,
+          6,
+          14,
+          11,
+          13
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/FrustumArray.lil",
+        "bytes": 3054,
+        "sha256": "422339992bd2ca5084ba265fc4e9244b01329f2e122bedf7e86e2bc6d1427315",
+        "dependencies": [
+          6,
+          24,
+          7,
+          14,
+          13
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Spherical.lil",
+        "bytes": 1366,
+        "sha256": "41769f07c65c264abfa115fec5aa0a0586fc7152588da443e20e337235cf08b1",
+        "dependencies": [
+          3,
+          7
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Cylindrical.lil",
+        "bytes": 1046,
+        "sha256": "3c17b8ad4ab5d9fa56b93cb93963aee7007e77df2d72051f79b1519738f43b45",
+        "dependencies": [
+          7
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Matrix2.lil",
+        "bytes": 851,
+        "sha256": "cbe790fb52396df02d7484d1d9db6258305375439b2a4a2f13fb154c97fbd511",
+        "dependencies": [],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/SphericalHarmonics3.lil",
+        "bytes": 4790,
+        "sha256": "2dd99a77726107e81f8dd76b8179ff1ff36780123aefefa89b81edaa4015644f",
+        "dependencies": [
+          2,
+          7
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/Color.lil",
+        "bytes": 17058,
+        "sha256": "98bf121d789394975fc4736806a19942946280d56979a4dd40456f3de40fb083",
+        "dependencies": [
+          2,
+          3,
+          31,
+          8,
+          7,
+          9
+        ],
+        "dynamic_dependencies": []
+      },
+      {
+        "path": "/Users/yeargun/threelil/src/math/ColorManagement.lil",
+        "bytes": 5638,
+        "sha256": "b2b84b1754cd3c5a75cab6a0a87c2582fb8a33310753599e77177379b2508675",
+        "dependencies": [
+          2,
+          8,
+          30
         ],
         "dynamic_dependencies": []
       }

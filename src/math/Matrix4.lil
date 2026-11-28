@@ -16,9 +16,6 @@ Vector3 _v1 = new Vector3();
 Matrix4 _m1 = newMatrix4();
 Vector3 _zero = new Vector3(0.0, 0.0, 0.0);
 Vector3 _one = new Vector3(1.0, 1.0, 1.0);
-Vector3 _x = new Vector3();
-Vector3 _y = new Vector3();
-Vector3 _z = new Vector3();
 
 export class Matrix4 {
   float[] elements = [
@@ -244,36 +241,42 @@ export class Matrix4 {
     return this.compose(_zero, q, _one);
   }
 
+  // Upstream's _z/_x/_y scratch-vector steps as scalar locals: same operations in the same order
+  // (normalize = multiplyScalar(1 / (length || 1)), crossVectors(a, b) as upstream writes it).
   Matrix4 lookAt(Vector3 eye, Vector3 target, Vector3 up) {
     float[] te = this.elements;
+    float ux = up.x; float uy = up.y; float uz = up.z;
 
-    _z.subVectors(eye, target);
+    float zx = eye.x - target.x; float zy = eye.y - target.y; float zz = eye.z - target.z;
 
-    if (_z.lengthSq() == 0.0) {
+    if (zx * zx + zy * zy + zz * zz == 0.0) {
       // eye and target are in the same position
-      _z.z = 1.0;
+      zz = 1.0;
     }
 
-    _z.normalize();
-    _x.crossVectors(up, _z);
+    float s = 1.0 / orOneLength((zx * zx + zy * zy + zz * zz).sqrt());
+    zx = zx * s; zy = zy * s; zz = zz * s;
 
-    if (_x.lengthSq() == 0.0) {
+    float xx = uy * zz - uz * zy; float xy = uz * zx - ux * zz; float xz = ux * zy - uy * zx;
+
+    if (xx * xx + xy * xy + xz * xz == 0.0) {
       // up and z are parallel
-      if (up.z.abs() == 1.0) {
-        _z.x += 0.0001;
+      if (uz.abs() == 1.0) {
+        zx = zx + 0.0001;
       } else {
-        _z.z += 0.0001;
+        zz = zz + 0.0001;
       }
-      _z.normalize();
-      _x.crossVectors(up, _z);
+      s = 1.0 / orOneLength((zx * zx + zy * zy + zz * zz).sqrt());
+      zx = zx * s; zy = zy * s; zz = zz * s;
+      xx = uy * zz - uz * zy; xy = uz * zx - ux * zz; xz = ux * zy - uy * zx;
     }
 
-    _x.normalize();
-    _y.crossVectors(_z, _x);
+    s = 1.0 / orOneLength((xx * xx + xy * xy + xz * xz).sqrt());
+    xx = xx * s; xy = xy * s; xz = xz * s;
 
-    te[0] = _x.x; te[4] = _y.x; te[8] = _z.x;
-    te[1] = _x.y; te[5] = _y.y; te[9] = _z.y;
-    te[2] = _x.z; te[6] = _y.z; te[10] = _z.z;
+    te[0] = xx; te[4] = zy * xz - zz * xy; te[8] = zx;
+    te[1] = xy; te[5] = zz * xx - zx * xz; te[9] = zy;
+    te[2] = xz; te[6] = zx * xy - zy * xx; te[10] = zz;
 
     return this;
   }
@@ -741,3 +744,6 @@ export class Matrix4 {
 export constructor Matrix4;
 
 JS.set(JS.get(Matrix4, "prototype"), "isMatrix4", true);
+
+// `length || 1` of Vector3.normalize.
+float orOneLength(float v) { return if (v == 0.0 || v != v) { 1.0 } else { v }; }

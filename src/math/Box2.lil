@@ -1,0 +1,147 @@
+// Port of src/math/Box2.js (three r187).
+import { Vector2 } from "./Vector2.lil";
+
+Vector2 _vector = new Vector2();
+
+export class Box2 {
+  bool isBox2;
+  Vector2 min;
+  Vector2 max;
+
+  init(Vector2 min = new Vector2(1.0 / 0.0, 1.0 / 0.0), Vector2 max = new Vector2(-1.0 / 0.0, -1.0 / 0.0)) {
+    this.isBox2 = true;
+    this.min = min;
+    this.max = max;
+  }
+
+  Box2 set(Vector2 min, Vector2 max) {
+    this.min.copy(min);
+    this.max.copy(max);
+    return this;
+  }
+
+  Box2 setFromPoints(JsValue points) {
+    this.makeEmpty();
+    float il = points.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      this.expandByPoint(points[i] as Vector2);
+    }
+    return this;
+  }
+
+  Box2 setFromCenterAndSize(Vector2 center, Vector2 size) {
+    Vector2 halfSize = _vector.copy(size).multiplyScalar(0.5);
+    this.min.copy(center).sub(halfSize);
+    this.max.copy(center).add(halfSize);
+    return this;
+  }
+
+  Box2 clone() {
+    Box2 c = JS.construct(JS.get(this, "constructor")) as Box2;
+    return c.copy(this);
+  }
+
+  Box2 copy(Box2 box) {
+    this.min.copy(box.min);
+    this.max.copy(box.max);
+    return this;
+  }
+
+  Box2 makeEmpty() {
+    float inf = 1.0 / 0.0;
+    Vector2 mn = this.min;
+    mn.y = inf; mn.x = inf;
+    Vector2 mx = this.max;
+    mx.y = -inf; mx.x = -inf;
+    return this;
+  }
+
+  bool isEmpty() {
+    return this.max.x < this.min.x || this.max.y < this.min.y;
+  }
+
+  Vector2 getCenter(Vector2 target) {
+    if (this.isEmpty()) return target.set(0.0, 0.0);
+    return target.addVectors(this.min, this.max).multiplyScalar(0.5);
+  }
+
+  Vector2 getSize(Vector2 target) {
+    if (this.isEmpty()) return target.set(0.0, 0.0);
+    return target.subVectors(this.max, this.min);
+  }
+
+  Box2 expandByPoint(Vector2 point) {
+    Vector2 mn = this.min;
+    mn.x = mn.x.min(point.x);
+    mn.y = mn.y.min(point.y);
+    Vector2 mx = this.max;
+    mx.x = mx.x.max(point.x);
+    mx.y = mx.y.max(point.y);
+    return this;
+  }
+
+  Box2 expandByVector(Vector2 vector) {
+    this.min.sub(vector);
+    this.max.add(vector);
+    return this;
+  }
+
+  Box2 expandByScalar(float scalar) {
+    this.min.addScalar(-scalar);
+    this.max.addScalar(scalar);
+    return this;
+  }
+
+  bool containsPoint(Vector2 point) {
+    return point.x >= this.min.x && point.x <= this.max.x &&
+      point.y >= this.min.y && point.y <= this.max.y;
+  }
+
+  bool containsBox(Box2 box) {
+    return this.min.x <= box.min.x && box.max.x <= this.max.x &&
+      this.min.y <= box.min.y && box.max.y <= this.max.y;
+  }
+
+  Vector2 getParameter(Vector2 point, Vector2 target) {
+    return target.set(
+      (point.x - this.min.x) / (this.max.x - this.min.x),
+      (point.y - this.min.y) / (this.max.y - this.min.y));
+  }
+
+  bool intersectsBox(Box2 box) {
+    return box.max.x >= this.min.x && box.min.x <= this.max.x &&
+      box.max.y >= this.min.y && box.min.y <= this.max.y;
+  }
+
+  Vector2 clampPoint(Vector2 point, Vector2 target) {
+    return target.copy(point).clamp(this.min, this.max);
+  }
+
+  float distanceToPoint(Vector2 point) {
+    return this.clampPoint(point, _vector).distanceTo(point);
+  }
+
+  Box2 intersect(Box2 box) {
+    this.min.max(box.min);
+    this.max.min(box.max);
+    if (this.isEmpty()) this.makeEmpty();
+    return this;
+  }
+
+  Box2 union(Box2 box) {
+    this.min.min(box.min);
+    this.max.max(box.max);
+    return this;
+  }
+
+  Box2 translate(Vector2 offset) {
+    this.min.add(offset);
+    this.max.add(offset);
+    return this;
+  }
+
+  bool equals(Box2 box) {
+    return box.min.equals(this.min) && box.max.equals(this.max);
+  }
+}
+export constructor Box2;

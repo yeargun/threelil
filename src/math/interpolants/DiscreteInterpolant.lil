@@ -1,0 +1,14 @@
+// Port of src/math/interpolants/DiscreteInterpolant.js (three r187).
+import { Interpolant } from "../Interpolant.lil";
+
+export class DiscreteInterpolant extends Interpolant {
+  init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
+    super(parameterPositions, sampleValues, sampleSize, resultBuffer);
+  }
+
+  // copySampleValue_ is an override point: reached through the prototype as upstream.
+  JsValue interpolate_(float i1) {
+    return (this as JsValue).copySampleValue_(i1 - 1.0);
+  }
+}
+export constructor DiscreteInterpolant;

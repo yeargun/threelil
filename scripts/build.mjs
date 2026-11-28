@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
+import { parse } from 'acorn';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const compiler = process.env.LILSCRIPT_COMPILER ?? resolve(homedir(), 'lilscript/target/release/lilscript');
@@ -33,5 +34,21 @@ try {
   const err = (r.stderr ?? '').split('\n').filter((l) => !(dev && /^warning: javascript: `policy\.tactics/.test(l))).join('\n').trim();
   if (err) console.error(err);
 } finally { rmSync(lock, { recursive: true, force: true }); }
-console.log(`${status ? 'FAILED' : 'built'} dist/three.module.js${dev ? ' (dev)' : ''} in ${((performance.now() - t0 - waited) / 1000).toFixed(2)} s${waited > 500 ? ` (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)` : ''}`);
+// Stopgap for compiler issue 4 (docs/compiler-issues.md): top-level `let` lists -> `var`. Same bytes; V8 calls
+// module helpers through `var` bindings faster (Vector3.applyMatrix4/normalize 1.70 -> 1.03 vs upstream, round 3).
+// Safe because nothing in the module reads a binding before its initializer runs (no TDZ is relied on).
+let rewritten = 0;
+if (!status) {
+  const out = resolve(root, 'dist/three.module.js');
+  let code = readFileSync(out, 'utf8');
+  const starts = [];
+  for (const n of parse(code, { ecmaVersion: 'latest', sourceType: 'module' }).body) {
+    const d = n.type === 'ExportNamedDeclaration' ? n.declaration : n;
+    if (d?.type === 'VariableDeclaration' && d.kind === 'let') starts.push(d.start);
+  }
+  for (const p of starts.reverse()) code = code.slice(0, p) + 'var' + code.slice(p + 3);
+  writeFileSync(out, code);
+  rewritten = starts.length;
+}
+console.log(`${status ? 'FAILED' : 'built'} dist/three.module.js${dev ? ' (dev)' : ''}${rewritten ? ` (${rewritten} top-level let -> var)` : ''} in ${((performance.now() - t0 - waited) / 1000).toFixed(2)} s${waited > 500 ? ` (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)` : ''}`);
 process.exit(status);

@@ -2,8 +2,7 @@
 import { Error } from "../host.lil";
 import { Vector3 } from "./Vector3.lil";
 import { Matrix4 } from "./Matrix4.lil";
-
-extern JsValue console;
+import { warnOnce } from "../utils.lil";
 
 // `new Matrix3()` for LilScript callers: the constructor keeps upstream arity (9, no defaults).
 export Matrix3 newMatrix3() {
@@ -154,8 +153,37 @@ export class Matrix3 {
     return this;
   }
 
+  // setFromMatrix4(m).invert().transpose() fused into scalar code: same operations, same order.
   Matrix3 getNormalMatrix(Matrix4 matrix4) {
-    return this.setFromMatrix4(matrix4).invert().transpose();
+    float[] me = matrix4.elements;
+    float[] te = this.elements;
+    float n11 = me[0]; float n21 = me[1]; float n31 = me[2];
+    float n12 = me[4]; float n22 = me[5]; float n32 = me[6];
+    float n13 = me[8]; float n23 = me[9]; float n33 = me[10];
+
+    float t11 = n33 * n22 - n32 * n23;
+    float t12 = n32 * n13 - n33 * n12;
+    float t13 = n23 * n12 - n22 * n13;
+
+    float det = n11 * t11 + n21 * t12 + n31 * t13;
+
+    if (det == 0.0) return this.set(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+
+    float detInv = 1.0 / det;
+
+    te[0] = t11 * detInv;
+    te[3] = (n31 * n23 - n33 * n21) * detInv;
+    te[6] = (n32 * n21 - n31 * n22) * detInv;
+
+    te[1] = t12 * detInv;
+    te[4] = (n33 * n11 - n31 * n13) * detInv;
+    te[7] = (n31 * n12 - n32 * n11) * detInv;
+
+    te[2] = t13 * detInv;
+    te[5] = (n21 * n13 - n23 * n11) * detInv;
+    te[8] = (n22 * n11 - n21 * n12) * detInv;
+
+    return this;
   }
 
   Matrix3 transposeIntoArray(JsValue r) {
@@ -278,12 +306,5 @@ export class Matrix3 {
 export constructor Matrix3;
 
 
-// utils.js warnOnce: one console.warn per distinct message, prefixed with 'THREE.'.
-JsValue _warnCache = JS.object();
-void warnOnce(string message) {
-  if (JS.in(message, _warnCache)) return;
-  JS.set(_warnCache, message, true);
-  JS.invoke(console, "warn", "THREE." + message);
-}
 
 JS.set(JS.get(Matrix3, "prototype"), "isMatrix3", true);

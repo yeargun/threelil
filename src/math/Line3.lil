@@ -1,0 +1,140 @@
+// Port of src/math/Line3.js (three r187).
+import { Vector3 } from "./Vector3.lil";
+import { Matrix4 } from "./Matrix4.lil";
+import { clamp } from "./MathUtils.lil";
+
+Vector3 _startP = new Vector3();
+Vector3 _startEnd = new Vector3();
+Vector3 _d1 = new Vector3();
+Vector3 _d2 = new Vector3();
+Vector3 _r = new Vector3();
+Vector3 _c1 = new Vector3();
+Vector3 _c2 = new Vector3();
+
+export class Line3 {
+  Vector3 start;
+  Vector3 end;
+
+  init(Vector3 start = new Vector3(), Vector3 end = new Vector3()) {
+    this.start = start;
+    this.end = end;
+  }
+
+  Line3 set(Vector3 start, Vector3 end) {
+    this.start.copy(start);
+    this.end.copy(end);
+    return this;
+  }
+
+  Line3 copy(Line3 line) {
+    this.start.copy(line.start);
+    this.end.copy(line.end);
+    return this;
+  }
+
+  Vector3 getCenter(Vector3 target) {
+    return target.addVectors(this.start, this.end).multiplyScalar(0.5);
+  }
+
+  Vector3 delta(Vector3 target) {
+    return target.subVectors(this.end, this.start);
+  }
+
+  float distanceSq() {
+    return this.start.distanceToSquared(this.end);
+  }
+
+  float distance() {
+    return this.start.distanceTo(this.end);
+  }
+
+  Vector3 at(float t, Vector3 target) {
+    return this.delta(target).multiplyScalar(t).add(this.start);
+  }
+
+  float closestPointToPointParameter(Vector3 point, JsValue clampToLine) {
+    _startP.subVectors(point, this.start);
+    _startEnd.subVectors(this.end, this.start);
+    float startEnd2 = _startEnd.dot(_startEnd);
+    if (startEnd2 == 0.0) return 0.0;
+    float startEnd_startP = _startEnd.dot(_startP);
+    float t = startEnd_startP / startEnd2;
+    bool doClamp = JS.assume(clampToLine);
+    if (doClamp) {
+      t = clamp(t, 0.0, 1.0);
+    }
+    return t;
+  }
+
+  Vector3 closestPointToPoint(Vector3 point, JsValue clampToLine, Vector3 target) {
+    float t = this.closestPointToPointParameter(point, clampToLine);
+    return this.delta(target).multiplyScalar(t).add(this.start);
+  }
+
+  float distanceSqToLine3(Line3 line, Vector3 c1 = _c1, Vector3 c2 = _c2) {
+    float EPSILON = 1e-8 * 1e-8;
+    float s;
+    float t;
+    Vector3 p1 = this.start;
+    Vector3 p2 = line.start;
+    Vector3 q1 = this.end;
+    Vector3 q2 = line.end;
+    _d1.subVectors(q1, p1);
+    _d2.subVectors(q2, p2);
+    _r.subVectors(p1, p2);
+    float a = _d1.dot(_d1);
+    float e = _d2.dot(_d2);
+    float f = _d2.dot(_r);
+    if (a <= EPSILON && e <= EPSILON) {
+      c1.copy(p1);
+      c2.copy(p2);
+      return c1.distanceToSquared(c2);
+    }
+    if (a <= EPSILON) {
+      s = 0.0;
+      t = f / e;
+      t = clamp(t, 0.0, 1.0);
+    } else {
+      float c = _d1.dot(_r);
+      if (e <= EPSILON) {
+        t = 0.0;
+        s = clamp(-c / a, 0.0, 1.0);
+      } else {
+        float b = _d1.dot(_d2);
+        float denom = a * e - b * b;
+        if (denom != 0.0) {
+          s = clamp((b * f - c * e) / denom, 0.0, 1.0);
+        } else {
+          s = 0.0;
+        }
+        t = (b * s + f) / e;
+        if (t < 0.0) {
+          t = 0.0;
+          s = clamp(-c / a, 0.0, 1.0);
+        } else if (t > 1.0) {
+          t = 1.0;
+          s = clamp((b - c) / a, 0.0, 1.0);
+        }
+      }
+    }
+    c1.copy(p1).addScaledVector(_d1, s);
+    c2.copy(p2).addScaledVector(_d2, t);
+    return c1.distanceToSquared(c2);
+  }
+
+  Line3 applyMatrix4(Matrix4 matrix) {
+    this.start.applyMatrix4(matrix);
+    this.end.applyMatrix4(matrix);
+    return this;
+  }
+
+  bool equals(Line3 line) {
+    return line.start.equals(this.start) && line.end.equals(this.end);
+  }
+
+  Line3 clone() {
+    Line3 c = JS.construct(JS.get(this, "constructor")) as Line3;
+    return c.copy(this);
+  }
+}
+export constructor Line3;

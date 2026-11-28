@@ -1,0 +1,116 @@
+// Port of src/math/interpolants/CubicInterpolant.js (three r187).
+import { Interpolant } from "../Interpolant.lil";
+
+// constants.js: ZeroCurvatureEnding, ZeroSlopeEnding, WrapAroundEnding.
+const float ZeroCurvatureEnding = 2400.0;
+const float ZeroSlopeEnding = 2401.0;
+const float WrapAroundEnding = 2402.0;
+
+export class CubicInterpolant extends Interpolant {
+  float _weightPrev;
+  float _offsetPrev;
+  float _weightNext;
+  float _offsetNext;
+
+  init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
+    super(parameterPositions, sampleValues, sampleSize, resultBuffer);
+
+    this._weightPrev = -0.0;
+    this._offsetPrev = -0.0;
+    this._weightNext = -0.0;
+    this._offsetNext = -0.0;
+
+    this.DefaultSettings_ = JS.object("endingStart", ZeroCurvatureEnding, "endingEnd", ZeroCurvatureEnding);
+  }
+
+  void intervalChanged_(float i1, float t0, float t1) {
+    JsValue pp = this.parameterPositions;
+    float iPrev = i1 - 2.0;
+    float iNext = i1 + 1.0;
+    JsValue tPrevV = pp[iPrev];
+    JsValue tNextV = pp[iNext];
+    float tPrev = tPrevV as float;
+    float tNext = tNextV as float;
+
+    if (tPrevV === undefined) {
+      JsValue ending = (this as JsValue).getSettings_().endingStart;
+      if (ending === ZeroSlopeEnding) {
+        // f'(t0) = 0
+        iPrev = i1;
+        tPrev = 2.0 * t0 - t1;
+      } else if (ending === WrapAroundEnding) {
+        // use the other end of the curve
+        iPrev = pp.length - 2.0;
+        float a = pp[iPrev] as float;
+        float b = pp[iPrev + 1.0] as float;
+        tPrev = t0 + a - b;
+      } else {
+        // ZeroCurvatureEnding: f''(t0) = 0 a.k.a. Natural Spline
+        iPrev = i1;
+        tPrev = t1;
+      }
+    }
+
+    if (tNextV === undefined) {
+      JsValue ending = (this as JsValue).getSettings_().endingEnd;
+      if (ending === ZeroSlopeEnding) {
+        // f'(tN) = 0
+        iNext = i1;
+        tNext = 2.0 * t1 - t0;
+      } else if (ending === WrapAroundEnding) {
+        // use the other end of the curve
+        iNext = 1.0;
+        float a = pp[1] as float;
+        float b = pp[0] as float;
+        tNext = t1 + a - b;
+      } else {
+        // ZeroCurvatureEnding: f''(tN) = 0, a.k.a. Natural Spline
+        iNext = i1 - 1.0;
+        tNext = t0;
+      }
+    }
+
+    float halfDt = (t1 - t0) * 0.5;
+    float stride = this.valueSize;
+
+    this._weightPrev = halfDt / (t0 - tPrev);
+    this._weightNext = halfDt / (tNext - t1);
+    this._offsetPrev = iPrev * stride;
+    this._offsetNext = iNext * stride;
+  }
+
+  JsValue interpolate_(float i1, float t0, float t, float t1) {
+    JsValue result = this.resultBuffer;
+    JsValue values = this.sampleValues;
+    float stride = this.valueSize;
+
+    float o1 = i1 * stride;
+    float o0 = o1 - stride;
+    float oP = this._offsetPrev;
+    float oN = this._offsetNext;
+    float wP = this._weightPrev;
+    float wN = this._weightNext;
+
+    float p = (t - t0) / (t1 - t0);
+    float pp = p * p;
+    float ppp = pp * p;
+
+    // evaluate polynomials
+    float sP = -wP * ppp + 2.0 * wP * pp - wP * p;
+    float s0 = (1.0 + wP) * ppp + (-1.5 - 2.0 * wP) * pp + (-0.5 + wP) * p + 1.0;
+    float s1 = (-1.0 - wN) * ppp + (1.5 + wN) * pp + 0.5 * p;
+    float sN = wN * ppp - wN * pp;
+
+    // combine data linearly
+    for (float i = 0.0; i != stride; i += 1.0) {
+      float vP = values[oP + i] as float;
+      float v0 = values[o0 + i] as float;
+      float v1 = values[o1 + i] as float;
+      float vN = values[oN + i] as float;
+      result[i] = sP * vP + s0 * v0 + s1 * v1 + sN * vN;
+    }
+
+    return result;
+  }
+}
+export constructor CubicInterpolant;

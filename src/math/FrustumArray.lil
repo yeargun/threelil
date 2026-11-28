@@ -1,0 +1,103 @@
+// Port of src/math/FrustumArray.js (three r187).
+// Cameras (ArrayCamera and its sub-cameras) are not converted yet: read dynamically.
+import { Matrix4, newMatrix4 } from "./Matrix4.lil";
+import { Frustum } from "./Frustum.lil";
+import { Vector3 } from "./Vector3.lil";
+import { Sphere } from "./Sphere.lil";
+import { Box3 } from "./Box3.lil";
+
+// constants.js
+const float WebGLCoordinateSystem = 2000.0;
+
+Matrix4 _projScreenMatrix = newMatrix4();
+
+export class FrustumArray {
+  JsValue coordinateSystem;
+  JsValue _frustums;
+  float _count;
+
+  init() {
+    this.coordinateSystem = WebGLCoordinateSystem as JsValue;
+    this._frustums = JS.array();
+    this._count = 0.0;
+  }
+
+  FrustumArray setFromArrayCamera(JsValue cameraArray) {
+    JsValue cameras = cameraArray.cameras;
+    JsValue frustums = this._frustums;
+
+    for (float i = 0.0; i < cameras.length; i += 1.0) {
+      JsValue camera = cameras[i];
+      _projScreenMatrix.multiplyMatrices(camera.projectionMatrix as Matrix4, camera.matrixWorldInverse as Matrix4);
+      if (frustums[i] === undefined) frustums[i] = new Frustum();
+      (frustums[i] as Frustum).setFromProjectionMatrix(_projScreenMatrix, camera.coordinateSystem, camera.reversedDepth);
+    }
+
+    this._count = cameras.length;
+    return this;
+  }
+
+  JsValue getFrustum(JsValue index) {
+    return this._frustums[index];
+  }
+
+  bool intersectsObject(JsValue object) {
+    JsValue frustums = this._frustums;
+    for (float i = 0.0; i < this._count; i += 1.0) {
+      if ((frustums[i] as Frustum).intersectsObject(object)) return true;
+    }
+    return false;
+  }
+
+  bool intersectsSprite(JsValue sprite) {
+    JsValue frustums = this._frustums;
+    for (float i = 0.0; i < this._count; i += 1.0) {
+      if ((frustums[i] as Frustum).intersectsSprite(sprite)) return true;
+    }
+    return false;
+  }
+
+  bool intersectsSphere(Sphere sphere) {
+    JsValue frustums = this._frustums;
+    for (float i = 0.0; i < this._count; i += 1.0) {
+      if ((frustums[i] as Frustum).intersectsSphere(sphere)) return true;
+    }
+    return false;
+  }
+
+  bool intersectsBox(Box3 box) {
+    JsValue frustums = this._frustums;
+    for (float i = 0.0; i < this._count; i += 1.0) {
+      if ((frustums[i] as Frustum).intersectsBox(box)) return true;
+    }
+    return false;
+  }
+
+  bool containsPoint(Vector3 point) {
+    JsValue frustums = this._frustums;
+    for (float i = 0.0; i < this._count; i += 1.0) {
+      if ((frustums[i] as Frustum).containsPoint(point)) return true;
+    }
+    return false;
+  }
+
+  FrustumArray copy(FrustumArray source) {
+    this.coordinateSystem = source.coordinateSystem;
+
+    JsValue frustums = this._frustums;
+    JsValue sourceFrustums = source._frustums;
+
+    for (float i = 0.0; i < source._count; i += 1.0) {
+      if (frustums[i] === undefined) frustums[i] = new Frustum();
+      (frustums[i] as Frustum).copy(sourceFrustums[i] as Frustum);
+    }
+
+    this._count = source._count;
+    return this;
+  }
+
+  FrustumArray clone() {
+    return new FrustumArray().copy(this);
+  }
+}
+export constructor FrustumArray;

@@ -20,6 +20,7 @@
     "test:differential": "node scripts/test-differential.mjs"
   },
   "devDependencies": {
+    "acorn": "8.19.0",
     "qunit": "2.25.0"
   },
   "engines": {

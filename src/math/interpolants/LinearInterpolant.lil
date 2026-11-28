@@ -1,0 +1,29 @@
+// Port of src/math/interpolants/LinearInterpolant.js (three r187).
+import { Interpolant } from "../Interpolant.lil";
+
+export class LinearInterpolant extends Interpolant {
+  init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
+    super(parameterPositions, sampleValues, sampleSize, resultBuffer);
+  }
+
+  JsValue interpolate_(float i1, float t0, float t, float t1) {
+    JsValue result = this.resultBuffer;
+    JsValue values = this.sampleValues;
+    float stride = this.valueSize;
+
+    float offset1 = i1 * stride;
+    float offset0 = offset1 - stride;
+
+    float weight1 = (t - t0) / (t1 - t0);
+    float weight0 = 1.0 - weight1;
+
+    for (float i = 0.0; i != stride; i += 1.0) {
+      float v0 = values[offset0 + i] as float;
+      float v1 = values[offset1 + i] as float;
+      result[i] = v0 * weight0 + v1 * weight1;
+    }
+
+    return result;
+  }
+}
+export constructor LinearInterpolant;

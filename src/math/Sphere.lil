@@ -1,0 +1,171 @@
+// Port of src/math/Sphere.js (three r187).
+import { Vector3 } from "./Vector3.lil";
+import { Matrix4 } from "./Matrix4.lil";
+import { Box3 } from "./Box3.lil";
+import { Plane } from "./Plane.lil";
+
+Box3 _box = new Box3();
+Vector3 _v1 = new Vector3();
+Vector3 _v2 = new Vector3();
+
+export class Sphere {
+  bool isSphere;
+  Vector3 center;
+  float radius;
+
+  init(Vector3 center = new Vector3(), float radius = -1.0) {
+    this.isSphere = true;
+    this.center = center;
+    this.radius = radius;
+  }
+
+  Sphere set(Vector3 center, float radius) {
+    this.center.copy(center);
+    this.radius = radius;
+    return this;
+  }
+
+  Sphere setFromPoints(JsValue points, JsValue optionalCenter) {
+    Vector3 center = this.center;
+    if (optionalCenter !== undefined) {
+      center.copy(optionalCenter as Vector3);
+    } else {
+      _box.setFromPoints(points).getCenter(center);
+    }
+    float maxRadiusSq = 0.0;
+    float il = points.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      maxRadiusSq = maxRadiusSq.max(center.distanceToSquared(points[i] as Vector3));
+    }
+    this.radius = maxRadiusSq.sqrt();
+    return this;
+  }
+
+  Sphere copy(Sphere sphere) {
+    this.center.copy(sphere.center);
+    this.radius = sphere.radius;
+    return this;
+  }
+
+  bool isEmpty() {
+    return this.radius < 0.0;
+  }
+
+  Sphere makeEmpty() {
+    this.center.set(0.0, 0.0, 0.0);
+    this.radius = -1.0;
+    return this;
+  }
+
+  bool containsPoint(Vector3 point) {
+    return point.distanceToSquared(this.center) <= this.radius * this.radius;
+  }
+
+  float distanceToPoint(Vector3 point) {
+    return point.distanceTo(this.center) - this.radius;
+  }
+
+  bool intersectsSphere(Sphere sphere) {
+    float radiusSum = this.radius + sphere.radius;
+    Vector3 a = sphere.center;
+    Vector3 b = this.center;
+    float dx = a.x - b.x;
+    float dy = a.y - b.y;
+    float dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz <= radiusSum * radiusSum;
+  }
+
+  bool intersectsBox(Box3 box) {
+    return box.intersectsSphere(this);
+  }
+
+  bool intersectsPlane(Plane plane) {
+    return plane.distanceToPoint(this.center).abs() <= this.radius;
+  }
+
+  Vector3 clampPoint(Vector3 point, Vector3 target) {
+    float deltaLengthSq = this.center.distanceToSquared(point);
+    target.copy(point);
+    if (deltaLengthSq > this.radius * this.radius) {
+      target.sub(this.center).normalize();
+      target.multiplyScalar(this.radius).add(this.center);
+    }
+    return target;
+  }
+
+  Box3 getBoundingBox(Box3 target) {
+    if (this.isEmpty()) {
+      target.makeEmpty();
+      return target;
+    }
+    target.set(this.center, this.center);
+    target.expandByScalar(this.radius);
+    return target;
+  }
+
+  Sphere applyMatrix4(Matrix4 matrix) {
+    this.center.applyMatrix4(matrix);
+    this.radius = this.radius * matrix.getMaxScaleOnAxis();
+    return this;
+  }
+
+  Sphere translate(Vector3 offset) {
+    this.center.add(offset);
+    return this;
+  }
+
+  Sphere expandByPoint(Vector3 point) {
+    if (this.isEmpty()) {
+      this.center.copy(point);
+      this.radius = 0.0;
+      return this;
+    }
+    _v1.subVectors(point, this.center);
+    float lengthSq = _v1.lengthSq();
+    if (lengthSq > this.radius * this.radius) {
+      float length = lengthSq.sqrt();
+      float delta = (length - this.radius) * 0.5;
+      this.center.addScaledVector(_v1, delta / length);
+      this.radius += delta;
+    }
+    return this;
+  }
+
+  Sphere union(Sphere sphere) {
+    if (sphere.isEmpty()) {
+      return this;
+    }
+    if (this.isEmpty()) {
+      this.copy(sphere);
+      return this;
+    }
+    if (this.center.equals(sphere.center)) {
+      this.radius = this.radius.max(sphere.radius);
+    } else {
+      _v2.subVectors(sphere.center, this.center).setLength(sphere.radius);
+      this.expandByPoint(_v1.copy(sphere.center).add(_v2));
+      this.expandByPoint(_v1.copy(sphere.center).sub(_v2));
+    }
+    return this;
+  }
+
+  bool equals(Sphere sphere) {
+    return sphere.center.equals(this.center) && sphere.radius == this.radius;
+  }
+
+  Sphere clone() {
+    Sphere c = JS.construct(JS.get(this, "constructor")) as Sphere;
+    return c.copy(this);
+  }
+
+  JsValue toJSON() {
+    return JS.object("radius", this.radius, "center", this.center.toArray());
+  }
+
+  Sphere fromJSON(JsValue json) {
+    this.radius = json.radius as float;
+    this.center.fromArray(json.center);
+    return this;
+  }
+}
+export constructor Sphere;

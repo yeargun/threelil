@@ -4,6 +4,7 @@ export extern class MathHost {
   float random();
   float sign(float x);
   float log2(float x);
+  float pow(float x, float y);
 }
 export extern MathHost Math;
 export extern JsValue Object;

@@ -1,0 +1,455 @@
+// Port of src/math/Color.js (three r187).
+import { Math, defineMethod, iteratorKey } from "../host.lil";
+import { clamp, euclideanModulo, lerp } from "./MathUtils.lil";
+import { ColorManagement, SRGBToLinear, LinearToSRGB, colorSpaceConvert } from "./ColorManagement.lil";
+import { Matrix3 } from "./Matrix3.lil";
+import { Vector3 } from "./Vector3.lil";
+import { warn } from "../utils.lil";
+
+extern JsValue parseInt;
+extern JsValue parseFloat;
+
+// src/constants.js SRGBColorSpace (constants.js is not converted).
+string SRGBColorSpace = "srgb";
+
+// A plain object as upstream: lookups of inherited names ('constructor', 'toString') behave the same.
+JsValue _colorKeywords = JS.object(
+  "aliceblue", 0xF0F8FF, "antiquewhite", 0xFAEBD7, "aqua", 0x00FFFF, "aquamarine", 0x7FFFD4, "azure", 0xF0FFFF,
+  "beige", 0xF5F5DC, "bisque", 0xFFE4C4, "black", 0x000000, "blanchedalmond", 0xFFEBCD, "blue", 0x0000FF,
+  "blueviolet", 0x8A2BE2, "brown", 0xA52A2A, "burlywood", 0xDEB887, "cadetblue", 0x5F9EA0, "chartreuse", 0x7FFF00,
+  "chocolate", 0xD2691E, "coral", 0xFF7F50, "cornflowerblue", 0x6495ED, "cornsilk", 0xFFF8DC, "crimson", 0xDC143C,
+  "cyan", 0x00FFFF, "darkblue", 0x00008B, "darkcyan", 0x008B8B, "darkgoldenrod", 0xB8860B, "darkgray", 0xA9A9A9,
+  "darkgreen", 0x006400, "darkgrey", 0xA9A9A9, "darkkhaki", 0xBDB76B, "darkmagenta", 0x8B008B,
+  "darkolivegreen", 0x556B2F, "darkorange", 0xFF8C00, "darkorchid", 0x9932CC, "darkred", 0x8B0000,
+  "darksalmon", 0xE9967A, "darkseagreen", 0x8FBC8F, "darkslateblue", 0x483D8B, "darkslategray", 0x2F4F4F,
+  "darkslategrey", 0x2F4F4F, "darkturquoise", 0x00CED1, "darkviolet", 0x9400D3, "deeppink", 0xFF1493,
+  "deepskyblue", 0x00BFFF, "dimgray", 0x696969, "dimgrey", 0x696969, "dodgerblue", 0x1E90FF, "firebrick", 0xB22222,
+  "floralwhite", 0xFFFAF0, "forestgreen", 0x228B22, "fuchsia", 0xFF00FF, "gainsboro", 0xDCDCDC,
+  "ghostwhite", 0xF8F8FF, "gold", 0xFFD700, "goldenrod", 0xDAA520, "gray", 0x808080, "green", 0x008000,
+  "greenyellow", 0xADFF2F, "grey", 0x808080, "honeydew", 0xF0FFF0, "hotpink", 0xFF69B4, "indianred", 0xCD5C5C,
+  "indigo", 0x4B0082, "ivory", 0xFFFFF0, "khaki", 0xF0E68C, "lavender", 0xE6E6FA, "lavenderblush", 0xFFF0F5,
+  "lawngreen", 0x7CFC00, "lemonchiffon", 0xFFFACD, "lightblue", 0xADD8E6, "lightcoral", 0xF08080,
+  "lightcyan", 0xE0FFFF, "lightgoldenrodyellow", 0xFAFAD2, "lightgray", 0xD3D3D3, "lightgreen", 0x90EE90,
+  "lightgrey", 0xD3D3D3, "lightpink", 0xFFB6C1, "lightsalmon", 0xFFA07A, "lightseagreen", 0x20B2AA,
+  "lightskyblue", 0x87CEFA, "lightslategray", 0x778899, "lightslategrey", 0x778899, "lightsteelblue", 0xB0C4DE,
+  "lightyellow", 0xFFFFE0, "lime", 0x00FF00, "limegreen", 0x32CD32, "linen", 0xFAF0E6, "magenta", 0xFF00FF,
+  "maroon", 0x800000, "mediumaquamarine", 0x66CDAA, "mediumblue", 0x0000CD, "mediumorchid", 0xBA55D3,
+  "mediumpurple", 0x9370DB, "mediumseagreen", 0x3CB371, "mediumslateblue", 0x7B68EE, "mediumspringgreen", 0x00FA9A,
+  "mediumturquoise", 0x48D1CC, "mediumvioletred", 0xC71585, "midnightblue", 0x191970, "mintcream", 0xF5FFFA,
+  "mistyrose", 0xFFE4E1, "moccasin", 0xFFE4B5, "navajowhite", 0xFFDEAD, "navy", 0x000080, "oldlace", 0xFDF5E6,
+  "olive", 0x808000, "olivedrab", 0x6B8E23, "orange", 0xFFA500, "orangered", 0xFF4500, "orchid", 0xDA70D6,
+  "palegoldenrod", 0xEEE8AA, "palegreen", 0x98FB98, "paleturquoise", 0xAFEEEE, "palevioletred", 0xDB7093,
+  "papayawhip", 0xFFEFD5, "peachpuff", 0xFFDAB9, "peru", 0xCD853F, "pink", 0xFFC0CB, "plum", 0xDDA0DD,
+  "powderblue", 0xB0E0E6, "purple", 0x800080, "rebeccapurple", 0x663399, "red", 0xFF0000, "rosybrown", 0xBC8F8F,
+  "royalblue", 0x4169E1, "saddlebrown", 0x8B4513, "salmon", 0xFA8072, "sandybrown", 0xF4A460, "seagreen", 0x2E8B57,
+  "seashell", 0xFFF5EE, "sienna", 0xA0522D, "silver", 0xC0C0C0, "skyblue", 0x87CEEB, "slateblue", 0x6A5ACD,
+  "slategray", 0x708090, "slategrey", 0x708090, "snow", 0xFFFAFA, "springgreen", 0x00FF7F, "steelblue", 0x4682B4,
+  "tan", 0xD2B48C, "teal", 0x008080, "thistle", 0xD8BFD8, "tomato", 0xFF6347, "turquoise", 0x40E0D0,
+  "violet", 0xEE82EE, "wheat", 0xF5DEB3, "white", 0xFFFFFF, "whitesmoke", 0xF5F5F5, "yellow", 0xFFFF00,
+  "yellowgreen", 0x9ACD32
+);
+
+JsValue _hslA = JS.object("h", 0.0, "s", 0.0, "l", 0.0);
+JsValue _hslB = JS.object("h", 0.0, "s", 0.0, "l", 0.0);
+
+Regex _reFunction = new Regex("^(\\w+)\\(([^\\)]*)\\)");
+Regex _reRgb = new Regex("^\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*(?:,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\s*)?$");
+Regex _reRgbPercent = new Regex("^\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\%\\s*,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\%\\s*,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\%\\s*(?:,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\s*)?$");
+Regex _reHsl = new Regex("^\\s*([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))\\s*,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\%\\s*,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\%\\s*(?:,\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\s*)?$");
+Regex _reHex = new Regex("^\\#([A-Fa-f\\d]+)$");
+
+float hue2rgb(float p, float q, float t0) {
+  float t = t0;
+  if (t < 0.0) t += 1.0;
+  if (t > 1.0) t -= 1.0;
+  if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+  if (t < 1.0 / 2.0) return q;
+  if (t < 2.0 / 3.0) return p + (q - p) * 6.0 * (2.0 / 3.0 - t);
+  return p;
+}
+
+// setStyle's inner handleAlpha(string), with the closed-over style passed in.
+void handleAlpha(JsValue alpha, JsValue style) {
+  if (alpha === undefined) return;
+  if ((parseFloat(alpha) as float) < 1.0) {
+    warn("Color: Alpha component of " + style + " will be ignored.");
+  }
+}
+
+Color _color = new Color(undefined, undefined, undefined);
+
+export class Color {
+  bool isColor = true;
+  float r = 1.0;
+  float g = 1.0;
+  float b = 1.0;
+
+  // Upstream arity 3 with no defaults (compiler issue 7): LilScript callers pass `undefined`.
+  init(JsValue r, JsValue g, JsValue b) {
+    this.set(r, g, b);
+  }
+
+  Color set(JsValue r, JsValue g, JsValue b) {
+    if (g === undefined && b === undefined) {
+      // r is THREE.Color, hex or string
+      JsValue value = r;
+      if (value.truthy() && value.isColor.truthy()) {
+        this.copy(value as Color);
+      } else if (typeof value === "number") {
+        this.setHex(value as float);
+      } else if (typeof value === "string") {
+        this.setStyle(value);
+      }
+    } else {
+      this.setRGB(r as float, g as float, b as float);
+    }
+    return this;
+  }
+
+  Color setScalar(float scalar) {
+    this.r = scalar;
+    this.g = scalar;
+    this.b = scalar;
+    return this;
+  }
+
+  Color setHex(float hex, JsValue colorSpace = SRGBColorSpace) {
+    int h = hex.floor().toInt();
+    this.r = ((h >> 16) & 255) / 255.0;
+    this.g = ((h >> 8) & 255) / 255.0;
+    this.b = (h & 255) / 255.0;
+    colorSpaceConvert(ColorManagement, this, colorSpace, ColorManagement.workingColorSpace);
+    return this;
+  }
+
+  Color setRGB(float r, float g, float b, JsValue colorSpace = ColorManagement.workingColorSpace) {
+    this.r = r;
+    this.g = g;
+    this.b = b;
+    colorSpaceConvert(ColorManagement, this, colorSpace, ColorManagement.workingColorSpace);
+    return this;
+  }
+
+  Color setHSL(float h0, float s0, float l0, JsValue colorSpace = ColorManagement.workingColorSpace) {
+    // h,s,l ranges are in 0.0 - 1.0
+    float h = euclideanModulo(h0, 1.0);
+    float s = clamp(s0, 0.0, 1.0);
+    float l = clamp(l0, 0.0, 1.0);
+    if (s == 0.0) {
+      this.r = l;
+      this.g = l;
+      this.b = l;
+    } else {
+      float p = if (l <= 0.5) { l * (1.0 + s) } else { l + s - (l * s) };
+      float q = (2.0 * l) - p;
+      this.r = hue2rgb(q, p, h + 1.0 / 3.0);
+      this.g = hue2rgb(q, p, h);
+      this.b = hue2rgb(q, p, h - 1.0 / 3.0);
+    }
+    colorSpaceConvert(ColorManagement, this, colorSpace, ColorManagement.workingColorSpace);
+    return this;
+  }
+
+  Color setStyle(JsValue style, JsValue colorSpace = SRGBColorSpace) {
+    string text = string(style);
+    JsValue m = _reFunction.exec(text);
+    if (m !== null) {
+      // rgb / hsl
+      JsValue name = m[1];
+      string components = m[2] as string;
+      if (name === "rgb" || name === "rgba") {
+        JsValue color = _reRgb.exec(components);
+        if (color !== null) {
+          // rgb(255,0,0) rgba(255,0,0,0.5)
+          handleAlpha(color[4], style);
+          return this.setRGB(
+            (255.0).min(parseInt(color[1], 10.0) as float) / 255.0,
+            (255.0).min(parseInt(color[2], 10.0) as float) / 255.0,
+            (255.0).min(parseInt(color[3], 10.0) as float) / 255.0,
+            colorSpace
+          );
+        }
+        color = _reRgbPercent.exec(components);
+        if (color !== null) {
+          // rgb(100%,0%,0%) rgba(100%,0%,0%,0.5) rgb(50.5%,0%,0%)
+          handleAlpha(color[4], style);
+          return this.setRGB(
+            (100.0).min(parseFloat(color[1]) as float) / 100.0,
+            (100.0).min(parseFloat(color[2]) as float) / 100.0,
+            (100.0).min(parseFloat(color[3]) as float) / 100.0,
+            colorSpace
+          );
+        }
+      } else if (name === "hsl" || name === "hsla") {
+        JsValue color = _reHsl.exec(components);
+        if (color !== null) {
+          // hsl(120,50%,50%) hsla(120,50%,50%,0.5) hsl(-120,50%,50%)
+          handleAlpha(color[4], style);
+          return this.setHSL(
+            (parseFloat(color[1]) as float) / 360.0,
+            (parseFloat(color[2]) as float) / 100.0,
+            (parseFloat(color[3]) as float) / 100.0,
+            colorSpace
+          );
+        }
+      } else {
+        warn("Color: Unknown color model " + style);
+      }
+    } else {
+      JsValue hm = _reHex.exec(text);
+      if (hm !== null) {
+        // hex color
+        string hex = hm[1] as string;
+        int size = hex.length;
+        if (size == 3) {
+          // #ff0
+          return this.setRGB(
+            (parseInt(hex.charAt(0), 16.0) as float) / 15.0,
+            (parseInt(hex.charAt(1), 16.0) as float) / 15.0,
+            (parseInt(hex.charAt(2), 16.0) as float) / 15.0,
+            colorSpace
+          );
+        } else if (size == 6) {
+          // #ff0000
+          return this.setHex(parseInt(hex, 16.0) as float, colorSpace);
+        } else {
+          warn("Color: Invalid hex color " + style);
+        }
+      } else if (style.truthy() && style.length > 0.0) {
+        return this.setColorName(style, colorSpace);
+      }
+    }
+    return this;
+  }
+
+  Color setColorName(JsValue style, JsValue colorSpace = SRGBColorSpace) {
+    // color keywords
+    JsValue hex = _colorKeywords[style.toLowerCase()];
+    if (hex !== undefined) {
+      // red
+      this.setHex(hex as float, colorSpace);
+    } else {
+      // unknown color
+      warn("Color: Unknown color " + style);
+    }
+    return this;
+  }
+
+  Color clone() {
+    JsValue ctor = (this as JsValue).constructor;
+    return new ctor(this.r, this.g, this.b) as Color;
+  }
+
+  Color copy(Color color) {
+    this.r = color.r;
+    this.g = color.g;
+    this.b = color.b;
+    return this;
+  }
+
+  Color copySRGBToLinear(Color color) {
+    this.r = SRGBToLinear(color.r);
+    this.g = SRGBToLinear(color.g);
+    this.b = SRGBToLinear(color.b);
+    return this;
+  }
+
+  Color copyLinearToSRGB(Color color) {
+    this.r = LinearToSRGB(color.r);
+    this.g = LinearToSRGB(color.g);
+    this.b = LinearToSRGB(color.b);
+    return this;
+  }
+
+  Color convertSRGBToLinear() {
+    this.copySRGBToLinear(this);
+    return this;
+  }
+
+  Color convertLinearToSRGB() {
+    this.copyLinearToSRGB(this);
+    return this;
+  }
+
+  float getHex(JsValue colorSpace = SRGBColorSpace) {
+    colorSpaceConvert(ColorManagement, _color.copy(this), ColorManagement.workingColorSpace, colorSpace);
+    return clamp(_color.r * 255.0, 0.0, 255.0).round() * 65536.0 + clamp(_color.g * 255.0, 0.0, 255.0).round() * 256.0 + clamp(_color.b * 255.0, 0.0, 255.0).round();
+  }
+
+  string getHexString(JsValue colorSpace = SRGBColorSpace) {
+    JsValue hex = this.getHex(colorSpace) as JsValue;
+    string digits = hex.toString(16.0) as string;
+    return ("000000" + digits).slice(-6);
+  }
+
+  JsValue getHSL(JsValue target, JsValue colorSpace = ColorManagement.workingColorSpace) {
+    // h,s,l ranges are in 0.0 - 1.0
+    colorSpaceConvert(ColorManagement, _color.copy(this), ColorManagement.workingColorSpace, colorSpace);
+    float r = _color.r; float g = _color.g; float b = _color.b;
+    float max = r.max(g).max(b);
+    float min = r.min(g).min(b);
+    // `let hue` starts undefined upstream; undefined / 6 is NaN, as is NaN / 6.
+    float hue = 0.0 / 0.0;
+    float saturation;
+    float lightness = (min + max) / 2.0;
+    if (min == max) {
+      hue = 0.0;
+      saturation = 0.0;
+    } else {
+      float delta = max - min;
+      saturation = if (lightness <= 0.5) { delta / (max + min) } else { delta / (2.0 - max - min) };
+      if (max == r) { hue = (g - b) / delta + (if (g < b) { 6.0 } else { 0.0 }); }
+      else if (max == g) { hue = (b - r) / delta + 2.0; }
+      else if (max == b) { hue = (r - g) / delta + 4.0; }
+      hue /= 6.0;
+    }
+    target.h = hue;
+    target.s = saturation;
+    target.l = lightness;
+    return target;
+  }
+
+  JsValue getRGB(JsValue target, JsValue colorSpace = ColorManagement.workingColorSpace) {
+    colorSpaceConvert(ColorManagement, _color.copy(this), ColorManagement.workingColorSpace, colorSpace);
+    target.r = _color.r;
+    target.g = _color.g;
+    target.b = _color.b;
+    return target;
+  }
+
+  string getStyle(JsValue colorSpace = SRGBColorSpace) {
+    colorSpaceConvert(ColorManagement, _color.copy(this), ColorManagement.workingColorSpace, colorSpace);
+    float r = _color.r; float g = _color.g; float b = _color.b;
+    if (colorSpace !== SRGBColorSpace) {
+      // Requires CSS Color Module Level 4 (https://www.w3.org/TR/css-color-4/).
+      return "color(" + string(colorSpace) + " " + ((r as JsValue).toFixed(3.0) as string) + " " + ((g as JsValue).toFixed(3.0) as string) + " " + ((b as JsValue).toFixed(3.0) as string) + ")";
+    }
+    return "rgb(" + (r * 255.0).round() + "," + (g * 255.0).round() + "," + (b * 255.0).round() + ")";
+  }
+
+  Color offsetHSL(float h, float s, float l) {
+    this.getHSL(_hslA);
+    return this.setHSL((_hslA.h as float) + h, (_hslA.s as float) + s, (_hslA.l as float) + l);
+  }
+
+  Color add(Color color) {
+    this.r += color.r;
+    this.g += color.g;
+    this.b += color.b;
+    return this;
+  }
+
+  Color addColors(Color color1, Color color2) {
+    this.r = color1.r + color2.r;
+    this.g = color1.g + color2.g;
+    this.b = color1.b + color2.b;
+    return this;
+  }
+
+  Color addScalar(float s) {
+    this.r += s;
+    this.g += s;
+    this.b += s;
+    return this;
+  }
+
+  Color sub(Color color) {
+    this.r = (0.0).max(this.r - color.r);
+    this.g = (0.0).max(this.g - color.g);
+    this.b = (0.0).max(this.b - color.b);
+    return this;
+  }
+
+  Color multiply(Color color) {
+    this.r *= color.r;
+    this.g *= color.g;
+    this.b *= color.b;
+    return this;
+  }
+
+  Color multiplyScalar(float s) {
+    this.r *= s;
+    this.g *= s;
+    this.b *= s;
+    return this;
+  }
+
+  Color lerp(Color color, float alpha) {
+    this.r += (color.r - this.r) * alpha;
+    this.g += (color.g - this.g) * alpha;
+    this.b += (color.b - this.b) * alpha;
+    return this;
+  }
+
+  Color lerpColors(Color color1, Color color2, float alpha) {
+    this.r = color1.r + (color2.r - color1.r) * alpha;
+    this.g = color1.g + (color2.g - color1.g) * alpha;
+    this.b = color1.b + (color2.b - color1.b) * alpha;
+    return this;
+  }
+
+  Color lerpHSL(Color color, float alpha) {
+    this.getHSL(_hslA);
+    color.getHSL(_hslB);
+    float h = lerp(_hslA.h as float, _hslB.h as float, alpha);
+    float s = lerp(_hslA.s as float, _hslB.s as float, alpha);
+    float l = lerp(_hslA.l as float, _hslB.l as float, alpha);
+    this.setHSL(h, s, l);
+    return this;
+  }
+
+  Color setFromVector3(Vector3 v) {
+    this.r = v.x;
+    this.g = v.y;
+    this.b = v.z;
+    return this;
+  }
+
+  Color applyMatrix3(Matrix3 m) {
+    float r = this.r; float g = this.g; float b = this.b;
+    float[] e = m.elements;
+    this.r = e[0] * r + e[3] * g + e[6] * b;
+    this.g = e[1] * r + e[4] * g + e[7] * b;
+    this.b = e[2] * r + e[5] * g + e[8] * b;
+    return this;
+  }
+
+  bool equals(Color c) {
+    return (c.r == this.r) && (c.g == this.g) && (c.b == this.b);
+  }
+
+  Color fromArray(JsValue array, float offset = 0.0) {
+    this.r = array[offset] as float;
+    this.g = array[offset + 1.0] as float;
+    this.b = array[offset + 2.0] as float;
+    return this;
+  }
+
+  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+    array[offset] = this.r;
+    array[offset + 1.0] = this.g;
+    array[offset + 2.0] = this.b;
+    return array;
+  }
+
+  Color fromBufferAttribute(JsValue attribute, JsValue index) {
+    this.r = attribute.getX(index) as float;
+    this.g = attribute.getY(index) as float;
+    this.b = attribute.getZ(index) as float;
+    return this;
+  }
+
+  float toJSON() {
+    return this.getHex();
+  }
+}
+export constructor Color;
+
+generator float components(Color c) {
+  yield c.r;
+  yield c.g;
+  yield c.b;
+}
+
+defineMethod((Color as JsValue).prototype, iteratorKey(), JS.method0((JsValue self) => { Color c = self as Color; return components(c) as JsValue; }));
+(Color as JsValue).NAMES = _colorKeywords;

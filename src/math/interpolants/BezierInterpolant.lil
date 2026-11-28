@@ -1,0 +1,88 @@
+// Port of src/math/interpolants/BezierInterpolant.js (three r187).
+import { Interpolant } from "../Interpolant.lil";
+
+float cubicBezier(float s, float p0, float p1, float p2, float p3) {
+  float k = 1.0 - s;
+  return k * k * k * p0 + 3.0 * k * k * s * p1 + 3.0 * k * s * s * p2 + s * s * s * p3;
+}
+
+float cubicBezierSlope(float s, float p0, float p1, float p2, float p3) {
+  float k = 1.0 - s;
+  return 3.0 * k * k * (p1 - p0) + 6.0 * k * s * (p2 - p1) + 3.0 * s * s * (p3 - p2);
+}
+
+// Solves cubicBezier( s, x0, x1, x2, x3 ) = x for s in [0,1] using Newton-Raphson
+float solveBezierParameter(float x, float x0, float x1, float x2, float x3) {
+  float s = (x - x0) / (x3 - x0);
+  for (int i = 0; i < 8; i += 1) {
+    float error = cubicBezier(s, x0, x1, x2, x3) - x;
+    if (error.abs() < 1e-10) break;
+    float slope = cubicBezierSlope(s, x0, x1, x2, x3);
+    if (slope.abs() < 1e-10) break;
+    float zero = 0.0;
+    float one = 1.0;
+    s = zero.max(one.min(s - error / slope));
+  }
+  return s;
+}
+
+export class BezierInterpolant extends Interpolant {
+  // Upstream has no constructor: the implicit one forwards every argument and has length 0.
+  init(JsValue parameterPositions = undefined, JsValue sampleValues = undefined, JsValue sampleSize = undefined, JsValue resultBuffer = undefined) {
+    super(parameterPositions, sampleValues, sampleSize, resultBuffer);
+  }
+
+  JsValue interpolate_(float i1, float t0, float t, float t1) {
+    JsValue result = this.resultBuffer;
+    JsValue values = this.sampleValues;
+    float stride = this.valueSize;
+
+    float offset1 = i1 * stride;
+    float offset0 = offset1 - stride;
+
+    JsValue self = this as JsValue;
+    JsValue inTangents = self.inTangents;
+    JsValue outTangents = self.outTangents;
+
+    // If no tangent data, fall back to linear interpolation
+    bool hasIn = inTangents as bool;
+    bool hasOut = false;
+    if (hasIn) hasOut = outTangents as bool;
+    if (!hasIn || !hasOut) {
+      float weight1 = (t - t0) / (t1 - t0);
+      float weight0 = 1.0 - weight1;
+      for (float i = 0.0; i != stride; i += 1.0) {
+        float v0 = values[offset0 + i] as float;
+        float v1 = values[offset1 + i] as float;
+        result[i] = v0 * weight0 + v1 * weight1;
+      }
+      return result;
+    }
+
+    float tangentStride = stride * 2.0;
+    float i0 = i1 - 1.0;
+
+    for (float i = 0.0; i != stride; i += 1.0) {
+      float v0 = values[offset0 + i] as float;
+      float v1 = values[offset1 + i] as float;
+
+      // outTangent of previous keyframe (C0)
+      float outTangentOffset = i0 * tangentStride + i * 2.0;
+      float c0x = outTangents[outTangentOffset] as float;
+      float c0y = outTangents[outTangentOffset + 1.0] as float;
+
+      // inTangent of current keyframe (C1)
+      float inTangentOffset = i1 * tangentStride + i * 2.0;
+      float c1x = inTangents[inTangentOffset] as float;
+      float c1y = inTangents[inTangentOffset + 1.0] as float;
+
+      // Find the curve parameter s where the Bezier X(s) matches t, then evaluate Y(s)
+      float s = solveBezierParameter(t, t0, c0x, c1x, t1);
+
+      result[i] = cubicBezier(s, v0, c0y, c1y, v1);
+    }
+
+    return result;
+  }
+}
+export constructor BezierInterpolant;

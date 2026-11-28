@@ -1,0 +1,46 @@
+// Port of src/math/Cylindrical.js (three r187).
+import { Vector3 } from "./Vector3.lil";
+
+export class Cylindrical {
+  float radius;
+  float theta;
+  float y;
+
+  init(float radius = 1.0, float theta = 0.0, float y = 0.0) {
+    this.radius = radius;
+    this.theta = theta;
+    this.y = y;
+  }
+
+  Cylindrical set(float radius, float theta, float y) {
+    this.radius = radius;
+    this.theta = theta;
+    this.y = y;
+    return this;
+  }
+
+  Cylindrical copy(Cylindrical other) {
+    this.radius = other.radius;
+    this.theta = other.theta;
+    this.y = other.y;
+    return this;
+  }
+
+  Cylindrical setFromVector3(Vector3 v) {
+    return this.setFromCartesianCoords(v.x, v.y, v.z);
+  }
+
+  Cylindrical setFromCartesianCoords(float x, float y, float z) {
+    this.radius = (x * x + z * z).sqrt();
+    this.theta = x.atan2(z);
+    this.y = y;
+    return this;
+  }
+
+  Cylindrical clone() {
+    JsValue ctor = (this as JsValue).constructor;
+    Cylindrical c = new ctor() as Cylindrical;
+    return c.copy(this);
+  }
+}
+export constructor Cylindrical;

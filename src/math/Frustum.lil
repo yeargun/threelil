@@ -1,0 +1,151 @@
+// Port of src/math/Frustum.js (three r187).
+// intersectsSphere / intersectsBox / containsPoint compute Plane.distanceToPoint inline (same operations
+// and order; the scratch vector intersectsBox wrote is private). Object3D, geometry and Sprite are
+// not converted yet, so intersectsObject / intersectsSprite read them dynamically.
+import { Error } from "../host.lil";
+import { Vector2 } from "./Vector2.lil";
+import { Vector3 } from "./Vector3.lil";
+import { Matrix4 } from "./Matrix4.lil";
+import { Sphere } from "./Sphere.lil";
+import { Plane } from "./Plane.lil";
+import { Box3 } from "./Box3.lil";
+
+// constants.js
+const float WebGLCoordinateSystem = 2000.0;
+const float WebGPUCoordinateSystem = 2001.0;
+
+Sphere _sphere = new Sphere();
+Vector2 _defaultSpriteCenter = new Vector2(0.5, 0.5);
+
+export class Frustum {
+  Plane[] planes;
+
+  init(Plane p0 = new Plane(), Plane p1 = new Plane(), Plane p2 = new Plane(), Plane p3 = new Plane(), Plane p4 = new Plane(), Plane p5 = new Plane()) {
+    this.planes = [p0, p1, p2, p3, p4, p5];
+  }
+
+  Frustum set(Plane p0, Plane p1, Plane p2, Plane p3, Plane p4, Plane p5) {
+    Plane[] planes = this.planes;
+    planes[0].copy(p0);
+    planes[1].copy(p1);
+    planes[2].copy(p2);
+    planes[3].copy(p3);
+    planes[4].copy(p4);
+    planes[5].copy(p5);
+    return this;
+  }
+
+  Frustum copy(Frustum frustum) {
+    Plane[] planes = this.planes;
+    for (int i = 0; i < 6; i += 1) {
+      planes[i].copy(frustum.planes[i]);
+    }
+    return this;
+  }
+
+  Frustum setFromProjectionMatrix(Matrix4 m, JsValue coordinateSystem = WebGLCoordinateSystem, JsValue reversedDepth = false) {
+    Plane[] planes = this.planes;
+    JsValue me = (m as JsValue).elements;
+    float me0 = me[0] as float; float me1 = me[1] as float; float me2 = me[2] as float; float me3 = me[3] as float;
+    float me4 = me[4] as float; float me5 = me[5] as float; float me6 = me[6] as float; float me7 = me[7] as float;
+    float me8 = me[8] as float; float me9 = me[9] as float; float me10 = me[10] as float; float me11 = me[11] as float;
+    float me12 = me[12] as float; float me13 = me[13] as float; float me14 = me[14] as float; float me15 = me[15] as float;
+
+    planes[0].setComponents(me3 - me0, me7 - me4, me11 - me8, me15 - me12).normalize();
+    planes[1].setComponents(me3 + me0, me7 + me4, me11 + me8, me15 + me12).normalize();
+    planes[2].setComponents(me3 + me1, me7 + me5, me11 + me9, me15 + me13).normalize();
+    planes[3].setComponents(me3 - me1, me7 - me5, me11 - me9, me15 - me13).normalize();
+
+    bool reversed = reversedDepth as bool;
+    if (reversed) {
+      planes[4].setComponents(me2, me6, me10, me14).normalize(); // far
+      planes[5].setComponents(me3 - me2, me7 - me6, me11 - me10, me15 - me14).normalize(); // near
+    } else {
+      planes[4].setComponents(me3 - me2, me7 - me6, me11 - me10, me15 - me14).normalize(); // far
+      if (coordinateSystem === WebGLCoordinateSystem) {
+        planes[5].setComponents(me3 + me2, me7 + me6, me11 + me10, me15 + me14).normalize(); // near
+      } else if (coordinateSystem === WebGPUCoordinateSystem) {
+        planes[5].setComponents(me2, me6, me10, me14).normalize(); // near
+      } else {
+        throw new Error("THREE.Frustum.setFromProjectionMatrix(): Invalid coordinate system: " + coordinateSystem);
+      }
+    }
+
+    return this;
+  }
+
+  bool intersectsObject(JsValue object) {
+    if (object.boundingSphere !== undefined) {
+      if (object.boundingSphere === null) object.computeBoundingSphere();
+      _sphere.copy(object.boundingSphere as Sphere).applyMatrix4(object.matrixWorld as Matrix4);
+    } else {
+      JsValue geometry = object.geometry;
+      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+      _sphere.copy(geometry.boundingSphere as Sphere).applyMatrix4(object.matrixWorld as Matrix4);
+    }
+    return this.intersectsSphere(_sphere);
+  }
+
+  bool intersectsSprite(JsValue sprite) {
+    _sphere.center.set(0.0, 0.0, 0.0);
+    float offset = _defaultSpriteCenter.distanceTo(sprite.center as Vector2);
+    _sphere.radius = 0.7071067811865476 + offset;
+    _sphere.applyMatrix4(sprite.matrixWorld as Matrix4);
+    return this.intersectsSphere(_sphere);
+  }
+
+  bool intersectsSphere(Sphere sphere) {
+    Plane[] planes = this.planes;
+    Vector3 center = sphere.center;
+    float negRadius = -sphere.radius;
+    for (int i = 0; i < 6; i += 1) {
+      Plane plane = planes[i];
+      Vector3 n = plane.normal;
+      float distance = n.x * center.x + n.y * center.y + n.z * center.z + plane.constant;
+      if (distance < negRadius) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool intersectsBox(Box3 box) {
+    Plane[] planes = this.planes;
+    Vector3 min = box.min;
+    Vector3 max = box.max;
+    for (int i = 0; i < 6; i += 1) {
+      Plane plane = planes[i];
+      Vector3 n = plane.normal;
+      // corner at max distance
+      float nx = n.x;
+      float ny = n.y;
+      float nz = n.z;
+      float x = if (nx > 0.0) { max.x } else { min.x };
+      float y = if (ny > 0.0) { max.y } else { min.y };
+      float z = if (nz > 0.0) { max.z } else { min.z };
+      if (nx * x + ny * y + nz * z + plane.constant < 0.0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool containsPoint(Vector3 point) {
+    Plane[] planes = this.planes;
+    for (int i = 0; i < 6; i += 1) {
+      Plane plane = planes[i];
+      Vector3 n = plane.normal;
+      if (n.x * point.x + n.y * point.y + n.z * point.z + plane.constant < 0.0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Frustum clone() {
+    JsValue self = this as JsValue;
+    Frustum f = new self.constructor() as Frustum;
+    return f.copy(this);
+  }
+}
+export constructor Frustum;

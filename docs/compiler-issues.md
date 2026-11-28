@@ -90,3 +90,41 @@ parameter (`JsValue? n11`) that counts toward `length` and may be omitted.
 
 Easy to misread as a truthiness test (`reversedDepth = 0`, `makeTranslation(number)` differed). The port
 uses `bool b = JS.assume(v); if (b)`, which emits plain JS truthiness. Documentation gap more than a bug.
+
+## 9. `typeof` on an extern global throws when the global is undeclared
+
+```lil
+extern JsValue self;
+export bool hasSelf() { return typeof self === "undefined"; }   // emitted: typeof (a=self,a) -> ReferenceError
+```
+
+JS `typeof undeclared` is `"undefined"`; the emitted temp read throws. Workaround: `try`/`catch` (utils.lil
+`yieldToMain`). `globalThis.self` is blocked by issue 5 (one typed `globalThis` extern already exists).
+
+## 10. `JS.object` keys must be literal strings, and the failure is an internal error
+
+`string K = "srgb"; JS.object(K, 1)` fails in the JS backend with `Candidate(Unsupported … "plain-object key is not
+a constant string")`, no span. A `const`/`define` string should fold; otherwise a checker message. Workaround:
+literals.
+
+## 11. No conditional expression `c ? a : b`
+
+"expected `;` after statement". Workaround: `if (c) { a } else { b }` expressions.
+
+## 12. `new (expr).member(...)` and `PublishedClass.prototype`
+
+`new (this as JsValue).constructor()` → "expected `(` after the constructor"; workaround
+`JsValue self = this as JsValue; new self.constructor()`. `Interpolant.prototype` on a published class →
+"type `function(...) -> Interpolant` has no member `prototype`"; workaround `(Interpolant as JsValue).prototype`.
+
+## 13. Small diagnostics
+
+- `JS.null()` → "unknown identifier `JS`" (misleading; `null` literal works).
+- `.length` on a `JsValue` is typed `float`, so `x.length as float` is refused with a message about `as`
+  needing a `JsValue` (other members stay `JsValue`). Inconsistent with R12 ("each is an observable evaluation
+  point").
+- `int` has no `toFloat()` (`float(x)` works).
+- A `JS.method0` lambda whose body only throws is typed `-> void` and refused; workaround
+  `if (true) throw …; return undefined;`.
+- Inherited member shadowing is rejected, so a LilScript subclass cannot override a base method of a published
+  class (needed for Interpolant's `interpolate_`); workaround: base method installed on the prototype by hand.

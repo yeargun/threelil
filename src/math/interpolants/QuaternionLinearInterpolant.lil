@@ -1,0 +1,27 @@
+// Port of src/math/interpolants/QuaternionLinearInterpolant.js (three r187).
+import { Interpolant } from "../Interpolant.lil";
+import { Quaternion } from "../Quaternion.lil";
+
+export class QuaternionLinearInterpolant extends Interpolant {
+  init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
+    super(parameterPositions, sampleValues, sampleSize, resultBuffer);
+  }
+
+  JsValue interpolate_(float i1, float t0, float t, float t1) {
+    JsValue result = this.resultBuffer;
+    JsValue values = this.sampleValues;
+    float stride = this.valueSize;
+
+    float alpha = (t - t0) / (t1 - t0);
+
+    float offset = i1 * stride;
+    JsValue q = Quaternion as JsValue;
+
+    for (float end = offset + stride; offset != end; offset += 4.0) {
+      q.slerpFlat(result, 0, values, offset - stride, values, offset, alpha);
+    }
+
+    return result;
+  }
+}
+export constructor QuaternionLinearInterpolant;
