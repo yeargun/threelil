@@ -225,3 +225,31 @@ are upstream's statements, so each part was timed in isolation (scratch script, 
   BufferGeometry, InstancedBufferAttribute/Geometry, InstancedInterleavedBuffer, UniformsGroup (core); FileLoader,
   ImageBitmapLoader, MaterialLoader, HttpError (loaders); the Curve classes, CurvePath, Path, Shape (geometry);
   AnimationMixer, CubicInterpolant (animation).
+
+## 10. Round 6: rendering evidence for the classes the default suite never constructs
+
+The default 43-example suite constructed none of PointsMaterial (in an equal example), ShadowMaterial, the three
+Compressed* textures, VideoTexture or HTMLTexture. Sixteen more upstream examples were rendered (dist 2c9593d,
+`node test/render/run.mjs <names>`, upstream self-check first) and `scripts/materials/render-coverage.mjs` (the
+artifact with an `isX` setter counter on every material/texture prototype) listed what each constructs:
+
+| Example | self-check | vs threelil | frame calls | constructs (this slice, new evidence) |
+| --- | --- | --- | --- | --- |
+| webgl_clipping_stencil | equal | equal | 691 | ShadowMaterial |
+| webgl_random_uv | equal | equal | 0 | ShadowMaterial |
+| webgl_geometry_convex | equal | equal | 282 | PointsMaterial |
+| webgl_loader_texture_dds / _ktx / _pvrtc / _ktx2 | equal | equal | 669 / 422 / 349 / 98 | CompressedTexture |
+| webgl_texture2darray_compressed / _layerupdate | equal | equal | 79 / 0 | CompressedArrayTexture |
+| webgl_materials_envmaps_fasthdr | equal | equal | 575 | CompressedCubeTexture (KTX2 cube) |
+| webgl_materials_video / webgl_video_panorama_equirectangular | equal | equal | 5,692 / 85 | VideoTexture (media fetch aborted on both sides in headless shell) |
+| webgl_materials_texture_html | equal | equal | 119 | HTMLTexture |
+| webgl_geometry_spline_editor | equal | DIFF 112 px, setup≠ | 0 | (core/geometry randoms, not this slice) |
+| webgl_buffergeometry_drawrange / _points_interleaved | equal | DIFF 22,397 / 50,983 px, frame≠ | 156 / 75 | same BufferGeometry-randoms family as round 3 |
+
+Those 8 files plus the `Materials.js` index are now `verified` (slice 34/36). ExternalTexture and VideoFrameTexture are used by no upstream WebGL example (only XR and `webgpu_video_frame`), so they stay `converted`
+with textures.diff.mjs evidence. Adding the 13 equal examples to the default `EXAMPLES` list is the infra lane's
+call (test/render is theirs).
+
+The 28 Nov 18:23 audit in the lane brief (subclass constructor pre-fill, 5,550 B) describes the dist before round 3:
+the current emitted `MeshStandardMaterial` constructor is `super();let b=this;b.isMeshStandardMaterial=!0;...`
+with no pre-fill, and subclass-setters.diff.mjs guards it.
