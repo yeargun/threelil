@@ -1,0 +1,108 @@
+// Port of src/extras/TextureUtils.js (three r187).
+// contain/cover/fill write the texture's public repeat/offset vectors. getByteLength: upstream's
+// getTextureTypeByteLength object ({ byteLength, components }) becomes two ints from one match, the format switch
+// a few range tests and an ASTC block table. Same arithmetic, in upstream's order, so the results are bit-equal.
+import { Texture } from "../textures/Texture.lil";
+import { defineStatic } from "./statics.lil";
+import { Error } from "../host.lil";
+
+export sealed class TextureUtils {
+  init() {}
+}
+export constructor TextureUtils; // compiler-issue: 8
+
+float imageAspectOf(Texture texture) {
+  JsValue image = (texture as JsValue).image;
+  return if ((image && image.width).truthy()) { JS.assume(image.width / image.height) } else { 1.0 };
+}
+
+// contain and cover are the same two branches, swapped: `fit` takes the first when the image is wider than
+// `aspect` for contain and when it is not for cover (NaN comparisons are false, as upstream's `>`).
+Texture fit(Texture texture, float aspect, bool cover) {
+  float imageAspect = imageAspectOf(texture);
+  if ((imageAspect > aspect) != cover) {
+    texture.repeat.x = 1.0;
+    texture.repeat.y = imageAspect / aspect;
+    texture.offset.x = 0.0;
+    texture.offset.y = (1.0 - texture.repeat.y) / 2.0;
+  } else {
+    texture.repeat.x = aspect / imageAspect;
+    texture.repeat.y = 1.0;
+    texture.offset.x = (1.0 - texture.repeat.x) / 2.0;
+    texture.offset.y = 0.0;
+  }
+  return texture;
+}
+
+export Texture contain(Texture texture, float aspect) {
+  return fit(texture, aspect, false);
+}
+
+export Texture cover(Texture texture, float aspect) {
+  return fit(texture, aspect, true);
+}
+
+export Texture fill(Texture texture) {
+  texture.repeat.x = 1.0;
+  texture.repeat.y = 1.0;
+  texture.offset.x = 0.0;
+  texture.offset.y = 0.0;
+  return texture;
+}
+
+// ASTC block width and height per format, RGBA_ASTC_4x4_Format (37808) to RGBA_ASTC_12x12_Format (37821).
+const int[] _astcW = [4, 5, 5, 6, 6, 8, 8, 8, 10, 10, 10, 10, 12, 12];
+const int[] _astcH = [4, 4, 5, 5, 6, 5, 6, 8, 5, 6, 8, 10, 10, 12];
+
+float blocks(float width, float height, float bw, float bh, float bytes) {
+  return ((width + (bw - 1.0)) / bw).floor() * ((height + (bh - 1.0)) / bh).floor() * bytes;
+}
+
+export float getByteLength(float width, float height, int formatArg, int type) {
+  int format = formatArg;
+  // getTextureTypeByteLength: byteLength * 8 + components
+  // The int parameters stay JS values at the public ABI, and `==` on them would match strings ('1009', [1009]):
+  // upstream's `switch` matches numbers only, so anything else is reported as unknown.
+  int t = if (typeof (type as JsValue) !== "number") { 0 } else { match (type) {
+    1009 => 9, 1010 => 9, // UnsignedByteType, ByteType
+    1012 => 17, 1011 => 17, 1016 => 17, // UnsignedShortType, ShortType, HalfFloatType
+    1017 => 20, 1018 => 20, // UnsignedShort4444Type, UnsignedShort5551Type
+    1014 => 33, 1013 => 33, 1015 => 33, // UnsignedIntType, IntType, FloatType
+    35902 => 35, 35899 => 35, // UnsignedInt5999Type, UnsignedInt101111Type
+    _ => 0
+  } };
+  if (t == 0) throw new Error("THREE.TextureUtils: Unknown texture type " + (type as JsValue) + ".");
+  float byteLength = float(t >> 3);
+  float components = float(t & 7);
+  if (typeof (formatArg as JsValue) !== "number") format = 0;
+  if (format == 1021) return width * height; // AlphaFormat
+  // Red, RedInteger, RG, RGInteger, RGB, RGBA, RGBAInteger: channel count
+  int n = match (format) { 1028 => 1, 1029 => 1, 1030 => 2, 1031 => 2, 1022 => 3, 1023 => 4, 1033 => 4, _ => 0 };
+  if (n != 0) return ((width * height * float(n)) / components) * byteLength;
+  // S3TC DXT1 (RGB, RGBA) 8, DXT3/DXT5 16
+  if (format >= 33776 && format <= 33779) return blocks(width, height, 4.0, 4.0, if (format <= 33777) { 8.0 } else { 16.0 });
+  // PVRTC: RGB/RGBA 2BPPV1 (35841, 35843), 4BPPV1 (35840, 35842)
+  if (format == 35841 || format == 35843) return (width.max(16.0) * height.max(8.0)) / 4.0;
+  if (format == 35840 || format == 35842) return (width.max(8.0) * height.max(8.0)) / 2.0;
+  // ETC1, ETC2, R11_EAC, SIGNED_R11_EAC 8; RGBA_ETC2_EAC, RG11_EAC, SIGNED_RG11_EAC 16
+  if (format == 36196 || format == 37492 || format == 37488 || format == 37489) return blocks(width, height, 4.0, 4.0, 8.0);
+  if (format == 37496 || format == 37490 || format == 37491) return blocks(width, height, 4.0, 4.0, 16.0);
+  if (format >= 37808 && format <= 37821) {
+    return blocks(width, height, float(_astcW[format - 37808]), float(_astcH[format - 37808]), 16.0);
+  }
+  // BPTC (RGBA, RGB signed, RGB unsigned) 16; RGTC1 (RED, SIGNED_RED) 8, RGTC2 (RED_GREEN, SIGNED_RED_GREEN) 16
+  bool bptc = format == 36492 || format == 36494 || format == 36495;
+  if (bptc || (format >= 36283 && format <= 36286)) {
+    return (width / 4.0).ceil() * (height / 4.0).ceil() * (if (bptc || format >= 36285) { 16.0 } else { 8.0 });
+  }
+  throw new Error("Unable to determine texture byte length for " + (formatArg as JsValue) + " format.");
+}
+
+// Public statics, installed from src/three.lil only (pure leaf).
+export void initTextureUtilsABI() {
+  JsValue _ctor = TextureUtils as JsValue;
+  defineStatic(_ctor, "contain", contain as JsValue);
+  defineStatic(_ctor, "cover", cover as JsValue);
+  defineStatic(_ctor, "fill", fill as JsValue);
+  defineStatic(_ctor, "getByteLength", getByteLength as JsValue);
+}

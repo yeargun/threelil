@@ -425,6 +425,15 @@ export { ShapeGeometry, ExtrudeGeometry };
 export constructor ShapeGeometry;
 export constructor ExtrudeGeometry;
 initShapesABI();
+import { Controls } from "./extras/Controls.lil";
+import { ImageUtils, initImageUtilsABI } from "./extras/ImageUtils.lil";
+import { TextureUtils, initTextureUtilsABI } from "./extras/TextureUtils.lil";
+export { Controls, ImageUtils, TextureUtils };
+export constructor Controls;
+export constructor ImageUtils;
+export constructor TextureUtils;
+initImageUtilsABI();
+initTextureUtilsABI();
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";

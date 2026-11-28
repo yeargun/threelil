@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 202 | 685,504 |
-| converted | 149 | 1,147,666 |
-| todo | 36 | 394,040 |
+| converted | 152 | 1,163,524 |
+| todo | 33 | 378,182 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -63,13 +63,13 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/core/Timer.js` | 4,022 | converted | Timer.diff.mjs 24,000 steps (stubbed performance.now, fake document visibility); deviation: bound handler .name mangled |
 | `src/core/Uniform.js` | 976 | converted | Uniform.tests.js green; Uniform.diff.mjs 24,000 steps |
 | `src/core/UniformsGroup.js` | 3,640 | converted | UniformsGroup.tests.js green; UniformsGroup.diff.mjs 24,000 steps (id descriptor, key order) |
-| `src/extras/Controls.js` | 2,522 | todo |  |
+| `src/extras/Controls.js` | 2,522 | converted | `src/extras/Controls.lil`; extras-utils.diff.mjs: construction (all argument patterns), own keys/JSON, plain-JS subclass overriding connect/disconnect/update with super calls, events, class shape (prototype, arity, EventDispatcher parent); bench new+connect x10k 0.98-1.03 |
 | `src/extras/DataUtils.js` | 4,553 | converted | DataUtils.tests.js green (namespace redirect); DataUtils.diff.mjs 335,220 conversions equal; bench toHalfFloat 0.96x, fromHalfFloat 0.90x of upstream (geometry workloads) |
 | `src/extras/Earcut.js` | 850 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
-| `src/extras/ImageUtils.js` | 2,850 | todo |  |
+| `src/extras/ImageUtils.js` | 2,850 | converted | `src/extras/ImageUtils.lil` (TextureSource.toJSON uses its getDataURL, the private copy in textures/dom.lil removed); extras-utils.diff.mjs with a recording fake DOM, installed and absent: getDataURL (data:/other src kinds, canvas, ImageData, cached canvas, type), sRGBToLinear (image/canvas/bitmap, byte/clamped/float/plain/empty data, warnings), statics name/length; bench sRGBToLinear 256x256 0.80-0.95 |
 | `src/extras/PMREMGenerator.js` | 21,072 | todo |  |
 | `src/extras/ShapeUtils.js` | 2,312 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
-| `src/extras/TextureUtils.js` | 10,486 | todo |  |
+| `src/extras/TextureUtils.js` | 10,486 | converted | `src/extras/TextureUtils.lil`; extras-utils.diff.mjs: getByteLength over every format x type plus invalid/string/array/fractional values and random sizes (results and error texts), contain/cover/fill on Textures and plain objects with random images/aspects; bench getByteLength 0.56-0.59, contain/cover/fill 0.90 |
 | `src/extras/core/Curve.js` | 12,458 | converted | `src/extras/core/Curve.lil`; Curve.tests.js + every curves/*.tests.js green (redirected, upstream CurvePath/Path/Shape subclass it); Curves.diff.mjs 42,000 random ops bit-equal (all public methods, targets/no target, Frenet frames, JSON, copy/clone, warnings) + class shape + plain-JS subclasses; bench 0.69-0.99 of upstream |
 | `src/extras/core/CurvePath.js` | 5,960 | converted | `src/extras/core/Paths.lil`; CurvePath/Path/Shape/ShapePath tests + extras/geometries suites green (redirected); Paths.diff.mjs 55,000 random ops bit-equal (drawing commands, arcs with partial args, closePath, arc-length queries, holes, clone/copy/JSON, toShapes nested/overlapping/degenerate under both fill rules; every upstream block reached) + class shapes + plain-JS subclasses; toShapes on flat typed slots; bench 0.80-1.05 of upstream |
 | `src/extras/core/Interpolations.js` | 2,417 | converted | `src/extras/core/Interpolations.lil` (internal, not a `three` export); CatmullRom written out in SplineCurve; covered by Curves.diff.mjs (Spline/Bezier curves bit-equal) |

@@ -54,3 +54,12 @@
     their value has no side effects (`new Float64Array(0)`, `0`, `null`, `void 0`). Same family as materials
     issue 1 / geometry issue 6, but here it can be removed after lowering. Passing every field as a constructor
     parameter instead made it worse (+250 raw: the pre-fill stays and the call sites grow).
+12. **Consecutive `match` arms with the same result aren't merged, and the prod build lowers `==` on `int`
+    parameters to JS `==` (round 10).** `int t = match (type) { 1009 => 9, 1010 => 9, 1012 => 17, ... }` emits
+    `d==1009?9:d==1010?9:d==1012?17:...`, one comparison and one result per arm. `d==1009||d==1010?9:...` is
+    shorter, and gzip/brotli would see one result per group. The `==` matters for behaviour: a public `int`
+    parameter is a raw JS value, so `'1009' == 1009` and `[1009] == 1009` are true where upstream's
+    `switch`/`===` is false. TextureUtils.getByteLength guards both parameters with `typeof … === "number"`
+    (about 40 B raw). Dev builds emit `===`, so a test that only runs in dev misses the difference. Wanted: merge
+    same-result arms; keep `===` (or check numbers at the ABI) when an `int` parameter is reachable from JS.
+    Repro: `export int f(int t) { return match (t) { 1 => 9, 2 => 9, _ => 0 }; }`, prod, then `f('1')` returns 9.

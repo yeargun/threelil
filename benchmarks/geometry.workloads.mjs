@@ -120,4 +120,19 @@ export const workloads = {
   'ExtrudeGeometry(heart, bevel 8, steps 4)': (T) => { const sh = new T.Shape().moveTo(25, 25).bezierCurveTo(25, 25, 20, 0, 0, 0).bezierCurveTo(-30, 0, -30, 35, -30, 35).bezierCurveTo(-30, 55, -10, 77, 25, 95).bezierCurveTo(60, 77, 80, 55, 80, 35).bezierCurveTo(80, 35, 80, 0, 50, 0).bezierCurveTo(35, 0, 25, 25, 25, 25); sh.holes.push(new T.Path().absarc(25, 40, 8, 0, Math.PI * 2, true)); const o = { depth: 8, bevelEnabled: true, bevelSegments: 8, steps: 4, bevelSize: 1, bevelThickness: 1, curveSegments: 24 }; return () => { const g = new T.ExtrudeGeometry(sh, o); return g.attributes.normal.array[999] + g.attributes.uv.array[777] + g.groups.length; }; },
   'ExtrudeGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.ExtrudeGeometry().attributes.position.array[50]; return s; },
   'ExtrudeGeometry(star 40 along CatmullRom, 100 steps)': (T) => { const pts = []; for (let k = 0; k < 10; k++) pts.push(new T.Vector3(Math.sin(k) * 40, k * 10, Math.cos(k * 1.3) * 30)); const o = { steps: 100, extrudePath: new T.CatmullRomCurve3(pts) }; const sh = new T.Shape(star(T, 40, 0, 0, 3, false)); return () => { const g = new T.ExtrudeGeometry(sh, o); return g.attributes.position.array[4321] + g.attributes.position.count; }; },
+  'TextureUtils.getByteLength all formats x1k': (T) => {
+    const fmts = [1021, 1022, 1023, 1028, 1030, 1033, 33776, 33779, 35840, 35841, 36196, 37496, 37808, 37815, 37821, 36492, 36283, 36286];
+    const types = [1009, 1015, 1016, 1017, 35902];
+    return () => { let s = 0; for (let k = 0; k < 1000; k++) for (const f of fmts) s += T.TextureUtils.getByteLength(k + 1, 64, f, types[k % 5]); return s; };
+  },
+  'TextureUtils contain/cover/fill x10k': (T) => {
+    const t = new T.Texture({ width: 640, height: 480 });
+    return () => { let s = 0; for (let k = 0; k < 10000; k++) { T.TextureUtils.contain(t, 0.5 + (k & 7) * 0.25); s += t.repeat.x; T.TextureUtils.cover(t, 1.5); s += t.offset.y; T.TextureUtils.fill(t); } return s; };
+  },
+  'ImageUtils.sRGBToLinear(256x256 RGBA bytes + float)': (T) => {
+    const b = new Uint8Array(256 * 256 * 4), f = new Float32Array(256 * 256 * 4);
+    for (let i = 0; i < b.length; i++) { b[i] = (i * 37) & 255; f[i] = (i % 1000) / 999; }
+    return () => T.ImageUtils.sRGBToLinear({ data: b, width: 256, height: 256 }).data[777] + T.ImageUtils.sRGBToLinear({ data: f, width: 256, height: 256 }).data[999];
+  },
+  'Controls new + connect x10k': (T) => () => { let s = 0; for (let k = 0; k < 10000; k++) { const c = new T.Controls(null, null); c.connect(k); s += c.domElement + c.state; } return s; },
 };

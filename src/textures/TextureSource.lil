@@ -2,7 +2,8 @@
 import { Object, defineAccessor } from "../host.lil";
 import { generateUUID } from "../math/MathUtils.lil";
 import { warn, warnOnce } from "../utils.lil";
-import { isVideoElement, isVideoFrame, isDefaultImage, getDataURL } from "./dom.lil";
+import { isVideoElement, isVideoFrame, isDefaultImage } from "./dom.lil";
+import { getDataURL } from "../extras/ImageUtils.lil";
 
 JsValue _ArrayCtor = ([] as JsValue).constructor;
 float _sourceId = 0.0;

@@ -1,0 +1,79 @@
+// Port of src/extras/ImageUtils.js (three r187).
+// DOM edge: globals read with upstream's `typeof X !== 'undefined'` guards; an extern global that does not
+// exist throws on read (compiler issue 9), so each guard catches that as "undefined".
+import { createElementNS, warn } from "../utils.lil";
+import { SRGBToLinear } from "../math/ColorManagement.lil";
+import { isDefaultImage } from "../textures/dom.lil";
+import { defineStatic } from "./statics.lil";
+
+extern JsValue String;
+extern JsValue HTMLCanvasElement;
+extern JsValue ImageData;
+extern JsValue Uint8Array;
+extern JsValue Uint8ClampedArray;
+
+export sealed class ImageUtils {
+  init() {}
+}
+export constructor ImageUtils; // compiler-issue: 8
+
+JsValue _canvas = undefined;
+
+bool hasCanvasElement() {
+  try { return typeof HTMLCanvasElement !== "undefined"; } catch (auto e) { return false; }
+}
+
+export JsValue getDataURL(JsValue image, JsValue type = "image/png") {
+  JsValue src = image.src;
+  // `/^data:/i.test(src)` (no regex literals in LilScript): the same string conversion, the same test.
+  if (String(src).slice(0, 5).toLowerCase() === "data:") return src;
+  if (!hasCanvasElement()) return src;
+  JsValue canvas = image;
+  if (!(image instanceof HTMLCanvasElement)) {
+    if (_canvas === undefined) _canvas = createElementNS("canvas");
+    _canvas.width = image.width;
+    _canvas.height = image.height;
+    JsValue context = _canvas.getContext("2d");
+    if (image instanceof ImageData) {
+      context.putImageData(image, 0, 0);
+    } else {
+      context.drawImage(image, 0, 0, image.width, image.height);
+    }
+    canvas = _canvas;
+  }
+  return canvas.toDataURL(type);
+}
+
+export JsValue sRGBToLinear(JsValue image) {
+  if (isDefaultImage(image)) {
+    JsValue canvas = createElementNS("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    JsValue context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, image.width, image.height);
+    JsValue imageData = context.getImageData(0, 0, image.width, image.height);
+    JsValue data = imageData.data;
+    for (float i = 0.0; i < data.length; i += 1.0) {
+      data[i] = SRGBToLinear(JS.assume(data[i] / 255.0)) * 255.0;
+    }
+    context.putImageData(imageData, 0, 0);
+    return canvas;
+  } else if (image.data.truthy()) {
+    JsValue data = image.data.slice(0);
+    // Upstream tests the array type on every element; it cannot change inside the loop.
+    bool bytes = data instanceof Uint8Array || data instanceof Uint8ClampedArray;
+    for (float i = 0.0; i < data.length; i += 1.0) {
+      data[i] = if (bytes) { (SRGBToLinear(JS.assume(data[i] / 255.0)) * 255.0).floor() } else { SRGBToLinear(JS.assume(data[i])) };
+    }
+    return object { data: data, width: image.width, height: image.height };
+  }
+  warn("ImageUtils.sRGBToLinear(): Unsupported image type. No color space conversion applied.");
+  return image;
+}
+
+// Public statics, installed from src/three.lil only (pure leaf).
+export void initImageUtilsABI() {
+  JsValue _ctor = ImageUtils as JsValue;
+  defineStatic(_ctor, "getDataURL", getDataURL as JsValue);
+  defineStatic(_ctor, "sRGBToLinear", sRGBToLinear as JsValue);
+}

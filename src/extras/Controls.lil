@@ -1,0 +1,38 @@
+// Port of src/extras/Controls.js (three r187).
+// Abstract base of the addon controls (OrbitControls, TrackballControls... in examples/jsm subclass it in plain
+// JS and override connect/disconnect/dispose/update), so connect() reaches disconnect() through the prototype.
+// Typed fields in upstream's own-key order (the derived-class pre-fill writes them in that order, compiler issue 6).
+import { EventDispatcher } from "../core/EventDispatcher.lil";
+
+export sealed class Controls extends EventDispatcher {
+  JsValue object;
+  JsValue domElement;
+  bool enabled;
+  float state;
+  JsValue keys;
+  JsValue mouseButtons;
+  JsValue touches;
+
+  init(JsValue object, JsValue domElement = null) {
+    super();
+    this.object = object;
+    this.domElement = domElement;
+    this.enabled = true;
+    this.state = -1.0;
+    this.keys = object {};
+    this.mouseButtons = object { LEFT: null, MIDDLE: null, RIGHT: null };
+    this.touches = object { ONE: null, TWO: null };
+  }
+
+  void connect(JsValue element) {
+    if (this.domElement !== null) (this as JsValue).disconnect();
+    this.domElement = element;
+  }
+
+  void disconnect() {}
+
+  void dispose() {}
+
+  void update() {}
+}
+export constructor Controls; // compiler-issue: 8

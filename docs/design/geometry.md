@@ -440,3 +440,35 @@ re-export fails ("constructor re-export requires an imported constructor value",
 
 Compiler notes met here: no `do … while` (written as `while (true) { …; if (!(c)) break; }`, bodies have no
 `continue`); a module lambda value cannot be read by a function declared above it (inlined at the call).
+
+## Controls, ImageUtils, TextureUtils (round 10)
+
+`src/extras/Controls.lil`, `ImageUtils.lil`, `TextureUtils.lil`; statics installed by `init<Name>ABI()` from
+`src/three.lil`. The three constructors keep their leaf `export constructor` (issue 8).
+
+- **Controls**: typed fields in upstream's own-key order. `connect` calls `disconnect` through the prototype,
+  because addon controls (OrbitControls...) subclass it in plain JS and override it. The derived-class pre-fill
+  (`this.object=null;...this.touches=null`, issue 6) costs about 110 B raw.
+- **ImageUtils**: the DOM edge as JS values with upstream's `typeof` guards. `isDefaultImage` comes from
+  `textures/dom.lil`. TextureSource now imports this `getDataURL`; the private copy in `dom.lil` (whose comment
+  asked for this switch) is gone. That saved -332 raw / -204 gz / +14 br. `sRGBToLinear` tests the array type
+  once per call (upstream tests it per element; the type cannot change inside the loop).
+- **TextureUtils**: `getTextureTypeByteLength`'s `{ byteLength, components }` object becomes one packed int from
+  a `match`. The format switch becomes range tests plus a 14-entry ASTC block table. The arithmetic keeps
+  upstream's operation order, so results are bit-equal, including for non-integer and string sizes. Prod
+  codegen turns `==` on `int` parameters into JS `==`, which matched `'1009'` and `[1009]` where upstream's
+  `switch` throws. Each parameter is now checked with `typeof … === "number"` first. Without that check the
+  public error behaviour differed, and the differential test caught it in the prod build only. `contain` and
+  `cover` share one body (`fit`, with the branch condition XOR a flag): -115 raw / +5 gz / -50 br.
+
+**Size**, same tree (prod; delta over the round-9 dist): +2,835 raw / +1,012 gz / +729 br. Upstream's three
+files through esbuild --minify, as the delta over EventDispatcher + Texture + utils + ColorManagement +
+constants: 3,282 / 740 / 647. Raw wins by 447 B. gzip loses 272 B and brotli 82 B: the pre-fill (issue 6), the
+unmerged `match` arms (`d==1009?9:d==1010?9:…`, one comparison per value), and the static installs.
+
+**Speed** (prod, threelil/upstream): getByteLength all formats x1k 0.56-0.59, contain/cover/fill x10k 0.90
+(1.11 before `fit`; the first run was noisy), sRGBToLinear 256x256 bytes+float 0.80-0.95, Controls new+connect
+x10k 0.98-1.03 (noise).
+
+**Tests**: `test/differential/extras-utils.diff.mjs`, 12,021 cases equal, plus class shapes and static
+name/length.
