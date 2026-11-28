@@ -8,7 +8,7 @@ import { Box3 } from "./Box3.lil";
 
 import { WebGLCoordinateSystem } from "../constants.lil";
 
-Matrix4 _projScreenMatrix = newMatrix4();
+JsValue _projScreenMatrix = null;
 
 export class FrustumArray {
   JsValue coordinateSystem;
@@ -17,19 +17,21 @@ export class FrustumArray {
 
   init() {
     this.coordinateSystem = WebGLCoordinateSystem as JsValue;
-    this._frustums = JS.array();
+    this._frustums = [] as JsValue;
     this._count = 0.0;
   }
 
   FrustumArray setFromArrayCamera(JsValue cameraArray) {
     JsValue cameras = cameraArray.cameras;
     JsValue frustums = this._frustums;
+    if (_projScreenMatrix === null) _projScreenMatrix = newMatrix4() as JsValue;
+    Matrix4 pm = _projScreenMatrix as Matrix4;
 
     for (float i = 0.0; i < cameras.length; i += 1.0) {
       JsValue camera = cameras[i];
-      _projScreenMatrix.multiplyMatrices(camera.projectionMatrix as Matrix4, camera.matrixWorldInverse as Matrix4);
+      pm.multiplyMatrices(camera.projectionMatrix as Matrix4, camera.matrixWorldInverse as Matrix4);
       if (frustums[i] === undefined) frustums[i] = new Frustum();
-      (frustums[i] as Frustum).setFromProjectionMatrix(_projScreenMatrix, camera.coordinateSystem, camera.reversedDepth);
+      (frustums[i] as Frustum).setFromProjectionMatrix(pm, camera.coordinateSystem, camera.reversedDepth);
     }
 
     this._count = cameras.length;

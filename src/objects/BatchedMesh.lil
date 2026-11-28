@@ -5,7 +5,7 @@
 // BatchedMesh.prototype via defineAccessor / defineMethod with upstream's names, descriptors, and arities.
 // `_mesh` used by `raycast` is lazily created via Object.create(Mesh.prototype) and Object.create(BufferGeometry.prototype)
 // so module load allocates nothing and raycast has zero UUID/id side effects while preserving Mesh.prototype.raycast dispatch.
-import { Object, Error, defineMethod, defineAccessor } from "../host.lil";
+import { Object, Error, Uint16Array, Int32Array, Uint32Array, Float32Array, defineMethod, defineAccessor } from "../host.lil";
 import { BufferAttribute } from "../core/BufferAttribute.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
 import { object3DDispose } from "../core/Object3D.lil";
@@ -21,10 +21,10 @@ import { Vector3 } from "../math/Vector3.lil";
 import { Color } from "../math/Color.lil";
 import { FrustumArray } from "../math/FrustumArray.lil";
 
-JsValue _Uint16Array = (new Uint16Array(0) as JsValue).constructor;
-JsValue _Int32Array = (new Int32Array(0) as JsValue).constructor;
-JsValue _Uint32Array = (new Uint32Array(0) as JsValue).constructor;
-JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+JsValue _Uint16Array = Uint16Array;
+JsValue _Int32Array = Int32Array;
+JsValue _Uint32Array = Uint32Array;
+JsValue _Float32Array = Float32Array;
 
 float _inf = 1.0 / 0.0;
 

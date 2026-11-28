@@ -51,5 +51,5 @@ JsValue _needsUpdate = ((this GLBufferAttribute self, JsValue value) => {
   if (value === true) self.version += 1.0;
 }) as JsValue;
 // A class-body setter is named "set needsUpdate".
-Object.defineProperty(_needsUpdate, "name", JS.object("value", "set needsUpdate", "configurable", true));
+Object.defineProperty(_needsUpdate, "name", object { value: "set needsUpdate", configurable: true });
 defineAccessor((GLBufferAttribute as JsValue).prototype, "needsUpdate", undefined, _needsUpdate);

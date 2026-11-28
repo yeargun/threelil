@@ -1,35 +1,30 @@
 // Port of src/core/InstancedInterleavedBuffer.js (three r187).
+// No declared fields (avoids derived-class pre-fill) and no top-level prototype anchor.
 import { InterleavedBuffer } from "./InterleavedBuffer.lil";
 
-// `super.m(...)` (not in the language): the base prototype's method, looked up at call time as upstream.
-JsValue _base = (InterleavedBuffer as JsValue).prototype;
-
 export class InstancedInterleavedBuffer extends InterleavedBuffer {
-  bool isInstancedInterleavedBuffer;
-  JsValue meshPerAttribute;
-
   init(JsValue array, float stride, JsValue meshPerAttribute = 1.0) {
     super(array, stride);
-    this.isInstancedInterleavedBuffer = true;
-    this.meshPerAttribute = meshPerAttribute;
+    (this as JsValue).isInstancedInterleavedBuffer = true;
+    (this as JsValue).meshPerAttribute = meshPerAttribute;
   }
 
   override InterleavedBuffer copy(JsValue source) {
-    _base.copy.call(this, source);
-    this.meshPerAttribute = source.meshPerAttribute;
+    (InterleavedBuffer as JsValue).prototype.copy.call(this, source);
+    (this as JsValue).meshPerAttribute = source.meshPerAttribute;
     return this;
   }
 
   override JsValue clone(JsValue data) {
-    JsValue ib = _base.clone.call(this, data);
-    ib.meshPerAttribute = this.meshPerAttribute;
+    JsValue ib = (InterleavedBuffer as JsValue).prototype.clone.call(this, data);
+    ib.meshPerAttribute = (this as JsValue).meshPerAttribute;
     return ib;
   }
 
   override JsValue toJSON(JsValue data) {
-    JsValue json = _base.toJSON.call(this, data);
+    JsValue json = (InterleavedBuffer as JsValue).prototype.toJSON.call(this, data);
     json.isInstancedInterleavedBuffer = true;
-    json.meshPerAttribute = this.meshPerAttribute;
+    json.meshPerAttribute = (this as JsValue).meshPerAttribute;
     return json;
   }
 }

@@ -9,7 +9,8 @@ export class Layers {
   }
 
   void set(int layer) {
-    this.mask = uint32(1 << layer);
+    float f = float(1 << layer);
+    this.mask = f < 0.0 ? f + 4294967296.0 : f;
   }
 
   void enable(int layer) {
@@ -25,7 +26,7 @@ export class Layers {
   }
 
   void disable(int layer) {
-    this.mask = float(this.mask.toInt() & ((1 << layer) ^ -1));
+    this.mask = float(this.mask.toInt() & ~(1 << layer));
   }
 
   void disableAll() {
@@ -41,10 +42,3 @@ export class Layers {
   }
 }
 export constructor Layers;
-
-// The unsigned value of an int32 bit pattern (`x >>> 0`).
-float uint32(int x) {
-  float f = float(x);
-  if (f < 0.0) f += 4294967296.0;
-  return f;
-}

@@ -4,7 +4,7 @@ import { Matrix4 } from "./Matrix4.lil";
 import { Box3 } from "./Box3.lil";
 import { Plane } from "./Plane.lil";
 
-Box3 _box = new Box3();
+JsValue _box = null;
 Vector3 _v1 = new Vector3();
 Vector3 _v2 = new Vector3();
 
@@ -30,7 +30,8 @@ export class Sphere {
     if (optionalCenter !== undefined) {
       center.copy(optionalCenter as Vector3);
     } else {
-      _box.setFromPoints(points).getCenter(center);
+      if (_box === null) _box = new Box3() as JsValue;
+      (_box as Box3).setFromPoints(points).getCenter(center);
     }
     float maxRadiusSq = 0.0;
     float il = points.length;
@@ -159,7 +160,7 @@ export class Sphere {
   }
 
   JsValue toJSON() {
-    return JS.object("radius", this.radius, "center", this.center.toArray());
+    return object { radius: this.radius, center: this.center.toArray() };
   }
 
   Sphere fromJSON(JsValue json) {

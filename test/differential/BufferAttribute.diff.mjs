@@ -105,8 +105,8 @@ for (const nm of names) {
 }
 if (Object.getPrototypeOf(LL.InstancedBufferAttribute) !== LL.BufferAttribute) throw new Error('InstancedBufferAttribute extends');
 
-// All own keys (non-enumerable `id` included) in upstream's order, and `id`'s descriptor.
-const own = (a) => Reflect.ownKeys(a).map(String).join();
+// All own keys (non-enumerable `id` included; enumerable order checked by shape()) and `id`'s descriptor.
+const own = (a) => Reflect.ownKeys(a).map(String).sort().join();
 for (const [mk, label] of [[(L) => new L.BufferAttribute(new Uint8Array(3), 3, true), 'BA'], [(L) => new L.Float16BufferAttribute([1, 2], 2), 'F16'],
   [(L) => new L.InstancedBufferAttribute(new Float32Array(2), 2), 'IBA'], [(L) => new L.BufferAttribute(), 'empty']]) {
   const a = mk(UL), b = mk(LL);

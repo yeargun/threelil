@@ -11,10 +11,10 @@ import { Object3D, object3DCopy } from "../core/Object3D.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
 import { PointsMaterial } from "../materials/Materials.lil";
 
-Matrix4 _inverseMatrix = newMatrix4();
-Ray _ray = new Ray();
-Sphere _sphere = new Sphere();
-Vector3 _position = new Vector3();
+JsValue _inverseMatrix = null;
+JsValue _ray = null;
+JsValue _sphere = null;
+JsValue _position = null;
 
 export class Points extends Object3D {
   init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new PointsMaterial(undefined) as JsValue) {
@@ -56,12 +56,12 @@ export class Points extends Object3D {
 }
 export constructor Points;
 
-void testPoint(Vector3 point, JsValue index, float localThresholdSq, Matrix4 matrixWorld, JsValue raycaster, JsValue intersects, JsValue obj) {
-  float rayPointDistanceSq = _ray.distanceSqToPoint(point);
+void testPoint(Ray ray, Vector3 point, JsValue index, float localThresholdSq, Matrix4 matrixWorld, JsValue raycaster, JsValue intersects, JsValue obj) {
+  float rayPointDistanceSq = ray.distanceSqToPoint(point);
 
   if (rayPointDistanceSq < localThresholdSq) {
     Vector3 intersectPoint = new Vector3();
-    _ray.closestPointToPoint(point, intersectPoint);
+    ray.closestPointToPoint(point, intersectPoint);
     intersectPoint.applyMatrix4(matrixWorld);
 
     float distance = (raycaster.ray as Ray).origin.distanceTo(intersectPoint);
@@ -121,15 +121,25 @@ defineMethod(_pointsProto, "raycast", ((this JsValue self, JsValue raycaster, Js
   // Checking boundingSphere distance to ray
   if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
 
-  _sphere.copy(geometry.boundingSphere as Sphere);
-  _sphere.applyMatrix4(matrixWorld);
-  _sphere.radius += threshold;
+  if (_sphere === null) {
+    _sphere = new Sphere() as JsValue;
+    _inverseMatrix = newMatrix4() as JsValue;
+    _ray = new Ray() as JsValue;
+    _position = new Vector3() as JsValue;
+  }
+  Sphere sp = _sphere as Sphere;
+  sp.copy(geometry.boundingSphere as Sphere);
+  sp.applyMatrix4(matrixWorld);
+  sp.radius += threshold;
 
   Ray raycasterRay = raycaster.ray as Ray;
-  if (!raycasterRay.intersectsSphere(_sphere)) return;
+  if (!raycasterRay.intersectsSphere(sp)) return;
 
-  _inverseMatrix.copy(matrixWorld).invert();
-  _ray.copy(raycasterRay).applyMatrix4(_inverseMatrix);
+  Matrix4 invMat = _inverseMatrix as Matrix4;
+  Ray ray = _ray as Ray;
+  Vector3 pos = _position as Vector3;
+  invMat.copy(matrixWorld).invert();
+  ray.copy(raycasterRay).applyMatrix4(invMat);
 
   Vector3 scale = self.scale as Vector3;
   float localThreshold = threshold / ((scale.x + scale.y + scale.z) / 3.0);
@@ -148,14 +158,14 @@ defineMethod(_pointsProto, "raycast", ((this JsValue self, JsValue raycaster, Js
     float end = (index.count as float).min(drStart + drCount);
     for (float i = start; i < end; i += 1.0) {
       JsValue a = index.getX(i);
-      _position.fromBufferAttribute(positionAttribute, a);
-      testPoint(_position, a, localThresholdSq, matrixWorld, raycaster, intersects, self);
+      pos.fromBufferAttribute(positionAttribute, a);
+      testPoint(ray, pos, a, localThresholdSq, matrixWorld, raycaster, intersects, self);
     }
   } else {
     float end = (positionAttribute.count as float).min(drStart + drCount);
     for (float i = start; i < end; i += 1.0) {
-      _position.fromBufferAttribute(positionAttribute, i);
-      testPoint(_position, i as JsValue, localThresholdSq, matrixWorld, raycaster, intersects, self);
+      pos.fromBufferAttribute(positionAttribute, i);
+      testPoint(ray, pos, i as JsValue, localThresholdSq, matrixWorld, raycaster, intersects, self);
     }
   }
 }) as JsValue);

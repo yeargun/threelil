@@ -2,8 +2,6 @@
 import { Math, defineMethod, iteratorKey } from "../host.lil";
 import { clamp, euclideanModulo, lerp } from "./MathUtils.lil";
 import { ColorManagement, SRGBToLinear, LinearToSRGB, colorSpaceConvert } from "./ColorManagement.lil";
-import { Matrix3 } from "./Matrix3.lil";
-import { Vector3 } from "./Vector3.lil";
 import { warn } from "../utils.lil";
 
 extern JsValue parseInt;
@@ -296,8 +294,8 @@ export class Color {
       saturation = 0.0;
     } else {
       float delta = max - min;
-      saturation = if (lightness <= 0.5) { delta / (max + min) } else { delta / (2.0 - max - min) };
-      if (max == r) { hue = (g - b) / delta + (if (g < b) { 6.0 } else { 0.0 }); }
+      saturation = lightness <= 0.5 ? delta / (max + min) : delta / (2.0 - max - min);
+      if (max == r) { hue = (g - b) / delta + (g < b ? 6.0 : 0.0); }
       else if (max == g) { hue = (b - r) / delta + 2.0; }
       else if (max == b) { hue = (r - g) / delta + 4.0; }
       hue /= 6.0;
@@ -397,16 +395,16 @@ export class Color {
     return this;
   }
 
-  Color setFromVector3(Vector3 v) {
-    this.r = v.x;
-    this.g = v.y;
-    this.b = v.z;
+  Color setFromVector3(JsValue v) {
+    this.r = v.x as float;
+    this.g = v.y as float;
+    this.b = v.z as float;
     return this;
   }
 
-  Color applyMatrix3(Matrix3 m) {
+  Color applyMatrix3(JsValue m) {
     float r = this.r; float g = this.g; float b = this.b;
-    float[] e = m.elements;
+    float[] e = m.elements as float[];
     this.r = e[0] * r + e[3] * g + e[6] * b;
     this.g = e[1] * r + e[4] * g + e[7] * b;
     this.b = e[2] * r + e[5] * g + e[8] * b;
@@ -450,5 +448,8 @@ generator float components(Color c) {
   yield c.b;
 }
 
-defineMethod((Color as JsValue).prototype, iteratorKey(), JS.method0((JsValue self) => { Color c = self as Color; return components(c) as JsValue; }));
-(Color as JsValue).NAMES = _colorKeywords;
+// Public-API-only prototype/static members installed from src/three.lil so closed-world apps keep Color pure.
+export void initColorABI() {
+  defineMethod((Color as JsValue).prototype, iteratorKey(), ((this JsValue self) => components(self as Color) as JsValue) as JsValue);
+  (Color as JsValue).NAMES = _colorKeywords;
+}

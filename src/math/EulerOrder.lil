@@ -1,0 +1,21 @@
+// Dense integer representation for Euler rotation orders, shared by Euler, Quaternion, and Matrix4.
+// Boundary string orders are parsed once into an integer tag; internal dispatch matches on the enum.
+export enum EulerOrder {
+  XYZ,
+  YXZ,
+  ZXY,
+  ZYX,
+  YZX,
+  XZY,
+  Unknown
+}
+
+export EulerOrder parseEulerOrder(JsValue order) {
+  if (order === "XYZ") return EulerOrder.XYZ;
+  if (order === "YXZ") return EulerOrder.YXZ;
+  if (order === "ZXY") return EulerOrder.ZXY;
+  if (order === "ZYX") return EulerOrder.ZYX;
+  if (order === "YZX") return EulerOrder.YZX;
+  if (order === "XZY") return EulerOrder.XZY;
+  return EulerOrder.Unknown;
+}

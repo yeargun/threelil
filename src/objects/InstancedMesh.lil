@@ -4,7 +4,7 @@
 // `_mesh` used by `raycast` is lazily created via `Object.create(Mesh.prototype)` so module load allocates
 // no unused BufferGeometry/MeshBasicMaterial/Object3D and raycast has zero UUID/id side effects, while
 // still dispatching through `Mesh.prototype.raycast` (supporting patches such as three-mesh-bvh).
-import { Object, defineMethod } from "../host.lil";
+import { Object, Float32Array, defineMethod } from "../host.lil";
 import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
 import { object3DDispose } from "../core/Object3D.lil";
 import { Mesh, meshCopy } from "./Mesh.lil";
@@ -15,7 +15,7 @@ import { Sphere } from "../math/Sphere.lil";
 import { DataTexture } from "../textures/DataTexture.lil";
 import { FloatType, RedFormat } from "../constants.lil";
 
-JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+JsValue _Float32Array = Float32Array;
 
 Matrix4 _instanceLocalMatrix = newMatrix4();
 Matrix4 _instanceWorldMatrix = newMatrix4();

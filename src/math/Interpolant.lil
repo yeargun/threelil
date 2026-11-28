@@ -1,8 +1,8 @@
 // Port of src/math/Interpolant.js (three r187).
+// Straight-line constructor (?: for resultBuffer) avoids compiler field pre-fill.
 // Abstract base: interpolate_, intervalChanged_ and copySampleValue_ are override points (JS subclasses,
 // KeyframeTrack's interpolants), so evaluate() reaches them through the prototype.
-import { defineMethod } from "../host.lil";
-import { Error } from "../host.lil";
+import { defineMethod, Error } from "../host.lil";
 
 export class Interpolant {
   JsValue parameterPositions;
@@ -16,19 +16,13 @@ export class Interpolant {
   init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
     this.parameterPositions = parameterPositions;
     this._cachedIndex = 0.0;
-    if (resultBuffer !== undefined) {
-      this.resultBuffer = resultBuffer;
-    } else {
-      this.resultBuffer = new sampleValues.constructor(sampleSize);
-    }
+    this.resultBuffer = resultBuffer !== undefined ? resultBuffer : new sampleValues.constructor(sampleSize);
     this.sampleValues = sampleValues;
     this.valueSize = sampleSize as float;
     this.settings = null;
-    this.DefaultSettings_ = JS.object();
+    this.DefaultSettings_ = object {};
   }
 
-  // Upstream's labelled blocks (validate_interval / seek / linear_scan / forward_scan) as flags:
-  // the same reads, writes and calls in the same order.
   JsValue evaluate(JsValue t) {
     JsValue pp = this.parameterPositions;
     JsValue self = this as JsValue;
@@ -36,19 +30,17 @@ export class Interpolant {
     JsValue t1 = pp[i1];
     JsValue t0 = pp[i1 - 1.0];
 
-    bool seekDone = false;   // break seek
-    bool valid = false;      // break validate_interval
-    bool binary = false;     // break linear_scan
+    bool seekDone = false;
+    bool valid = false;
+    bool binary = false;
     float right = 0.0;
 
-    // forward_scan
     if (!(t < t1)) {
       float giveUpAt = i1 + 2.0;
       bool leftForward = false;
       while (true) {
         if (t1 === undefined) {
           if (t < t0) { leftForward = true; break; }
-          // after end
           i1 = pp.length;
           this._cachedIndex = i1;
           return self.copySampleValue_(i1 - 1.0);
@@ -60,7 +52,6 @@ export class Interpolant {
         if (t < t1) { seekDone = true; break; }
       }
       if (!leftForward && !seekDone) {
-        // prepare binary search on the right side of the index
         right = pp.length;
         binary = true;
       }
@@ -68,17 +59,14 @@ export class Interpolant {
 
     if (!seekDone && !binary) {
       if (!(t >= t0)) {
-        // looping?
         JsValue t1global = pp[1];
         if (t < t1global) {
           i1 = 2.0;
           t0 = t1global;
         }
-        // linear reverse scan
         float giveUpAt = i1 - 2.0;
         while (true) {
           if (t0 === undefined) {
-            // before start
             this._cachedIndex = 0.0;
             return self.copySampleValue_(0);
           }
@@ -89,13 +77,11 @@ export class Interpolant {
           if (t >= t0) { seekDone = true; break; }
         }
         if (!seekDone) {
-          // prepare binary search on the left side of the index
           right = i1;
           i1 = 0.0;
           binary = true;
         }
       } else {
-        // the interval is valid
         valid = true;
       }
     }
@@ -111,7 +97,6 @@ export class Interpolant {
       }
       t1 = pp[i1];
       t0 = pp[i1 - 1.0];
-      // check boundary cases, again
       if (t0 === undefined) {
         this._cachedIndex = 0.0;
         return self.copySampleValue_(0);
@@ -136,7 +121,6 @@ export class Interpolant {
   }
 
   JsValue copySampleValue_(float index) {
-    // copies a sample value to the result buffer
     JsValue result = this.resultBuffer;
     JsValue values = this.sampleValues;
     float stride = this.valueSize;
@@ -149,9 +133,8 @@ export class Interpolant {
 }
 export constructor Interpolant;
 
-JsValue proto = (Interpolant as JsValue).prototype;
-defineMethod(proto, "interpolate_", JS.method0((JsValue self) => {
-  if (true) throw new Error("THREE.Interpolant: Call to abstract method.");
-  return undefined;
-}));
-defineMethod(proto, "intervalChanged_", JS.method0((JsValue self) => JS.undefined()));
+JsValue _iProto = (Interpolant as JsValue).prototype;
+defineMethod(_iProto, "interpolate_", ((this JsValue self) => {
+  throw new Error("THREE.Interpolant: Call to abstract method.");
+}) as JsValue);
+defineMethod(_iProto, "intervalChanged_", ((this JsValue self) => undefined) as JsValue);

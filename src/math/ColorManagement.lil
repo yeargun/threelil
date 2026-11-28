@@ -29,8 +29,8 @@ export Color colorSpaceConvert(JsValue cm, Color color, JsValue sourceColorSpace
     color.b = SRGBToLinear(color.b);
   }
   if (cm.spaces[sourceColorSpace].primaries !== cm.spaces[targetColorSpace].primaries) {
-    color.applyMatrix3(cm.spaces[sourceColorSpace].toXYZ as Matrix3);
-    color.applyMatrix3(cm.spaces[targetColorSpace].fromXYZ as Matrix3);
+    color.applyMatrix3(cm.spaces[sourceColorSpace].toXYZ);
+    color.applyMatrix3(cm.spaces[targetColorSpace].fromXYZ);
   }
   if (cm.spaces[targetColorSpace].transfer === SRGBTransfer) {
     color.r = LinearToSRGB(color.r);

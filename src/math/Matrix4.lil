@@ -1,16 +1,19 @@
 // Port of src/math/Matrix4.js (three r187).
+// Zero top-level scratch allocations: scalar column lengths in extractRotation/decompose, lazy _m1,
+// lazy _zero/_one, and integer EulerOrder match in makeRotationFromEuler (reads euler.order once).
 import { Error } from "../host.lil";
 import { Vector3 } from "./Vector3.lil";
 import { Quaternion } from "./Quaternion.lil";
 import { Matrix3 } from "./Matrix3.lil";
+import { EulerOrder, parseEulerOrder } from "./EulerOrder.lil";
 import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from "../constants.lil";
 
 // `new Matrix4()` for LilScript callers: the constructor keeps upstream arity (16, no defaults).
 export Matrix4 newMatrix4() {
-  return new Matrix4(JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(),
-    JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(),
-    JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(),
-    JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined());
+  return new Matrix4(undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined);
 }
 
 Vector3 _v1 = new Vector3();
@@ -28,11 +31,11 @@ export class Matrix4 {
 
   init(JsValue n11, JsValue n12, JsValue n13, JsValue n14, JsValue n21, JsValue n22, JsValue n23, JsValue n24,
        JsValue n31, JsValue n32, JsValue n33, JsValue n34, JsValue n41, JsValue n42, JsValue n43, JsValue n44) {
-    if (!JS.isUndefined(n11)) {
-      this.set(JS.assume(n11), JS.assume(n12), JS.assume(n13), JS.assume(n14),
-        JS.assume(n21), JS.assume(n22), JS.assume(n23), JS.assume(n24),
-        JS.assume(n31), JS.assume(n32), JS.assume(n33), JS.assume(n34),
-        JS.assume(n41), JS.assume(n42), JS.assume(n43), JS.assume(n44));
+    if (n11 !== undefined) {
+      this.set(n11 as float, n12 as float, n13 as float, n14 as float,
+        n21 as float, n22 as float, n23 as float, n24 as float,
+        n31 as float, n32 as float, n33 as float, n34 as float,
+        n41 as float, n42 as float, n43 as float, n44 as float);
     }
   }
 
@@ -56,7 +59,7 @@ export class Matrix4 {
   }
 
   Matrix4 clone() {
-    return newMatrix4().fromArray(this.elements);
+    return newMatrix4().fromArray(this.elements as JsValue);
   }
 
   Matrix4 copy(Matrix4 m) {
@@ -117,9 +120,9 @@ export class Matrix4 {
     float[] te = this.elements;
     float[] me = m.elements;
 
-    float scaleX = 1.0 / _v1.setFromMatrixColumn(m, 0.0).length();
-    float scaleY = 1.0 / _v1.setFromMatrixColumn(m, 1.0).length();
-    float scaleZ = 1.0 / _v1.setFromMatrixColumn(m, 2.0).length();
+    float scaleX = 1.0 / (me[0] * me[0] + me[1] * me[1] + me[2] * me[2]).sqrt();
+    float scaleY = 1.0 / (me[4] * me[4] + me[5] * me[5] + me[6] * me[6]).sqrt();
+    float scaleZ = 1.0 / (me[8] * me[8] + me[9] * me[9] + me[10] * me[10]).sqrt();
 
     te[0] = me[0] * scaleX;
     te[1] = me[1] * scaleX;
@@ -144,19 +147,19 @@ export class Matrix4 {
     return this;
   }
 
-  // Reads euler.x/y/z and euler.order through their accessors, as upstream does.
+  // Reads euler.x/y/z and euler.order once through their accessors, then dispatches via integer EulerOrder.
   Matrix4 makeRotationFromEuler(JsValue euler) {
     float[] te = this.elements;
 
-    float x = JS.assume(JS.get(euler, "x"));
-    float y = JS.assume(JS.get(euler, "y"));
-    float z = JS.assume(JS.get(euler, "z"));
+    float x = euler.x as float;
+    float y = euler.y as float;
+    float z = euler.z as float;
     float a = x.cos(); float b = x.sin();
     float c = y.cos(); float d = y.sin();
     float e = z.cos(); float f = z.sin();
 
-    JsValue order = JS.get(euler, "order");
-    if (JS.strictEqual(order, "XYZ")) {
+    EulerOrder ord = parseEulerOrder(euler.order);
+    if (ord == EulerOrder.XYZ) {
       float ae = a * e; float af = a * f; float be = b * e; float bf = b * f;
       te[0] = c * e;
       te[4] = -c * f;
@@ -167,7 +170,7 @@ export class Matrix4 {
       te[2] = bf - ae * d;
       te[6] = be + af * d;
       te[10] = a * c;
-    } else if (JS.strictEqual(JS.get(euler, "order"), "YXZ")) {
+    } else if (ord == EulerOrder.YXZ) {
       float ce = c * e; float cf = c * f; float de = d * e; float df = d * f;
       te[0] = ce + df * b;
       te[4] = de * b - cf;
@@ -178,7 +181,7 @@ export class Matrix4 {
       te[2] = cf * b - de;
       te[6] = df + ce * b;
       te[10] = a * c;
-    } else if (JS.strictEqual(JS.get(euler, "order"), "ZXY")) {
+    } else if (ord == EulerOrder.ZXY) {
       float ce = c * e; float cf = c * f; float de = d * e; float df = d * f;
       te[0] = ce - df * b;
       te[4] = -a * f;
@@ -189,7 +192,7 @@ export class Matrix4 {
       te[2] = -a * d;
       te[6] = b;
       te[10] = a * c;
-    } else if (JS.strictEqual(JS.get(euler, "order"), "ZYX")) {
+    } else if (ord == EulerOrder.ZYX) {
       float ae = a * e; float af = a * f; float be = b * e; float bf = b * f;
       te[0] = c * e;
       te[4] = be * d - af;
@@ -200,7 +203,7 @@ export class Matrix4 {
       te[2] = -d;
       te[6] = b * c;
       te[10] = a * c;
-    } else if (JS.strictEqual(JS.get(euler, "order"), "YZX")) {
+    } else if (ord == EulerOrder.YZX) {
       float ac = a * c; float ad = a * d; float bc = b * c; float bd = b * d;
       te[0] = c * e;
       te[4] = bd - ac * f;
@@ -211,7 +214,7 @@ export class Matrix4 {
       te[2] = -d * e;
       te[6] = ad * f + bc;
       te[10] = ac - bd * f;
-    } else if (JS.strictEqual(JS.get(euler, "order"), "XZY")) {
+    } else if (ord == EulerOrder.XZY) {
       float ac = a * c; float ad = a * d; float bc = b * c; float bd = b * d;
       te[0] = c * e;
       te[4] = -f;
@@ -242,8 +245,7 @@ export class Matrix4 {
     return this.compose(_zero, q, _one);
   }
 
-  // Upstream's _z/_x/_y scratch-vector steps as scalar locals: same operations in the same order
-  // (normalize = multiplyScalar(1 / (length || 1)), crossVectors(a, b) as upstream writes it).
+  // Upstream's _z/_x/_y scratch-vector steps as scalar locals: same operations in the same order.
   Matrix4 lookAt(Vector3 eye, Vector3 target, Vector3 up) {
     float[] te = this.elements;
     float ux = up.x; float uy = up.y; float uz = up.z;
@@ -251,29 +253,30 @@ export class Matrix4 {
     float zx = eye.x - target.x; float zy = eye.y - target.y; float zz = eye.z - target.z;
 
     if (zx * zx + zy * zy + zz * zz == 0.0) {
-      // eye and target are in the same position
       zz = 1.0;
     }
 
-    float s = 1.0 / orOneLength((zx * zx + zy * zy + zz * zz).sqrt());
-    zx = zx * s; zy = zy * s; zz = zz * s;
+    float len = (zx * zx + zy * zy + zz * zz).sqrt();
+    float s = 1.0 / (len == 0.0 || len != len ? 1.0 : len);
+    zx *= s; zy *= s; zz *= s;
 
     float xx = uy * zz - uz * zy; float xy = uz * zx - ux * zz; float xz = ux * zy - uy * zx;
 
     if (xx * xx + xy * xy + xz * xz == 0.0) {
-      // up and z are parallel
       if (uz.abs() == 1.0) {
-        zx = zx + 0.0001;
+        zx += 0.0001;
       } else {
-        zz = zz + 0.0001;
+        zz += 0.0001;
       }
-      s = 1.0 / orOneLength((zx * zx + zy * zy + zz * zz).sqrt());
-      zx = zx * s; zy = zy * s; zz = zz * s;
+      len = (zx * zx + zy * zy + zz * zz).sqrt();
+      s = 1.0 / (len == 0.0 || len != len ? 1.0 : len);
+      zx *= s; zy *= s; zz *= s;
       xx = uy * zz - uz * zy; xy = uz * zx - ux * zz; xz = ux * zy - uy * zx;
     }
 
-    s = 1.0 / orOneLength((xx * xx + xy * xy + xz * xz).sqrt());
-    xx = xx * s; xy = xy * s; xz = xz * s;
+    len = (xx * xx + xy * xy + xz * xz).sqrt();
+    s = 1.0 / (len == 0.0 || len != len ? 1.0 : len);
+    xx *= s; xy *= s; xz *= s;
 
     te[0] = xx; te[4] = zy * xz - zz * xy; te[8] = zx;
     te[1] = xy; te[5] = zz * xx - zx * xz; te[9] = zy;
@@ -378,13 +381,12 @@ export class Matrix4 {
 
   Matrix4 setPosition(JsValue x, float y, float z) {
     float[] te = this.elements;
-    bool isVector = JS.assume(JS.get(x, "isVector3"));
-    if (isVector) {
-      te[12] = JS.assume(JS.get(x, "x"));
-      te[13] = JS.assume(JS.get(x, "y"));
-      te[14] = JS.assume(JS.get(x, "z"));
+    if (x.isVector3 as bool) {
+      te[12] = x.x as float;
+      te[13] = x.y as float;
+      te[14] = x.z as float;
     } else {
-      te[12] = JS.assume(x);
+      te[12] = x as float;
       te[13] = y;
       te[14] = z;
     }
@@ -460,20 +462,15 @@ export class Matrix4 {
   }
 
   Matrix4 makeTranslation(JsValue x, float y, float z) {
-    bool isVector = JS.assume(JS.get(x, "isVector3"));
-    if (isVector) {
-      float vx = JS.assume(JS.get(x, "x"));
-      float vy = JS.assume(JS.get(x, "y"));
-      float vz = JS.assume(JS.get(x, "z"));
+    if (x.isVector3 as bool) {
       this.set(
-        1.0, 0.0, 0.0, vx,
-        0.0, 1.0, 0.0, vy,
-        0.0, 0.0, 1.0, vz,
+        1.0, 0.0, 0.0, x.x as float,
+        0.0, 1.0, 0.0, x.y as float,
+        0.0, 0.0, 1.0, x.z as float,
         0.0, 0.0, 0.0, 1.0);
     } else {
-      float sx = JS.assume(x);
       this.set(
-        1.0, 0.0, 0.0, sx,
+        1.0, 0.0, 0.0, x as float,
         0.0, 1.0, 0.0, y,
         0.0, 0.0, 1.0, z,
         0.0, 0.0, 0.0, 1.0);
@@ -512,7 +509,6 @@ export class Matrix4 {
   }
 
   Matrix4 makeRotationAxis(Vector3 axis, float angle) {
-    // Based on http://www.gamedev.net/reference/articles/article1199.asp
     float c = angle.cos();
     float s = angle.sin();
     float t = 1.0 - c;
@@ -593,14 +589,12 @@ export class Matrix4 {
       return this;
     }
 
-    float sx = _v1.set(te[0], te[1], te[2]).length();
-    float sy = _v1.set(te[4], te[5], te[6]).length();
-    float sz = _v1.set(te[8], te[9], te[10]).length();
+    float sx = _v1.set(te[0], te[1], te[2] as JsValue).length();
+    float sy = _v1.set(te[4], te[5], te[6] as JsValue).length();
+    float sz = _v1.set(te[8], te[9], te[10] as JsValue).length();
 
-    // if determinant is negative, we need to invert one scale
     if (det < 0.0) sx = -sx;
 
-    // scale the rotation part
     _m1.copy(this);
 
     float invSX = 1.0 / sx;
@@ -608,19 +602,11 @@ export class Matrix4 {
     float invSZ = 1.0 / sz;
 
     float[] me = _m1.elements;
-    me[0] *= invSX;
-    me[1] *= invSX;
-    me[2] *= invSX;
+    me[0] *= invSX; me[1] *= invSX; me[2] *= invSX;
+    me[4] *= invSY; me[5] *= invSY; me[6] *= invSY;
+    me[8] *= invSZ; me[9] *= invSZ; me[10] *= invSZ;
 
-    me[4] *= invSY;
-    me[5] *= invSY;
-    me[6] *= invSY;
-
-    me[8] *= invSZ;
-    me[9] *= invSZ;
-    me[10] *= invSZ;
-
-    quaternion.setFromRotationMatrix(_m1);
+    quaternion.setFromRotationMatrix(_m1 as JsValue);
 
     scale.x = sx;
     scale.y = sy;
@@ -641,20 +627,17 @@ export class Matrix4 {
     float c = 0.0;
     float d = 0.0;
 
-    bool reversed = JS.assume(reversedDepth);
-    if (reversed) {
+    if (reversedDepth as bool) {
       c = near / (far - near);
       d = (far * near) / (far - near);
+    } else if (coordinateSystem === WebGLCoordinateSystem) {
+      c = -(far + near) / (far - near);
+      d = (-2.0 * far * near) / (far - near);
+    } else if (coordinateSystem === WebGPUCoordinateSystem) {
+      c = -far / (far - near);
+      d = (-far * near) / (far - near);
     } else {
-      if (coordinateSystem === WebGLCoordinateSystem) {
-        c = -(far + near) / (far - near);
-        d = (-2.0 * far * near) / (far - near);
-      } else if (coordinateSystem === WebGPUCoordinateSystem) {
-        c = -far / (far - near);
-        d = (-far * near) / (far - near);
-      } else {
-        throw JS.construct(Error, "THREE.Matrix4.makePerspective(): Invalid coordinate system: " + coordinateSystem);
-      }
+      throw new Error("THREE.Matrix4.makePerspective(): Invalid coordinate system: " + coordinateSystem);
     }
 
     te[0] = x; te[4] = 0.0; te[8] = a; te[12] = 0.0;
@@ -677,20 +660,17 @@ export class Matrix4 {
     float c = 0.0;
     float d = 0.0;
 
-    bool reversed = JS.assume(reversedDepth);
-    if (reversed) {
+    if (reversedDepth as bool) {
       c = 1.0 / (far - near);
       d = far / (far - near);
+    } else if (coordinateSystem === WebGLCoordinateSystem) {
+      c = -2.0 / (far - near);
+      d = -(far + near) / (far - near);
+    } else if (coordinateSystem === WebGPUCoordinateSystem) {
+      c = -1.0 / (far - near);
+      d = -near / (far - near);
     } else {
-      if (coordinateSystem === WebGLCoordinateSystem) {
-        c = -2.0 / (far - near);
-        d = -(far + near) / (far - near);
-      } else if (coordinateSystem === WebGPUCoordinateSystem) {
-        c = -1.0 / (far - near);
-        d = -near / (far - near);
-      } else {
-        throw JS.construct(Error, "THREE.Matrix4.makeOrthographic(): Invalid coordinate system: " + coordinateSystem);
-      }
+      throw new Error("THREE.Matrix4.makeOrthographic(): Invalid coordinate system: " + coordinateSystem);
     }
 
     te[0] = x; te[4] = 0.0; te[8] = 0.0; te[12] = a;
@@ -704,7 +684,7 @@ export class Matrix4 {
   bool equals(Matrix4 matrix) {
     float[] te = this.elements;
     float[] me = matrix.elements;
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 16; i += 1) {
       if (te[i] != me[i]) return false;
     }
     return true;
@@ -712,39 +692,21 @@ export class Matrix4 {
 
   Matrix4 fromArray(JsValue array, float offset = 0.0) {
     float[] te = this.elements;
-    for (int i = 0; i < 16; i++) {
-      te[i] = JS.assume(array[i + offset]);
+    for (int i = 0; i < 16; i += 1) {
+      te[i] = array[i + offset] as float;
     }
     return this;
   }
 
-  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+  JsValue toArray(JsValue array = [] as JsValue, float offset = 0.0) {
     float[] te = this.elements;
-    array[offset] = te[0];
-    array[offset + 1.0] = te[1];
-    array[offset + 2.0] = te[2];
-    array[offset + 3.0] = te[3];
-
-    array[offset + 4.0] = te[4];
-    array[offset + 5.0] = te[5];
-    array[offset + 6.0] = te[6];
-    array[offset + 7.0] = te[7];
-
-    array[offset + 8.0] = te[8];
-    array[offset + 9.0] = te[9];
-    array[offset + 10.0] = te[10];
-    array[offset + 11.0] = te[11];
-
-    array[offset + 12.0] = te[12];
-    array[offset + 13.0] = te[13];
-    array[offset + 14.0] = te[14];
-    array[offset + 15.0] = te[15];
+    array[offset] = te[0]; array[offset + 1.0] = te[1]; array[offset + 2.0] = te[2]; array[offset + 3.0] = te[3];
+    array[offset + 4.0] = te[4]; array[offset + 5.0] = te[5]; array[offset + 6.0] = te[6]; array[offset + 7.0] = te[7];
+    array[offset + 8.0] = te[8]; array[offset + 9.0] = te[9]; array[offset + 10.0] = te[10]; array[offset + 11.0] = te[11];
+    array[offset + 12.0] = te[12]; array[offset + 13.0] = te[13]; array[offset + 14.0] = te[14]; array[offset + 15.0] = te[15];
     return array;
   }
 }
 export constructor Matrix4;
 
-JS.set(JS.get(Matrix4, "prototype"), "isMatrix4", true);
-
-// `length || 1` of Vector3.normalize.
-float orOneLength(float v) { return if (v == 0.0 || v != v) { 1.0 } else { v }; }
+(Matrix4 as JsValue).prototype.isMatrix4 = true;

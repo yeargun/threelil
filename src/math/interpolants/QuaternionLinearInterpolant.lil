@@ -1,6 +1,7 @@
 // Port of src/math/interpolants/QuaternionLinearInterpolant.js (three r187).
+// Calls Quaternion's slerpFlat module function directly instead of anchoring Quaternion as a value.
 import { Interpolant } from "../Interpolant.lil";
-import { Quaternion } from "../Quaternion.lil";
+import { slerpFlat } from "../Quaternion.lil";
 
 export class QuaternionLinearInterpolant extends Interpolant {
   init(JsValue parameterPositions, JsValue sampleValues, JsValue sampleSize, JsValue resultBuffer) {
@@ -15,10 +16,9 @@ export class QuaternionLinearInterpolant extends Interpolant {
     float alpha = (t - t0) / (t1 - t0);
 
     float offset = i1 * stride;
-    JsValue q = Quaternion as JsValue;
 
     for (float end = offset + stride; offset != end; offset += 4.0) {
-      q.slerpFlat(result, 0, values, offset - stride, values, offset, alpha);
+      slerpFlat(result, 0.0, values, offset - stride, values, offset, alpha);
     }
 
     return result;

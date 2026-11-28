@@ -1,9 +1,10 @@
 // Port of src/math/Quaternion.js (three r187).
+// Zero math-class imports (matching upstream Quaternion.js), so closed-world animation apps do not pull
+// Euler/Vector3/Matrix4/Matrix3. Euler order dispatch matches on the integer EulerOrder enum.
 import { Math, defineMethod, defineAccessor, iteratorKey } from "../host.lil";
-import { clamp, threeWarn } from "./MathUtils.lil";
-import { Euler } from "./Euler.lil";
-import { Vector3 } from "./Vector3.lil";
-import { Matrix4 } from "./Matrix4.lil";
+import { clamp } from "./MathUtils.lil";
+import { warn } from "../utils.lil";
+import { EulerOrder, parseEulerOrder } from "./EulerOrder.lil";
 
 export class Quaternion {
   bool isQuaternion;
@@ -25,7 +26,7 @@ export class Quaternion {
     this._y = y;
     this._z = z;
     this._w = w;
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
@@ -35,18 +36,18 @@ export class Quaternion {
   }
 
   Quaternion copy(JsValue quaternion) {
-    this._x = JS.assume(JS.get(quaternion, "x"));
-    this._y = JS.assume(JS.get(quaternion, "y"));
-    this._z = JS.assume(JS.get(quaternion, "z"));
-    this._w = JS.assume(JS.get(quaternion, "w"));
-    JS.invoke(this, "_onChangeCallback");
+    this._x = quaternion.x as float;
+    this._y = quaternion.y as float;
+    this._z = quaternion.z as float;
+    this._w = quaternion.w as float;
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  Quaternion setFromEuler(Euler euler, JsValue update = true) {
-    float x = euler._x;
-    float y = euler._y;
-    float z = euler._z;
+  Quaternion setFromEuler(JsValue euler, JsValue update = true) {
+    float x = euler._x as float;
+    float y = euler._y as float;
+    float z = euler._z as float;
     JsValue order = euler._order;
 
     float c1 = (x / 2.0).cos();
@@ -57,60 +58,61 @@ export class Quaternion {
     float s2 = (y / 2.0).sin();
     float s3 = (z / 2.0).sin();
 
-    if (JS.strictEqual(order, "XYZ")) {
+    EulerOrder ord = parseEulerOrder(order);
+    if (ord == EulerOrder.XYZ) {
       this._x = s1 * c2 * c3 + c1 * s2 * s3;
       this._y = c1 * s2 * c3 - s1 * c2 * s3;
       this._z = c1 * c2 * s3 + s1 * s2 * c3;
       this._w = c1 * c2 * c3 - s1 * s2 * s3;
-    } else if (JS.strictEqual(order, "YXZ")) {
+    } else if (ord == EulerOrder.YXZ) {
       this._x = s1 * c2 * c3 + c1 * s2 * s3;
       this._y = c1 * s2 * c3 - s1 * c2 * s3;
       this._z = c1 * c2 * s3 - s1 * s2 * c3;
       this._w = c1 * c2 * c3 + s1 * s2 * s3;
-    } else if (JS.strictEqual(order, "ZXY")) {
+    } else if (ord == EulerOrder.ZXY) {
       this._x = s1 * c2 * c3 - c1 * s2 * s3;
       this._y = c1 * s2 * c3 + s1 * c2 * s3;
       this._z = c1 * c2 * s3 + s1 * s2 * c3;
       this._w = c1 * c2 * c3 - s1 * s2 * s3;
-    } else if (JS.strictEqual(order, "ZYX")) {
+    } else if (ord == EulerOrder.ZYX) {
       this._x = s1 * c2 * c3 - c1 * s2 * s3;
       this._y = c1 * s2 * c3 + s1 * c2 * s3;
       this._z = c1 * c2 * s3 - s1 * s2 * c3;
       this._w = c1 * c2 * c3 + s1 * s2 * s3;
-    } else if (JS.strictEqual(order, "YZX")) {
+    } else if (ord == EulerOrder.YZX) {
       this._x = s1 * c2 * c3 + c1 * s2 * s3;
       this._y = c1 * s2 * c3 + s1 * c2 * s3;
       this._z = c1 * c2 * s3 - s1 * s2 * c3;
       this._w = c1 * c2 * c3 - s1 * s2 * s3;
-    } else if (JS.strictEqual(order, "XZY")) {
+    } else if (ord == EulerOrder.XZY) {
       this._x = s1 * c2 * c3 - c1 * s2 * s3;
       this._y = c1 * s2 * c3 - s1 * c2 * s3;
       this._z = c1 * c2 * s3 + s1 * s2 * c3;
       this._w = c1 * c2 * c3 + s1 * s2 * s3;
     } else {
-      threeWarn("Quaternion: .setFromEuler() encountered an unknown order: " + order);
+      warn("Quaternion: .setFromEuler() encountered an unknown order: " + order);
     }
 
-    if (JS.strictEqual(update, true)) JS.invoke(this, "_onChangeCallback");
+    if (update === true) (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  Quaternion setFromAxisAngle(Vector3 axis, float angle) {
+  Quaternion setFromAxisAngle(JsValue axis, float angle) {
     float halfAngle = angle / 2.0;
     float s = halfAngle.sin();
-    this._x = axis.x * s;
-    this._y = axis.y * s;
-    this._z = axis.z * s;
+    this._x = (axis.x as float) * s;
+    this._y = (axis.y as float) * s;
+    this._z = (axis.z as float) * s;
     this._w = halfAngle.cos();
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  Quaternion setFromRotationMatrix(Matrix4 m) {
-    JsValue te = JS.get(m, "elements");
-    float m11 = JS.assume(te[0]); float m12 = JS.assume(te[4]); float m13 = JS.assume(te[8]);
-    float m21 = JS.assume(te[1]); float m22 = JS.assume(te[5]); float m23 = JS.assume(te[9]);
-    float m31 = JS.assume(te[2]); float m32 = JS.assume(te[6]); float m33 = JS.assume(te[10]);
+  Quaternion setFromRotationMatrix(JsValue m) {
+    JsValue te = m.elements;
+    float m11 = te[0] as float; float m12 = te[4] as float; float m13 = te[8] as float;
+    float m21 = te[1] as float; float m22 = te[5] as float; float m23 = te[9] as float;
+    float m31 = te[2] as float; float m32 = te[6] as float; float m33 = te[10] as float;
     float trace = m11 + m22 + m33;
 
     if (trace > 0.0) {
@@ -139,30 +141,32 @@ export class Quaternion {
       this._z = 0.25 * s;
     }
 
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  Quaternion setFromUnitVectors(Vector3 vFrom, Vector3 vTo) {
-    float r = vFrom.dot(vTo) + 1.0;
+  Quaternion setFromUnitVectors(JsValue vFrom, JsValue vTo) {
+    float fx = vFrom.x as float; float fy = vFrom.y as float; float fz = vFrom.z as float;
+    float tx = vTo.x as float; float ty = vTo.y as float; float tz = vTo.z as float;
+    float r = fx * tx + fy * ty + fz * tz + 1.0;
 
     if (r < 1e-8) {
       r = 0.0;
-      if (vFrom.x.abs() > vFrom.z.abs()) {
-        this._x = -vFrom.y;
-        this._y = vFrom.x;
+      if (fx.abs() > fz.abs()) {
+        this._x = -fy;
+        this._y = fx;
         this._z = 0.0;
         this._w = r;
       } else {
         this._x = 0.0;
-        this._y = -vFrom.z;
-        this._z = vFrom.y;
+        this._y = -fz;
+        this._z = fy;
         this._w = r;
       }
     } else {
-      this._x = vFrom.y * vTo.z - vFrom.z * vTo.y;
-      this._y = vFrom.z * vTo.x - vFrom.x * vTo.z;
-      this._z = vFrom.x * vTo.y - vFrom.y * vTo.x;
+      this._x = fy * tz - fz * ty;
+      this._y = fz * tx - fx * tz;
+      this._z = fx * ty - fy * tx;
       this._w = r;
     }
 
@@ -176,9 +180,7 @@ export class Quaternion {
   Quaternion rotateTowards(Quaternion q, float step) {
     float angle = this.angleTo(q);
     if (angle == 0.0) return this;
-    float one = 1.0;
-    float t = one.min(step / angle);
-    this.slerp(q, t);
+    this.slerp(q, (1.0).min(step / angle));
     return this;
   }
 
@@ -190,7 +192,7 @@ export class Quaternion {
     this._x *= -1.0;
     this._y *= -1.0;
     this._z *= -1.0;
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
@@ -207,7 +209,7 @@ export class Quaternion {
   }
 
   Quaternion normalize() {
-    float l = this.length();
+    float l = (this._x * this._x + this._y * this._y + this._z * this._z + this._w * this._w).sqrt();
     if (l == 0.0) {
       this._x = 0.0;
       this._y = 0.0;
@@ -215,12 +217,12 @@ export class Quaternion {
       this._w = 1.0;
     } else {
       l = 1.0 / l;
-      this._x = this._x * l;
-      this._y = this._y * l;
-      this._z = this._z * l;
-      this._w = this._w * l;
+      this._x *= l;
+      this._y *= l;
+      this._z *= l;
+      this._w *= l;
     }
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
@@ -237,7 +239,7 @@ export class Quaternion {
     this._z = qaz * qbw + qaw * qbz + qax * qby - qay * qbx;
     this._w = qaw * qbw - qax * qbx - qay * qby - qaz * qbz;
 
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
@@ -267,7 +269,7 @@ export class Quaternion {
       this._z = this._z * s + z * tt;
       this._w = this._w * s + w * tt;
 
-      JS.invoke(this, "_onChangeCallback");
+      (this as JsValue)._onChangeCallback();
     } else {
       this._x = this._x * s + x * tt;
       this._y = this._y * s + y * tt;
@@ -281,7 +283,7 @@ export class Quaternion {
   }
 
   Quaternion slerpQuaternions(Quaternion qa, Quaternion qb, float t) {
-    return this.copy(qa).slerp(qb, t);
+    return this.copy(qa as JsValue).slerp(qb, t);
   }
 
   Quaternion random() {
@@ -298,15 +300,15 @@ export class Quaternion {
   }
 
   Quaternion fromArray(JsValue array, float offset = 0.0) {
-    this._x = JS.assume(array[offset]);
-    this._y = JS.assume(array[offset + 1.0]);
-    this._z = JS.assume(array[offset + 2.0]);
-    this._w = JS.assume(array[offset + 3.0]);
-    JS.invoke(this, "_onChangeCallback");
+    this._x = array[offset] as float;
+    this._y = array[offset + 1.0] as float;
+    this._z = array[offset + 2.0] as float;
+    this._w = array[offset + 3.0] as float;
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+  JsValue toArray(JsValue array = [] as JsValue, float offset = 0.0) {
     array[offset] = this._x;
     array[offset + 1.0] = this._y;
     array[offset + 2.0] = this._z;
@@ -315,33 +317,33 @@ export class Quaternion {
   }
 
   Quaternion fromBufferAttribute(JsValue attribute, JsValue index) {
-    this._x = JS.assume(JS.invoke(attribute, "getX", index));
-    this._y = JS.assume(JS.invoke(attribute, "getY", index));
-    this._z = JS.assume(JS.invoke(attribute, "getZ", index));
-    this._w = JS.assume(JS.invoke(attribute, "getW", index));
-    JS.invoke(this, "_onChangeCallback");
+    this._x = attribute.getX(index) as float;
+    this._y = attribute.getY(index) as float;
+    this._z = attribute.getZ(index) as float;
+    this._w = attribute.getW(index) as float;
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
   JsValue toJSON() { return this.toArray(); }
 
   Quaternion _onChange(JsValue callback) {
-    JS.set(this, "_onChangeCallback", callback);
+    (this as JsValue)._onChangeCallback = callback;
     return this;
   }
 }
 export constructor Quaternion;
 
-void slerpFlat(JsValue dst, float dstOffset, JsValue src0, float srcOffset0, JsValue src1, float srcOffset1, float t) {
-  float x0 = JS.assume(src0[srcOffset0 + 0.0]);
-  float y0 = JS.assume(src0[srcOffset0 + 1.0]);
-  float z0 = JS.assume(src0[srcOffset0 + 2.0]);
-  float w0 = JS.assume(src0[srcOffset0 + 3.0]);
+export void slerpFlat(JsValue dst, float dstOffset, JsValue src0, float srcOffset0, JsValue src1, float srcOffset1, float t) {
+  float x0 = src0[srcOffset0] as float;
+  float y0 = src0[srcOffset0 + 1.0] as float;
+  float z0 = src0[srcOffset0 + 2.0] as float;
+  float w0 = src0[srcOffset0 + 3.0] as float;
 
-  float x1 = JS.assume(src1[srcOffset1 + 0.0]);
-  float y1 = JS.assume(src1[srcOffset1 + 1.0]);
-  float z1 = JS.assume(src1[srcOffset1 + 2.0]);
-  float w1 = JS.assume(src1[srcOffset1 + 3.0]);
+  float x1 = src1[srcOffset1] as float;
+  float y1 = src1[srcOffset1 + 1.0] as float;
+  float z1 = src1[srcOffset1 + 2.0] as float;
+  float w1 = src1[srcOffset1 + 3.0] as float;
 
   if (w0 != w1 || x0 != x1 || y0 != y1 || z0 != z1) {
     float dot = x0 * x1 + y0 * y1 + z0 * z1 + w0 * w1;
@@ -388,16 +390,16 @@ void slerpFlat(JsValue dst, float dstOffset, JsValue src0, float srcOffset0, JsV
   dst[dstOffset + 3.0] = w0;
 }
 
-JsValue multiplyQuaternionsFlat(JsValue dst, float dstOffset, JsValue src0, float srcOffset0, JsValue src1, float srcOffset1) {
-  float x0 = JS.assume(src0[srcOffset0]);
-  float y0 = JS.assume(src0[srcOffset0 + 1.0]);
-  float z0 = JS.assume(src0[srcOffset0 + 2.0]);
-  float w0 = JS.assume(src0[srcOffset0 + 3.0]);
+export JsValue multiplyQuaternionsFlat(JsValue dst, float dstOffset, JsValue src0, float srcOffset0, JsValue src1, float srcOffset1) {
+  float x0 = src0[srcOffset0] as float;
+  float y0 = src0[srcOffset0 + 1.0] as float;
+  float z0 = src0[srcOffset0 + 2.0] as float;
+  float w0 = src0[srcOffset0 + 3.0] as float;
 
-  float x1 = JS.assume(src1[srcOffset1]);
-  float y1 = JS.assume(src1[srcOffset1 + 1.0]);
-  float z1 = JS.assume(src1[srcOffset1 + 2.0]);
-  float w1 = JS.assume(src1[srcOffset1 + 3.0]);
+  float x1 = src1[srcOffset1] as float;
+  float y1 = src1[srcOffset1 + 1.0] as float;
+  float z1 = src1[srcOffset1 + 2.0] as float;
+  float w1 = src1[srcOffset1 + 3.0] as float;
 
   dst[dstOffset] = x0 * w1 + w0 * x1 + y0 * z1 - z0 * y1;
   dst[dstOffset + 1.0] = y0 * w1 + w0 * y1 + z0 * x1 - x0 * z1;
@@ -414,25 +416,26 @@ generator float components(Quaternion q) {
   yield q._w;
 }
 
-defineMethod(Quaternion, "slerpFlat", JS.method7((JsValue self, JsValue dst, JsValue dstOffset, JsValue src0, JsValue srcOffset0, JsValue src1, JsValue srcOffset1, JsValue t) => {
-  slerpFlat(dst, JS.assume(dstOffset), src0, JS.assume(srcOffset0), src1, JS.assume(srcOffset1), JS.assume(t));
-  return JS.undefined();
-}));
-defineMethod(Quaternion, "multiplyQuaternionsFlat", JS.method6((JsValue self, JsValue dst, JsValue dstOffset, JsValue src0, JsValue srcOffset0, JsValue src1, JsValue srcOffset1) =>
-  multiplyQuaternionsFlat(dst, JS.assume(dstOffset), src0, JS.assume(srcOffset0), src1, JS.assume(srcOffset1))));
+JsValue _qCtor = Quaternion as JsValue;
+defineMethod(_qCtor, "slerpFlat", slerpFlat as JsValue);
+defineMethod(_qCtor, "multiplyQuaternionsFlat", multiplyQuaternionsFlat as JsValue);
 
-JsValue proto = JS.get(Quaternion, "prototype");
-defineAccessor(proto, "x",
-  JS.method0((JsValue self) => JS.get(self, "_x")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_x", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "y",
-  JS.method0((JsValue self) => JS.get(self, "_y")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_y", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "z",
-  JS.method0((JsValue self) => JS.get(self, "_z")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_z", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "w",
-  JS.method0((JsValue self) => JS.get(self, "_w")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_w", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineMethod(proto, "_onChangeCallback", JS.method0((JsValue self) => JS.undefined()));
-defineMethod(proto, iteratorKey(), JS.method0((JsValue self) => { Quaternion q = JS.assume(self); return components(q); }));
+JsValue _qProto = _qCtor.prototype;
+defineAccessor(_qProto, "x",
+  ((this JsValue self) => self._x) as JsValue,
+  ((this JsValue self, JsValue value) => { self._x = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_qProto, "y",
+  ((this JsValue self) => self._y) as JsValue,
+  ((this JsValue self, JsValue value) => { self._y = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_qProto, "z",
+  ((this JsValue self) => self._z) as JsValue,
+  ((this JsValue self, JsValue value) => { self._z = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_qProto, "w",
+  ((this JsValue self) => self._w) as JsValue,
+  ((this JsValue self, JsValue value) => { self._w = value; self._onChangeCallback(); }) as JsValue);
+defineMethod(_qProto, "_onChangeCallback", ((this JsValue self) => undefined) as JsValue);
+
+// Public-API-only prototype members installed from src/three.lil so closed-world apps omit the generator.
+export void initQuaternionABI() {
+  defineMethod(_qProto, iteratorKey(), ((this JsValue self) => components(self as Quaternion) as JsValue) as JsValue);
+}

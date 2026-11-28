@@ -7,7 +7,7 @@
 // and on `this` at override points go through the prototype as upstream; the math in between is static on
 // the converted math classes. User-assignable flags stay JsValue so `=== true` / truthiness keep upstream's
 // semantics for non-boolean values.
-import { Object } from "../host.lil";
+import { Object, defineReadOnly } from "../host.lil";
 import { Vector3 } from "../math/Vector3.lil";
 import { Quaternion } from "../math/Quaternion.lil";
 import { Euler } from "../math/Euler.lil";
@@ -19,7 +19,6 @@ import { EventDispatcher } from "./EventDispatcher.lil";
 import { Layers } from "./Layers.lil";
 
 extern JsValue JSON;
-JsValue _ArrayO3 = Object.getPrototypeOf([] as JsValue).constructor;
 
 float _object3DId = 0.0;
 
@@ -45,7 +44,7 @@ export sealed class Object3D extends EventDispatcher {
   init() {
     super();
     (this as JsValue).isObject3D = true;
-    Object.defineProperty(this as JsValue, "id", JS.object("value", _object3DId));
+    defineReadOnly(this as JsValue, "id", _object3DId);
     _object3DId += 1.0;
     (this as JsValue).uuid = generateUUID() as JsValue;
     (this as JsValue).name = "";
@@ -101,34 +100,34 @@ export sealed class Object3D extends EventDispatcher {
 
   void setRotationFromAxisAngle(Vector3 axis, float angle) {
     JsValue self = this as JsValue;
-    (self.quaternion as Quaternion).setFromAxisAngle(axis, angle);
+    (self.quaternion as Quaternion).setFromAxisAngle(axis as JsValue, angle);
   }
 
   void setRotationFromEuler(Euler euler) {
     JsValue self = this as JsValue;
-    (self.quaternion as Quaternion).setFromEuler(euler, true);
+    (self.quaternion as Quaternion).setFromEuler(euler as JsValue, true);
   }
 
   void setRotationFromMatrix(Matrix4 m) {
     JsValue self = this as JsValue;
-    (self.quaternion as Quaternion).setFromRotationMatrix(m);
+    (self.quaternion as Quaternion).setFromRotationMatrix(m as JsValue);
   }
 
   void setRotationFromQuaternion(Quaternion q) {
     JsValue self = this as JsValue;
-    (self.quaternion as Quaternion).copy(q);
+    (self.quaternion as Quaternion).copy(q as JsValue);
   }
 
   Object3D rotateOnAxis(Vector3 axis, float angle) {
     JsValue self = this as JsValue;
-    _q1.setFromAxisAngle(axis, angle);
+    _q1.setFromAxisAngle(axis as JsValue, angle);
     (self.quaternion as Quaternion).multiply(_q1);
     return this;
   }
 
   Object3D rotateOnWorldAxis(Vector3 axis, float angle) {
     JsValue self = this as JsValue;
-    _q1.setFromAxisAngle(axis, angle);
+    _q1.setFromAxisAngle(axis as JsValue, angle);
     (self.quaternion as Quaternion).premultiply(_q1);
     return this;
   }
@@ -181,10 +180,10 @@ export sealed class Object3D extends EventDispatcher {
     } else {
       _m1.lookAt(_target, _position, (self.up as Vector3));
     }
-    (self.quaternion as Quaternion).setFromRotationMatrix(_m1);
+    (self.quaternion as Quaternion).setFromRotationMatrix(_m1 as JsValue);
     if (parent as bool) {
       _m1.extractRotation(parent.matrixWorld as Matrix4);
-      _q1.setFromRotationMatrix(_m1);
+      _q1.setFromRotationMatrix(_m1 as JsValue);
       (self.quaternion as Quaternion).premultiply(_q1.invert());
     }
   }
@@ -510,7 +509,7 @@ _O3.DEFAULT_MATRIX_WORLD_AUTO_UPDATE = true;
 // position/rotation/quaternion/scale as upstream's defineProperties (enumerable, configurable, read-only), the
 // rotation<->quaternion sync closures, then the non-enumerable modelViewMatrix/normalMatrix.
 void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternion quaternion, Vector3 scale) {
-  rotation._onChange(() => { quaternion.setFromEuler(rotation, false); });
+  rotation._onChange(() => { quaternion.setFromEuler(rotation as JsValue, false); });
   quaternion._onChange(() => { rotation.setFromQuaternion(quaternion, undefined, false); });
   Object.defineProperties(self, JS.object(
     "position", JS.object("configurable", true, "enumerable", true, "value", position),
@@ -627,7 +626,7 @@ export JsValue object3DToJSON(JsValue self, JsValue meta) {
     JsValue parameters = self.geometry.parameters;
     if (parameters !== undefined && parameters.shapes !== undefined) {
       JsValue shapes = parameters.shapes;
-      if (_ArrayO3["isArray"](shapes) as bool) {
+      if (shapes.isArray()) {
         float l = shapes.length;
         for (float i = 0.0; i < l; i += 1.0) {
           serialize(meta, meta.shapes, shapes[i]);
@@ -646,7 +645,7 @@ export JsValue object3DToJSON(JsValue self, JsValue meta) {
     }
   }
   if (self.material !== undefined) {
-    if (_ArrayO3["isArray"](self.material) as bool) {
+    if (self.material.isArray()) {
       JsValue uuids = [] as JsValue;
       float l = self.material.length;
       for (float i = 0.0; i < l; i += 1.0) {

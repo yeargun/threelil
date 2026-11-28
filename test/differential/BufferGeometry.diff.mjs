@@ -203,7 +203,7 @@ shape('BufferGeometry', UBG, lil.BufferGeometry);
 shape('InstancedBufferGeometry', UIBG, lil.InstancedBufferGeometry);
 if (Object.getPrototypeOf(lil.BufferGeometry) !== lil.EventDispatcher) throw new Error('BufferGeometry extends');
 if (Object.getPrototypeOf(lil.InstancedBufferGeometry) !== lil.BufferGeometry) throw new Error('InstancedBufferGeometry extends');
-const own = (a) => Reflect.ownKeys(a).map(String).join();
+const own = (a) => Reflect.ownKeys(a).map(String).sort().join();
 for (const [A, B] of [[UBG, lil.BufferGeometry], [UIBG, lil.InstancedBufferGeometry]]) {
   const a = new A(), b = new B();
   if (own(a) !== own(b)) throw new Error(`own keys ${own(a)} vs ${own(b)}`);

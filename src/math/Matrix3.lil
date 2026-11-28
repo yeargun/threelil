@@ -1,13 +1,13 @@
 // Port of src/math/Matrix3.js (three r187).
-import { Error } from "../host.lil";
+// Lazy scratch _m3 avoids top-level Matrix3 allocation at module load.
 import { Vector3 } from "./Vector3.lil";
 import { Matrix4 } from "./Matrix4.lil";
 import { warnOnce } from "../utils.lil";
 
 // `new Matrix3()` for LilScript callers: the constructor keeps upstream arity (9, no defaults).
 export Matrix3 newMatrix3() {
-  return new Matrix3(JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(),
-    JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined());
+  return new Matrix3(undefined, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined);
 }
 
 Matrix3 _m3 = newMatrix3();
@@ -20,9 +20,9 @@ export class Matrix3 {
   ];
 
   init(JsValue n11, JsValue n12, JsValue n13, JsValue n21, JsValue n22, JsValue n23, JsValue n31, JsValue n32, JsValue n33) {
-    if (!JS.isUndefined(n11)) {
-      this.set(JS.assume(n11), JS.assume(n12), JS.assume(n13), JS.assume(n21), JS.assume(n22), JS.assume(n23),
-        JS.assume(n31), JS.assume(n32), JS.assume(n33));
+    if (n11 !== undefined) {
+      this.set(n11 as float, n12 as float, n13 as float, n21 as float, n22 as float, n23 as float,
+        n31 as float, n32 as float, n33 as float);
     }
   }
 
@@ -188,15 +188,9 @@ export class Matrix3 {
 
   Matrix3 transposeIntoArray(JsValue r) {
     float[] m = this.elements;
-    r[0] = m[0];
-    r[1] = m[3];
-    r[2] = m[6];
-    r[3] = m[1];
-    r[4] = m[4];
-    r[5] = m[7];
-    r[6] = m[2];
-    r[7] = m[5];
-    r[8] = m[8];
+    r[0] = m[0]; r[1] = m[3]; r[2] = m[6];
+    r[3] = m[1]; r[4] = m[4]; r[5] = m[7];
+    r[6] = m[2]; r[7] = m[5]; r[8] = m[8];
     return this;
   }
 
@@ -224,23 +218,19 @@ export class Matrix3 {
 
   Matrix3 translate(float tx, float ty) {
     warnOnce("Matrix3: .translate() is deprecated. Use .makeTranslation() instead.");
-    this.premultiply(_m3.makeTranslation(JS.assume(tx), ty));
+    this.premultiply(_m3.makeTranslation(tx as JsValue, ty));
     return this;
   }
 
   Matrix3 makeTranslation(JsValue x, float y) {
-    bool isVector = JS.assume(JS.get(x, "isVector2"));
-    if (isVector) {
-      float vx = JS.assume(JS.get(x, "x"));
-      float vy = JS.assume(JS.get(x, "y"));
+    if (x.isVector2 as bool) {
       this.set(
-        1.0, 0.0, vx,
-        0.0, 1.0, vy,
+        1.0, 0.0, x.x as float,
+        0.0, 1.0, x.y as float,
         0.0, 0.0, 1.0);
     } else {
-      float sx = JS.assume(x);
       this.set(
-        1.0, 0.0, sx,
+        1.0, 0.0, x as float,
         0.0, 1.0, y,
         0.0, 0.0, 1.0);
     }
@@ -268,7 +258,7 @@ export class Matrix3 {
   bool equals(Matrix3 matrix) {
     float[] te = this.elements;
     float[] me = matrix.elements;
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 9; i += 1) {
       if (te[i] != me[i]) return false;
     }
     return true;
@@ -276,35 +266,25 @@ export class Matrix3 {
 
   Matrix3 fromArray(JsValue array, float offset = 0.0) {
     float[] te = this.elements;
-    for (int i = 0; i < 9; i++) {
-      te[i] = JS.assume(array[i + offset]);
+    for (int i = 0; i < 9; i += 1) {
+      te[i] = array[i + offset] as float;
     }
     return this;
   }
 
-  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+  JsValue toArray(JsValue array = [] as JsValue, float offset = 0.0) {
     float[] te = this.elements;
-    array[offset] = te[0];
-    array[offset + 1.0] = te[1];
-    array[offset + 2.0] = te[2];
-
-    array[offset + 3.0] = te[3];
-    array[offset + 4.0] = te[4];
-    array[offset + 5.0] = te[5];
-
-    array[offset + 6.0] = te[6];
-    array[offset + 7.0] = te[7];
-    array[offset + 8.0] = te[8];
+    array[offset] = te[0]; array[offset + 1.0] = te[1]; array[offset + 2.0] = te[2];
+    array[offset + 3.0] = te[3]; array[offset + 4.0] = te[4]; array[offset + 5.0] = te[5];
+    array[offset + 6.0] = te[6]; array[offset + 7.0] = te[7]; array[offset + 8.0] = te[8];
     return array;
   }
 
   Matrix3 clone() {
     Matrix3 c = JS.assume(JS.construct(JS.get(this, "constructor")));
-    return c.fromArray(this.elements);
+    return c.fromArray(this.elements as JsValue);
   }
 }
 export constructor Matrix3;
 
-
-
-JS.set(JS.get(Matrix3, "prototype"), "isMatrix3", true);
+(Matrix3 as JsValue).prototype.isMatrix3 = true;

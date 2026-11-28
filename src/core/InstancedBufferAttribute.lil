@@ -1,29 +1,23 @@
 // Port of src/core/InstancedBufferAttribute.js (three r187).
-// `super.copy/toJSON` are read from BufferAttribute.prototype at call time, which is what JS `super` does
-// (`super.f()` is not accepted in an `override`, compiler issue 16).
+// No declared fields (avoids derived-class pre-fill) and no top-level prototype anchor.
 import { BufferAttribute } from "./BufferAttribute.lil";
 
-JsValue _base = (BufferAttribute as JsValue).prototype;
-
 export class InstancedBufferAttribute extends BufferAttribute {
-  bool isInstancedBufferAttribute;
-  JsValue meshPerAttribute;
-
   init(JsValue array, JsValue itemSize, JsValue normalized, JsValue meshPerAttribute = 1.0) {
     super(array, itemSize, normalized);
-    this.isInstancedBufferAttribute = true;
-    this.meshPerAttribute = meshPerAttribute;
+    (this as JsValue).isInstancedBufferAttribute = true;
+    (this as JsValue).meshPerAttribute = meshPerAttribute;
   }
 
   override BufferAttribute copy(JsValue source) {
-    _base.copy.call(this as JsValue, source);
-    this.meshPerAttribute = source.meshPerAttribute;
+    (BufferAttribute as JsValue).prototype.copy.call(this as JsValue, source);
+    (this as JsValue).meshPerAttribute = source.meshPerAttribute;
     return this;
   }
 
   override JsValue toJSON() {
-    JsValue data = _base.toJSON.call(this as JsValue);
-    data.meshPerAttribute = this.meshPerAttribute;
+    JsValue data = (BufferAttribute as JsValue).prototype.toJSON.call(this as JsValue);
+    data.meshPerAttribute = (this as JsValue).meshPerAttribute;
     data.isInstancedBufferAttribute = true;
     return data;
   }

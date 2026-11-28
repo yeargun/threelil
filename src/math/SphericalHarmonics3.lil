@@ -146,7 +146,6 @@ void getBasisAt(Vector3 normal, JsValue shBasis) {
   shBasis[8] = 0.546274 * (x * x - y * y);
 }
 
-defineMethod(SphericalHarmonics3 as JsValue, "getBasisAt", JS.method2((JsValue self, JsValue normal, JsValue shBasis) => {
-  getBasisAt(normal as Vector3, shBasis);
-  return undefined;
-}));
+export void initSphericalHarmonics3ABI() {
+  defineMethod(SphericalHarmonics3 as JsValue, "getBasisAt", getBasisAt as JsValue);
+}

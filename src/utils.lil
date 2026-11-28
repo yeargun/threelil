@@ -1,5 +1,7 @@
 // Port of src/utils.js (three r187). Every upstream export, same names and arity.
-import { Matrix4 } from "./math/Matrix4.lil";
+// No math-class imports: toNormalizedProjectionMatrix/toReversedProjectionMatrix read `.elements` directly,
+// keeping closed-world callers of warn()/isTypedArray() free of Matrix4.
+import { Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array } from "./host.lil";
 
 extern JsValue console;
 extern JsValue document;
@@ -8,15 +10,6 @@ extern JsValue DataView;
 extern JsValue Promise;
 extern JsValue setTimeout;
 extern JsValue requestAnimationFrame;
-extern JsValue Int8Array;
-extern JsValue Uint8Array;
-extern JsValue Uint8ClampedArray;
-extern JsValue Int16Array;
-extern JsValue Uint16Array;
-extern JsValue Int32Array;
-extern JsValue Uint32Array;
-extern JsValue Float32Array;
-extern JsValue Float64Array;
 
 float _infinity = 1.0 / 0.0;
 
@@ -48,29 +41,23 @@ export bool arrayNeedsUint32(JsValue array) {
   return false;
 }
 
-JsValue makeTypedArrays() {
-  JsValue o = JS.object();
-  o["Int8Array"] = Int8Array;
-  o["Uint8Array"] = Uint8Array;
-  o["Uint8ClampedArray"] = Uint8ClampedArray;
-  o["Int16Array"] = Int16Array;
-  o["Uint16Array"] = Uint16Array;
-  o["Int32Array"] = Int32Array;
-  o["Uint32Array"] = Uint32Array;
-  o["Float32Array"] = Float32Array;
-  o["Float64Array"] = Float64Array;
-  return o;
-}
-JsValue TYPED_ARRAYS = makeTypedArrays();
-
 export JsValue getTypedArray(JsValue type, JsValue buffer) {
-  JsValue ctor = TYPED_ARRAYS[type];
+  JsValue ctor = (object {
+    Int8Array: Int8Array,
+    Uint8Array: Uint8Array,
+    Uint8ClampedArray: Uint8ClampedArray,
+    Int16Array: Int16Array,
+    Uint16Array: Uint16Array,
+    Int32Array: Int32Array,
+    Uint32Array: Uint32Array,
+    Float32Array: Float32Array,
+    Float64Array: Float64Array
+  })[type];
   return new ctor(buffer);
 }
 
 export bool isTypedArray(JsValue array) {
-  bool view = ArrayBuffer.isView(array) as bool;
-  return view && !(array instanceof DataView);
+  return (ArrayBuffer.isView(array) as bool) && !(array instanceof DataView);
 }
 
 export JsValue createElementNS(JsValue name) {
@@ -83,7 +70,7 @@ export JsValue createCanvasElement() {
   return canvas;
 }
 
-JsValue _cache = JS.object();
+JsValue _cache = object {};
 JsValue _setConsoleFunction = null;
 
 export void setConsoleFunction(JsValue fn) {
@@ -95,7 +82,8 @@ export JsValue getConsoleFunction() {
 }
 
 export void log(JsValue... rest) {
-  JsValue params = rest as JsValue;
+  JsValue raw = rest as JsValue;
+  JsValue params = raw.isArray() ? raw : ([raw] as JsValue);
   JsValue message = "THREE." + params.shift();
   if (_setConsoleFunction.truthy()) {
     _setConsoleFunction("log", message, ...params);
@@ -119,7 +107,8 @@ JsValue enhanceLogMessage(JsValue params) {
 }
 
 export void warn(JsValue... rest) {
-  JsValue params = enhanceLogMessage(rest as JsValue);
+  JsValue raw = rest as JsValue;
+  JsValue params = enhanceLogMessage(raw.isArray() ? raw : ([raw] as JsValue));
   JsValue message = "THREE." + params.shift();
   if (_setConsoleFunction.truthy()) {
     _setConsoleFunction("warn", message, ...params);
@@ -134,7 +123,8 @@ export void warn(JsValue... rest) {
 }
 
 export void error(JsValue... rest) {
-  JsValue params = enhanceLogMessage(rest as JsValue);
+  JsValue raw = rest as JsValue;
+  JsValue params = enhanceLogMessage(raw.isArray() ? raw : ([raw] as JsValue));
   JsValue message = "THREE." + params.shift();
   if (_setConsoleFunction.truthy()) {
     _setConsoleFunction("error", message, ...params);
@@ -155,20 +145,10 @@ export void warnOnce(JsValue... params) {
   warn(...params);
 }
 
-// `typeof self` on an extern global is emitted through a temporary (`typeof (a=self,a)`), which throws a
-// ReferenceError where `self` is undeclared (Node); that throw is caught and read as "undefined".
 extern JsValue self;
 
-bool hasScheduler() {
-  try {
-    return typeof self !== "undefined" && typeof self.scheduler !== "undefined" && typeof self.scheduler.yield !== "undefined";
-  } catch (auto e) {
-    return false;
-  }
-}
-
 export JsValue yieldToMain() {
-  if (hasScheduler()) {
+  if (typeof self !== "undefined" && typeof self.scheduler !== "undefined" && typeof self.scheduler.yield !== "undefined") {
     return self.scheduler.yield();
   }
   return new Promise((JsValue resolve) => {
@@ -193,8 +173,8 @@ export JsValue probeAsync(JsValue gl, JsValue sync, JsValue interval) {
   });
 }
 
-export void toNormalizedProjectionMatrix(Matrix4 projectionMatrix) {
-  float[] m = projectionMatrix.elements;
+export void toNormalizedProjectionMatrix(JsValue projectionMatrix) {
+  float[] m = projectionMatrix.elements as float[];
   // Convert [-1, 1] to [0, 1] projection matrix
   m[2] = 0.5 * m[2] + 0.5 * m[3];
   m[6] = 0.5 * m[6] + 0.5 * m[7];
@@ -202,11 +182,10 @@ export void toNormalizedProjectionMatrix(Matrix4 projectionMatrix) {
   m[14] = 0.5 * m[14] + 0.5 * m[15];
 }
 
-export void toReversedProjectionMatrix(Matrix4 projectionMatrix) {
-  float[] m = projectionMatrix.elements;
-  bool isPerspectiveMatrix = m[11] == -1.0;
+export void toReversedProjectionMatrix(JsValue projectionMatrix) {
+  float[] m = projectionMatrix.elements as float[];
   // Reverse [0, 1] projection matrix
-  if (isPerspectiveMatrix) {
+  if (m[11] == -1.0) {
     m[10] = -m[10] - 1.0;
     m[14] = -m[14];
   } else {
@@ -215,19 +194,13 @@ export void toReversedProjectionMatrix(Matrix4 projectionMatrix) {
   }
 }
 
-JsValue makeReversedDepthFuncs() {
-  // NeverDepth 0, AlwaysDepth 1, LessDepth 2, LessEqualDepth 3, EqualDepth 4, GreaterEqualDepth 5,
-  // GreaterDepth 6, NotEqualDepth 7 (src/constants.js)
-  JsValue o = JS.object();
-  o[0.0] = 0.0;
-  o[2.0] = 6.0;
-  o[4.0] = 4.0;
-  o[3.0] = 5.0;
-  o[1.0] = 1.0;
-  o[6.0] = 2.0;
-  o[7.0] = 7.0;
-  o[5.0] = 3.0;
-  return o;
-}
-
-export JsValue ReversedDepthFuncs = makeReversedDepthFuncs();
+export JsValue ReversedDepthFuncs = object {
+  "0": 0.0,
+  "2": 6.0,
+  "4": 4.0,
+  "3": 5.0,
+  "1": 1.0,
+  "6": 2.0,
+  "7": 7.0,
+  "5": 3.0
+};

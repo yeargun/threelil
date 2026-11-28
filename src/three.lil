@@ -1,10 +1,10 @@
 // Public entry: the `three` module API. Converted files are exported from LilScript;
 // the rest is still upstream (see PORT_STATUS.md) until every file is converted.
-import { Vector2 } from "./math/Vector2.lil";
-import { Vector3 } from "./math/Vector3.lil";
-import { Vector4 } from "./math/Vector4.lil";
-import { Quaternion } from "./math/Quaternion.lil";
-import { Euler } from "./math/Euler.lil";
+import { Vector2, initVector2ABI } from "./math/Vector2.lil";
+import { Vector3, initVector3ABI } from "./math/Vector3.lil";
+import { Vector4, initVector4ABI } from "./math/Vector4.lil";
+import { Quaternion, initQuaternionABI } from "./math/Quaternion.lil";
+import { Euler, initEulerABI } from "./math/Euler.lil";
 import { Matrix3 } from "./math/Matrix3.lil";
 import { Matrix4 } from "./math/Matrix4.lil";
 import { MathUtils } from "./math/MathUtils.lil";
@@ -16,6 +16,11 @@ export constructor Quaternion;
 export constructor Euler;
 export constructor Matrix3;
 export constructor Matrix4;
+initVector2ABI();
+initVector3ABI();
+initVector4ABI();
+initQuaternionABI();
+initEulerABI();
 // --- group A (Box2, Box3, Sphere, Plane, Line3) ---
 import { Plane } from "./math/Plane.lil";
 import { Sphere } from "./math/Sphere.lil";
@@ -43,9 +48,10 @@ export constructor DiscreteInterpolant;
 export constructor CubicInterpolant;
 export constructor BezierInterpolant;
 export constructor QuaternionLinearInterpolant;
-import { Triangle } from "./math/Triangle.lil";
+import { Triangle, initTriangleABI } from "./math/Triangle.lil";
 export { Triangle };
 export constructor Triangle;
+initTriangleABI();
 import { Ray } from "./math/Ray.lil";
 export { Ray };
 export constructor Ray;
@@ -61,16 +67,18 @@ export { createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn,
 import { Spherical } from "./math/Spherical.lil";
 import { Cylindrical } from "./math/Cylindrical.lil";
 import { Matrix2 } from "./math/Matrix2.lil";
-import { SphericalHarmonics3 } from "./math/SphericalHarmonics3.lil";
+import { SphericalHarmonics3, initSphericalHarmonics3ABI } from "./math/SphericalHarmonics3.lil";
 export { Spherical, Cylindrical, Matrix2, SphericalHarmonics3 };
 export constructor Spherical;
 export constructor Cylindrical;
 export constructor Matrix2;
 export constructor SphericalHarmonics3;
-import { Color } from "./math/Color.lil";
+initSphericalHarmonics3ABI();
+import { Color, initColorABI } from "./math/Color.lil";
 import { ColorManagement } from "./math/ColorManagement.lil";
 export { Color, ColorManagement };
 export constructor Color;
+initColorABI();
 // --- end group C ---
 // --- constants (generated: scripts/gen/constants.mjs) ---
 import { REVISION, MOUSE, TOUCH, CullFaceNone, CullFaceBack, CullFaceFront, CullFaceFrontBack, BasicShadowMap, PCFShadowMap, PCFSoftShadowMap, VSMShadowMap, FrontSide, BackSide, DoubleSide, NoBlending, NormalBlending, AdditiveBlending, SubtractiveBlending, MultiplyBlending, CustomBlending, MaterialBlending, AddEquation, SubtractEquation, ReverseSubtractEquation, MinEquation, MaxEquation, ZeroFactor, OneFactor, SrcColorFactor, OneMinusSrcColorFactor, SrcAlphaFactor, OneMinusSrcAlphaFactor, DstAlphaFactor, OneMinusDstAlphaFactor, DstColorFactor, OneMinusDstColorFactor, SrcAlphaSaturateFactor, ConstantColorFactor, OneMinusConstantColorFactor, ConstantAlphaFactor, OneMinusConstantAlphaFactor, NeverDepth, AlwaysDepth, LessDepth, LessEqualDepth, EqualDepth, GreaterEqualDepth, GreaterDepth, NotEqualDepth, MultiplyOperation, MixOperation, AddOperation, NoToneMapping, LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, CustomToneMapping, AgXToneMapping, NeutralToneMapping, AttachedBindMode, DetachedBindMode, UVMapping, CubeReflectionMapping, CubeRefractionMapping, EquirectangularReflectionMapping, EquirectangularRefractionMapping, RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping, NearestFilter, NearestMipmapNearestFilter, NearestMipMapNearestFilter, NearestMipmapLinearFilter, NearestMipMapLinearFilter, LinearFilter, LinearMipmapNearestFilter, LinearMipMapNearestFilter, LinearMipmapLinearFilter, LinearMipMapLinearFilter, UnsignedByteType, ByteType, ShortType, UnsignedShortType, IntType, UnsignedIntType, FloatType, HalfFloatType, UnsignedShort4444Type, UnsignedShort5551Type, UnsignedInt248Type, UnsignedInt5999Type, UnsignedInt101111Type, AlphaFormat, RGBFormat, RGBAFormat, DepthFormat, DepthStencilFormat, RedFormat, RedIntegerFormat, RGFormat, RGIntegerFormat, RGBIntegerFormat, RGBAIntegerFormat, RGB_S3TC_DXT1_Format, RGBA_S3TC_DXT1_Format, RGBA_S3TC_DXT3_Format, RGBA_S3TC_DXT5_Format, RGB_PVRTC_4BPPV1_Format, RGB_PVRTC_2BPPV1_Format, RGBA_PVRTC_4BPPV1_Format, RGBA_PVRTC_2BPPV1_Format, RGB_ETC1_Format, RGB_ETC2_Format, RGBA_ETC2_EAC_Format, R11_EAC_Format, SIGNED_R11_EAC_Format, RG11_EAC_Format, SIGNED_RG11_EAC_Format, RGBA_ASTC_4x4_Format, RGBA_ASTC_5x4_Format, RGBA_ASTC_5x5_Format, RGBA_ASTC_6x5_Format, RGBA_ASTC_6x6_Format, RGBA_ASTC_8x5_Format, RGBA_ASTC_8x6_Format, RGBA_ASTC_8x8_Format, RGBA_ASTC_10x5_Format, RGBA_ASTC_10x6_Format, RGBA_ASTC_10x8_Format, RGBA_ASTC_10x10_Format, RGBA_ASTC_12x10_Format, RGBA_ASTC_12x12_Format, RGBA_BPTC_Format, RGB_BPTC_SIGNED_Format, RGB_BPTC_UNSIGNED_Format, RED_RGTC1_Format, SIGNED_RED_RGTC1_Format, RED_GREEN_RGTC2_Format, SIGNED_RED_GREEN_RGTC2_Format, LoopOnce, LoopRepeat, LoopPingPong, InterpolateDiscrete, InterpolateLinear, InterpolateSmooth, InterpolateBezier, ZeroCurvatureEnding, ZeroSlopeEnding, WrapAroundEnding, NormalAnimationBlendMode, AdditiveAnimationBlendMode, TrianglesDrawMode, TriangleStripDrawMode, TriangleFanDrawMode, BasicDepthPacking, RGBADepthPacking, RGBDepthPacking, RGDepthPacking, TangentSpaceNormalMap, ObjectSpaceNormalMap, NoColorSpace, SRGBColorSpace, LinearSRGBColorSpace, LinearTransfer, SRGBTransfer, NoNormalPacking, NormalRGPacking, NormalGAPacking, ZeroStencilOp, KeepStencilOp, ReplaceStencilOp, IncrementStencilOp, DecrementStencilOp, IncrementWrapStencilOp, DecrementWrapStencilOp, InvertStencilOp, NeverStencilFunc, LessStencilFunc, EqualStencilFunc, LessEqualStencilFunc, GreaterStencilFunc, NotEqualStencilFunc, GreaterEqualStencilFunc, AlwaysStencilFunc, NeverCompare, LessCompare, EqualCompare, LessEqualCompare, GreaterCompare, NotEqualCompare, GreaterEqualCompare, AlwaysCompare, StaticDrawUsage, DynamicDrawUsage, StreamDrawUsage, StaticReadUsage, DynamicReadUsage, StreamReadUsage, StaticCopyUsage, DynamicCopyUsage, StreamCopyUsage, GLSL1, GLSL3, WebGLCoordinateSystem, WebGPUCoordinateSystem, TimestampQuery, InterpolationSamplingType, InterpolationSamplingMode, Compatibility, RenderObjectRefreshType } from "./constants.lil";

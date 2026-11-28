@@ -8,7 +8,7 @@ import { Sphere } from "./Sphere.lil";
 
 Vector3 _vector1 = new Vector3();
 Vector3 _vector2 = new Vector3();
-Matrix3 _normalMatrix = newMatrix3();
+JsValue _normalMatrix = null;
 
 export class Plane {
   bool isPlane;
@@ -112,7 +112,13 @@ export class Plane {
   }
 
   Plane applyMatrix4(Matrix4 matrix, JsValue optionalNormalMatrix) {
-    Matrix3 normalMatrix = (optionalNormalMatrix || _normalMatrix.getNormalMatrix(matrix)) as Matrix3;
+    Matrix3 normalMatrix;
+    if (optionalNormalMatrix as bool) {
+      normalMatrix = optionalNormalMatrix as Matrix3;
+    } else {
+      if (_normalMatrix === null) _normalMatrix = newMatrix3() as JsValue;
+      normalMatrix = (_normalMatrix as Matrix3).getNormalMatrix(matrix);
+    }
     Vector3 referencePoint = this.coplanarPoint(_vector1).applyMatrix4(matrix);
     Vector3 normal = this.normal.applyMatrix3(normalMatrix).normalize();
     this.constant = -referencePoint.dot(normal);

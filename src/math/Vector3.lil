@@ -1,4 +1,6 @@
 // Port of src/math/Vector3.js (three r187).
+// Zero top-level scratch allocations: _quaternion is lazy (only created by applyEuler/applyAxisAngle),
+// projectOnPlane/reflect run in scalar locals, and normalize() is inlined directly on this.x/y/z.
 import { Math, Error, defineMethod, iteratorKey } from "../host.lil";
 import { clamp } from "./MathUtils.lil";
 import { Quaternion } from "./Quaternion.lil";
@@ -7,7 +9,12 @@ import { Matrix3 } from "./Matrix3.lil";
 import { Matrix4 } from "./Matrix4.lil";
 
 Vector3 _vector = new Vector3();
-Quaternion _quaternion = new Quaternion();
+JsValue _quaternion = null;
+
+Quaternion scratchQuat() {
+  if (_quaternion === null) _quaternion = new Quaternion() as JsValue;
+  return _quaternion as Quaternion;
+}
 
 export class Vector3 {
   float x;
@@ -22,10 +29,9 @@ export class Vector3 {
 
   // `if ( z === undefined ) z = this.z;` (sprite.scale.set(x, y))
   Vector3 set(float x, float y, JsValue z) {
-    float zz = if (JS.strictEqual(z, JS.undefined())) { this.z } else { JS.assume(z) };
     this.x = x;
     this.y = y;
-    this.z = zz;
+    this.z = z === undefined ? this.z : (z as float);
     return this;
   }
 
@@ -35,18 +41,18 @@ export class Vector3 {
   Vector3 setZ(float z) { this.z = z; return this; }
 
   Vector3 setComponent(JsValue index, float value) {
-    if (JS.strictEqual(index, 0)) { this.x = value; }
-    else if (JS.strictEqual(index, 1)) { this.y = value; }
-    else if (JS.strictEqual(index, 2)) { this.z = value; }
-    else { throw JS.construct(Error, "THREE.Vector3: index is out of range: " + index); }
+    if (index === 0) { this.x = value; }
+    else if (index === 1) { this.y = value; }
+    else if (index === 2) { this.z = value; }
+    else { throw new Error("THREE.Vector3: index is out of range: " + index); }
     return this;
   }
 
   float getComponent(JsValue index) {
-    if (JS.strictEqual(index, 0)) return this.x;
-    if (JS.strictEqual(index, 1)) return this.y;
-    if (JS.strictEqual(index, 2)) return this.z;
-    throw JS.construct(Error, "THREE.Vector3: index is out of range: " + index);
+    if (index === 0) return this.x;
+    if (index === 1) return this.y;
+    if (index === 2) return this.z;
+    throw new Error("THREE.Vector3: index is out of range: " + index);
   }
 
   Vector3 clone() {
@@ -67,11 +73,11 @@ export class Vector3 {
   Vector3 multiplyVectors(Vector3 a, Vector3 b) { this.x = a.x * b.x; this.y = a.y * b.y; this.z = a.z * b.z; return this; }
 
   Vector3 applyEuler(Euler euler) {
-    return this.applyQuaternion(_quaternion.setFromEuler(euler));
+    return this.applyQuaternion(scratchQuat().setFromEuler(euler as JsValue) as JsValue);
   }
 
   Vector3 applyAxisAngle(Vector3 axis, float angle) {
-    return this.applyQuaternion(_quaternion.setFromAxisAngle(axis, angle));
+    return this.applyQuaternion(scratchQuat().setFromAxisAngle(axis as JsValue, angle) as JsValue);
   }
 
   Vector3 applyMatrix3(Matrix3 m) {
@@ -106,10 +112,10 @@ export class Vector3 {
     float vx = this.x;
     float vy = this.y;
     float vz = this.z;
-    float qx = JS.assume(JS.get(q, "x"));
-    float qy = JS.assume(JS.get(q, "y"));
-    float qz = JS.assume(JS.get(q, "z"));
-    float qw = JS.assume(JS.get(q, "w"));
+    float qx = q.x as float;
+    float qy = q.y as float;
+    float qz = q.z as float;
+    float qw = q.w as float;
     float tx = 2.0 * (qy * vz - qz * vy);
     float ty = 2.0 * (qz * vx - qx * vz);
     float tz = 2.0 * (qx * vy - qy * vx);
@@ -120,17 +126,13 @@ export class Vector3 {
   }
 
   Vector3 project(JsValue camera) {
-    Matrix4 a = JS.assume(JS.get(camera, "matrixWorldInverse"));
-    this.applyMatrix4(a);
-    Matrix4 b = JS.assume(JS.get(camera, "projectionMatrix"));
-    return this.applyMatrix4(b);
+    this.applyMatrix4(camera.matrixWorldInverse as Matrix4);
+    return this.applyMatrix4(camera.projectionMatrix as Matrix4);
   }
 
   Vector3 unproject(JsValue camera) {
-    Matrix4 a = JS.assume(JS.get(camera, "projectionMatrixInverse"));
-    this.applyMatrix4(a);
-    Matrix4 b = JS.assume(JS.get(camera, "matrixWorld"));
-    return this.applyMatrix4(b);
+    this.applyMatrix4(camera.projectionMatrixInverse as Matrix4);
+    return this.applyMatrix4(camera.matrixWorld as Matrix4);
   }
 
   Vector3 transformDirection(Matrix4 m) {
@@ -179,7 +181,14 @@ export class Vector3 {
   float lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
   float length() { return (this.x * this.x + this.y * this.y + this.z * this.z).sqrt(); }
   float manhattanLength() { return this.x.abs() + this.y.abs() + this.z.abs(); }
-  Vector3 normalize() { return this.divideScalar(orOne(this.length())); }
+  Vector3 normalize() {
+    float l = (this.x * this.x + this.y * this.y + this.z * this.z).sqrt();
+    float s = 1.0 / (l == 0.0 || l != l ? 1.0 : l);
+    this.x *= s;
+    this.y *= s;
+    this.z *= s;
+    return this;
+  }
   Vector3 setLength(float length) { return this.normalize().multiplyScalar(length); }
 
   Vector3 lerp(Vector3 v, float alpha) {
@@ -199,12 +208,8 @@ export class Vector3 {
   Vector3 cross(Vector3 v) { return this.crossVectors(this, v); }
 
   Vector3 crossVectors(Vector3 a, Vector3 b) {
-    float ax = a.x;
-    float ay = a.y;
-    float az = a.z;
-    float bx = b.x;
-    float by = b.y;
-    float bz = b.z;
+    float ax = a.x; float ay = a.y; float az = a.z;
+    float bx = b.x; float by = b.y; float bz = b.z;
     this.x = ay * bz - az * by;
     this.y = az * bx - ax * bz;
     this.z = ax * by - ay * bx;
@@ -214,7 +219,6 @@ export class Vector3 {
   Vector3 projectOnVector(Vector3 v) {
     float denominator = v.lengthSq();
     if (denominator == 0.0) {
-      // this.set( 0, 0, 0 )
       this.x = 0.0;
       this.y = 0.0;
       this.z = 0.0;
@@ -254,10 +258,7 @@ export class Vector3 {
   }
 
   Vector3 setFromSpherical(JsValue s) {
-    float radius = JS.assume(JS.get(s, "radius"));
-    float phi = JS.assume(JS.get(s, "phi"));
-    float theta = JS.assume(JS.get(s, "theta"));
-    return this.setFromSphericalCoords(radius, phi, theta);
+    return this.setFromSphericalCoords(s.radius as float, s.phi as float, s.theta as float);
   }
 
   Vector3 setFromSphericalCoords(float radius, float phi, float theta) {
@@ -269,10 +270,7 @@ export class Vector3 {
   }
 
   Vector3 setFromCylindrical(JsValue c) {
-    float radius = JS.assume(JS.get(c, "radius"));
-    float theta = JS.assume(JS.get(c, "theta"));
-    float y = JS.assume(JS.get(c, "y"));
-    return this.setFromCylindricalCoords(radius, theta, y);
+    return this.setFromCylindricalCoords(c.radius as float, c.theta as float, c.y as float);
   }
 
   Vector3 setFromCylindricalCoords(float radius, float theta, float y) {
@@ -301,11 +299,11 @@ export class Vector3 {
   }
 
   Vector3 setFromMatrixColumn(Matrix4 m, float index) {
-    return this.fromArray(m.elements, index * 4.0);
+    return this.fromArray(m.elements as JsValue, index * 4.0);
   }
 
   Vector3 setFromMatrix3Column(Matrix3 m, float index) {
-    return this.fromArray(m.elements, index * 3.0);
+    return this.fromArray(m.elements as JsValue, index * 3.0);
   }
 
   Vector3 setFromEuler(Euler e) {
@@ -316,22 +314,22 @@ export class Vector3 {
   }
 
   Vector3 setFromColor(JsValue c) {
-    this.x = JS.assume(JS.get(c, "r"));
-    this.y = JS.assume(JS.get(c, "g"));
-    this.z = JS.assume(JS.get(c, "b"));
+    this.x = c.r as float;
+    this.y = c.g as float;
+    this.z = c.b as float;
     return this;
   }
 
   bool equals(Vector3 v) { return v.x == this.x && v.y == this.y && v.z == this.z; }
 
   Vector3 fromArray(JsValue array, float offset = 0.0) {
-    this.x = JS.assume(array[offset]);
-    this.y = JS.assume(array[offset + 1.0]);
-    this.z = JS.assume(array[offset + 2.0]);
+    this.x = array[offset] as float;
+    this.y = array[offset + 1.0] as float;
+    this.z = array[offset + 2.0] as float;
     return this;
   }
 
-  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+  JsValue toArray(JsValue array = [] as JsValue, float offset = 0.0) {
     array[offset] = this.x;
     array[offset + 1.0] = this.y;
     array[offset + 2.0] = this.z;
@@ -339,9 +337,9 @@ export class Vector3 {
   }
 
   Vector3 fromBufferAttribute(JsValue attribute, JsValue index) {
-    this.x = JS.assume(JS.invoke(attribute, "getX", index));
-    this.y = JS.assume(JS.invoke(attribute, "getY", index));
-    this.z = JS.assume(JS.invoke(attribute, "getZ", index));
+    this.x = attribute.getX(index) as float;
+    this.y = attribute.getY(index) as float;
+    this.z = attribute.getZ(index) as float;
     return this;
   }
 
@@ -359,9 +357,8 @@ export class Vector3 {
 }
 export constructor Vector3;
 
-// `length || 1`: 0 and NaN become 1.
 float orOne(float v) {
-  return if (v == 0.0 || v != v) { 1.0 } else { v };
+  return v == 0.0 || v != v ? 1.0 : v;
 }
 
 generator float components(Vector3 v) {
@@ -370,7 +367,10 @@ generator float components(Vector3 v) {
   yield v.z;
 }
 
+JsValue _v3Proto = (Vector3 as JsValue).prototype;
+_v3Proto.isVector3 = true;
 
-JsValue proto = JS.get(Vector3, "prototype");
-JS.set(proto, "isVector3", true);
-defineMethod(proto, iteratorKey(), JS.method0((JsValue self) => { Vector3 v = JS.assume(self); return components(v); }));
+// Public-API-only prototype members installed from src/three.lil so closed-world apps omit the generator.
+export void initVector3ABI() {
+  defineMethod(_v3Proto, iteratorKey(), ((this JsValue self) => components(self as Vector3) as JsValue) as JsValue);
+}

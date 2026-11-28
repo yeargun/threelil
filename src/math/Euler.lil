@@ -1,13 +1,15 @@
 // Port of src/math/Euler.js (three r187).
-import { defineMethod, defineAccessor, iteratorKey } from "../host.lil";
-import { clamp, threeWarn, mathAsin } from "./MathUtils.lil";
+// Lazy scratch _matrix/_quaternion keep closed-world apps from pulling Matrix4/Quaternion unless used.
+// Rotation order dispatch matches on the integer EulerOrder enum.
+import { Math, defineMethod, defineAccessor, iteratorKey } from "../host.lil";
+import { clamp } from "./MathUtils.lil";
+import { warn } from "../utils.lil";
+import { EulerOrder, parseEulerOrder } from "./EulerOrder.lil";
 import { Quaternion } from "./Quaternion.lil";
 import { Matrix4, newMatrix4 } from "./Matrix4.lil";
-import { Vector3 } from "./Vector3.lil";
 
-
-Matrix4 _matrix = newMatrix4();
-Quaternion _quaternion = new Quaternion();
+JsValue _matrix = null;
+JsValue _quaternion = null;
 
 export class Euler {
   bool isEuler;
@@ -16,7 +18,7 @@ export class Euler {
   float _z;
   JsValue _order;
 
-  init(float x = 0.0, float y = 0.0, float z = 0.0, JsValue order = JS.get(Euler, "DEFAULT_ORDER")) {
+  init(float x = 0.0, float y = 0.0, float z = 0.0, JsValue order = (Euler as JsValue).DEFAULT_ORDER) {
     this.isEuler = true;
     this._x = x;
     this._y = y;
@@ -24,13 +26,12 @@ export class Euler {
     this._order = order;
   }
 
-  Euler set(float x, float y, float z, JsValue order = JS.undefined()) {
-    JsValue o = if (JS.strictEqual(order, JS.undefined())) { this._order } else { order };
+  Euler set(float x, float y, float z, JsValue order = undefined) {
     this._x = x;
     this._y = y;
     this._z = z;
-    this._order = o;
-    JS.invoke(this, "_onChangeCallback");
+    this._order = order === undefined ? this._order : order;
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
@@ -44,19 +45,20 @@ export class Euler {
     this._y = euler._y;
     this._z = euler._z;
     this._order = euler._order;
-    JS.invoke(this, "_onChangeCallback");
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  Euler setFromRotationMatrix(Matrix4 m, JsValue order = JS.undefined(), JsValue update = JS.undefined()) {
-    JsValue o = if (JS.strictEqual(order, JS.undefined())) { this._order } else { order };
-    JsValue te = JS.get(m, "elements");
-    float m11 = JS.assume(te[0]); float m12 = JS.assume(te[4]); float m13 = JS.assume(te[8]);
-    float m21 = JS.assume(te[1]); float m22 = JS.assume(te[5]); float m23 = JS.assume(te[9]);
-    float m31 = JS.assume(te[2]); float m32 = JS.assume(te[6]); float m33 = JS.assume(te[10]);
+  Euler setFromRotationMatrix(JsValue m, JsValue order = undefined, JsValue update = undefined) {
+    JsValue o = order === undefined ? this._order : order;
+    JsValue te = m.elements;
+    float m11 = te[0] as float; float m12 = te[4] as float; float m13 = te[8] as float;
+    float m21 = te[1] as float; float m22 = te[5] as float; float m23 = te[9] as float;
+    float m31 = te[2] as float; float m32 = te[6] as float; float m33 = te[10] as float;
 
-    if (JS.strictEqual(o, "XYZ")) {
-      this._y = mathAsin(clamp(m13, -1.0, 1.0));
+    EulerOrder ord = parseEulerOrder(o);
+    if (ord == EulerOrder.XYZ) {
+      this._y = Math.asin(clamp(m13, -1.0, 1.0));
       if (m13.abs() < 0.9999999) {
         this._x = (-m23).atan2(m33);
         this._z = (-m12).atan2(m11);
@@ -64,8 +66,8 @@ export class Euler {
         this._x = m32.atan2(m22);
         this._z = 0.0;
       }
-    } else if (JS.strictEqual(o, "YXZ")) {
-      this._x = mathAsin(-clamp(m23, -1.0, 1.0));
+    } else if (ord == EulerOrder.YXZ) {
+      this._x = Math.asin(-clamp(m23, -1.0, 1.0));
       if (m23.abs() < 0.9999999) {
         this._y = m13.atan2(m33);
         this._z = m21.atan2(m22);
@@ -73,8 +75,8 @@ export class Euler {
         this._y = (-m31).atan2(m11);
         this._z = 0.0;
       }
-    } else if (JS.strictEqual(o, "ZXY")) {
-      this._x = mathAsin(clamp(m32, -1.0, 1.0));
+    } else if (ord == EulerOrder.ZXY) {
+      this._x = Math.asin(clamp(m32, -1.0, 1.0));
       if (m32.abs() < 0.9999999) {
         this._y = (-m31).atan2(m33);
         this._z = (-m12).atan2(m22);
@@ -82,8 +84,8 @@ export class Euler {
         this._y = 0.0;
         this._z = m21.atan2(m11);
       }
-    } else if (JS.strictEqual(o, "ZYX")) {
-      this._y = mathAsin(-clamp(m31, -1.0, 1.0));
+    } else if (ord == EulerOrder.ZYX) {
+      this._y = Math.asin(-clamp(m31, -1.0, 1.0));
       if (m31.abs() < 0.9999999) {
         this._x = m32.atan2(m33);
         this._z = m21.atan2(m11);
@@ -91,8 +93,8 @@ export class Euler {
         this._x = 0.0;
         this._z = (-m12).atan2(m22);
       }
-    } else if (JS.strictEqual(o, "YZX")) {
-      this._z = mathAsin(clamp(m21, -1.0, 1.0));
+    } else if (ord == EulerOrder.YZX) {
+      this._z = Math.asin(clamp(m21, -1.0, 1.0));
       if (m21.abs() < 0.9999999) {
         this._x = (-m23).atan2(m22);
         this._y = (-m31).atan2(m11);
@@ -100,8 +102,8 @@ export class Euler {
         this._x = 0.0;
         this._y = m13.atan2(m33);
       }
-    } else if (JS.strictEqual(o, "XZY")) {
-      this._z = mathAsin(-clamp(m12, -1.0, 1.0));
+    } else if (ord == EulerOrder.XZY) {
+      this._z = Math.asin(-clamp(m12, -1.0, 1.0));
       if (m12.abs() < 0.9999999) {
         this._x = m32.atan2(m22);
         this._y = m13.atan2(m11);
@@ -110,43 +112,47 @@ export class Euler {
         this._y = 0.0;
       }
     } else {
-      threeWarn("Euler: .setFromRotationMatrix() encountered an unknown order: " + o);
+      warn("Euler: .setFromRotationMatrix() encountered an unknown order: " + o);
     }
 
     this._order = o;
 
-    if (JS.strictEqual(update, JS.undefined()) || JS.strictEqual(update, true)) JS.invoke(this, "_onChangeCallback");
+    if (update === undefined || update === true) (this as JsValue)._onChangeCallback();
     return this;
   }
 
   Euler setFromQuaternion(Quaternion q, JsValue order, JsValue update) {
-    _matrix.makeRotationFromQuaternion(q);
-    return this.setFromRotationMatrix(_matrix, order, update);
+    if (_matrix === null) _matrix = newMatrix4() as JsValue;
+    Matrix4 mat = _matrix as Matrix4;
+    mat.makeRotationFromQuaternion(q);
+    return this.setFromRotationMatrix(mat as JsValue, order, update);
   }
 
-  Euler setFromVector3(Vector3 v, JsValue order = JS.undefined()) {
-    return this.set(v.x, v.y, v.z, order);
+  Euler setFromVector3(JsValue v, JsValue order = undefined) {
+    return this.set(v.x as float, v.y as float, v.z as float, order);
   }
 
   Euler reorder(JsValue newOrder) {
-    _quaternion.setFromEuler(this);
-    return this.setFromQuaternion(_quaternion, newOrder, JS.undefined());
+    if (_quaternion === null) _quaternion = new Quaternion() as JsValue;
+    Quaternion q = _quaternion as Quaternion;
+    q.setFromEuler(this as JsValue);
+    return this.setFromQuaternion(q, newOrder, undefined);
   }
 
   bool equals(Euler euler) {
-    return euler._x == this._x && euler._y == this._y && euler._z == this._z && JS.strictEqual(euler._order, this._order);
+    return euler._x == this._x && euler._y == this._y && euler._z == this._z && euler._order === this._order;
   }
 
   Euler fromArray(JsValue array) {
-    this._x = JS.assume(array[0]);
-    this._y = JS.assume(array[1]);
-    this._z = JS.assume(array[2]);
-    if (JS.strictNotEqual(array[3], JS.undefined())) this._order = array[3];
-    JS.invoke(this, "_onChangeCallback");
+    this._x = array[0] as float;
+    this._y = array[1] as float;
+    this._z = array[2] as float;
+    if (array[3] !== undefined) this._order = array[3];
+    (this as JsValue)._onChangeCallback();
     return this;
   }
 
-  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+  JsValue toArray(JsValue array = [] as JsValue, float offset = 0.0) {
     array[offset] = this._x;
     array[offset + 1.0] = this._y;
     array[offset + 2.0] = this._z;
@@ -155,7 +161,7 @@ export class Euler {
   }
 
   Euler _onChange(JsValue callback) {
-    JS.set(this, "_onChangeCallback", callback);
+    (this as JsValue)._onChangeCallback = callback;
     return this;
   }
 }
@@ -168,19 +174,23 @@ generator JsValue components(Euler e) {
   yield e._order;
 }
 
-JsValue proto = JS.get(Euler, "prototype");
-defineAccessor(proto, "x",
-  JS.method0((JsValue self) => JS.get(self, "_x")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_x", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "y",
-  JS.method0((JsValue self) => JS.get(self, "_y")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_y", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "z",
-  JS.method0((JsValue self) => JS.get(self, "_z")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_z", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineAccessor(proto, "order",
-  JS.method0((JsValue self) => JS.get(self, "_order")),
-  JS.method1((JsValue self, JsValue value) => { JS.set(self, "_order", value); JS.invoke(self, "_onChangeCallback"); return JS.undefined(); }));
-defineMethod(proto, "_onChangeCallback", JS.method0((JsValue self) => JS.undefined()));
-defineMethod(proto, iteratorKey(), JS.method0((JsValue self) => { Euler e = JS.assume(self); return components(e); }));
-JS.set(Euler, "DEFAULT_ORDER", "XYZ");
+JsValue _eProto = (Euler as JsValue).prototype;
+defineAccessor(_eProto, "x",
+  ((this JsValue self) => self._x) as JsValue,
+  ((this JsValue self, JsValue value) => { self._x = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_eProto, "y",
+  ((this JsValue self) => self._y) as JsValue,
+  ((this JsValue self, JsValue value) => { self._y = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_eProto, "z",
+  ((this JsValue self) => self._z) as JsValue,
+  ((this JsValue self, JsValue value) => { self._z = value; self._onChangeCallback(); }) as JsValue);
+defineAccessor(_eProto, "order",
+  ((this JsValue self) => self._order) as JsValue,
+  ((this JsValue self, JsValue value) => { self._order = value; self._onChangeCallback(); }) as JsValue);
+defineMethod(_eProto, "_onChangeCallback", ((this JsValue self) => undefined) as JsValue);
+(Euler as JsValue).DEFAULT_ORDER = "XYZ";
+
+// Public-API-only prototype members installed from src/three.lil so closed-world apps omit the generator.
+export void initEulerABI() {
+  defineMethod(_eProto, iteratorKey(), ((this JsValue self) => components(self as Euler) as JsValue) as JsValue);
+}

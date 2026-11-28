@@ -218,3 +218,18 @@ reconfiguration of an existing property, ~3× slower per construction in V8 than
 (the escape only exposes fields that are not yet written, which upstream code also has), or a way to declare a field
 as "defined by defineProperty". Workaround: Object3D declares no fields and reads them through `as T` views; costs
 closed-world property mangling of those names.
+
+## 20. Single-caller inlining of variadic `JsValue... rest` drops the rest array wrapper
+
+```lil
+export void warn(JsValue... rest) {
+  JsValue params = rest as JsValue;
+  JsValue msg = params.shift();
+  ...
+}
+// When only one call site exists in a closed-world bundle (e.g. `warn("msg")`),
+// the compiler inlines `warn` and binds `rest` directly to `"msg"` instead of `["msg"]`,
+// causing `params.shift()` to throw `TypeError: a.shift is not a function`.
+```
+
+Triggered in `test/shaders/closed` once `src/utils.lil` dropped its `Matrix4` import and shrank to a single `warn` caller (1,151 B bundle). Workaround (`src/utils.lil`): `JsValue raw = rest as JsValue; JsValue params = raw.isArray() ? raw : ([raw] as JsValue);`.
