@@ -1,0 +1,33 @@
+// Port of src/scenes/Fog.js (three r187).
+import { Color } from "../math/Color.lil";
+
+export class Fog {
+  bool isFog;
+  string name;
+  Color color;
+  float near;
+  float far;
+
+  init(JsValue color, float near = 1.0, float far = 1000.0) {
+    this.isFog = true;
+    this.name = "";
+    this.color = new Color(color, undefined, undefined);
+    this.near = near;
+    this.far = far;
+  }
+
+  Fog clone() {
+    return new Fog(this.color as JsValue, this.near, this.far);
+  }
+
+  JsValue toJSON() {
+    return object {
+      type: "Fog",
+      name: this.name,
+      color: (this.color as JsValue).getHex(),
+      near: this.near,
+      far: this.far
+    };
+  }
+}
+export constructor Fog;

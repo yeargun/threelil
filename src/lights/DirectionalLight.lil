@@ -1,0 +1,45 @@
+// Port of src/lights/DirectionalLight.js (three r187).
+import { Object, defineMethod } from "../host.lil";
+import { Object3D, object3DDispose } from "../core/Object3D.lil";
+import { Light, lightCopy, lightToJSON } from "./Light.lil";
+import { DirectionalLightShadow } from "./DirectionalLightShadow.lil";
+
+export class DirectionalLight extends Light {
+  init(JsValue color, JsValue intensity) {
+    super(color, intensity);
+    JsValue self = this as JsValue;
+    self.isDirectionalLight = true;
+    self.type = "DirectionalLight";
+    self.position.copy((Object3D as JsValue).DEFAULT_UP);
+    self.updateMatrix();
+    self.target = new Object3D() as JsValue;
+    self.shadow = new DirectionalLightShadow() as JsValue;
+  }
+
+  override void dispose() {
+    object3DDispose(this);
+    (this as JsValue).shadow.dispose();
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = lightToJSON(self, meta);
+    data.object.shadow = self.shadow.toJSON();
+    data.object.target = self.target.uuid;
+    return data;
+  }
+}
+export constructor DirectionalLight;
+
+export DirectionalLight directionalLightCopy(DirectionalLight light, JsValue source) {
+  lightCopy(light, source, undefined);
+  JsValue self = light as JsValue;
+  self.target = source.target.clone();
+  self.shadow = source.shadow.clone();
+  return light;
+}
+
+JsValue _copy = ((this JsValue self, JsValue source) =>
+  directionalLightCopy(self as DirectionalLight, source) as JsValue) as JsValue;
+Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
+defineMethod((DirectionalLight as JsValue).prototype, "copy", _copy);

@@ -1,0 +1,130 @@
+// Port of src/cameras/OrthographicCamera.js (three r187).
+// No declared fields: matches Object3D/Camera so derived init writes each property once in upstream's order.
+import { Object, defineMethod } from "../host.lil";
+import { object3DToJSON } from "../core/Object3D.lil";
+import { Camera, cameraCopy } from "./Camera.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+
+export class OrthographicCamera extends Camera {
+  init(float left = -1.0, float right = 1.0, float top = 1.0, float bottom = -1.0, float near = 0.1, float far = 2000.0) {
+    super();
+    JsValue self = this as JsValue;
+    self.isOrthographicCamera = true;
+    self.type = "OrthographicCamera";
+    self.zoom = 1.0;
+    self.view = null;
+    self.left = left;
+    self.right = right;
+    self.top = top;
+    self.bottom = bottom;
+    self.near = near;
+    self.far = far;
+    self.updateProjectionMatrix();
+  }
+
+  void setViewOffset(float fullWidth, float fullHeight, float x, float y, float width, float height) {
+    JsValue self = this as JsValue;
+    JsValue view = self.view;
+    if (view === null) {
+      self.view = object {
+        enabled: true,
+        fullWidth: fullWidth,
+        fullHeight: fullHeight,
+        offsetX: x,
+        offsetY: y,
+        width: width,
+        height: height
+      };
+    } else {
+      view.enabled = true;
+      view.fullWidth = fullWidth;
+      view.fullHeight = fullHeight;
+      view.offsetX = x;
+      view.offsetY = y;
+      view.width = width;
+      view.height = height;
+    }
+    self.updateProjectionMatrix();
+  }
+
+  void clearViewOffset() {
+    JsValue self = this as JsValue;
+    if (self.view !== null) {
+      self.view.enabled = false;
+    }
+    self.updateProjectionMatrix();
+  }
+
+  void updateProjectionMatrix() {
+    JsValue self = this as JsValue;
+    float sLeft = self.left as float;
+    float sRight = self.right as float;
+    float sTop = self.top as float;
+    float sBottom = self.bottom as float;
+    float zoom = self.zoom as float;
+
+    float dx = (sRight - sLeft) / (2.0 * zoom);
+    float dy = (sTop - sBottom) / (2.0 * zoom);
+    float cx = (sRight + sLeft) / 2.0;
+    float cy = (sTop + sBottom) / 2.0;
+
+    float left = cx - dx;
+    float right = cx + dx;
+    float top = cy + dy;
+    float bottom = cy - dy;
+
+    JsValue view = self.view;
+    if (view !== null && (view.enabled as bool)) {
+      float scaleW = (sRight - sLeft) / (view.fullWidth as float) / zoom;
+      float scaleH = (sTop - sBottom) / (view.fullHeight as float) / zoom;
+
+      left += scaleW * (view.offsetX as float);
+      right = left + scaleW * (view.width as float);
+      top -= scaleH * (view.offsetY as float);
+      bottom = top - scaleH * (view.height as float);
+    }
+
+    Matrix4 projectionMatrix = self.projectionMatrix as Matrix4;
+    projectionMatrix.makeOrthographic(left, right, top, bottom, self.near as float, self.far as float, self.coordinateSystem, self.reversedDepth);
+    (self.projectionMatrixInverse as Matrix4).copy(projectionMatrix).invert();
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = object3DToJSON(self, meta);
+    JsValue obj = data.object;
+
+    obj.zoom = self.zoom;
+    obj.left = self.left;
+    obj.right = self.right;
+    obj.top = self.top;
+    obj.bottom = self.bottom;
+    obj.near = self.near;
+    obj.far = self.far;
+
+    if (self.view !== null) obj.view = Object.assign(object {}, self.view);
+
+    return data;
+  }
+}
+export constructor OrthographicCamera;
+
+export OrthographicCamera orthographicCameraCopy(OrthographicCamera obj, JsValue source, JsValue recursive) {
+  cameraCopy(obj, source, recursive);
+  JsValue self = obj as JsValue;
+
+  self.left = source.left;
+  self.right = source.right;
+  self.top = source.top;
+  self.bottom = source.bottom;
+  self.near = source.near;
+  self.far = source.far;
+
+  self.zoom = source.zoom;
+  self.view = if (source.view === null) { null } else { Object.assign(object {}, source.view) };
+
+  return obj;
+}
+
+defineMethod((OrthographicCamera as JsValue).prototype, "copy",
+  ((this JsValue self, JsValue source, JsValue recursive) => orthographicCameraCopy(self as OrthographicCamera, source, recursive)) as JsValue);

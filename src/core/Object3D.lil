@@ -322,11 +322,8 @@ export sealed class Object3D extends EventDispatcher {
     return target;
   }
 
-  Vector3 getWorldDirection(Vector3 target) {
-    JsValue self = this as JsValue;
-    (this as JsValue).updateWorldMatrix(true, false);
-    float[] e = (self.matrixWorld as Matrix4).elements;
-    return target.set(e[8], e[9], e[10]).normalize();
+  virtual Vector3 getWorldDirection(Vector3 target) {
+    return object3DGetWorldDirection(this, target);
   }
 
   virtual void raycast() {}
@@ -383,55 +380,14 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   virtual void updateMatrixWorld(JsValue force) {
-    JsValue self = this as JsValue;
-    if (self.matrixAutoUpdate as bool) self.updateMatrix();
-    if ((self.matrixWorldNeedsUpdate || force) as bool) {
-      if (self.matrixWorldAutoUpdate === true) {
-        if (self.parent === null) {
-          (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
-        } else {
-          (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
-        }
-      }
-      self.matrixWorldNeedsUpdate = false;
-      force = true;
-    }
-    JsValue children = self.children;
-    float l = children.length;
-    for (float i = 0.0; i < l; i += 1.0) {
-      children[i].updateMatrixWorld(force);
-    }
+    object3DUpdateMatrixWorld(this, force);
   }
 
   virtual void updateWorldMatrix(JsValue updateParents, JsValue updateChildren, JsValue force = false) {
-    JsValue self = this as JsValue;
-    JsValue parent = self.parent;
-    if (updateParents === true && parent !== null) {
-      parent.updateWorldMatrix(true, false);
-    }
-    if (self.matrixAutoUpdate as bool) (this as JsValue).updateMatrix();
-    if ((self.matrixWorldNeedsUpdate || force) as bool) {
-      if (self.matrixWorldAutoUpdate === true) {
-        if (self.parent === null) {
-          (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
-        } else {
-          (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
-        }
-      }
-      self.matrixWorldNeedsUpdate = false;
-      force = true;
-    }
-    if (updateChildren === true) {
-      JsValue children = self.children;
-      float l = children.length;
-      for (float i = 0.0; i < l; i += 1.0) {
-        children[i].updateWorldMatrix(false, true, force);
-      }
-    }
+    object3DUpdateWorldMatrix(this, updateParents, updateChildren, force);
   }
 
   virtual JsValue toJSON(JsValue meta) {
-    JsValue self = this as JsValue;
     return object3DToJSON(this as JsValue, meta);
   }
 
@@ -442,47 +398,109 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   virtual Object3D copy(JsValue source, JsValue recursive = true) {
-    JsValue self = this as JsValue;
-    self.name = source.name;
-    (self.up as Vector3).copy(source.up as Vector3);
-    (self.position as Vector3).copy(source.position as Vector3);
-    ((self.rotation as Euler) as JsValue).order = source.rotation.order;
-    (self.quaternion as Quaternion).copy(source.quaternion as Quaternion);
-    (self.scale as Vector3).copy(source.scale as Vector3);
-    if (source.pivot !== null) {
-      self.pivot = source.pivot.clone();
-    } else {
-      self.pivot = null;
-    }
-    (self.matrix as Matrix4).copy(source.matrix as Matrix4);
-    (self.matrixWorld as Matrix4).copy(source.matrixWorld as Matrix4);
-    self.matrixAutoUpdate = source.matrixAutoUpdate;
-    self.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
-    self.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
-    (self.layers as Layers).mask = source.layers.mask as float;
-    self.visible = source.visible;
-    self.castShadow = source.castShadow;
-    self.receiveShadow = source.receiveShadow;
-    self.frustumCulled = source.frustumCulled;
-    self.renderOrder = source.renderOrder;
-    self.static = source["static"];
-    self.animations = source.animations.slice();
-    self.userData = JSON.parse(JSON.stringify(source.userData));
-    if (recursive === true) {
-      for (float i = 0.0; i < source.children.length; i += 1.0) {
-        JsValue child = source.children[i];
-        self.add(child.clone());
-      }
-    }
-    return this;
+    return object3DCopy(this, source, recursive);
   }
 
-  void dispose() {
-    JsValue self = this as JsValue;
-    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  virtual void dispose() {
+    object3DDispose(this);
   }
 }
 export constructor Object3D;
+
+export Vector3 object3DGetWorldDirection(Object3D obj, Vector3 target) {
+  JsValue self = obj as JsValue;
+  self.updateWorldMatrix(true, false);
+  float[] e = (self.matrixWorld as Matrix4).elements;
+  return target.set(e[8], e[9], e[10]).normalize();
+}
+
+export void object3DUpdateMatrixWorld(Object3D obj, JsValue force = false) {
+  JsValue self = obj as JsValue;
+  if (self.matrixAutoUpdate as bool) self.updateMatrix();
+  if ((self.matrixWorldNeedsUpdate || force) as bool) {
+    if (self.matrixWorldAutoUpdate === true) {
+      if (self.parent === null) {
+        (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
+      } else {
+        (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
+      }
+    }
+    self.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  JsValue children = self.children;
+  float l = children.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    children[i].updateMatrixWorld(force);
+  }
+}
+
+export void object3DUpdateWorldMatrix(Object3D obj, JsValue updateParents, JsValue updateChildren, JsValue force = false) {
+  JsValue self = obj as JsValue;
+  JsValue parent = self.parent;
+  if (updateParents === true && parent !== null) {
+    parent.updateWorldMatrix(true, false);
+  }
+  if (self.matrixAutoUpdate as bool) self.updateMatrix();
+  if ((self.matrixWorldNeedsUpdate || force) as bool) {
+    if (self.matrixWorldAutoUpdate === true) {
+      if (self.parent === null) {
+        (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
+      } else {
+        (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
+      }
+    }
+    self.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  if (updateChildren === true) {
+    JsValue children = self.children;
+    float l = children.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      children[i].updateWorldMatrix(false, true, force);
+    }
+  }
+}
+
+export Object3D object3DCopy(Object3D obj, JsValue source, JsValue recursive = true) {
+  JsValue self = obj as JsValue;
+  self.name = source.name;
+  (self.up as Vector3).copy(source.up as Vector3);
+  (self.position as Vector3).copy(source.position as Vector3);
+  ((self.rotation as Euler) as JsValue).order = source.rotation.order;
+  (self.quaternion as Quaternion).copy(source.quaternion as Quaternion);
+  (self.scale as Vector3).copy(source.scale as Vector3);
+  if (source.pivot !== null) {
+    self.pivot = source.pivot.clone();
+  } else {
+    self.pivot = null;
+  }
+  (self.matrix as Matrix4).copy(source.matrix as Matrix4);
+  (self.matrixWorld as Matrix4).copy(source.matrixWorld as Matrix4);
+  self.matrixAutoUpdate = source.matrixAutoUpdate;
+  self.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
+  self.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
+  (self.layers as Layers).mask = source.layers.mask as float;
+  self.visible = source.visible;
+  self.castShadow = source.castShadow;
+  self.receiveShadow = source.receiveShadow;
+  self.frustumCulled = source.frustumCulled;
+  self.renderOrder = source.renderOrder;
+  self.static = source["static"];
+  self.animations = source.animations.slice();
+  self.userData = JSON.parse(JSON.stringify(source.userData));
+  if (recursive === true) {
+    for (float i = 0.0; i < source.children.length; i += 1.0) {
+      JsValue child = source.children[i];
+      self.add(child.clone());
+    }
+  }
+  return obj;
+}
+
+export void object3DDispose(Object3D obj) {
+  (obj as JsValue).dispatchEvent(object { type: "dispose" });
+}
 
 JsValue _O3 = Object3D as JsValue;
 _O3.DEFAULT_UP = new Vector3(0.0, 1.0, 0.0) as JsValue;
@@ -532,7 +550,7 @@ JsValue boundsInfo(JsValue info) {
   return out;
 }
 
-JsValue object3DToJSON(JsValue self, JsValue meta) {
+export JsValue object3DToJSON(JsValue self, JsValue meta) {
   bool isRootObject = meta === undefined || typeof meta === "string";
   JsValue output = JS.object();
   if (isRootObject) {

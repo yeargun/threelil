@@ -1,0 +1,149 @@
+// Port of src/cameras/CubeCamera.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+import { Error } from "../host.lil";
+import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from "../constants.lil";
+import { Object3D } from "../core/Object3D.lil";
+import { PerspectiveCamera } from "./PerspectiveCamera.lil";
+
+export class CubeCamera extends Object3D {
+  init(JsValue near, JsValue far, JsValue renderTarget) {
+    super();
+    JsValue self = this as JsValue;
+    self.type = "CubeCamera";
+    self.renderTarget = renderTarget;
+    self.coordinateSystem = null;
+    self.activeMipmapLevel = 0.0;
+
+    for (int i = 0; i < 6; i += 1) {
+      // negative fov is not an error
+      PerspectiveCamera camera = new PerspectiveCamera(-90.0, 1.0, near as float, far as float);
+      (camera as JsValue).layers = self.layers;
+      self.add(camera as JsValue);
+    }
+  }
+
+  void updateCoordinateSystem() {
+    JsValue self = this as JsValue;
+    JsValue coordinateSystem = self.coordinateSystem;
+    JsValue cameras = self.children.concat();
+
+    float l = cameras.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      self.remove(cameras[i]);
+    }
+
+    JsValue cameraPX = cameras[0];
+    JsValue cameraNX = cameras[1];
+    JsValue cameraPY = cameras[2];
+    JsValue cameraNY = cameras[3];
+    JsValue cameraPZ = cameras[4];
+    JsValue cameraNZ = cameras[5];
+
+    if (coordinateSystem === WebGLCoordinateSystem) {
+      cameraPX.up.set(0.0, 1.0, 0.0);
+      cameraPX.lookAt(1.0, 0.0, 0.0);
+
+      cameraNX.up.set(0.0, 1.0, 0.0);
+      cameraNX.lookAt(-1.0, 0.0, 0.0);
+
+      cameraPY.up.set(0.0, 0.0, -1.0);
+      cameraPY.lookAt(0.0, 1.0, 0.0);
+
+      cameraNY.up.set(0.0, 0.0, 1.0);
+      cameraNY.lookAt(0.0, -1.0, 0.0);
+
+      cameraPZ.up.set(0.0, 1.0, 0.0);
+      cameraPZ.lookAt(0.0, 0.0, 1.0);
+
+      cameraNZ.up.set(0.0, 1.0, 0.0);
+      cameraNZ.lookAt(0.0, 0.0, -1.0);
+    } else if (coordinateSystem === WebGPUCoordinateSystem) {
+      cameraPX.up.set(0.0, -1.0, 0.0);
+      cameraPX.lookAt(-1.0, 0.0, 0.0);
+
+      cameraNX.up.set(0.0, -1.0, 0.0);
+      cameraNX.lookAt(1.0, 0.0, 0.0);
+
+      cameraPY.up.set(0.0, 0.0, 1.0);
+      cameraPY.lookAt(0.0, 1.0, 0.0);
+
+      cameraNY.up.set(0.0, 0.0, -1.0);
+      cameraNY.lookAt(0.0, -1.0, 0.0);
+
+      cameraPZ.up.set(0.0, -1.0, 0.0);
+      cameraPZ.lookAt(0.0, 0.0, 1.0);
+
+      cameraNZ.up.set(0.0, -1.0, 0.0);
+      cameraNZ.lookAt(0.0, 0.0, -1.0);
+    } else {
+      throw new Error("THREE.CubeCamera.updateCoordinateSystem(): Invalid coordinate system: " + coordinateSystem);
+    }
+
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue camera = cameras[i];
+      self.add(camera);
+      camera.updateMatrixWorld();
+    }
+  }
+
+  void update(JsValue renderer, JsValue scene) {
+    JsValue self = this as JsValue;
+    if (self.parent === null) self.updateMatrixWorld();
+
+    JsValue renderTarget = self.renderTarget;
+    JsValue activeMipmapLevel = self.activeMipmapLevel;
+
+    if (self.coordinateSystem !== renderer.coordinateSystem) {
+      self.coordinateSystem = renderer.coordinateSystem;
+      self.updateCoordinateSystem();
+    }
+
+    JsValue children = self.children;
+    JsValue cameraPX = children[0];
+    JsValue cameraNX = children[1];
+    JsValue cameraPY = children[2];
+    JsValue cameraNY = children[3];
+    JsValue cameraPZ = children[4];
+    JsValue cameraNZ = children[5];
+
+    JsValue currentRenderTarget = renderer.getRenderTarget();
+    JsValue currentActiveCubeFace = renderer.getActiveCubeFace();
+    JsValue currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
+
+    JsValue currentXrEnabled = renderer.xr.enabled;
+    renderer.xr.enabled = false;
+
+    JsValue mipmapsAutoUpdate = renderTarget.texture.mipmapsAutoUpdate;
+    renderTarget.texture.mipmapsAutoUpdate = false;
+
+    // https://github.com/mrdoob/three.js/issues/31413#issuecomment-3095966812
+    JsValue reversedDepthBuffer = if (renderer.isWebGLRenderer === true) {
+      renderer.state.buffers.depth.getReversed()
+    } else {
+      renderer.reversedDepthBuffer
+    };
+
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraPX, 0);
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraNX, 1);
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraPY, 2);
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraNY, 3);
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraPZ, 4);
+
+    // mipmaps are generated during the last call of render()
+    // at this point, all sides of the cube render target are defined
+    renderTarget.texture.mipmapsAutoUpdate = mipmapsAutoUpdate;
+
+    renderFace(renderer, renderTarget, activeMipmapLevel, reversedDepthBuffer, scene, cameraNZ, 5);
+
+    renderer.setRenderTarget(currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel);
+    renderer.xr.enabled = currentXrEnabled;
+    renderTarget.texture.needsPMREMUpdate = true;
+  }
+}
+export constructor CubeCamera;
+
+void renderFace(JsValue renderer, JsValue renderTarget, JsValue activeMipmapLevel, JsValue reversedDepthBuffer, JsValue scene, JsValue camera, int face) {
+  renderer.setRenderTarget(renderTarget, face, activeMipmapLevel);
+  if ((reversedDepthBuffer as bool) && renderer.autoClear === false) renderer.clearDepth();
+  renderer.render(scene, camera);
+}

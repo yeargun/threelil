@@ -1,0 +1,11 @@
+// Port of src/lights/PointLightShadow.js (three r187).
+import { LightShadow } from "./LightShadow.lil";
+import { PerspectiveCamera } from "../cameras/PerspectiveCamera.lil";
+
+export class PointLightShadow extends LightShadow {
+  init() {
+    super(new PerspectiveCamera(90.0, 1.0, 0.5, 500.0) as JsValue);
+    (this as JsValue).isPointLightShadow = true;
+  }
+}
+export constructor PointLightShadow;

@@ -1,0 +1,214 @@
+// Port of src/objects/Skeleton.js (three r187).
+// `init()` is declared as a typed method (`void init()`) alongside the constructor `init(...)`,
+// keeping Skeleton.prototype.init as a true class method (arity 0, name "init", zero startup defineProperty).
+// `update()` writes the 4x4 bone * boneInverse product directly into `boneMatrices` column-by-column
+// in upstream's exact IEEE-754 operation order, avoiding intermediate `_offsetMatrix` stores/loads.
+import { RGBAFormat, FloatType } from "../constants.lil";
+import { Bone } from "./Bone.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import { DataTexture } from "../textures/DataTexture.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { warn } from "../utils.lil";
+
+float[] _identityElements = [
+  1.0, 0.0, 0.0, 0.0,
+  0.0, 1.0, 0.0, 0.0,
+  0.0, 0.0, 1.0, 0.0,
+  0.0, 0.0, 0.0, 1.0
+];
+
+export class Skeleton {
+  JsValue uuid;
+  JsValue bones;
+  JsValue boneInverses;
+  JsValue boneMatrices;
+  JsValue previousBoneMatrices;
+  JsValue boneTexture;
+  JsValue previousBoneTexture;
+
+  init(JsValue bones = [] as JsValue, JsValue boneInverses = [] as JsValue) {
+    this.uuid = generateUUID() as JsValue;
+    this.bones = bones.slice(0);
+    this.boneInverses = boneInverses;
+    this.boneMatrices = null;
+    this.previousBoneMatrices = null;
+    this.boneTexture = null;
+    this.previousBoneTexture = null;
+    (this as JsValue).init();
+  }
+
+  void init() {
+    JsValue bones = this.bones;
+    JsValue boneInverses = this.boneInverses;
+    this.boneMatrices = new Float32Array((bones.length * 16.0).toInt()) as JsValue;
+    if (boneInverses.length == 0.0) {
+      (this as JsValue).calculateInverses();
+    } else if (bones.length != boneInverses.length) {
+      warn("Skeleton: Number of inverse bone matrices does not match amount of bones.");
+      JsValue inv = [] as JsValue;
+      this.boneInverses = inv;
+      float il = this.bones.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        inv.push(newMatrix4() as JsValue);
+      }
+    }
+  }
+
+  void calculateInverses() {
+    JsValue boneInverses = this.boneInverses;
+    boneInverses.length = 0.0;
+    JsValue bones = this.bones;
+    float il = bones.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      Matrix4 inverse = newMatrix4();
+      JsValue bone = bones[i];
+      if (bone.truthy()) {
+        inverse.copy(bone.matrixWorld as Matrix4).invert();
+      }
+      boneInverses.push(inverse as JsValue);
+    }
+  }
+
+  void pose() {
+    JsValue bones = this.bones;
+    JsValue boneInverses = this.boneInverses;
+    float il = bones.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue bone = bones[i];
+      if (bone.truthy()) {
+        (bone.matrixWorld as Matrix4).copy(boneInverses[i] as Matrix4).invert();
+      }
+    }
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue bone = bones[i];
+      if (bone.truthy()) {
+        Matrix4 bm = bone.matrix as Matrix4;
+        if ((bone.parent && bone.parent.isBone).truthy()) {
+          bm.copy(bone.parent.matrixWorld as Matrix4).invert();
+          bm.multiply(bone.matrixWorld as Matrix4);
+        } else {
+          bm.copy(bone.matrixWorld as Matrix4);
+        }
+        bm.decompose(bone.position as Vector3, bone.quaternion as Quaternion, bone.scale as Vector3);
+      }
+    }
+  }
+
+  void update() {
+    JsValue bones = this.bones;
+    JsValue boneInverses = this.boneInverses;
+    JsValue boneMatrices = this.boneMatrices;
+    JsValue boneTexture = this.boneTexture;
+    float il = bones.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue bone = bones[i];
+      float[] ae = if (bone.truthy()) { (bone.matrixWorld as Matrix4).elements } else { _identityElements };
+      float[] be = (boneInverses[i] as Matrix4).elements;
+
+      float a11 = ae[0]; float a12 = ae[4]; float a13 = ae[8]; float a14 = ae[12];
+      float a21 = ae[1]; float a22 = ae[5]; float a23 = ae[9]; float a24 = ae[13];
+      float a31 = ae[2]; float a32 = ae[6]; float a33 = ae[10]; float a34 = ae[14];
+      float a41 = ae[3]; float a42 = ae[7]; float a43 = ae[11]; float a44 = ae[15];
+
+      float off = i * 16.0;
+      for (int k = 0; k < 16; k += 4) {
+        float b0 = be[k];
+        float b1 = be[k + 1];
+        float b2 = be[k + 2];
+        float b3 = be[k + 3];
+        boneMatrices[off + k] = a11 * b0 + a12 * b1 + a13 * b2 + a14 * b3;
+        boneMatrices[off + k + 1] = a21 * b0 + a22 * b1 + a23 * b2 + a24 * b3;
+        boneMatrices[off + k + 2] = a31 * b0 + a32 * b1 + a33 * b2 + a34 * b3;
+        boneMatrices[off + k + 3] = a41 * b0 + a42 * b1 + a43 * b2 + a44 * b3;
+      }
+    }
+    if (boneTexture !== null) {
+      boneTexture.needsUpdate = true;
+    }
+  }
+
+  Skeleton clone() {
+    return new Skeleton(this.bones, this.boneInverses);
+  }
+
+  Skeleton computeBoneTexture() {
+    float size = (this.bones.length * 4.0).sqrt();
+    size = (size / 4.0).ceil() * 4.0;
+    size = size.max(4.0);
+    JsValue boneMatrices = new Float32Array((size * size * 4.0).toInt()) as JsValue;
+    boneMatrices.set(this.boneMatrices);
+    DataTexture boneTexture = new DataTexture(boneMatrices, size, size, RGBAFormat, FloatType);
+    (boneTexture as JsValue).needsUpdate = true;
+    this.boneMatrices = boneMatrices;
+    this.boneTexture = boneTexture as JsValue;
+    return this;
+  }
+
+  JsValue getBoneByName(JsValue name) {
+    JsValue bones = this.bones;
+    float il = bones.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue bone = bones[i];
+      if (bone.name === name) {
+        return bone;
+      }
+    }
+    return undefined;
+  }
+
+  void dispose() {
+    if (this.boneTexture !== null) {
+      this.boneTexture.dispose();
+      this.boneTexture = null;
+    }
+    if (this.previousBoneTexture !== null) {
+      this.previousBoneTexture.dispose();
+      this.previousBoneTexture = null;
+    }
+  }
+
+  Skeleton fromJSON(JsValue json, JsValue bones) {
+    this.uuid = json.uuid;
+    JsValue jsonBones = json.bones;
+    JsValue jsonInverses = json.boneInverses;
+    float l = jsonBones.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue uuid = jsonBones[i];
+      JsValue bone = bones[uuid];
+      if (bone === undefined) {
+        warn("Skeleton: No bone found with UUID:", uuid);
+        bone = new Bone() as JsValue;
+      }
+      this.bones.push(bone);
+      this.boneInverses.push(newMatrix4().fromArray(jsonInverses[i]) as JsValue);
+    }
+    (this as JsValue).init();
+    return this;
+  }
+
+  JsValue toJSON() {
+    JsValue outBones = [] as JsValue;
+    JsValue outInverses = [] as JsValue;
+    JsValue data = object {
+      metadata: object {
+        version: 4.7,
+        type: "Skeleton",
+        generator: "Skeleton.toJSON"
+      },
+      bones: outBones,
+      boneInverses: outInverses,
+      uuid: this.uuid
+    };
+    JsValue bones = this.bones;
+    JsValue boneInverses = this.boneInverses;
+    float l = bones.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      outBones.push(bones[i].uuid);
+      outInverses.push(boneInverses[i].toArray());
+    }
+    return data;
+  }
+}
+export constructor Skeleton;

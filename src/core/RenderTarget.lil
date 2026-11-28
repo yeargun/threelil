@@ -1,0 +1,193 @@
+// Port of src/core/RenderTarget.js (three r187).
+import { Object, defineAccessor } from "../host.lil";
+import { EventDispatcher } from "./EventDispatcher.lil";
+import { Texture } from "../textures/Texture.lil";
+import { LinearFilter } from "../constants.lil";
+import { Vector4 } from "../math/Vector4.lil";
+import { TextureSource } from "../textures/TextureSource.lil";
+
+JsValue mergeRenderTargetOptions(JsValue options) {
+  return Object.assign(object {
+    generateMipmaps: false,
+    internalFormat: null,
+    minFilter: LinearFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+    resolveColorBuffer: true,
+    resolveDepthBuffer: true,
+    resolveStencilBuffer: true,
+    storeMultisampledColorBuffer: true,
+    storeMultisampledDepthBuffer: true,
+    storeMultisampledStencilBuffer: true,
+    depthTexture: null,
+    samples: 0,
+    count: 1,
+    depth: 1,
+    multiview: false,
+    useArrayDepthTexture: false
+  }, options);
+}
+
+void initAttachments(JsValue self, JsValue width, JsValue height, JsValue depth, JsValue count) {
+  JsValue textures = self.textures;
+  for (float i = 0.0; i < (count as float); i += 1.0) {
+    Texture tex = new Texture(object { width: width, height: height, depth: depth });
+    tex.isRenderTargetTexture = true;
+    tex.renderTarget = self;
+    textures[i] = tex as JsValue;
+  }
+}
+
+export sealed class RenderTarget extends EventDispatcher {
+  // No declared fields: avoids derived-init pre-fill and keeps upstream's exact own-key order.
+  init(JsValue width = 1, JsValue height = 1, JsValue options = object {}) {
+    super();
+    JsValue opts = mergeRenderTargetOptions(options);
+    JsValue self = this as JsValue;
+    self.isRenderTarget = true;
+    self.width = width;
+    self.height = height;
+    self.depth = opts.depth;
+    self.scissor = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
+    self.scissorTest = false;
+    self.viewport = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
+    self.textures = [] as JsValue;
+    initAttachments(self, width, height, opts.depth, opts.count);
+    self._setTextureOptions(opts);
+    self.depthBuffer = opts.depthBuffer;
+    self.stencilBuffer = opts.stencilBuffer;
+    self.resolveColorBuffer = opts.resolveColorBuffer;
+    self.resolveDepthBuffer = opts.resolveDepthBuffer;
+    self.resolveStencilBuffer = opts.resolveStencilBuffer;
+    self.storeMultisampledColorBuffer = opts.storeMultisampledColorBuffer;
+    self.storeMultisampledDepthBuffer = opts.storeMultisampledDepthBuffer;
+    self.storeMultisampledStencilBuffer = opts.storeMultisampledStencilBuffer;
+    self._depthTexture = null;
+    self.depthTexture = opts.depthTexture;
+    self.samples = opts.samples;
+    self.multiview = opts.multiview;
+    self.useArrayDepthTexture = opts.useArrayDepthTexture;
+  }
+
+  virtual void _setTextureOptions(JsValue options = object {}) {
+    JsValue values = object {
+      minFilter: LinearFilter,
+      generateMipmaps: false,
+      flipY: false,
+      internalFormat: null
+    };
+    if (options.mapping !== undefined) values.mapping = options.mapping;
+    if (options.wrapS !== undefined) values.wrapS = options.wrapS;
+    if (options.wrapT !== undefined) values.wrapT = options.wrapT;
+    if (options.wrapR !== undefined) values.wrapR = options.wrapR;
+    if (options.magFilter !== undefined) values.magFilter = options.magFilter;
+    if (options.minFilter !== undefined) values.minFilter = options.minFilter;
+    if (options.format !== undefined) values.format = options.format;
+    if (options.type !== undefined) values.type = options.type;
+    if (options.anisotropy !== undefined) values.anisotropy = options.anisotropy;
+    if (options.colorSpace !== undefined) values.colorSpace = options.colorSpace;
+    if (options.flipY !== undefined) values.flipY = options.flipY;
+    if (options.generateMipmaps !== undefined) values.generateMipmaps = options.generateMipmaps;
+    if (options.mipmapsAutoUpdate !== undefined) values.mipmapsAutoUpdate = options.mipmapsAutoUpdate;
+    if (options.internalFormat !== undefined) values.internalFormat = options.internalFormat;
+    JsValue self = this as JsValue;
+    for (float i = 0.0; i < self.textures.length; i += 1.0) {
+      JsValue texture = self.textures[i];
+      texture.setValues(values);
+    }
+  }
+
+  virtual void setSize(JsValue width, JsValue height, JsValue depth = 1) {
+    JsValue self = this as JsValue;
+    if (self.width !== width || self.height !== height || self.depth !== depth) {
+      self.width = width;
+      self.height = height;
+      self.depth = depth;
+      float il = self.textures.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue tex = self.textures[i];
+        tex.image.width = width;
+        tex.image.height = height;
+        tex.image.depth = depth;
+        if (tex.isData3DTexture !== true) {
+          tex.isArrayTexture = tex.image.depth > 1;
+        }
+      }
+      self.dispose();
+    }
+    self.viewport.set(0, 0, width, height);
+    self.scissor.set(0, 0, width, height);
+  }
+
+  virtual JsValue clone() {
+    JsValue self = this as JsValue;
+    JsValue C = self.constructor;
+    return new C().copy(self);
+  }
+
+  virtual RenderTarget copy(JsValue source) {
+    JsValue self = this as JsValue;
+    self.width = source.width;
+    self.height = source.height;
+    self.depth = source.depth;
+    self.scissor.copy(source.scissor);
+    self.scissorTest = source.scissorTest;
+    self.viewport.copy(source.viewport);
+    self.textures.length = 0;
+    float il = source.textures.length;
+    for (float i = 0.0; i < il; i += 1.0) {
+      JsValue srcTex = source.textures[i];
+      JsValue tex = srcTex.clone();
+      self.textures[i] = tex;
+      tex.isRenderTargetTexture = true;
+      tex.renderTarget = self;
+      // ensure image object is not shared, see #20328
+      JsValue image = Object.assign(object {}, srcTex.image);
+      tex.source = new TextureSource(image) as JsValue;
+    }
+    self.depthBuffer = source.depthBuffer;
+    self.stencilBuffer = source.stencilBuffer;
+    self.resolveColorBuffer = source.resolveColorBuffer;
+    self.resolveDepthBuffer = source.resolveDepthBuffer;
+    self.resolveStencilBuffer = source.resolveStencilBuffer;
+    self.storeMultisampledColorBuffer = source.storeMultisampledColorBuffer;
+    self.storeMultisampledDepthBuffer = source.storeMultisampledDepthBuffer;
+    self.storeMultisampledStencilBuffer = source.storeMultisampledStencilBuffer;
+    if (source.depthTexture !== null) {
+      if (source.depthTexture.renderTarget === source) {
+        JsValue depthTexture = source.depthTexture.clone();
+        depthTexture.renderTarget = null;
+        self.depthTexture = depthTexture;
+      } else {
+        self.depthTexture = source.depthTexture;
+      }
+    } else {
+      self.depthTexture = null;
+    }
+    self.samples = source.samples;
+    self.multiview = source.multiview;
+    self.useArrayDepthTexture = source.useArrayDepthTexture;
+    return this;
+  }
+
+  virtual void dispose() {
+    (this as JsValue).dispatchEvent(object { type: "dispose" });
+  }
+}
+export constructor RenderTarget;
+
+JsValue _proto = (RenderTarget as JsValue).prototype;
+defineAccessor(_proto, "texture",
+  ((this JsValue self) => self.textures[0]) as JsValue,
+  ((this JsValue self, JsValue value) => { self.textures[0] = value; }) as JsValue);
+defineAccessor(_proto, "depthTexture",
+  ((this JsValue self) => self._depthTexture) as JsValue,
+  ((this JsValue self, JsValue current) => {
+    if (self._depthTexture !== null && self._depthTexture.renderTarget === self) {
+      self._depthTexture.renderTarget = null;
+    }
+    if (current !== null && current.renderTarget === null) {
+      current.renderTarget = self;
+    }
+    self._depthTexture = current;
+  }) as JsValue);

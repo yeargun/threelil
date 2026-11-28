@@ -1,0 +1,11 @@
+// Port of src/lights/DirectionalLightShadow.js (three r187).
+import { LightShadow } from "./LightShadow.lil";
+import { OrthographicCamera } from "../cameras/OrthographicCamera.lil";
+
+export class DirectionalLightShadow extends LightShadow {
+  init() {
+    super(new OrthographicCamera(-5.0, 5.0, 5.0, -5.0, 0.5, 500.0) as JsValue);
+    (this as JsValue).isDirectionalLightShadow = true;
+  }
+}
+export constructor DirectionalLightShadow;

@@ -1,0 +1,176 @@
+// Port of src/lights/LightShadow.js (three r187).
+// Base class with straight-line init (zero pre-fill, own keys in upstream's order).
+// Subclasses call exported `lightShadowUpdateMatrices` / `lightShadowCopy` / `lightShadowToJSON` helpers.
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Vector4 } from "../math/Vector4.lil";
+import { Frustum } from "../math/Frustum.lil";
+import { UnsignedByteType, WebGPUCoordinateSystem } from "../constants.lil";
+
+Matrix4 _projScreenMatrix = newMatrix4();
+Vector3 _lightPositionWorld = new Vector3();
+Vector3 _lookTarget = new Vector3();
+
+export sealed class LightShadow {
+  JsValue camera;
+  JsValue intensity;
+  JsValue bias;
+  JsValue biasNode;
+  JsValue normalBias;
+  JsValue radius;
+  JsValue blurSamples;
+  Vector2 mapSize;
+  JsValue mapType;
+  JsValue map;
+  JsValue mapPass;
+  Matrix4 matrix;
+  JsValue autoUpdate;
+  JsValue needsUpdate;
+  Frustum _frustum;
+  Vector2 _frameExtents;
+  JsValue _viewportCount;
+  JsValue _viewports;
+
+  init(JsValue camera) {
+    this.camera = camera;
+    this.intensity = 1.0;
+    this.bias = 0.0;
+    this.biasNode = null;
+    this.normalBias = 0.0;
+    this.radius = 1.0;
+    this.blurSamples = 8.0;
+    this.mapSize = new Vector2(512.0, 512.0);
+    this.mapType = UnsignedByteType as JsValue;
+    this.map = null;
+    this.mapPass = null;
+    this.matrix = newMatrix4();
+    this.autoUpdate = true;
+    this.needsUpdate = false;
+    this._frustum = new Frustum();
+    this._frameExtents = new Vector2(1.0, 1.0);
+    this._viewportCount = 1.0;
+    this._viewports = [new Vector4(0.0, 0.0, 1.0, 1.0)] as JsValue;
+  }
+
+  JsValue getViewportCount() {
+    return this._viewportCount;
+  }
+
+  JsValue getCamera() {
+    return this.camera;
+  }
+
+  Frustum getFrustum() {
+    return this._frustum;
+  }
+
+  virtual void updateMatrices(JsValue light) {
+    lightShadowUpdateMatrices(this, light);
+  }
+
+  void _updateMatrix(JsValue shadowCamera, JsValue shadowMatrix, JsValue frustum, JsValue viewport) {
+    _projScreenMatrix.multiplyMatrices(shadowCamera.projectionMatrix as Matrix4, shadowCamera.matrixWorldInverse as Matrix4);
+    frustum.setFromProjectionMatrix(_projScreenMatrix as JsValue, shadowCamera.coordinateSystem, shadowCamera.reversedDepth);
+
+    JsValue frameExtents = (this as JsValue)._frameExtents;
+    bool hasViewport = viewport.truthy();
+    float scaleX = if (hasViewport) { (viewport.z as float) / (frameExtents.x as float) } else { 1.0 };
+    float scaleY = if (hasViewport) { (viewport.w as float) / (frameExtents.y as float) } else { 1.0 };
+    float offsetX = if (hasViewport) { (viewport.x as float) / (frameExtents.x as float) } else { 0.0 };
+    float offsetY = if (hasViewport) { (viewport.y as float) / (frameExtents.y as float) } else { 0.0 };
+
+    if (shadowCamera.coordinateSystem === WebGPUCoordinateSystem || shadowCamera.reversedDepth.truthy()) {
+      shadowMatrix.set(
+        0.5 * scaleX, 0.0, 0.0, 0.5 * scaleX + offsetX,
+        0.0, 0.5 * scaleY, 0.0, 0.5 * scaleY + offsetY,
+        0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0
+      );
+    } else {
+      shadowMatrix.set(
+        0.5 * scaleX, 0.0, 0.0, 0.5 * scaleX + offsetX,
+        0.0, 0.5 * scaleY, 0.0, 0.5 * scaleY + offsetY,
+        0.0, 0.0, 0.5, 0.5,
+        0.0, 0.0, 0.0, 1.0
+      );
+    }
+
+    shadowMatrix.multiply(_projScreenMatrix as JsValue);
+  }
+
+  JsValue getViewport(JsValue viewportIndex) {
+    return this._viewports[viewportIndex];
+  }
+
+  Vector2 getFrameExtents() {
+    return this._frameExtents;
+  }
+
+  virtual void dispose() {
+    if (this.map.truthy()) {
+      this.map.dispose();
+    }
+    if (this.mapPass.truthy()) {
+      this.mapPass.dispose();
+    }
+  }
+
+  virtual LightShadow copy(JsValue source) {
+    return lightShadowCopy(this, source);
+  }
+
+  virtual JsValue clone() {
+    JsValue self = this as JsValue;
+    JsValue C = self.constructor;
+    return new C().copy(self);
+  }
+
+  virtual JsValue toJSON() {
+    return lightShadowToJSON(this);
+  }
+}
+export constructor LightShadow;
+
+export void lightShadowUpdateMatrices(LightShadow shadow, JsValue light) {
+  JsValue self = shadow as JsValue;
+  JsValue shadowCamera = shadow.camera;
+  _lightPositionWorld.setFromMatrixPosition(light.matrixWorld as Matrix4);
+  shadowCamera.position.copy(_lightPositionWorld as JsValue);
+
+  _lookTarget.setFromMatrixPosition(light.target.matrixWorld as Matrix4);
+  shadowCamera.lookAt(_lookTarget as JsValue);
+  shadowCamera.updateMatrixWorld();
+  self._updateMatrix(shadowCamera, self.matrix, self._frustum);
+}
+
+export LightShadow lightShadowCopy(LightShadow shadow, JsValue source) {
+  shadow.camera = source.camera.clone();
+  shadow.intensity = source.intensity;
+  shadow.bias = source.bias;
+  shadow.radius = source.radius;
+  shadow.autoUpdate = source.autoUpdate;
+  shadow.needsUpdate = source.needsUpdate;
+  shadow.normalBias = source.normalBias;
+  shadow.blurSamples = source.blurSamples;
+  (shadow as JsValue).mapSize.copy(source.mapSize);
+  shadow.mapType = source.mapType;
+  shadow.biasNode = source.biasNode;
+  return shadow;
+}
+
+export JsValue lightShadowToJSON(LightShadow shadow) {
+  JsValue self = shadow as JsValue;
+  JsValue obj = object {
+    intensity: shadow.intensity,
+    bias: shadow.bias,
+    normalBias: shadow.normalBias,
+    radius: shadow.radius,
+    blurSamples: shadow.blurSamples,
+    mapSize: self.mapSize.toArray(),
+    mapType: shadow.mapType,
+    camera: shadow.camera.toJSON(false).object
+  };
+  delete obj.camera.matrix;
+  return obj;
+}

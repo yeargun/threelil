@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 139 | 1,076,566 |
-| todo | 117 | 941,874 |
+| converted | 166 | 1,181,935 |
+| todo | 90 | 836,505 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -38,12 +38,12 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/audio/AudioContext.js` | 631 | converted | upstream AudioContext.tests; loaders-base.diff |
 | `src/audio/AudioListener.js` | 4,904 | todo |  |
 | `src/audio/PositionalAudio.js` | 6,126 | todo |  |
-| `src/cameras/ArrayCamera.js` | 1,584 | todo |  |
-| `src/cameras/Camera.js` | 3,459 | todo |  |
-| `src/cameras/CubeCamera.js` | 7,184 | todo |  |
-| `src/cameras/OrthographicCamera.js` | 5,806 | todo |  |
-| `src/cameras/PerspectiveCamera.js` | 10,651 | todo |  |
-| `src/cameras/StereoCamera.js` | 4,030 | todo |  |
+| `src/cameras/ArrayCamera.js` | 1,584 | converted | ArrayCamera.lil; ArrayCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal, shape |
+| `src/cameras/Camera.js` | 3,459 | converted | Camera.lil; Camera.tests.js green; Cameras.diff.mjs 16,000 steps equal (reversedDepth, getWorldDirection, updateMatrixWorld/updateWorldMatrix, copy/clone), shape |
+| `src/cameras/CubeCamera.js` | 7,184 | converted | CubeCamera.lil; CubeCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal (WebGL/WebGPU coord systems, update w/ mock renderer), shape |
+| `src/cameras/OrthographicCamera.js` | 5,806 | converted | OrthographicCamera.lil; OrthographicCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal (viewOffset, updateProjectionMatrix, toJSON), shape |
+| `src/cameras/PerspectiveCamera.js` | 10,651 | converted | PerspectiveCamera.lil; PerspectiveCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal (focalLength, viewOffset, updateProjectionMatrix, toJSON), shape |
+| `src/cameras/StereoCamera.js` | 4,030 | converted | StereoCamera.lil; StereoCamera.tests.js green; Cameras.diff.mjs 16,000 steps equal, shape |
 | `src/constants.js` | 33,389 | converted | generated `src/constants.lil` (scripts/gen/constants.mjs); constants.tests.js green, 1334 upstream unit tests same list as upstream (constants.js redirected); test/differential/constants.diff.mjs: 211 exports Object.is-equal, objects plain/extensible with same key order and descriptors |
 | `src/core/BufferAttribute.js` | 25,589 | converted | BufferAttribute.tests.js green; BufferAttribute.diff.mjs 28,000+2,400 steps, all typed subclasses + Float16; key order and id descriptor equal |
 | `src/core/BufferGeometry.js` | 34,311 | converted | BufferGeometry.tests.js green; BufferGeometry.diff.mjs 30,000 steps prod (all attribute kinds, morphs, groups, JS subclasses); computeVertexNormals 0.18-0.39x upstream |
@@ -58,8 +58,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/core/Layers.js` | 2,259 | converted | Layers.tests.js green; Layers.diff.mjs 24,000 steps (layers 31/32/NaN/strings, direct mask writes); shape equal |
 | `src/core/Object3D.js` | 41,868 | converted | Object3D.tests.js green; Object3D.diff.mjs 24,000 steps prod (JS subclasses, pivots, events, toJSON/clone/copy, prototype patching), own-key order + descriptors, statics |
 | `src/core/Raycaster.js` | 8,514 | converted | Raycaster.tests.js green; Raycaster.diff.mjs 24,000 steps prod (cameras, XR controller, layers, prototype-patched raycast) |
-| `src/core/RenderTarget.js` | 15,927 | todo |  |
-| `src/core/RenderTarget3D.js` | 1,178 | todo |  |
+| `src/core/RenderTarget.js` | 15,927 | converted | RenderTarget.lil; RenderTarget.tests.js green; RenderTarget.diff.mjs 14,000 steps equal (MRT, depthTexture ownership, setSize, clone/copy, dispose), shape |
+| `src/core/RenderTarget3D.js` | 1,178 | converted | RenderTarget3D.lil; RenderTarget3D.tests.js green; RenderTarget.diff.mjs 14,000 steps equal, shape |
 | `src/core/Timer.js` | 4,022 | converted | Timer.diff.mjs 24,000 steps (stubbed performance.now, fake document visibility); deviation: bound handler .name mangled |
 | `src/core/Uniform.js` | 976 | converted | Uniform.tests.js green; Uniform.diff.mjs 24,000 steps |
 | `src/core/UniformsGroup.js` | 3,640 | converted | UniformsGroup.tests.js green; UniformsGroup.diff.mjs 24,000 steps (id descriptor, key order) |
@@ -123,18 +123,18 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/helpers/PolarGridHelper.js` | 3,286 | todo |  |
 | `src/helpers/SkeletonHelper.js` | 4,344 | todo |  |
 | `src/helpers/SpotLightHelper.js` | 3,596 | todo |  |
-| `src/lights/AmbientLight.js` | 828 | todo |  |
-| `src/lights/DirectionalLight.js` | 2,837 | todo |  |
-| `src/lights/DirectionalLightShadow.js` | 609 | todo |  |
-| `src/lights/HemisphereLight.js` | 1,515 | todo |  |
-| `src/lights/Light.js` | 1,511 | todo |  |
-| `src/lights/LightProbe.js` | 1,971 | todo |  |
-| `src/lights/LightShadow.js` | 9,311 | todo |  |
-| `src/lights/PointLight.js` | 3,047 | todo |  |
-| `src/lights/PointLightShadow.js` | 567 | todo |  |
-| `src/lights/RectAreaLight.js` | 2,612 | todo |  |
-| `src/lights/SpotLight.js` | 5,014 | todo |  |
-| `src/lights/SpotLightShadow.js` | 1,825 | todo |  |
+| `src/lights/AmbientLight.js` | 828 | converted | AmbientLight.lil; AmbientLight.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/DirectionalLight.js` | 2,837 | converted | DirectionalLight.lil; DirectionalLight.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/DirectionalLightShadow.js` | 609 | converted | DirectionalLightShadow.lil; DirectionalLightShadow.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/HemisphereLight.js` | 1,515 | converted | HemisphereLight.lil; HemisphereLight.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/Light.js` | 1,511 | converted | Light.lil; Light.tests.js green; Lights.diff.mjs 12,800 steps equal (registerNode static, copy/toJSON), shape |
+| `src/lights/LightProbe.js` | 1,971 | converted | LightProbe.lil; LightProbe.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/LightShadow.js` | 9,311 | converted | LightShadow.lil; LightShadow.tests.js green; Lights.diff.mjs 12,800 steps equal (updateMatrices, WebGPU/reversedDepth, viewports, dispose, copy/clone/toJSON), shape |
+| `src/lights/PointLight.js` | 3,047 | converted | PointLight.lil; PointLight.tests.js green; Lights.diff.mjs 12,800 steps equal (power accessor, dispose/copy/toJSON), shape |
+| `src/lights/PointLightShadow.js` | 567 | converted | PointLightShadow.lil; PointLightShadow.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
+| `src/lights/RectAreaLight.js` | 2,612 | converted | RectAreaLight.lil; RectAreaLight.tests.js green; Lights.diff.mjs 12,800 steps equal (power accessor, copy/toJSON), shape |
+| `src/lights/SpotLight.js` | 5,014 | converted | SpotLight.lil; SpotLight.tests.js green; Lights.diff.mjs 12,800 steps equal (power accessor, dispose/copy/toJSON), shape |
+| `src/lights/SpotLightShadow.js` | 1,825 | converted | SpotLightShadow.lil; SpotLightShadow.tests.js green; Lights.diff.mjs 12,800 steps equal, shape |
 | `src/loaders/AnimationLoader.js` | 2,247 | converted | upstream AnimationLoader.tests; loaders-file.diff (mocked fetch: random clip JSON of all track types, parse, bad JSON, bad track, 404, console fallback) |
 | `src/loaders/AudioLoader.js` | 2,571 | converted | upstream AudioLoader.tests; loaders-file.diff (mocked fetch + decodeAudioData: sync/async decode errors, HttpError, console.error fallback) |
 | `src/loaders/BufferGeometryLoader.js` | 6,806 | converted | upstream BufferGeometryLoader.tests; loaders-geometry.diff (1,250 steps: random upstream toJSON of every attribute kind, legacy drawcalls/offsets, malformed JSON, round trips both ways, load via mocked fetch) |
@@ -200,16 +200,16 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/math/interpolants/LinearInterpolant.js` | 1,094 | converted | 1334 upstream unit tests, same list as upstream (LinearInterpolant.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/interpolants/QuaternionLinearInterpolant.js` | 1,138 | converted | 1334 upstream unit tests, same list as upstream (QuaternionLinearInterpolant.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/objects/BatchedMesh.js` | 52,251 | todo |  |
-| `src/objects/Bone.js` | 612 | todo |  |
-| `src/objects/Group.js` | 702 | todo |  |
+| `src/objects/Bone.js` | 612 | converted | Bone.lil; Bone.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal, shape |
+| `src/objects/Group.js` | 702 | converted | Group.lil; Group.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal, shape |
 | `src/objects/InstancedMesh.js` | 10,820 | todo |  |
-| `src/objects/LOD.js` | 6,460 | todo |  |
+| `src/objects/LOD.js` | 6,460 | converted | LOD.lil; LOD.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal (levels descriptor, hysteresis, raycast, copy/toJSON), shape |
 | `src/objects/Line.js` | 9,020 | todo |  |
 | `src/objects/LineLoop.js` | 730 | todo |  |
 | `src/objects/LineSegments.js` | 1,651 | todo |  |
 | `src/objects/Mesh.js` | 12,782 | todo |  |
 | `src/objects/Points.js` | 6,419 | todo |  |
-| `src/objects/Skeleton.js` | 8,434 | todo |  |
+| `src/objects/Skeleton.js` | 8,434 | converted | Skeleton.lil; Skeleton.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal (Skeleton.update 0.57x upstream), shape |
 | `src/objects/SkinnedMesh.js` | 9,101 | todo |  |
 | `src/objects/Sprite.js` | 6,787 | todo |  |
 | `src/renderers/WebGL3DRenderTarget.js` | 1,166 | todo |  |
@@ -382,9 +382,9 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webxr/WebXRController.js` | 9,209 | todo |  |
 | `src/renderers/webxr/WebXRDepthSensing.js` | 2,901 | todo |  |
 | `src/renderers/webxr/WebXRManager.js` | 26,279 | todo |  |
-| `src/scenes/Fog.js` | 1,950 | todo |  |
-| `src/scenes/FogExp2.js` | 1,607 | todo |  |
-| `src/scenes/Scene.js` | 4,138 | todo |  |
+| `src/scenes/Fog.js` | 1,950 | converted | Fog.lil; Fog.tests.js green; Scenes.diff.mjs 14,000 steps equal, shape + descriptors |
+| `src/scenes/FogExp2.js` | 1,607 | converted | FogExp2.lil; FogExp2.tests.js green; Scenes.diff.mjs 14,000 steps equal, shape + descriptors |
+| `src/scenes/Scene.js` | 4,138 | converted | Scene.lil; Scene.tests.js green; Scenes.diff.mjs 14,000 steps equal (devtools probe, copy/clone/toJSON, JS subclass), shape |
 | `src/textures/CanvasTexture.js` | 1,417 | converted | `src/textures/CubeTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
 | `src/textures/CompressedArrayTexture.js` | 2,701 | converted | `src/textures/CompressedTexture.lil`; upstream tests green; textures.diff.mjs + class shape |
 | `src/textures/CompressedCubeTexture.js` | 1,123 | converted | `src/textures/CompressedTexture.lil`; upstream tests green; textures.diff.mjs + class shape |

@@ -1,0 +1,15 @@
+// Port of src/cameras/ArrayCamera.js (three r187).
+// No declared fields: matches Object3D/Camera/PerspectiveCamera so derived init writes each property once.
+import { PerspectiveCamera } from "./PerspectiveCamera.lil";
+
+export class ArrayCamera extends PerspectiveCamera {
+  init(JsValue array = [] as JsValue) {
+    super();
+    JsValue self = this as JsValue;
+    self.isArrayCamera = true;
+    self.isMultiViewCamera = false;
+    self.cameras = array;
+    self.perCameraFrustumCulled = false;
+  }
+}
+export constructor ArrayCamera;

@@ -1,0 +1,33 @@
+// Port of src/lights/LightProbe.js (three r187).
+import { Object, defineMethod } from "../host.lil";
+import { SphericalHarmonics3 } from "../math/SphericalHarmonics3.lil";
+import { Light, lightCopy, lightToJSON } from "./Light.lil";
+
+export class LightProbe extends Light {
+  init(JsValue sh = new SphericalHarmonics3() as JsValue, JsValue intensity = 1.0) {
+    super(undefined, intensity);
+    JsValue self = this as JsValue;
+    self.isLightProbe = true;
+    self.type = "LightProbe";
+    self.sh = sh;
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = lightToJSON(self, meta);
+    data.object.sh = self.sh.toArray();
+    return data;
+  }
+}
+export constructor LightProbe;
+
+export LightProbe lightProbeCopy(LightProbe light, JsValue source) {
+  lightCopy(light, source, undefined);
+  (light as JsValue).sh.copy(source.sh);
+  return light;
+}
+
+JsValue _copy = ((this JsValue self, JsValue source) =>
+  lightProbeCopy(self as LightProbe, source) as JsValue) as JsValue;
+Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
+defineMethod((LightProbe as JsValue).prototype, "copy", _copy);

@@ -1,0 +1,62 @@
+// Port of src/scenes/Scene.js (three r187).
+// `copy` is installed via defineMethod so it preserves upstream's arity (length === 2, no default on `recursive`),
+// whereas Object3D.copy has `recursive = true` (length === 1).
+import { defineMethod } from "../host.lil";
+import { Object3D, object3DCopy, object3DToJSON } from "../core/Object3D.lil";
+import { Euler } from "../math/Euler.lil";
+import { _global } from "../loaders/Loader.lil";
+
+void observeScene(JsValue scene) {
+  if (_global !== undefined && _global.__THREE_DEVTOOLS__ !== undefined) {
+    JsValue CE = _global.CustomEvent;
+    _global.__THREE_DEVTOOLS__.dispatchEvent(new CE("observe", object { detail: scene }));
+  }
+}
+
+export class Scene extends Object3D {
+  // No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+  init() {
+    super();
+    JsValue self = this as JsValue;
+    self.isScene = true;
+    self.type = "Scene";
+    self.background = null;
+    self.environment = null;
+    self.fog = null;
+    self.backgroundBlurriness = 0;
+    self.backgroundIntensity = 1;
+    self.backgroundRotation = new Euler() as JsValue;
+    self.environmentIntensity = 1;
+    self.environmentRotation = new Euler() as JsValue;
+    self.overrideMaterial = null;
+    observeScene(self);
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = object3DToJSON(self, meta);
+    if (self.fog !== null) data.object.fog = self.fog.toJSON();
+    data.object.backgroundBlurriness = self.backgroundBlurriness;
+    data.object.backgroundIntensity = self.backgroundIntensity;
+    data.object.backgroundRotation = self.backgroundRotation.toArray();
+    data.object.environmentIntensity = self.environmentIntensity;
+    data.object.environmentRotation = self.environmentRotation.toArray();
+    return data;
+  }
+}
+export constructor Scene;
+
+defineMethod((Scene as JsValue).prototype, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  object3DCopy(self as Object3D, source, if (recursive === undefined) { true } else { recursive });
+  self.background = if (source.background !== null) { source.background.clone() } else { null };
+  self.environment = if (source.environment !== null) { source.environment.clone() } else { null };
+  self.fog = if (source.fog !== null) { source.fog.clone() } else { null };
+  self.backgroundBlurriness = source.backgroundBlurriness;
+  self.backgroundIntensity = source.backgroundIntensity;
+  self.backgroundRotation.copy(source.backgroundRotation);
+  self.environmentIntensity = source.environmentIntensity;
+  self.environmentRotation.copy(source.environmentRotation);
+  self.overrideMaterial = if (source.overrideMaterial !== null) { source.overrideMaterial.clone() } else { null };
+  self.matrixAutoUpdate = source.matrixAutoUpdate;
+  return self;
+}) as JsValue);

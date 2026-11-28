@@ -1,0 +1,80 @@
+// Port of src/cameras/Camera.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+// `copy` (arity 2) and `clone` (arity 0) are installed on the prototype with class-method descriptors
+// because Object3D declares them virtual with arity 1 (`copy(source, recursive = true)`, `clone(recursive)`).
+import { defineAccessor, defineMethod } from "../host.lil";
+import { WebGLCoordinateSystem } from "../constants.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import {
+  Object3D,
+  object3DCopy,
+  object3DGetWorldDirection,
+  object3DUpdateMatrixWorld,
+  object3DUpdateWorldMatrix
+} from "../core/Object3D.lil";
+
+Vector3 _position = new Vector3();
+Quaternion _quaternion = new Quaternion();
+Vector3 _scale = new Vector3();
+
+export sealed class Camera extends Object3D {
+  init() {
+    super();
+    JsValue self = this as JsValue;
+    self.isCamera = true;
+    self.type = "Camera";
+    self.matrixWorldInverse = newMatrix4() as JsValue;
+    self.projectionMatrix = newMatrix4() as JsValue;
+    self.projectionMatrixInverse = newMatrix4() as JsValue;
+    self.coordinateSystem = WebGLCoordinateSystem;
+    self._reversedDepth = false;
+  }
+
+  override Vector3 getWorldDirection(Vector3 target) {
+    return object3DGetWorldDirection(this, target).negate();
+  }
+
+  override void updateMatrixWorld(JsValue force) {
+    object3DUpdateMatrixWorld(this, force);
+    updateCameraMatrixWorldInverse(this as JsValue);
+  }
+
+  override void updateWorldMatrix(JsValue updateParents, JsValue updateChildren, JsValue force = false) {
+    object3DUpdateWorldMatrix(this, updateParents, updateChildren, force);
+    updateCameraMatrixWorldInverse(this as JsValue);
+  }
+}
+export constructor Camera;
+
+void updateCameraMatrixWorldInverse(JsValue self) {
+  Matrix4 matrixWorld = self.matrixWorld as Matrix4;
+
+  // exclude scale from view matrix to be glTF conform
+  matrixWorld.decompose(_position, _quaternion, _scale);
+
+  if (_scale.x == 1.0 && _scale.y == 1.0 && _scale.z == 1.0) {
+    (self.matrixWorldInverse as Matrix4).copy(matrixWorld).invert();
+  } else {
+    (self.matrixWorldInverse as Matrix4).compose(_position, _quaternion, _scale.set(1.0, 1.0, 1.0)).invert();
+  }
+}
+
+export Camera cameraCopy(Camera obj, JsValue source, JsValue recursive) {
+  object3DCopy(obj, source, recursive);
+  JsValue self = obj as JsValue;
+  (self.matrixWorldInverse as Matrix4).copy(source.matrixWorldInverse as Matrix4);
+  (self.projectionMatrix as Matrix4).copy(source.projectionMatrix as Matrix4);
+  (self.projectionMatrixInverse as Matrix4).copy(source.projectionMatrixInverse as Matrix4);
+  self.coordinateSystem = source.coordinateSystem;
+  return obj;
+}
+
+JsValue _proto = (Camera as JsValue).prototype;
+defineAccessor(_proto, "reversedDepth", ((this JsValue self) => self._reversedDepth) as JsValue, undefined);
+defineMethod(_proto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => cameraCopy(self as Camera, source, recursive)) as JsValue);
+defineMethod(_proto, "clone", ((this JsValue self) => {
+  JsValue C = self.constructor;
+  return new C().copy(self);
+}) as JsValue);

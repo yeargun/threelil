@@ -1,0 +1,110 @@
+// Port of src/cameras/StereoCamera.js (three r187).
+// Standalone class with straight-line init (zero pre-fill, own keys in upstream's order).
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { DEG2RAD } from "../math/MathUtils.lil";
+import { Layers } from "../core/Layers.lil";
+import { PerspectiveCamera } from "./PerspectiveCamera.lil";
+
+Matrix4 _eyeRight = newMatrix4();
+Matrix4 _eyeLeft = newMatrix4();
+Matrix4 _projectionMatrix = newMatrix4();
+
+export class StereoCamera {
+  string type;
+  float aspect;
+  float eyeSep;
+  PerspectiveCamera cameraL;
+  PerspectiveCamera cameraR;
+  JsValue _cache;
+
+  init() {
+    this.type = "StereoCamera";
+    this.aspect = 1.0;
+    this.eyeSep = 0.064;
+
+    PerspectiveCamera cameraL = new PerspectiveCamera();
+    ((cameraL as JsValue).layers as Layers).enable(1);
+    (cameraL as JsValue).matrixAutoUpdate = false;
+    this.cameraL = cameraL;
+
+    PerspectiveCamera cameraR = new PerspectiveCamera();
+    ((cameraR as JsValue).layers as Layers).enable(2);
+    (cameraR as JsValue).matrixAutoUpdate = false;
+    this.cameraR = cameraR;
+
+    this._cache = object {
+      focus: null,
+      fov: null,
+      aspect: null,
+      near: null,
+      far: null,
+      zoom: null,
+      eyeSep: null
+    };
+  }
+
+  void update(JsValue camera) {
+    JsValue cache = this._cache;
+    JsValue cameraL = this.cameraL as JsValue;
+    JsValue cameraR = this.cameraR as JsValue;
+
+    bool needsUpdate = cache.focus !== camera.focus || cache.fov !== camera.fov ||
+      cache.aspect !== (camera.aspect as float) * this.aspect || cache.near !== camera.near ||
+      cache.far !== camera.far || cache.zoom !== camera.zoom || cache.eyeSep !== this.eyeSep;
+
+    if (needsUpdate) {
+      float focus = camera.focus as float;
+      float fov = camera.fov as float;
+      float scaledAspect = (camera.aspect as float) * this.aspect;
+      float near = camera.near as float;
+      float far = camera.far as float;
+      float zoom = camera.zoom as float;
+      float eyeSep = this.eyeSep;
+
+      cache.focus = focus;
+      cache.fov = fov;
+      cache.aspect = scaledAspect;
+      cache.near = near;
+      cache.far = far;
+      cache.zoom = zoom;
+      cache.eyeSep = eyeSep;
+
+      // Off-axis stereoscopic effect based on
+      // http://paulbourke.net/stereographics/stereorender/
+
+      _projectionMatrix.copy(camera.projectionMatrix as Matrix4);
+      float eyeSepHalf = eyeSep / 2.0;
+      float eyeSepOnProjection = eyeSepHalf * near / focus;
+      float ymax = (near * (DEG2RAD * fov * 0.5).tan()) / zoom;
+
+      // translate xOffset
+      _eyeLeft.elements[12] = -eyeSepHalf;
+      _eyeRight.elements[12] = eyeSepHalf;
+
+      // for left eye
+      float xmin = -ymax * scaledAspect + eyeSepOnProjection;
+      float xmax = ymax * scaledAspect + eyeSepOnProjection;
+
+      _projectionMatrix.elements[0] = 2.0 * near / (xmax - xmin);
+      _projectionMatrix.elements[8] = (xmax + xmin) / (xmax - xmin);
+
+      (cameraL.projectionMatrix as Matrix4).copy(_projectionMatrix);
+
+      // for right eye
+      xmin = -ymax * scaledAspect - eyeSepOnProjection;
+      xmax = ymax * scaledAspect - eyeSepOnProjection;
+
+      _projectionMatrix.elements[0] = 2.0 * near / (xmax - xmin);
+      _projectionMatrix.elements[8] = (xmax + xmin) / (xmax - xmin);
+
+      (cameraR.projectionMatrix as Matrix4).copy(_projectionMatrix);
+    }
+
+    (cameraL.matrix as Matrix4).copy(camera.matrixWorld as Matrix4).multiply(_eyeLeft);
+    cameraL.matrixWorldNeedsUpdate = true;
+
+    (cameraR.matrix as Matrix4).copy(camera.matrixWorld as Matrix4).multiply(_eyeRight);
+    cameraR.matrixWorldNeedsUpdate = true;
+  }
+}
+export constructor StereoCamera;

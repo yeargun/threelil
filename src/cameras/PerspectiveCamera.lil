@@ -1,0 +1,184 @@
+// Port of src/cameras/PerspectiveCamera.js (three r187).
+// No declared fields: matches Object3D/Camera so derived init writes each property once in upstream's order.
+import { Object, Math, defineMethod } from "../host.lil";
+import { object3DToJSON } from "../core/Object3D.lil";
+import { Camera, cameraCopy } from "./Camera.lil";
+import { RAD2DEG, DEG2RAD } from "../math/MathUtils.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+
+Vector3 _v3 = new Vector3();
+Vector2 _minTarget = new Vector2();
+Vector2 _maxTarget = new Vector2();
+
+export sealed class PerspectiveCamera extends Camera {
+  init(float fov = 50.0, float aspect = 1.0, float near = 0.1, float far = 2000.0) {
+    super();
+    JsValue self = this as JsValue;
+    self.isPerspectiveCamera = true;
+    self.type = "PerspectiveCamera";
+    self.fov = fov;
+    self.zoom = 1.0;
+    self.near = near;
+    self.far = far;
+    self.focus = 10.0;
+    self.aspect = aspect;
+    self.view = null;
+    self.filmGauge = 35.0;
+    self.filmOffset = 0.0;
+    self.updateProjectionMatrix();
+  }
+
+  void setFocalLength(float focalLength) {
+    JsValue self = this as JsValue;
+    // see http://www.bobatkins.com/photography/technical/field_of_view.html
+    float vExtentSlope = 0.5 * (self.getFilmHeight() as float) / focalLength;
+    self.fov = RAD2DEG * 2.0 * ((Math as JsValue).atan(vExtentSlope) as float);
+    self.updateProjectionMatrix();
+  }
+
+  float getFocalLength() {
+    JsValue self = this as JsValue;
+    float vExtentSlope = (DEG2RAD * 0.5 * (self.fov as float)).tan();
+    return 0.5 * (self.getFilmHeight() as float) / vExtentSlope;
+  }
+
+  float getEffectiveFOV() {
+    JsValue self = this as JsValue;
+    return RAD2DEG * 2.0 * ((Math as JsValue).atan((DEG2RAD * 0.5 * (self.fov as float)).tan() / (self.zoom as float)) as float);
+  }
+
+  virtual float getFilmWidth() {
+    JsValue self = this as JsValue;
+    // film not completely covered in portrait format (aspect < 1)
+    return (self.filmGauge as float) * (self.aspect as float).min(1.0);
+  }
+
+  virtual float getFilmHeight() {
+    JsValue self = this as JsValue;
+    // film not completely covered in landscape format (aspect > 1)
+    return (self.filmGauge as float) / (self.aspect as float).max(1.0);
+  }
+
+  virtual void getViewBounds(float distance, Vector2 minTarget, Vector2 maxTarget) {
+    Matrix4 inv = (this as JsValue).projectionMatrixInverse as Matrix4;
+    _v3.set(-1.0, -1.0, 0.5).applyMatrix4(inv);
+    minTarget.set(_v3.x, _v3.y).multiplyScalar(-distance / _v3.z);
+
+    _v3.set(1.0, 1.0, 0.5).applyMatrix4(inv);
+    maxTarget.set(_v3.x, _v3.y).multiplyScalar(-distance / _v3.z);
+  }
+
+  Vector2 getViewSize(float distance, Vector2 target) {
+    (this as JsValue).getViewBounds(distance, _minTarget, _maxTarget);
+    return target.subVectors(_maxTarget, _minTarget);
+  }
+
+  void setViewOffset(float fullWidth, float fullHeight, float x, float y, float width, float height) {
+    JsValue self = this as JsValue;
+    self.aspect = fullWidth / fullHeight;
+    JsValue view = self.view;
+    if (view === null) {
+      self.view = object {
+        enabled: true,
+        fullWidth: fullWidth,
+        fullHeight: fullHeight,
+        offsetX: x,
+        offsetY: y,
+        width: width,
+        height: height
+      };
+    } else {
+      view.enabled = true;
+      view.fullWidth = fullWidth;
+      view.fullHeight = fullHeight;
+      view.offsetX = x;
+      view.offsetY = y;
+      view.width = width;
+      view.height = height;
+    }
+    self.updateProjectionMatrix();
+  }
+
+  void clearViewOffset() {
+    JsValue self = this as JsValue;
+    if (self.view !== null) {
+      self.view.enabled = false;
+    }
+    self.updateProjectionMatrix();
+  }
+
+  virtual void updateProjectionMatrix() {
+    JsValue self = this as JsValue;
+    float near = self.near as float;
+    float top = near * (DEG2RAD * 0.5 * (self.fov as float)).tan() / (self.zoom as float);
+    float height = 2.0 * top;
+    float width = (self.aspect as float) * height;
+    float left = -0.5 * width;
+    JsValue view = self.view;
+
+    if (view !== null && (view.enabled as bool)) {
+      float fullWidth = view.fullWidth as float;
+      float fullHeight = view.fullHeight as float;
+
+      left += (view.offsetX as float) * width / fullWidth;
+      top -= (view.offsetY as float) * height / fullHeight;
+      width *= (view.width as float) / fullWidth;
+      height *= (view.height as float) / fullHeight;
+    }
+
+    float skew = self.filmOffset as float;
+    if (skew != 0.0) left += near * skew / (self.getFilmWidth() as float);
+
+    Matrix4 projectionMatrix = self.projectionMatrix as Matrix4;
+    projectionMatrix.makePerspective(left, left + width, top, top - height, near, self.far as float, self.coordinateSystem, self.reversedDepth);
+    (self.projectionMatrixInverse as Matrix4).copy(projectionMatrix).invert();
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = object3DToJSON(self, meta);
+    JsValue obj = data.object;
+
+    obj.fov = self.fov;
+    obj.zoom = self.zoom;
+
+    obj.near = self.near;
+    obj.far = self.far;
+    obj.focus = self.focus;
+
+    obj.aspect = self.aspect;
+
+    if (self.view !== null) obj.view = Object.assign(object {}, self.view);
+
+    obj.filmGauge = self.filmGauge;
+    obj.filmOffset = self.filmOffset;
+
+    return data;
+  }
+}
+export constructor PerspectiveCamera;
+
+export PerspectiveCamera perspectiveCameraCopy(PerspectiveCamera obj, JsValue source, JsValue recursive) {
+  cameraCopy(obj, source, recursive);
+  JsValue self = obj as JsValue;
+
+  self.fov = source.fov;
+  self.zoom = source.zoom;
+
+  self.near = source.near;
+  self.far = source.far;
+  self.focus = source.focus;
+
+  self.aspect = source.aspect;
+  self.view = if (source.view === null) { null } else { Object.assign(object {}, source.view) };
+
+  self.filmGauge = source.filmGauge;
+  self.filmOffset = source.filmOffset;
+
+  return obj;
+}
+
+defineMethod((PerspectiveCamera as JsValue).prototype, "copy",
+  ((this JsValue self, JsValue source, JsValue recursive) => perspectiveCameraCopy(self as PerspectiveCamera, source, recursive)) as JsValue);

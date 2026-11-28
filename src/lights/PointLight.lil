@@ -1,0 +1,51 @@
+// Port of src/lights/PointLight.js (three r187).
+import { Object, defineMethod, defineAccessor } from "../host.lil";
+import { object3DDispose } from "../core/Object3D.lil";
+import { Light, lightCopy, lightToJSON } from "./Light.lil";
+import { PointLightShadow } from "./PointLightShadow.lil";
+
+export class PointLight extends Light {
+  init(JsValue color, JsValue intensity, JsValue distance = 0.0, JsValue decay = 2.0) {
+    super(color, intensity);
+    JsValue self = this as JsValue;
+    self.isPointLight = true;
+    self.type = "PointLight";
+    self.distance = distance;
+    self.decay = decay;
+    self.shadow = new PointLightShadow() as JsValue;
+  }
+
+  override void dispose() {
+    object3DDispose(this);
+    (this as JsValue).shadow.dispose();
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = lightToJSON(self, meta);
+    data.object.distance = self.distance;
+    data.object.decay = self.decay;
+    data.object.shadow = self.shadow.toJSON();
+    return data;
+  }
+}
+export constructor PointLight;
+
+export PointLight pointLightCopy(PointLight light, JsValue source, JsValue recursive) {
+  lightCopy(light, source, recursive);
+  JsValue self = light as JsValue;
+  self.distance = source.distance;
+  self.decay = source.decay;
+  self.shadow = source.shadow.clone();
+  return light;
+}
+
+JsValue _proto = (PointLight as JsValue).prototype;
+defineAccessor(_proto, "power",
+  ((this JsValue self) => (self.intensity as float) * 4.0 * 3.141592653589793) as JsValue,
+  ((this JsValue self, JsValue power) => { self.intensity = (power as float) / (4.0 * 3.141592653589793); }) as JsValue);
+
+JsValue _copy = ((this JsValue self, JsValue source, JsValue recursive) =>
+  pointLightCopy(self as PointLight, source, recursive) as JsValue) as JsValue;
+Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
+defineMethod(_proto, "copy", _copy);

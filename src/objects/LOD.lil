@@ -1,0 +1,148 @@
+// Port of src/objects/LOD.js (three r187).
+// No declared fields: avoids derived-class field pre-fill and keeps own-key order and descriptors
+// identical to upstream (`levels` is enumerable, non-writable, non-configurable).
+// `raycast(raycaster, intersects)` is installed on LOD.prototype via defineMethod to keep upstream
+// arity 2 (Object3D's virtual `raycast()` has arity 0).
+import { Object, defineMethod } from "../host.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Matrix4 } from "../math/Matrix4.lil";
+import { Object3D, object3DCopy, object3DToJSON } from "../core/Object3D.lil";
+
+Vector3 _v1 = new Vector3();
+Vector3 _v2 = new Vector3();
+
+export class LOD extends Object3D {
+  init() {
+    super();
+    JsValue self = this as JsValue;
+    self.isLOD = true;
+    self._currentLevel = 0.0;
+    self.type = "LOD";
+    Object.defineProperty(self, "levels", object { enumerable: true, value: [] as JsValue });
+    self.autoUpdate = true;
+  }
+
+  override Object3D copy(JsValue source, JsValue recursive = true) {
+    object3DCopy(this, source, false);
+    JsValue self = this as JsValue;
+    JsValue levels = source.levels;
+    float l = levels.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue level = levels[i];
+      self.addLevel(level.object.clone(), level.distance, level.hysteresis);
+    }
+    self.autoUpdate = source.autoUpdate;
+    return this;
+  }
+
+  LOD addLevel(JsValue obj, float distance = 0.0, JsValue hysteresis = 0.0) {
+    float d = distance.abs();
+    JsValue self = this as JsValue;
+    JsValue levels = self.levels;
+    float l = 0.0;
+    for (; l < levels.length; l += 1.0) {
+      if (d < (levels[l].distance as float)) {
+        break;
+      }
+    }
+    levels.splice(l, 0, object { distance: d, hysteresis: hysteresis, object: obj });
+    self.add(obj);
+    return this;
+  }
+
+  bool removeLevel(JsValue distance) {
+    JsValue self = this as JsValue;
+    JsValue levels = self.levels;
+    for (float i = 0.0; i < levels.length; i += 1.0) {
+      if (levels[i].distance === distance) {
+        JsValue removedElements = levels.splice(i, 1);
+        self.remove(removedElements[0].object);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  JsValue getCurrentLevel() {
+    return (this as JsValue)._currentLevel;
+  }
+
+  JsValue getObjectForDistance(JsValue distance) {
+    JsValue levels = (this as JsValue).levels;
+    float l = levels.length;
+    if (l > 0.0) {
+      float i = 1.0;
+      for (; i < l; i += 1.0) {
+        JsValue level = levels[i];
+        float levelDistance = level.distance as float;
+        if (level.object.visible.truthy()) {
+          levelDistance -= levelDistance * (level.hysteresis as float);
+        }
+        if (distance < levelDistance) {
+          break;
+        }
+      }
+      return levels[i - 1.0].object;
+    }
+    return null;
+  }
+
+  void update(JsValue camera) {
+    JsValue self = this as JsValue;
+    JsValue levels = self.levels;
+    float l = levels.length;
+    if (l > 1.0) {
+      _v1.setFromMatrixPosition(camera.matrixWorld as Matrix4);
+      _v2.setFromMatrixPosition(self.matrixWorld as Matrix4);
+      float distance = _v1.distanceTo(_v2) / (camera.zoom as float);
+      levels[0].object.visible = true;
+      float i = 1.0;
+      for (; i < l; i += 1.0) {
+        JsValue level = levels[i];
+        float levelDistance = level.distance as float;
+        if (level.object.visible.truthy()) {
+          levelDistance -= levelDistance * (level.hysteresis as float);
+        }
+        if (distance >= levelDistance) {
+          levels[i - 1.0].object.visible = false;
+          level.object.visible = true;
+        } else {
+          break;
+        }
+      }
+      self._currentLevel = i - 1.0;
+      for (; i < l; i += 1.0) {
+        levels[i].object.visible = false;
+      }
+    }
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = object3DToJSON(self, meta);
+    data.object.autoUpdate = self.autoUpdate;
+    JsValue outLevels = [] as JsValue;
+    data.object.levels = outLevels;
+    JsValue levels = self.levels;
+    float l = levels.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue level = levels[i];
+      outLevels.push(object {
+        object: level.object.uuid,
+        distance: level.distance,
+        hysteresis: level.hysteresis
+      });
+    }
+    return data;
+  }
+}
+export constructor LOD;
+
+defineMethod((LOD as JsValue).prototype, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+  JsValue levels = self.levels;
+  if (levels.length > 0.0) {
+    _v1.setFromMatrixPosition(self.matrixWorld as Matrix4);
+    JsValue distance = raycaster.ray.origin.distanceTo(_v1 as JsValue);
+    self.getObjectForDistance(distance).raycast(raycaster, intersects);
+  }
+}) as JsValue);

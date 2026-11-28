@@ -1,0 +1,12 @@
+// Port of src/lights/AmbientLight.js (three r187).
+import { Light } from "./Light.lil";
+
+export class AmbientLight extends Light {
+  init(JsValue color, JsValue intensity) {
+    super(color, intensity);
+    JsValue self = this as JsValue;
+    self.isAmbientLight = true;
+    self.type = "AmbientLight";
+  }
+}
+export constructor AmbientLight;

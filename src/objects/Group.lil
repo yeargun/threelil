@@ -1,0 +1,12 @@
+// Port of src/objects/Group.js (three r187).
+// No declared fields: avoids derived-class pre-fill and keeps own-key order identical to upstream.
+import { Object3D } from "../core/Object3D.lil";
+
+export class Group extends Object3D {
+  init() {
+    super();
+    (this as JsValue).isGroup = true;
+    (this as JsValue).type = "Group";
+  }
+}
+export constructor Group;

@@ -1,0 +1,49 @@
+// Port of src/lights/Light.js (three r187).
+// No declared fields: matches Object3D so derived init writes each property once in upstream's order.
+// `copy` is installed on the prototype to preserve upstream's arity (2, whereas Object3D.copy has a default
+// for `recursive`, arity 1); subclasses call the exported `lightCopy` / `lightToJSON` helpers directly.
+import { Object, defineMethod } from "../host.lil";
+import { Object3D, object3DCopy, object3DToJSON } from "../core/Object3D.lil";
+import { Color } from "../math/Color.lil";
+
+export sealed class Light extends Object3D {
+  init(JsValue color, JsValue intensity = 1.0) {
+    super();
+    JsValue self = this as JsValue;
+    self.isLight = true;
+    self.type = "Light";
+    self.color = new Color(color, undefined, undefined) as JsValue;
+    self.intensity = intensity;
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    return lightToJSON(this as JsValue, meta);
+  }
+}
+export constructor Light;
+
+export Light lightCopy(Light light, JsValue source, JsValue recursive) {
+  object3DCopy(light, source, recursive);
+  JsValue self = light as JsValue;
+  self.color.copy(source.color);
+  self.intensity = source.intensity;
+  return light;
+}
+
+export JsValue lightToJSON(JsValue self, JsValue meta) {
+  JsValue data = object3DToJSON(self, meta);
+  data.object.color = self.color.getHex();
+  data.object.intensity = self.intensity;
+  return data;
+}
+
+JsValue _copy = ((this JsValue self, JsValue source, JsValue recursive) =>
+  lightCopy(self as Light, source, recursive) as JsValue) as JsValue;
+Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
+defineMethod((Light as JsValue).prototype, "copy", _copy);
+
+JsValue _registerNode = ((this JsValue self, JsValue lightNodeClass) => {
+  self.prototype._lightNode = lightNodeClass;
+}) as JsValue;
+Object.defineProperty(_registerNode, "name", object { value: "registerNode", configurable: true });
+defineMethod(Light as JsValue, "registerNode", _registerNode);
