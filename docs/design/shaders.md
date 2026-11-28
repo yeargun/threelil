@@ -775,3 +775,12 @@ now 222fabff (01:15, a "wip" commit on top of e07d89fd, 82a6b587 and 937dec66).
 
   All five are still faster than upstream (by 7–11%). The physical clone moved from 0.84 to about 0.91. It is
   within the noise of a loaded machine and nowhere near 1.0, so there is nothing to chase.
+
+## Round 28: nothing to re-measure
+
+- Same binaries as round 27: ~/lilscript is at 62a4d082 (built 19:04, still without e07d89fd). The compiler lane's
+  binary is from 01:16 (its newest commit, eecdf9b0 "wip a6" at 01:30, is not built yet). WebGLRenderer.js is still
+  `todo` (webgl lane at 6805088). Core's `Matrix4 _m1 = newMatrix4()` (src/math/Matrix4.lil:20) and Euler's
+  top-level installs (src/math/Euler.lil:176-190) are unchanged.
+- Main since round 27 only has animation-lane commits (AnimationUtils), which nothing in this slice imports, so the
+  rounds 22–27 numbers stand.
