@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T18:20:49.168Z",
+ "measuredAt": "2026-11-28T21:35:21.287Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -217,6 +217,7 @@
     "src/geometries/ConeGeometry.js",
     "src/geometries/CylinderGeometry.js",
     "src/geometries/DodecahedronGeometry.js",
+    "src/geometries/EdgesGeometry.js",
     "src/geometries/IcosahedronGeometry.js",
     "src/geometries/LatheGeometry.js",
     "src/geometries/OctahedronGeometry.js",
@@ -227,6 +228,8 @@
     "src/geometries/TetrahedronGeometry.js",
     "src/geometries/TorusGeometry.js",
     "src/geometries/TorusKnotGeometry.js",
+    "src/geometries/TubeGeometry.js",
+    "src/geometries/WireframeGeometry.js",
     "src/lights/AmbientLight.js",
     "src/lights/DirectionalLight.js",
     "src/lights/DirectionalLightShadow.js",
@@ -453,19 +456,25 @@
     "src/renderers/webgl/WebGLBindingStates.js",
     "src/renderers/webgl/WebGLBufferRenderer.js",
     "src/renderers/webgl/WebGLCapabilities.js",
+    "src/renderers/webgl/WebGLClipping.js",
     "src/renderers/webgl/WebGLExtensions.js",
     "src/renderers/webgl/WebGLGeometries.js",
     "src/renderers/webgl/WebGLIndexedBufferRenderer.js",
     "src/renderers/webgl/WebGLInfo.js",
+    "src/renderers/webgl/WebGLLights.js",
+    "src/renderers/webgl/WebGLMaterials.js",
+    "src/renderers/webgl/WebGLMorphtargets.js",
     "src/renderers/webgl/WebGLObjects.js",
     "src/renderers/webgl/WebGLProgram.js",
     "src/renderers/webgl/WebGLPrograms.js",
     "src/renderers/webgl/WebGLProperties.js",
     "src/renderers/webgl/WebGLRenderLists.js",
+    "src/renderers/webgl/WebGLRenderStates.js",
     "src/renderers/webgl/WebGLShader.js",
     "src/renderers/webgl/WebGLShaderCache.js",
     "src/renderers/webgl/WebGLState.js",
     "src/renderers/webgl/WebGLUniforms.js",
+    "src/renderers/webgl/WebGLUniformsGroups.js",
     "src/renderers/webgl/WebGLUtils.js",
     "src/scenes/Fog.js",
     "src/scenes/FogExp2.js",
@@ -489,7 +498,7 @@
     "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 415,
+   "expectedExports": 418,
    "lanes": [
     {
      "lane": "vite",
@@ -499,14 +508,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 531413,
-      "gzip9": 127061,
-      "brotli11": 103360
+      "raw": 531476,
+      "gzip9": 126883,
+      "brotli11": 103295
      },
-     "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
-     "buildSeconds": 0.198,
+     "sha256": "02a176da901f7dfd17f31a7ed3e09ce41c85f2f565264a2af030c9016b36cc81",
+     "buildSeconds": 0.176,
      "minified": true,
-     "exports": 415,
+     "exports": 418,
      "missingExports": [],
      "extraExports": []
     },
@@ -518,14 +527,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 535654,
-      "gzip9": 127237,
-      "brotli11": 103474
+      "raw": 535720,
+      "gzip9": 127063,
+      "brotli11": 103692
      },
-     "sha256": "1ffe2d0540baa946af2b1c039ce3a7a175338a21dffaaa5c745cd427ded49a26",
-     "buildSeconds": 0.101,
+     "sha256": "a978b7e1fc73694a6a0220d8213871f6a8e4833840285fc0b3307f6053e3b25b",
+     "buildSeconds": 0.118,
      "minified": true,
-     "exports": 415,
+     "exports": 418,
      "missingExports": [],
      "extraExports": []
     },
@@ -537,14 +546,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 534942,
-      "gzip9": 130144,
-      "brotli11": 105831
+      "raw": 535005,
+      "gzip9": 129959,
+      "brotli11": 105807
      },
-     "sha256": "8010a6e71c1916a0a031174d99e6ac17382e159f496da7d70df6c10cfac10624",
-     "buildSeconds": 0.071,
+     "sha256": "bb883722361a05755c0a31b29b8acf54c2881c94806567f2c183347715c92872",
+     "buildSeconds": 0.077,
      "minified": true,
-     "exports": 415,
+     "exports": 418,
      "missingExports": [],
      "extraExports": []
     },
@@ -556,14 +565,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 543495,
-      "gzip9": 127717,
-      "brotli11": 103646
+      "raw": 543558,
+      "gzip9": 127552,
+      "brotli11": 103733
      },
-     "sha256": "e0127a887c900322a04285607a724d3ad664b44f14f92272b91995794a430149",
-     "buildSeconds": 1.287,
+     "sha256": "713911aea40e9ccbd5ea5b830d30aaefa024b31d65728d441c0f3c051198a04c",
+     "buildSeconds": 1.235,
      "minified": true,
-     "exports": 415,
+     "exports": 418,
      "missingExports": [],
      "extraExports": []
     },
@@ -575,14 +584,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 530787,
-      "gzip9": 126773,
-      "brotli11": 103376
+      "raw": 530850,
+      "gzip9": 126603,
+      "brotli11": 103275
      },
-     "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
-     "buildSeconds": 0.071,
+     "sha256": "11e2bd34948a04dff51b539066056aed88369961472af3ebe60712c8eda6d6b2",
+     "buildSeconds": 0.069,
      "minified": true,
-     "exports": 415,
+     "exports": 418,
      "missingExports": [],
      "extraExports": []
     }
@@ -590,15 +599,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 530787
+     "bytes": 530850
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 126773
+     "bytes": 126603
     },
     "brotli11": {
-     "lane": "vite",
-     "bytes": 103360
+     "lane": "oxc",
+     "bytes": 103275
     }
    }
   }

@@ -35,6 +35,16 @@ initializers have a valid order (or the compiler reports the cycle at compile ti
 throws). Until then, no closed-world threelil app runs. The example apps' sizes are measured (reports/examples.json)
 but their threelil pages fail at startup (reports/examples-render.json).
 
+Re-checked in infra round 10 (29 Nov) on main 1c71be0 with both binaries, `~/lilscript` 02035fd0 and the compiler
+lane's e07d89fd (the shaders lane reports issue 1 fixed there for its own repro): rotating-cube still throws
+`ReferenceError: Cannot access 'ha' before initialization`, and `ha` is `class Vector3`. Matrix4's module values
+(`_=new ha, ... ba=new ha(0,0,0), ca=new ha(1,1,1)`) come before `let ha=class Vector3` in the output. The cycle is
+smaller now, but it is still there: `Vector3.lil` imports `Euler`, `Matrix3` and `Matrix4` for parameter types
+(`applyEuler`, `applyMatrix3`, `applyMatrix4`), and `Matrix4.lil` and `Matrix3.lil` import `Vector3`. A two-module toy
+of the same shape (`Vec` imports `Mat` as a type, and `Mat` has `Vec _v = new Vec(2.0)` at top level) does not
+reproduce on either binary, even when both values escape to `globalThis`: the compiler turns both classes into object
+literals, so nothing is left to order. The repro stays the one-command app build above.
+
 For the core lane (not a compiler change): the cycle only exists because of the port's extra import edges. If
 MathUtils, utils and Quaternion import only what upstream's versions import, the problem goes away, whatever order
 the compiler picks.

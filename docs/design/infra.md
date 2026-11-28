@@ -347,3 +347,37 @@ clone 1.42, AnimationMixer 1k skinned characters 1.41 (round 5: 0.956). Up more 
 (0.99 → 1.21), AnimationUtils.subclip, mixer core 1k PropertyMixers, Vector3 fromBufferAttribute, lookAt +
 getWorldPosition, clone basic uniforms. Some of that may be noise from the shared machine; a lane confirms with
 `npm run bench -- --only <suite> --no-browser`.
+
+## Comparison and size breakdown re-measured (round 10)
+
+At origin/main 3793be0 (418 of 443 exports; the first run at 1c71be0 differed by under 0.1%), compiler base 3cbdfd53, effort 16, raw / gzip / Brotli. All 8 artifacts (3 LilScript,
+5 original) pass 1331/1334 upstream tests.
+
+| Build | raw | gzip | Brotli |
+| --- | --- | --- | --- |
+| best original (Oxc for all three) | 530,850 | 126,603 | 103,275 |
+| Vite (Rolldown + Oxc) | 531,476 | 126,883 | 103,295 |
+| threelil drop-in, per-codec compile | 550,932 (+3.8%) | 142,385 (+12.5%) | 116,981 (+13.3%) |
+| threelil native, same boundary | 541,609 (+2.0%) | 139,288 (+10.0%) | 114,597 (+11.0%) |
+
+Round 8 (415 exports): drop-in +2.1 / +9.6 / +9.7%. The size breakdown shows where the extra comes from:
+
+| Lane | r8 threelil / upstream br | r10 threelil / upstream br | r10 ratio raw / gz / br |
+| --- | --- | --- | --- |
+| geometry (49 → 51 files) | 13,889 / 14,483 | 18,032 / 14,472 | 1.141 / 1.262 / 1.246 |
+| core | 47,575 / 39,640 | 46,836 / 39,717 | 0.986 / 1.194 / 1.179 |
+| loaders | 10,386 / 9,087 | 10,538 / 9,080 | 1.030 / 1.154 / 1.161 |
+| materials | 8,815 / 8,007 | 8,735 / 8,000 | 0.960 / 1.094 / 1.092 |
+| animation | 9,377 / 8,652 | 9,360 / 8,651 | 0.984 / 1.087 / 1.082 |
+| shaders | 24,228 / 24,073 | 24,243 / 24,105 | 1.041 / 1.007 / 1.006 |
+| webgl | 726 / 803 | 726 / 803 | 0.496 / 0.872 / 0.904 |
+
+Geometry accounts for the change: +4,143 B Brotli on the threelil side, and the upstream side did not move. The new
+bytes are `src/geometries/Shapes.lil` (3,146 B br: ShapeGeometry and ExtrudeGeometry, geometry round 8) and
+`Derived.lil` (1,988 B br: Edges, Wireframe and Tube, geometry round 7). The upstream side already counted those
+classes at round 8, because upstream's ObjectLoader imports the whole `Geometries.js` barrel. So the geometry ratio
+moved from 0.959 to 1.246 on Brotli: threelil added the code for these five classes, and the upstream total stayed
+where it was. The geometry lane can check these two files with its own slice comparison. Core is 739 B smaller than at round 8.
+
+Compiler issue 1 was checked again on both binaries (`~/lilscript` 3cbdfd53 and the compiler lane's e07d89fd); see
+`docs/compiler-issues/infra.md`. The example apps still fail at startup, so closed-world speed is still not measured.
