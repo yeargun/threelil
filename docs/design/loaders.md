@@ -550,6 +550,9 @@ raw / gzip -9 / brotli 11. Base 290,224/84,499/69,669, prints `2 4 3 0.5 100`.
   (`/^(\/\/)|([a-z]+:(\/\/)?)/i`) instead of the hand-written char loop.
   App: 289,980/84,480/69,668 (−244/−19/−1). Public build vs a fresh base of 44ae4e5 (equal to the committed
   dist): 559,440/143,857/118,135 → 559,182/143,802/117,935 (−258/−55/−200).
+  After rebasing on e1d85a7 (geometry helpers, animation round 18), against a fresh base equal to main's committed
+  dist: 571,194/147,555/121,234 → 571,469/147,525/121,137 (+275/−30/−97). The raw side flips with the size
+  search's plan, as L6 describes; gzip and brotli (the objective) still win.
 - **FileLoader charset** pattern is a `Regex` literal (no `extern RegExp`): byte-identical in the closed app (the
   compiler already emitted the literal).
 - Measured and not taken:
