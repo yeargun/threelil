@@ -6,7 +6,6 @@
 // still dispatching through `Mesh.prototype.raycast` (supporting patches such as three-mesh-bvh).
 import { Object, Float32Array, defineMethod } from "../host.lil";
 import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
-import { object3DDispose } from "../core/Object3D.lil";
 import { Mesh, meshCopy } from "./Mesh.lil";
 import { Box3 } from "../math/Box3.lil";
 import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
@@ -22,10 +21,10 @@ Matrix4 _instanceWorldMatrix = newMatrix4();
 
 JsValue _instanceIntersects = [] as JsValue;
 
-Box3 _box3 = new Box3();
+JsValue _box3 = null;
 Matrix4 _identity = newMatrix4();
 JsValue _mesh = null;
-Sphere _sphere = new Sphere();
+JsValue _sphere = null;
 JsValue _instancedSetMatrixAt = undefined;
 JsValue _instancedGetMatrixAt = undefined;
 
@@ -70,16 +69,18 @@ export class InstancedMesh extends Mesh {
     Box3 bbox = self.boundingBox as Box3;
     Box3 gbox = geometry.boundingBox as Box3;
     bbox.makeEmpty();
+    if (_box3 === null) _box3 = new Box3() as JsValue;
+    Box3 box3 = _box3 as Box3;
     bool fast = self.getMatrixAt === _instancedGetMatrixAt;
-    JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+    JsValue matArray = fast ? self.instanceMatrix.array : undefined;
     for (float i = 0.0; i < count; i += 1.0) {
       if (fast) {
         _instanceLocalMatrix.fromArray(matArray, i * 16.0);
       } else {
         self.getMatrixAt(i, _instanceLocalMatrix);
       }
-      _box3.copy(gbox).applyMatrix4(_instanceLocalMatrix);
-      bbox.union(_box3);
+      box3.copy(gbox).applyMatrix4(_instanceLocalMatrix);
+      bbox.union(box3);
     }
   }
 
@@ -96,16 +97,18 @@ export class InstancedMesh extends Mesh {
     Sphere bsphere = self.boundingSphere as Sphere;
     Sphere gsphere = geometry.boundingSphere as Sphere;
     bsphere.makeEmpty();
+    if (_sphere === null) _sphere = new Sphere() as JsValue;
+    Sphere sphere = _sphere as Sphere;
     bool fast = self.getMatrixAt === _instancedGetMatrixAt;
-    JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+    JsValue matArray = fast ? self.instanceMatrix.array : undefined;
     for (float i = 0.0; i < count; i += 1.0) {
       if (fast) {
         _instanceLocalMatrix.fromArray(matArray, i * 16.0);
       } else {
         self.getMatrixAt(i, _instanceLocalMatrix);
       }
-      _sphere.copy(gsphere).applyMatrix4(_instanceLocalMatrix);
-      bsphere.union(_sphere);
+      sphere.copy(gsphere).applyMatrix4(_instanceLocalMatrix);
+      bsphere.union(sphere);
     }
   }
 
@@ -161,7 +164,7 @@ export class InstancedMesh extends Mesh {
     for (float i = 0.0; i < objLen; i += 1.0) {
       morphInfluencesSum += objectInfluences[i] as float;
     }
-    float morphBaseInfluence = if (self.geometry.morphTargetsRelative.truthy()) { 1.0 } else { 1.0 - morphInfluencesSum };
+    float morphBaseInfluence = self.geometry.morphTargetsRelative.truthy() ? 1.0 : 1.0 - morphInfluencesSum;
     float dataIndex = len * index;
     array[dataIndex] = morphBaseInfluence;
     array.set(objectInfluences, dataIndex + 1.0);
@@ -172,7 +175,7 @@ export class InstancedMesh extends Mesh {
   }
 
   override void dispose() {
-    object3DDispose(this);
+    super.dispose();
     JsValue self = this as JsValue;
     self.instanceMatrix.dispose();
     if (self.instanceColor !== null) {
@@ -193,27 +196,11 @@ _instancedGetMatrixAt = _instancedProto.getMatrixAt;
 defineMethod(_instancedProto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
   meshCopy(self as Mesh, source, recursive);
   self.instanceMatrix.copy(source.instanceMatrix);
-  if (source.morphTexture !== null) {
-    self.morphTexture = source.morphTexture.clone();
-  } else {
-    self.morphTexture = null;
-  }
-  if (source.instanceColor !== null) {
-    self.instanceColor = source.instanceColor.clone();
-  } else {
-    self.instanceColor = null;
-  }
+  self.morphTexture = source.morphTexture !== null ? source.morphTexture.clone() : null;
+  self.instanceColor = source.instanceColor !== null ? source.instanceColor.clone() : null;
   self.count = source.count;
-  if (source.boundingBox !== null) {
-    self.boundingBox = source.boundingBox.clone();
-  } else {
-    self.boundingBox = null;
-  }
-  if (source.boundingSphere !== null) {
-    self.boundingSphere = source.boundingSphere.clone();
-  } else {
-    self.boundingSphere = null;
-  }
+  self.boundingBox = source.boundingBox !== null ? source.boundingBox.clone() : null;
+  self.boundingSphere = source.boundingSphere !== null ? source.boundingSphere.clone() : null;
   return self;
 }) as JsValue);
 
@@ -227,10 +214,12 @@ defineMethod(_instancedProto, "raycast", ((this JsValue self, JsValue raycaster,
   // test with bounding sphere first
   if (self.boundingSphere === null) self.computeBoundingSphere();
 
-  _sphere.copy(self.boundingSphere as Sphere);
-  _sphere.applyMatrix4(matrixWorld);
+  if (_sphere === null) _sphere = new Sphere() as JsValue;
+  Sphere sphere = _sphere as Sphere;
+  sphere.copy(self.boundingSphere as Sphere);
+  sphere.applyMatrix4(matrixWorld);
 
-  if (!(raycaster.ray as Ray).intersectsSphere(_sphere)) return;
+  if (!(raycaster.ray as Ray).intersectsSphere(sphere)) return;
 
   if (_mesh === null) {
     _mesh = Object.create((Mesh as JsValue).prototype);
@@ -246,7 +235,7 @@ defineMethod(_instancedProto, "raycast", ((this JsValue self, JsValue raycaster,
 
   // now test each instance
   bool fast = self.getMatrixAt === _instancedGetMatrixAt;
-  JsValue matArray = if (fast) { self.instanceMatrix.array } else { undefined };
+  JsValue matArray = fast ? self.instanceMatrix.array : undefined;
   for (float instanceId = 0.0; instanceId < raycastTimes; instanceId += 1.0) {
     // calculate the world matrix for each instance
     if (fast) {

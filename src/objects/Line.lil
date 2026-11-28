@@ -94,27 +94,10 @@ export constructor Line;
 export Line lineCopy(Line line, JsValue source, JsValue recursive) {
   object3DCopy(line, source, recursive);
   JsValue self = line as JsValue;
-
-  if (source.morphTargetInfluences !== undefined) {
-    self.morphTargetInfluences = source.morphTargetInfluences.slice();
-  } else {
-    self.morphTargetInfluences = undefined;
-  }
-
-  if (source.morphTargetDictionary !== undefined) {
-    self.morphTargetDictionary = Object.assign(object {}, source.morphTargetDictionary);
-  } else {
-    self.morphTargetDictionary = undefined;
-  }
-
-  if (source.material.isArray()) {
-    self.material = source.material.slice();
-  } else {
-    self.material = source.material;
-  }
-
+  self.morphTargetInfluences = source.morphTargetInfluences !== undefined ? source.morphTargetInfluences.slice() : undefined;
+  self.morphTargetDictionary = source.morphTargetDictionary !== undefined ? Object.assign(object {}, source.morphTargetDictionary) : undefined;
+  self.material = source.material.isArray() ? source.material.slice() : source.material;
   self.geometry = source.geometry;
-
   return line;
 }
 

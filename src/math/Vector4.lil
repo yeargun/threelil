@@ -115,7 +115,7 @@ export class Vector4 {
         this.w = 0.0;
         return this;
       }
-      float angle = 3.141592653589793;
+      float angle = Math.PI;
       float xx = (m11 + 1.0) / 2.0;
       float yy = (m22 + 1.0) / 2.0;
       float zz = (m33 + 1.0) / 2.0;

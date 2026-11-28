@@ -1,7 +1,7 @@
 // Port of src/lights/SpotLightShadow.js (three r187).
 import { RAD2DEG } from "../math/MathUtils.lil";
 import { PerspectiveCamera } from "../cameras/PerspectiveCamera.lil";
-import { LightShadow, lightShadowUpdateMatrices, lightShadowCopy, lightShadowToJSON } from "./LightShadow.lil";
+import { LightShadow } from "./LightShadow.lil";
 
 export class SpotLightShadow extends LightShadow {
   init() {
@@ -17,18 +17,18 @@ export class SpotLightShadow extends LightShadow {
     JsValue camera = this.camera;
     float fov = RAD2DEG * 2.0 * (light.angle as float) * (self.focus as float);
     float aspect = ((self.mapSize.width as float) / (self.mapSize.height as float)) * (self.aspect as float);
-    JsValue far = if (light.distance.truthy()) { light.distance } else { camera.far };
+    JsValue far = light.distance.truthy() ? light.distance : camera.far;
     if ((fov as JsValue) !== camera.fov || (aspect as JsValue) !== camera.aspect || far !== camera.far) {
       camera.fov = fov;
       camera.aspect = aspect;
       camera.far = far;
       camera.updateProjectionMatrix();
     }
-    lightShadowUpdateMatrices(this, light);
+    super.updateMatrices(light);
   }
 
   override LightShadow copy(JsValue source) {
-    lightShadowCopy(this, source);
+    super.copy(source);
     JsValue self = this as JsValue;
     self.focus = source.focus;
     self.aspect = source.aspect;
@@ -37,7 +37,7 @@ export class SpotLightShadow extends LightShadow {
 
   override JsValue toJSON() {
     JsValue self = this as JsValue;
-    JsValue obj = lightShadowToJSON(this);
+    JsValue obj = super.toJSON();
     obj.focus = self.focus;
     obj.aspect = self.aspect;
     return obj;

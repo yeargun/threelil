@@ -1,8 +1,8 @@
 // Port of src/lights/HemisphereLight.js (three r187).
-import { Object, defineMethod } from "../host.lil";
+import { defineNamedMethod } from "../host.lil";
 import { Object3D } from "../core/Object3D.lil";
 import { Color } from "../math/Color.lil";
-import { Light, lightCopy, lightToJSON } from "./Light.lil";
+import { Light, lightCopy } from "./Light.lil";
 
 export class HemisphereLight extends Light {
   init(JsValue skyColor, JsValue groundColor, JsValue intensity) {
@@ -17,20 +17,15 @@ export class HemisphereLight extends Light {
 
   override JsValue toJSON(JsValue meta) {
     JsValue self = this as JsValue;
-    JsValue data = lightToJSON(self, meta);
+    JsValue data = super.toJSON(meta);
     data.object.groundColor = self.groundColor.getHex();
     return data;
   }
 }
 export constructor HemisphereLight;
 
-export HemisphereLight hemisphereLightCopy(HemisphereLight light, JsValue source, JsValue recursive) {
-  lightCopy(light, source, recursive);
-  (light as JsValue).groundColor.copy(source.groundColor);
-  return light;
-}
-
-JsValue _copy = ((this JsValue self, JsValue source, JsValue recursive) =>
-  hemisphereLightCopy(self as HemisphereLight, source, recursive) as JsValue) as JsValue;
-Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
-defineMethod((HemisphereLight as JsValue).prototype, "copy", _copy);
+defineNamedMethod((HemisphereLight as JsValue).prototype, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  lightCopy(self as Light, source, recursive);
+  self.groundColor.copy(source.groundColor);
+  return self;
+}) as JsValue);

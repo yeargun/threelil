@@ -5,10 +5,9 @@
 // BatchedMesh.prototype via defineAccessor / defineMethod with upstream's names, descriptors, and arities.
 // `_mesh` used by `raycast` is lazily created via Object.create(Mesh.prototype) and Object.create(BufferGeometry.prototype)
 // so module load allocates nothing and raycast has zero UUID/id side effects while preserving Mesh.prototype.raycast dispatch.
-import { Object, Error, Uint16Array, Int32Array, Uint32Array, Float32Array, defineMethod, defineAccessor } from "../host.lil";
+import { Object, Error, Uint16Array, Int32Array, Uint32Array, Float32Array, defineNamedMethod, defineNamedGetter } from "../host.lil";
 import { BufferAttribute } from "../core/BufferAttribute.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
-import { object3DDispose } from "../core/Object3D.lil";
 import { DataTexture } from "../textures/DataTexture.lil";
 import { FloatType, RedIntegerFormat, UnsignedIntType, RGBAFormat } from "../constants.lil";
 import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
@@ -235,13 +234,7 @@ export class BatchedMesh extends Mesh {
 
       if (reference.getIndex() !== null) {
         // Reserve last u16 index for primitive restart.
-        JsValue indexArray = undefined;
-        if ((maxVertexCount as float) > 65535.0) {
-          indexArray = new _Uint32Array(maxIndexCount);
-        } else {
-          indexArray = new _Uint16Array(maxIndexCount);
-        }
-
+        JsValue indexArray = (maxVertexCount as float) > 65535.0 ? new _Uint32Array(maxIndexCount) : new _Uint16Array(maxIndexCount);
         geometry.setIndex(new BufferAttribute(indexArray, 1.0));
       }
 
@@ -402,20 +395,12 @@ export class BatchedMesh extends Mesh {
 
     JsValue geometryInfoList = self._geometryInfo;
     geometryInfo.vertexStart = self._nextVertexStart;
-    if (reservedVertexCount === -1.0) {
-      geometryInfo.reservedVertexCount = geometry.getAttribute("position").count;
-    } else {
-      geometryInfo.reservedVertexCount = reservedVertexCount;
-    }
+    geometryInfo.reservedVertexCount = reservedVertexCount === -1.0 ? geometry.getAttribute("position").count : reservedVertexCount;
 
     JsValue index = geometry.getIndex();
     if (index !== null) {
       geometryInfo.indexStart = self._nextIndexStart;
-      if (reservedIndexCount === -1.0) {
-        geometryInfo.reservedIndexCount = index.count;
-      } else {
-        geometryInfo.reservedIndexCount = reservedIndexCount;
-      }
+      geometryInfo.reservedIndexCount = reservedIndexCount === -1.0 ? index.count : reservedIndexCount;
     }
 
     if (
@@ -516,24 +501,12 @@ export class BatchedMesh extends Mesh {
     }
 
     // update the draw range
-    if (hasIndex) {
-      geometryInfo.start = geometryInfo.indexStart;
-      geometryInfo.count = geometryInfo.indexCount;
-    } else {
-      geometryInfo.start = geometryInfo.vertexStart;
-      geometryInfo.count = geometryInfo.vertexCount;
-    }
+    geometryInfo.start = hasIndex ? geometryInfo.indexStart : geometryInfo.vertexStart;
+    geometryInfo.count = hasIndex ? geometryInfo.indexCount : geometryInfo.vertexCount;
 
     // store the bounding boxes
-    geometryInfo.boundingBox = null;
-    if (geometry.boundingBox !== null) {
-      geometryInfo.boundingBox = geometry.boundingBox.clone();
-    }
-
-    geometryInfo.boundingSphere = null;
-    if (geometry.boundingSphere !== null) {
-      geometryInfo.boundingSphere = geometry.boundingSphere.clone();
-    }
+    geometryInfo.boundingBox = geometry.boundingBox !== null ? geometry.boundingBox.clone() : null;
+    geometryInfo.boundingSphere = geometry.boundingSphere !== null ? geometry.boundingSphere.clone() : null;
 
     self._visibilityChanged = true;
     return geometryId;
@@ -643,11 +616,7 @@ export class BatchedMesh extends Mesh {
       }
 
       nextVertexStart += geometryInfo.reservedVertexCount as float;
-      if (geometry.index.truthy()) {
-        geometryInfo.start = geometryInfo.indexStart;
-      } else {
-        geometryInfo.start = geometryInfo.vertexStart;
-      }
+      geometryInfo.start = geometry.index.truthy() ? geometryInfo.indexStart : geometryInfo.vertexStart;
     }
 
     self._nextIndexStart = nextIndexStart;
@@ -763,14 +732,9 @@ export class BatchedMesh extends Mesh {
     JsValue self = this as JsValue;
     self.validateInstanceId(instanceId);
     if (self._colorsTexture === null) {
-      if (color.isVector4.truthy()) {
-        return color.set(1.0, 1.0, 1.0, 1.0);
-      } else {
-        return color.setRGB(1.0, 1.0, 1.0);
-      }
-    } else {
-      return color.fromArray(self._colorsTexture.image.data, (instanceId as float) * 4.0);
+      return color.isVector4.truthy() ? color.set(1.0, 1.0, 1.0, 1.0) : color.setRGB(1.0, 1.0, 1.0);
     }
+    return color.fromArray(self._colorsTexture.image.data, (instanceId as float) * 4.0);
   }
 
   BatchedMesh setVisibleAt(JsValue instanceId, JsValue visible) {
@@ -954,7 +918,7 @@ export class BatchedMesh extends Mesh {
   }
 
   override void dispose() {
-    object3DDispose(this);
+    super.dispose();
     JsValue self = this as JsValue;
 
     // Assuming the geometry is not shared with other meshes
@@ -988,10 +952,7 @@ export class BatchedMesh extends Mesh {
     // the indexed version of the multi draw function requires specifying the start
     // offset in bytes.
     JsValue index = geometry.getIndex();
-    float bytesPerElement = 1.0;
-    if (index !== null) {
-      bytesPerElement = index.array.BYTES_PER_ELEMENT as float;
-    }
+    float bytesPerElement = index !== null ? (index.array.BYTES_PER_ELEMENT as float) : 1.0;
 
     // the "wireframe" attribute implicitly creates a line attribute in the renderer, which is double
     // the vertices to draw (3 lines per triangle) so we multiply the draw counts / starts and make
@@ -999,11 +960,7 @@ export class BatchedMesh extends Mesh {
     float multiDrawMultiplier = 1.0;
     if (material.wireframe.truthy()) {
       multiDrawMultiplier = 2.0;
-      if ((geometry.attributes.position.count as float) > 65535.0) {
-        bytesPerElement = 4.0;
-      } else {
-        bytesPerElement = 2.0;
-      }
+      bytesPerElement = (geometry.attributes.position.count as float) > 65535.0 ? 4.0 : 2.0;
     }
 
     JsValue instanceInfo = self._instanceInfo;
@@ -1056,14 +1013,7 @@ export class BatchedMesh extends Mesh {
           self.getBoundingSphereAt(geometryId, _sphere).applyMatrix4(_matrix);
 
           // determine whether the batched geometry is within the frustum
-          bool culled = false;
-          if (perObjectFrustumCulled) {
-            if (isArrayCam) {
-              culled = !_frustumArray.intersectsSphere(_sphere);
-            } else {
-              culled = !_frustum.intersectsSphere(_sphere);
-            }
-          }
+          bool culled = perObjectFrustumCulled && (isArrayCam ? !_frustumArray.intersectsSphere(_sphere) : !_frustum.intersectsSphere(_sphere));
 
           if (!culled) {
             // get the distance from camera used for sorting
@@ -1078,11 +1028,7 @@ export class BatchedMesh extends Mesh {
       JsValue list = _renderList.list;
       JsValue customSort = self.customSort;
       if (customSort === null) {
-        if (material.transparent.truthy()) {
-          list.sort(_sortTransparent);
-        } else {
-          list.sort(_sortOpaque);
-        }
+        list.sort(material.transparent.truthy() ? _sortTransparent : _sortOpaque);
       } else {
         customSort.call(self, list, camera);
       }
@@ -1092,22 +1038,8 @@ export class BatchedMesh extends Mesh {
         JsValue item = list[i];
         float start = (item.start as float) * bytesPerElement * multiDrawMultiplier;
         float count = (item.count as float) * multiDrawMultiplier;
-
-        if (isMerged) {
-          if (mergedDrawCount > 0.0 && mergedDrawStarts[mergedDrawCount - 1.0] === (start as JsValue) && mergedDrawCounts[mergedDrawCount - 1.0] === (count as JsValue)) {
-            mergedDrawInstanceCounts[mergedDrawCount - 1.0] = (mergedDrawInstanceCounts[mergedDrawCount - 1.0] as float) + 1.0;
-          } else {
-            mergedDrawStarts[mergedDrawCount] = start;
-            mergedDrawCounts[mergedDrawCount] = count;
-            mergedDrawInstanceCounts[mergedDrawCount] = 1.0;
-            mergedDrawCount += 1.0;
-          }
-        } else {
-          multiDrawStarts[multiDrawCount] = start;
-          multiDrawCounts[multiDrawCount] = count;
-        }
-
-        indirectArray[multiDrawCount] = item.index;
+        mergedDrawCount = recordDraw(isMerged, start, count, item.index, multiDrawCount, mergedDrawCount,
+          multiDrawStarts, multiDrawCounts, mergedDrawStarts, mergedDrawCounts, mergedDrawInstanceCounts, indirectArray);
         multiDrawCount += 1.0;
       }
 
@@ -1124,33 +1056,15 @@ export class BatchedMesh extends Mesh {
             // get the bounds in world space
             self.getMatrixAt(i, _matrix);
             self.getBoundingSphereAt(geometryId, _sphere).applyMatrix4(_matrix);
-            if (isArrayCam) {
-              culled = !_frustumArray.intersectsSphere(_sphere);
-            } else {
-              culled = !_frustum.intersectsSphere(_sphere);
-            }
+            culled = isArrayCam ? !_frustumArray.intersectsSphere(_sphere) : !_frustum.intersectsSphere(_sphere);
           }
 
           if (!culled) {
             JsValue geometryInfo = geometryInfoList[geometryId];
             float start = (geometryInfo.start as float) * bytesPerElement * multiDrawMultiplier;
             float count = (geometryInfo.count as float) * multiDrawMultiplier;
-
-            if (isMerged) {
-              if (mergedDrawCount > 0.0 && mergedDrawStarts[mergedDrawCount - 1.0] === (start as JsValue) && mergedDrawCounts[mergedDrawCount - 1.0] === (count as JsValue)) {
-                mergedDrawInstanceCounts[mergedDrawCount - 1.0] = (mergedDrawInstanceCounts[mergedDrawCount - 1.0] as float) + 1.0;
-              } else {
-                mergedDrawStarts[mergedDrawCount] = start;
-                mergedDrawCounts[mergedDrawCount] = count;
-                mergedDrawInstanceCounts[mergedDrawCount] = 1.0;
-                mergedDrawCount += 1.0;
-              }
-            } else {
-              multiDrawStarts[multiDrawCount] = start;
-              multiDrawCounts[multiDrawCount] = count;
-            }
-
-            indirectArray[multiDrawCount] = i;
+            mergedDrawCount = recordDraw(isMerged, start, count, i as JsValue, multiDrawCount, mergedDrawCount,
+              multiDrawStarts, multiDrawCounts, mergedDrawStarts, mergedDrawCounts, mergedDrawInstanceCounts, indirectArray);
             multiDrawCount += 1.0;
           }
         }
@@ -1166,24 +1080,38 @@ export class BatchedMesh extends Mesh {
 }
 export constructor BatchedMesh;
 
-void installGetter(JsValue proto, string key, JsValue getter) {
-  Object.defineProperty(getter, "name", object { value: "get " + key, configurable: true });
-  defineAccessor(proto, key, getter, undefined);
-}
-
-void installMethod(JsValue proto, string key, JsValue fn) {
-  Object.defineProperty(fn, "name", object { value: key, configurable: true });
-  defineMethod(proto, key, fn);
+float recordDraw(
+  bool isMerged, float start, float count, JsValue idx,
+  float multiDrawCount, float mergedDrawCount,
+  JsValue multiDrawStarts, JsValue multiDrawCounts,
+  JsValue mergedDrawStarts, JsValue mergedDrawCounts, JsValue mergedDrawInstanceCounts,
+  JsValue indirectArray
+) {
+  if (isMerged) {
+    if (mergedDrawCount > 0.0 && mergedDrawStarts[mergedDrawCount - 1.0] === (start as JsValue) && mergedDrawCounts[mergedDrawCount - 1.0] === (count as JsValue)) {
+      mergedDrawInstanceCounts[mergedDrawCount - 1.0] = (mergedDrawInstanceCounts[mergedDrawCount - 1.0] as float) + 1.0;
+    } else {
+      mergedDrawStarts[mergedDrawCount] = start;
+      mergedDrawCounts[mergedDrawCount] = count;
+      mergedDrawInstanceCounts[mergedDrawCount] = 1.0;
+      mergedDrawCount += 1.0;
+    }
+  } else {
+    multiDrawStarts[multiDrawCount] = start;
+    multiDrawCounts[multiDrawCount] = count;
+  }
+  indirectArray[multiDrawCount] = idx;
+  return mergedDrawCount;
 }
 
 JsValue _batchedProto = (BatchedMesh as JsValue).prototype;
 
-installGetter(_batchedProto, "maxInstanceCount", ((this JsValue self) => self._maxInstanceCount) as JsValue);
-installGetter(_batchedProto, "instanceCount", ((this JsValue self) => (self._instanceInfo.length - self._availableInstanceIds.length) as JsValue) as JsValue);
-installGetter(_batchedProto, "unusedVertexCount", ((this JsValue self) => ((self._maxVertexCount as float) - (self._nextVertexStart as float)) as JsValue) as JsValue);
-installGetter(_batchedProto, "unusedIndexCount", ((this JsValue self) => ((self._maxIndexCount as float) - (self._nextIndexStart as float)) as JsValue) as JsValue);
+defineNamedGetter(_batchedProto, "maxInstanceCount", ((this JsValue self) => self._maxInstanceCount) as JsValue);
+defineNamedGetter(_batchedProto, "instanceCount", ((this JsValue self) => (self._instanceInfo.length - self._availableInstanceIds.length) as JsValue) as JsValue);
+defineNamedGetter(_batchedProto, "unusedVertexCount", ((this JsValue self) => ((self._maxVertexCount as float) - (self._nextVertexStart as float)) as JsValue) as JsValue);
+defineNamedGetter(_batchedProto, "unusedIndexCount", ((this JsValue self) => ((self._maxIndexCount as float) - (self._nextIndexStart as float)) as JsValue) as JsValue);
 
-installMethod(_batchedProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
+defineNamedMethod(_batchedProto, "raycast", ((this JsValue self, JsValue raycaster, JsValue intersects) => {
   JsValue instanceInfo = self._instanceInfo;
   JsValue geometryInfoList = self._geometryInfo;
   JsValue matrixWorld = self.matrixWorld;
@@ -1262,22 +1190,14 @@ installMethod(_batchedProto, "raycast", ((this JsValue self, JsValue raycaster, 
   meshGeom.setDrawRange(0.0, _inf);
 }) as JsValue);
 
-installMethod(_batchedProto, "copy", ((this JsValue self, JsValue source) => {
+defineNamedMethod(_batchedProto, "copy", ((this JsValue self, JsValue source) => {
   meshCopy(self as Mesh, source, undefined);
 
   self.geometry = source.geometry.clone();
   self.perObjectFrustumCulled = source.perObjectFrustumCulled;
   self.sortObjects = source.sortObjects;
-  if (source.boundingBox !== null) {
-    self.boundingBox = source.boundingBox.clone();
-  } else {
-    self.boundingBox = null;
-  }
-  if (source.boundingSphere !== null) {
-    self.boundingSphere = source.boundingSphere.clone();
-  } else {
-    self.boundingSphere = null;
-  }
+  self.boundingBox = source.boundingBox !== null ? source.boundingBox.clone() : null;
+  self.boundingSphere = source.boundingSphere !== null ? source.boundingSphere.clone() : null;
 
   JsValue srcGeomInfo = source._geometryInfo;
   float gl = srcGeomInfo.length;
@@ -1285,16 +1205,8 @@ installMethod(_batchedProto, "copy", ((this JsValue self, JsValue source) => {
   for (float i = 0.0; i < gl; i += 1.0) {
     JsValue info = srcGeomInfo[i];
     JsValue copyInfo = Object.assign(object {}, info);
-    if (info.boundingBox !== null) {
-      copyInfo.boundingBox = info.boundingBox.clone();
-    } else {
-      copyInfo.boundingBox = null;
-    }
-    if (info.boundingSphere !== null) {
-      copyInfo.boundingSphere = info.boundingSphere.clone();
-    } else {
-      copyInfo.boundingSphere = null;
-    }
+    copyInfo.boundingBox = info.boundingBox !== null ? info.boundingBox.clone() : null;
+    copyInfo.boundingSphere = info.boundingSphere !== null ? info.boundingSphere.clone() : null;
     dstGeomInfo.push(copyInfo);
   }
   self._geometryInfo = dstGeomInfo;
@@ -1342,7 +1254,7 @@ installMethod(_batchedProto, "copy", ((this JsValue self, JsValue source) => {
   return self;
 }) as JsValue);
 
-installMethod(_batchedProto, "onBeforeRender", ((this JsValue self, JsValue renderer, JsValue scene, JsValue camera, JsValue geometry, JsValue material) => {
+defineNamedMethod(_batchedProto, "onBeforeRender", ((this JsValue self, JsValue renderer, JsValue scene, JsValue camera, JsValue geometry, JsValue material) => {
   if (renderer.isWebGPURenderer === true) {
     if (self._visibilityChanged.truthy() || self.perObjectFrustumCulled.truthy() || self.sortObjects.truthy()) {
       self._indirectTexture.needsUpdate = true;
@@ -1352,7 +1264,7 @@ installMethod(_batchedProto, "onBeforeRender", ((this JsValue self, JsValue rend
   }
 }) as JsValue);
 
-installMethod(_batchedProto, "onBeforeShadow", ((this JsValue self, JsValue renderer, JsValue obj, JsValue camera, JsValue shadowCamera, JsValue geometry, JsValue depthMaterial) => {
+defineNamedMethod(_batchedProto, "onBeforeShadow", ((this JsValue self, JsValue renderer, JsValue obj, JsValue camera, JsValue shadowCamera, JsValue geometry, JsValue depthMaterial) => {
   if (renderer.isWebGPURenderer !== true) {
     self._updateDrawParameters(shadowCamera, geometry, depthMaterial);
   }

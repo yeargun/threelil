@@ -1,10 +1,9 @@
 // Port of src/math/Triangle.js (three r187).
-// Zero top-level scratch allocations: scalar math in static helpers and closestPointToPoint, lazy Vector4
-// scratch for getInterpolatedAttribute. Public statics install via initTriangleABI() from src/three.lil so
-// closed-world apps calling Mesh without raycasting drop Triangle and Vector4 completely.
+// Zero Vector4 dependency: getInterpolatedAttribute reads into plain 4-component scratch objects so
+// closed-world Mesh apps drop both Triangle and Vector4 completely. Public statics install via
+// initTriangleABI() from src/three.lil.
 import { defineMethod } from "../host.lil";
 import { Vector3 } from "./Vector3.lil";
-import { Vector4 } from "./Vector4.lil";
 import { Plane } from "./Plane.lil";
 import { Box3 } from "./Box3.lil";
 
@@ -15,9 +14,9 @@ Vector3 _vbc = new Vector3();
 Vector3 _vap = new Vector3();
 Vector3 _vbp = new Vector3();
 Vector3 _vcp = new Vector3();
-JsValue _v40 = null;
-JsValue _v41 = null;
-JsValue _v42 = null;
+JsValue _a0 = object { x: 0.0, y: 0.0, z: 0.0, w: 0.0 };
+JsValue _a1 = object { x: 0.0, y: 0.0, z: 0.0, w: 0.0 };
+JsValue _a2 = object { x: 0.0, y: 0.0, z: 0.0, w: 0.0 };
 
 export Vector3 triangleGetNormal(Vector3 a, Vector3 b, Vector3 c, Vector3 target) {
   float bx = b.x; float by = b.y; float bz = b.z;
@@ -90,28 +89,22 @@ export JsValue triangleGetInterpolation(Vector3 point, Vector3 p1, Vector3 p2, V
   return target;
 }
 
+void readAttr4(JsValue dst, JsValue attr, JsValue index) {
+  dst.x = attr.getX(index);
+  dst.y = attr.getY(index);
+  dst.z = attr.getZ(index);
+  dst.w = attr.getW(index);
+}
+
 export JsValue triangleGetInterpolatedAttribute(JsValue attr, JsValue i1, JsValue i2, JsValue i3, Vector3 barycoord, JsValue target) {
-  if (_v40 === null) {
-    _v40 = new Vector4() as JsValue;
-    _v41 = new Vector4() as JsValue;
-    _v42 = new Vector4() as JsValue;
-  }
-  Vector4 v40 = _v40 as Vector4;
-  Vector4 v41 = _v41 as Vector4;
-  Vector4 v42 = _v42 as Vector4;
-
-  v40.setScalar(0.0);
-  v41.setScalar(0.0);
-  v42.setScalar(0.0);
-
-  v40.fromBufferAttribute(attr, i1);
-  v41.fromBufferAttribute(attr, i2);
-  v42.fromBufferAttribute(attr, i3);
+  readAttr4(_a0, attr, i1);
+  readAttr4(_a1, attr, i2);
+  readAttr4(_a2, attr, i3);
 
   target.setScalar(0);
-  target.addScaledVector(v40 as JsValue, barycoord.x);
-  target.addScaledVector(v41 as JsValue, barycoord.y);
-  target.addScaledVector(v42 as JsValue, barycoord.z);
+  target.addScaledVector(_a0, barycoord.x);
+  target.addScaledVector(_a1, barycoord.y);
+  target.addScaledVector(_a2, barycoord.z);
 
   return target;
 }

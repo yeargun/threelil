@@ -132,12 +132,9 @@ export sealed class Object3D extends EventDispatcher {
     return this;
   }
 
-  JsValue rotateX(JsValue angle) {
-    JsValue self = this as JsValue; return (this as JsValue).rotateOnAxis(_xAxis, angle); }
-  JsValue rotateY(JsValue angle) {
-    JsValue self = this as JsValue; return (this as JsValue).rotateOnAxis(_yAxis, angle); }
-  JsValue rotateZ(JsValue angle) {
-    JsValue self = this as JsValue; return (this as JsValue).rotateOnAxis(_zAxis, angle); }
+  JsValue rotateX(JsValue angle) { return (this as JsValue).rotateOnAxis(_xAxis, angle); }
+  JsValue rotateY(JsValue angle) { return (this as JsValue).rotateOnAxis(_yAxis, angle); }
+  JsValue rotateZ(JsValue angle) { return (this as JsValue).rotateOnAxis(_zAxis, angle); }
 
   Object3D translateOnAxis(Vector3 axis, float distance) {
     JsValue self = this as JsValue;
@@ -146,12 +143,9 @@ export sealed class Object3D extends EventDispatcher {
     return this;
   }
 
-  JsValue translateX(JsValue distance) {
-    JsValue self = this as JsValue; return (this as JsValue).translateOnAxis(_xAxis, distance); }
-  JsValue translateY(JsValue distance) {
-    JsValue self = this as JsValue; return (this as JsValue).translateOnAxis(_yAxis, distance); }
-  JsValue translateZ(JsValue distance) {
-    JsValue self = this as JsValue; return (this as JsValue).translateOnAxis(_zAxis, distance); }
+  JsValue translateX(JsValue distance) { return (this as JsValue).translateOnAxis(_xAxis, distance); }
+  JsValue translateY(JsValue distance) { return (this as JsValue).translateOnAxis(_yAxis, distance); }
+  JsValue translateZ(JsValue distance) { return (this as JsValue).translateOnAxis(_zAxis, distance); }
 
   Vector3 localToWorld(Vector3 vector) {
     JsValue self = this as JsValue;
@@ -267,12 +261,10 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   JsValue getObjectById(JsValue id) {
-    JsValue self = this as JsValue;
     return (this as JsValue).getObjectByProperty("id", id);
   }
 
   JsValue getObjectByName(JsValue name) {
-    JsValue self = this as JsValue;
     return (this as JsValue).getObjectByProperty("name", name);
   }
 
@@ -322,13 +314,15 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   virtual Vector3 getWorldDirection(Vector3 target) {
-    return object3DGetWorldDirection(this, target);
+    JsValue self = this as JsValue;
+    self.updateWorldMatrix(true, false);
+    float[] e = (self.matrixWorld as Matrix4).elements;
+    return target.set(e[8], e[9], e[10]).normalize();
   }
 
   virtual void raycast() {}
 
   virtual bool intersectsFrustum() {
-    JsValue self = this as JsValue;
     return true;
   }
 
@@ -383,11 +377,167 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   virtual void updateWorldMatrix(JsValue updateParents, JsValue updateChildren, JsValue force = false) {
-    object3DUpdateWorldMatrix(this, updateParents, updateChildren, force);
+    JsValue self = this as JsValue;
+    JsValue parent = self.parent;
+    if (updateParents === true && parent !== null) {
+      parent.updateWorldMatrix(true, false);
+    }
+    if (self.matrixAutoUpdate as bool) self.updateMatrix();
+    if ((self.matrixWorldNeedsUpdate || force) as bool) {
+      if (self.matrixWorldAutoUpdate === true) {
+        if (self.parent === null) {
+          (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
+        } else {
+          (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
+        }
+      }
+      self.matrixWorldNeedsUpdate = false;
+      force = true;
+    }
+    if (updateChildren === true) {
+      JsValue children = self.children;
+      float l = children.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        children[i].updateWorldMatrix(false, true, force);
+      }
+    }
   }
 
   virtual JsValue toJSON(JsValue meta) {
-    return object3DToJSON(this as JsValue, meta);
+    JsValue self = this as JsValue;
+    bool isRootObject = meta === undefined || typeof meta === "string";
+    JsValue output = object {};
+    if (isRootObject) {
+      meta = object {
+        geometries: object {},
+        materials: object {},
+        textures: object {},
+        images: object {},
+        shapes: object {},
+        skeletons: object {},
+        animations: object {},
+        nodes: object {}
+      };
+      output.metadata = object { version: 4.7, type: "Object", generator: "Object3D.toJSON" };
+    }
+    JsValue obj = object {
+      uuid: self.uuid,
+      type: self.type,
+      name: self.name,
+      castShadow: self.castShadow,
+      receiveShadow: self.receiveShadow,
+      visible: self.visible,
+      frustumCulled: self.frustumCulled,
+      renderOrder: self.renderOrder
+    };
+    obj["static"] = self["static"];
+    obj.matrixAutoUpdate = self.matrixAutoUpdate;
+    if (Object.keys(self.userData).length > 0.0) obj.userData = self.userData;
+    obj.layers = self.layers.mask;
+    obj.matrix = self.matrix.toArray();
+    obj.up = self.up.toArray();
+    if (self.pivot !== null) obj.pivot = self.pivot.toArray();
+    if (self.morphTargetDictionary !== undefined) obj.morphTargetDictionary = Object.assign(object {}, self.morphTargetDictionary);
+    if (self.morphTargetInfluences !== undefined) obj.morphTargetInfluences = self.morphTargetInfluences.slice();
+    if (self.isInstancedMesh as bool) {
+      obj.type = "InstancedMesh";
+      obj.count = self.count;
+      obj.instanceMatrix = self.instanceMatrix.toJSON();
+      if (self.instanceColor !== null) obj.instanceColor = self.instanceColor.toJSON();
+    }
+    if (self.isBatchedMesh as bool) {
+      obj.type = "BatchedMesh";
+      obj.perObjectFrustumCulled = self.perObjectFrustumCulled;
+      obj.sortObjects = self.sortObjects;
+      obj.drawRanges = self._drawRanges;
+      obj.reservedRanges = self._reservedRanges;
+      obj.geometryInfo = self._geometryInfo.map(boundsInfo);
+      obj.instanceInfo = self._instanceInfo.map((JsValue info) => Object.assign(object {}, info));
+      obj.availableInstanceIds = self._availableInstanceIds.slice();
+      obj.availableGeometryIds = self._availableGeometryIds.slice();
+      obj.nextIndexStart = self._nextIndexStart;
+      obj.nextVertexStart = self._nextVertexStart;
+      obj.geometryCount = self._geometryCount;
+      obj.maxInstanceCount = self._maxInstanceCount;
+      obj.maxVertexCount = self._maxVertexCount;
+      obj.maxIndexCount = self._maxIndexCount;
+      obj.geometryInitialized = self._geometryInitialized;
+      obj.matricesTexture = self._matricesTexture.toJSON(meta);
+      obj.indirectTexture = self._indirectTexture.toJSON(meta);
+      if (self._colorsTexture !== null) obj.colorsTexture = self._colorsTexture.toJSON(meta);
+      if (self.boundingSphere !== null) obj.boundingSphere = self.boundingSphere.toJSON();
+      if (self.boundingBox !== null) obj.boundingBox = self.boundingBox.toJSON();
+    }
+    if (self.isScene as bool) {
+      if (self.background as bool) {
+        if (self.background.isColor as bool) {
+          obj.background = self.background.toJSON();
+        } else if (self.background.isTexture as bool) {
+          obj.background = self.background.toJSON(meta).uuid;
+        }
+      }
+      if ((self.environment && self.environment.isTexture) as bool && self.environment.isRenderTargetTexture !== true) {
+        obj.environment = self.environment.toJSON(meta).uuid;
+      }
+    } else if ((self.isMesh || self.isLine || self.isPoints) as bool) {
+      obj.geometry = serialize(meta, meta.geometries, self.geometry);
+      JsValue parameters = self.geometry.parameters;
+      if (parameters !== undefined && parameters.shapes !== undefined) {
+        JsValue shapes = parameters.shapes;
+        if (shapes.isArray()) {
+          float l = shapes.length;
+          for (float i = 0.0; i < l; i += 1.0) serialize(meta, meta.shapes, shapes[i]);
+        } else {
+          serialize(meta, meta.shapes, shapes);
+        }
+      }
+    }
+    if (self.isSkinnedMesh as bool) {
+      obj.bindMode = self.bindMode;
+      obj.bindMatrix = self.bindMatrix.toArray();
+      if (self.skeleton !== undefined) {
+        serialize(meta, meta.skeletons, self.skeleton);
+        obj.skeleton = self.skeleton.uuid;
+      }
+    }
+    if (self.material !== undefined) {
+      if (self.material.isArray()) {
+        JsValue uuids = [] as JsValue;
+        float l = self.material.length;
+        for (float i = 0.0; i < l; i += 1.0) uuids.push(serialize(meta, meta.materials, self.material[i]));
+        obj.material = uuids;
+      } else {
+        obj.material = serialize(meta, meta.materials, self.material);
+      }
+    }
+    if (self.children.length > 0.0) {
+      obj.children = [] as JsValue;
+      for (float i = 0.0; i < self.children.length; i += 1.0) obj.children.push(self.children[i].toJSON(meta).object);
+    }
+    if (self.animations.length > 0.0) {
+      obj.animations = [] as JsValue;
+      for (float i = 0.0; i < self.animations.length; i += 1.0) obj.animations.push(serialize(meta, meta.animations, self.animations[i]));
+    }
+    if (isRootObject) {
+      JsValue geometries = extractFromCache(meta.geometries);
+      JsValue materials = extractFromCache(meta.materials);
+      JsValue textures = extractFromCache(meta.textures);
+      JsValue images = extractFromCache(meta.images);
+      JsValue shapes = extractFromCache(meta.shapes);
+      JsValue skeletons = extractFromCache(meta.skeletons);
+      JsValue animations = extractFromCache(meta.animations);
+      JsValue nodes = extractFromCache(meta.nodes);
+      if (geometries.length > 0.0) output.geometries = geometries;
+      if (materials.length > 0.0) output.materials = materials;
+      if (textures.length > 0.0) output.textures = textures;
+      if (images.length > 0.0) output.images = images;
+      if (shapes.length > 0.0) output.shapes = shapes;
+      if (skeletons.length > 0.0) output.skeletons = skeletons;
+      if (animations.length > 0.0) output.animations = animations;
+      if (nodes.length > 0.0) output.nodes = nodes;
+    }
+    output.object = obj;
+    return output;
   }
 
   virtual JsValue clone(JsValue recursive) {
@@ -401,17 +551,10 @@ export sealed class Object3D extends EventDispatcher {
   }
 
   virtual void dispose() {
-    object3DDispose(this);
+    (this as JsValue).dispatchEvent(object { type: "dispose" });
   }
 }
 export constructor Object3D;
-
-export Vector3 object3DGetWorldDirection(Object3D obj, Vector3 target) {
-  JsValue self = obj as JsValue;
-  self.updateWorldMatrix(true, false);
-  float[] e = (self.matrixWorld as Matrix4).elements;
-  return target.set(e[8], e[9], e[10]).normalize();
-}
 
 export void object3DUpdateMatrixWorld(Object3D obj, JsValue force = false) {
   JsValue self = obj as JsValue;
@@ -434,33 +577,6 @@ export void object3DUpdateMatrixWorld(Object3D obj, JsValue force = false) {
   }
 }
 
-export void object3DUpdateWorldMatrix(Object3D obj, JsValue updateParents, JsValue updateChildren, JsValue force = false) {
-  JsValue self = obj as JsValue;
-  JsValue parent = self.parent;
-  if (updateParents === true && parent !== null) {
-    parent.updateWorldMatrix(true, false);
-  }
-  if (self.matrixAutoUpdate as bool) self.updateMatrix();
-  if ((self.matrixWorldNeedsUpdate || force) as bool) {
-    if (self.matrixWorldAutoUpdate === true) {
-      if (self.parent === null) {
-        (self.matrixWorld as Matrix4).copy((self.matrix as Matrix4));
-      } else {
-        (self.matrixWorld as Matrix4).multiplyMatrices(self.parent.matrixWorld as Matrix4, (self.matrix as Matrix4));
-      }
-    }
-    self.matrixWorldNeedsUpdate = false;
-    force = true;
-  }
-  if (updateChildren === true) {
-    JsValue children = self.children;
-    float l = children.length;
-    for (float i = 0.0; i < l; i += 1.0) {
-      children[i].updateWorldMatrix(false, true, force);
-    }
-  }
-}
-
 export Object3D object3DCopy(Object3D obj, JsValue source, JsValue recursive = true) {
   JsValue self = obj as JsValue;
   self.name = source.name;
@@ -469,11 +585,7 @@ export Object3D object3DCopy(Object3D obj, JsValue source, JsValue recursive = t
   ((self.rotation as Euler) as JsValue).order = source.rotation.order;
   (self.quaternion as Quaternion).copy(source.quaternion as Quaternion);
   (self.scale as Vector3).copy(source.scale as Vector3);
-  if (source.pivot !== null) {
-    self.pivot = source.pivot.clone();
-  } else {
-    self.pivot = null;
-  }
+  self.pivot = source.pivot !== null ? source.pivot.clone() : null;
   (self.matrix as Matrix4).copy(source.matrix as Matrix4);
   (self.matrixWorld as Matrix4).copy(source.matrixWorld as Matrix4);
   self.matrixAutoUpdate = source.matrixAutoUpdate;
@@ -497,10 +609,6 @@ export Object3D object3DCopy(Object3D obj, JsValue source, JsValue recursive = t
   return obj;
 }
 
-export void object3DDispose(Object3D obj) {
-  (obj as JsValue).dispatchEvent(object { type: "dispose" });
-}
-
 JsValue _O3 = Object3D as JsValue;
 _O3.DEFAULT_UP = new Vector3(0.0, 1.0, 0.0) as JsValue;
 _O3.DEFAULT_MATRIX_AUTO_UPDATE = true;
@@ -511,13 +619,14 @@ _O3.DEFAULT_MATRIX_WORLD_AUTO_UPDATE = true;
 void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternion quaternion, Vector3 scale) {
   rotation._onChange(() => { quaternion.setFromEuler(rotation as JsValue, false); });
   quaternion._onChange(() => { rotation.setFromQuaternion(quaternion, undefined, false); });
-  Object.defineProperties(self, JS.object(
-    "position", JS.object("configurable", true, "enumerable", true, "value", position),
-    "rotation", JS.object("configurable", true, "enumerable", true, "value", rotation),
-    "quaternion", JS.object("configurable", true, "enumerable", true, "value", quaternion),
-    "scale", JS.object("configurable", true, "enumerable", true, "value", scale),
-    "modelViewMatrix", JS.object("value", newMatrix4()),
-    "normalMatrix", JS.object("value", newMatrix3())));
+  Object.defineProperties(self, object {
+    position: object { configurable: true, enumerable: true, value: position as JsValue },
+    rotation: object { configurable: true, enumerable: true, value: rotation as JsValue },
+    quaternion: object { configurable: true, enumerable: true, value: quaternion as JsValue },
+    scale: object { configurable: true, enumerable: true, value: scale as JsValue },
+    modelViewMatrix: object { value: newMatrix4() as JsValue },
+    normalMatrix: object { value: newMatrix3() as JsValue }
+  });
 }
 
 JsValue serialize(JsValue meta, JsValue library, JsValue element) {
@@ -539,153 +648,8 @@ JsValue extractFromCache(JsValue cache) {
 }
 
 JsValue boundsInfo(JsValue info) {
-  JsValue out = Object.assign(JS.object(), info);
-  JsValue box = undefined;
-  if (info.boundingBox as bool) box = info.boundingBox.toJSON();
-  out.boundingBox = box;
-  JsValue sphere = undefined;
-  if (info.boundingSphere as bool) sphere = info.boundingSphere.toJSON();
-  out.boundingSphere = sphere;
+  JsValue out = Object.assign(object {}, info);
+  out.boundingBox = (info.boundingBox as bool) ? info.boundingBox.toJSON() : undefined;
+  out.boundingSphere = (info.boundingSphere as bool) ? info.boundingSphere.toJSON() : undefined;
   return out;
-}
-
-export JsValue object3DToJSON(JsValue self, JsValue meta) {
-  bool isRootObject = meta === undefined || typeof meta === "string";
-  JsValue output = JS.object();
-  if (isRootObject) {
-    meta = JS.object("geometries", JS.object(), "materials", JS.object(), "textures", JS.object(), "images", JS.object(),
-      "shapes", JS.object(), "skeletons", JS.object(), "animations", JS.object(), "nodes", JS.object());
-    output.metadata = JS.object("version", 4.7, "type", "Object", "generator", "Object3D.toJSON");
-  }
-  JsValue object = JS.object();
-  object.uuid = self.uuid;
-  object.type = self.type;
-  object.name = self.name;
-  object.castShadow = self.castShadow;
-  object.receiveShadow = self.receiveShadow;
-  object.visible = self.visible;
-  object.frustumCulled = self.frustumCulled;
-  object.renderOrder = self.renderOrder;
-  object["static"] = self["static"];
-  object.matrixAutoUpdate = self.matrixAutoUpdate;
-  if (Object.keys(self.userData).length > 0.0) object.userData = self.userData;
-  object.layers = self.layers.mask;
-  object.matrix = self.matrix.toArray();
-  object.up = self.up.toArray();
-  if (self.pivot !== null) object.pivot = self.pivot.toArray();
-  if (self.morphTargetDictionary !== undefined) object.morphTargetDictionary = Object.assign(JS.object(), self.morphTargetDictionary);
-  if (self.morphTargetInfluences !== undefined) object.morphTargetInfluences = self.morphTargetInfluences.slice();
-  if (self.isInstancedMesh as bool) {
-    object.type = "InstancedMesh";
-    object.count = self.count;
-    object.instanceMatrix = self.instanceMatrix.toJSON();
-    if (self.instanceColor !== null) object.instanceColor = self.instanceColor.toJSON();
-  }
-  if (self.isBatchedMesh as bool) {
-    object.type = "BatchedMesh";
-    object.perObjectFrustumCulled = self.perObjectFrustumCulled;
-    object.sortObjects = self.sortObjects;
-    object.drawRanges = self._drawRanges;
-    object.reservedRanges = self._reservedRanges;
-    object.geometryInfo = self._geometryInfo.map(boundsInfo);
-    object.instanceInfo = self._instanceInfo.map((JsValue info) => Object.assign(JS.object(), info));
-    object.availableInstanceIds = self._availableInstanceIds.slice();
-    object.availableGeometryIds = self._availableGeometryIds.slice();
-    object.nextIndexStart = self._nextIndexStart;
-    object.nextVertexStart = self._nextVertexStart;
-    object.geometryCount = self._geometryCount;
-    object.maxInstanceCount = self._maxInstanceCount;
-    object.maxVertexCount = self._maxVertexCount;
-    object.maxIndexCount = self._maxIndexCount;
-    object.geometryInitialized = self._geometryInitialized;
-    object.matricesTexture = self._matricesTexture.toJSON(meta);
-    object.indirectTexture = self._indirectTexture.toJSON(meta);
-    if (self._colorsTexture !== null) {
-      object.colorsTexture = self._colorsTexture.toJSON(meta);
-    }
-    if (self.boundingSphere !== null) {
-      object.boundingSphere = self.boundingSphere.toJSON();
-    }
-    if (self.boundingBox !== null) {
-      object.boundingBox = self.boundingBox.toJSON();
-    }
-  }
-  if (self.isScene as bool) {
-    if (self.background as bool) {
-      if (self.background.isColor as bool) {
-        object.background = self.background.toJSON();
-      } else if (self.background.isTexture as bool) {
-        object.background = self.background.toJSON(meta).uuid;
-      }
-    }
-    if ((self.environment && self.environment.isTexture) as bool && self.environment.isRenderTargetTexture !== true) {
-      object.environment = self.environment.toJSON(meta).uuid;
-    }
-  } else if ((self.isMesh || self.isLine || self.isPoints) as bool) {
-    object.geometry = serialize(meta, meta.geometries, self.geometry);
-    JsValue parameters = self.geometry.parameters;
-    if (parameters !== undefined && parameters.shapes !== undefined) {
-      JsValue shapes = parameters.shapes;
-      if (shapes.isArray()) {
-        float l = shapes.length;
-        for (float i = 0.0; i < l; i += 1.0) {
-          serialize(meta, meta.shapes, shapes[i]);
-        }
-      } else {
-        serialize(meta, meta.shapes, shapes);
-      }
-    }
-  }
-  if (self.isSkinnedMesh as bool) {
-    object.bindMode = self.bindMode;
-    object.bindMatrix = self.bindMatrix.toArray();
-    if (self.skeleton !== undefined) {
-      serialize(meta, meta.skeletons, self.skeleton);
-      object.skeleton = self.skeleton.uuid;
-    }
-  }
-  if (self.material !== undefined) {
-    if (self.material.isArray()) {
-      JsValue uuids = [] as JsValue;
-      float l = self.material.length;
-      for (float i = 0.0; i < l; i += 1.0) {
-        uuids.push(serialize(meta, meta.materials, self.material[i]));
-      }
-      object.material = uuids;
-    } else {
-      object.material = serialize(meta, meta.materials, self.material);
-    }
-  }
-  if (self.children.length > 0.0) {
-    object.children = [] as JsValue;
-    for (float i = 0.0; i < self.children.length; i += 1.0) {
-      object.children.push(self.children[i].toJSON(meta).object);
-    }
-  }
-  if (self.animations.length > 0.0) {
-    object.animations = [] as JsValue;
-    for (float i = 0.0; i < self.animations.length; i += 1.0) {
-      object.animations.push(serialize(meta, meta.animations, self.animations[i]));
-    }
-  }
-  if (isRootObject) {
-    JsValue geometries = extractFromCache(meta.geometries);
-    JsValue materials = extractFromCache(meta.materials);
-    JsValue textures = extractFromCache(meta.textures);
-    JsValue images = extractFromCache(meta.images);
-    JsValue shapes = extractFromCache(meta.shapes);
-    JsValue skeletons = extractFromCache(meta.skeletons);
-    JsValue animations = extractFromCache(meta.animations);
-    JsValue nodes = extractFromCache(meta.nodes);
-    if (geometries.length > 0.0) output.geometries = geometries;
-    if (materials.length > 0.0) output.materials = materials;
-    if (textures.length > 0.0) output.textures = textures;
-    if (images.length > 0.0) output.images = images;
-    if (shapes.length > 0.0) output.shapes = shapes;
-    if (skeletons.length > 0.0) output.skeletons = skeletons;
-    if (animations.length > 0.0) output.animations = animations;
-    if (nodes.length > 0.0) output.nodes = nodes;
-  }
-  output.object = object;
-  return output;
 }

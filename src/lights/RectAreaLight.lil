@@ -1,6 +1,6 @@
 // Port of src/lights/RectAreaLight.js (three r187).
-import { Object, defineMethod, defineAccessor } from "../host.lil";
-import { Light, lightCopy, lightToJSON } from "./Light.lil";
+import { Math, defineNamedMethod, defineAccessor } from "../host.lil";
+import { Light, lightCopy } from "./Light.lil";
 
 export class RectAreaLight extends Light {
   init(JsValue color, JsValue intensity, JsValue width = 10.0, JsValue height = 10.0) {
@@ -14,7 +14,7 @@ export class RectAreaLight extends Light {
 
   override JsValue toJSON(JsValue meta) {
     JsValue self = this as JsValue;
-    JsValue data = lightToJSON(self, meta);
+    JsValue data = super.toJSON(meta);
     data.object.width = self.width;
     data.object.height = self.height;
     return data;
@@ -22,20 +22,14 @@ export class RectAreaLight extends Light {
 }
 export constructor RectAreaLight;
 
-export RectAreaLight rectAreaLightCopy(RectAreaLight light, JsValue source) {
-  lightCopy(light, source, undefined);
-  JsValue self = light as JsValue;
-  self.width = source.width;
-  self.height = source.height;
-  return light;
-}
-
 JsValue _proto = (RectAreaLight as JsValue).prototype;
 defineAccessor(_proto, "power",
-  ((this JsValue self) => (self.intensity as float) * (self.width as float) * (self.height as float) * 3.141592653589793) as JsValue,
-  ((this JsValue self, JsValue power) => { self.intensity = (power as float) / ((self.width as float) * (self.height as float) * 3.141592653589793); }) as JsValue);
+  ((this JsValue self) => (self.intensity as float) * (self.width as float) * (self.height as float) * Math.PI) as JsValue,
+  ((this JsValue self, JsValue power) => { self.intensity = (power as float) / ((self.width as float) * (self.height as float) * Math.PI); }) as JsValue);
 
-JsValue _copy = ((this JsValue self, JsValue source) =>
-  rectAreaLightCopy(self as RectAreaLight, source) as JsValue) as JsValue;
-Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
-defineMethod(_proto, "copy", _copy);
+defineNamedMethod(_proto, "copy", ((this JsValue self, JsValue source) => {
+  lightCopy(self as Light, source, undefined);
+  self.width = source.width;
+  self.height = source.height;
+  return self;
+}) as JsValue);

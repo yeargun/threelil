@@ -49,10 +49,8 @@ export class Box2 {
 
   Box2 makeEmpty() {
     float inf = 1.0 / 0.0;
-    Vector2 mn = this.min;
-    mn.y = inf; mn.x = inf;
-    Vector2 mx = this.max;
-    mx.y = -inf; mx.x = -inf;
+    this.min.x = this.min.y = inf;
+    this.max.x = this.max.y = -inf;
     return this;
   }
 
@@ -61,22 +59,16 @@ export class Box2 {
   }
 
   Vector2 getCenter(Vector2 target) {
-    if (this.isEmpty()) return target.set(0.0, 0.0);
-    return target.addVectors(this.min, this.max).multiplyScalar(0.5);
+    return this.isEmpty() ? target.set(0.0, 0.0) : target.addVectors(this.min, this.max).multiplyScalar(0.5);
   }
 
   Vector2 getSize(Vector2 target) {
-    if (this.isEmpty()) return target.set(0.0, 0.0);
-    return target.subVectors(this.max, this.min);
+    return this.isEmpty() ? target.set(0.0, 0.0) : target.subVectors(this.max, this.min);
   }
 
   Box2 expandByPoint(Vector2 point) {
-    Vector2 mn = this.min;
-    mn.x = mn.x.min(point.x);
-    mn.y = mn.y.min(point.y);
-    Vector2 mx = this.max;
-    mx.x = mx.x.max(point.x);
-    mx.y = mx.y.max(point.y);
+    this.min.min(point);
+    this.max.max(point);
     return this;
   }
 

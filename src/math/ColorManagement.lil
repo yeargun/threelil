@@ -9,13 +9,11 @@ import { Color } from "./Color.lil";
 import { SRGBColorSpace, LinearSRGBColorSpace, NoColorSpace, LinearTransfer, SRGBTransfer } from "../constants.lil";
 
 export float SRGBToLinear(float c) {
-  if (c < 0.04045) return c * 0.0773993808;
-  return Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
+  return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
 }
 
 export float LinearToSRGB(float c) {
-  if (c < 0.0031308) return c * 12.92;
-  return 1.055 * (Math.pow(c, 0.41666)) - 0.055;
+  return c < 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 0.41666) - 0.055;
 }
 
 // ColorManagement.convert with `cm` as `this`.
@@ -23,16 +21,18 @@ export Color colorSpaceConvert(JsValue cm, Color color, JsValue sourceColorSpace
   if (cm.enabled === false || sourceColorSpace === targetColorSpace || !sourceColorSpace.truthy() || !targetColorSpace.truthy()) {
     return color;
   }
-  if (cm.spaces[sourceColorSpace].transfer === SRGBTransfer) {
+  JsValue src = cm.spaces[sourceColorSpace];
+  JsValue dst = cm.spaces[targetColorSpace];
+  if (src.transfer === SRGBTransfer) {
     color.r = SRGBToLinear(color.r);
     color.g = SRGBToLinear(color.g);
     color.b = SRGBToLinear(color.b);
   }
-  if (cm.spaces[sourceColorSpace].primaries !== cm.spaces[targetColorSpace].primaries) {
-    color.applyMatrix3(cm.spaces[sourceColorSpace].toXYZ);
-    color.applyMatrix3(cm.spaces[targetColorSpace].fromXYZ);
+  if (src.primaries !== dst.primaries) {
+    color.applyMatrix3(src.toXYZ);
+    color.applyMatrix3(dst.fromXYZ);
   }
-  if (cm.spaces[targetColorSpace].transfer === SRGBTransfer) {
+  if (dst.transfer === SRGBTransfer) {
     color.r = LinearToSRGB(color.r);
     color.g = LinearToSRGB(color.g);
     color.b = LinearToSRGB(color.b);
@@ -41,43 +41,35 @@ export Color colorSpaceConvert(JsValue cm, Color color, JsValue sourceColorSpace
 }
 
 JsValue createColorManagement() {
-  JsValue cm = JS.object(
-    "enabled", true,
-    "workingColorSpace", LinearSRGBColorSpace,
-    "spaces", JS.object(),
-    "convert", (this JsValue self, JsValue color, JsValue sourceColorSpace, JsValue targetColorSpace) =>
-      colorSpaceConvert(self, color as Color, sourceColorSpace, targetColorSpace) as JsValue,
-    "workingToColorSpace", (this JsValue self, JsValue color, JsValue targetColorSpace) =>
-      self.convert(color, self.workingColorSpace, targetColorSpace),
-    "colorSpaceToWorking", (this JsValue self, JsValue color, JsValue sourceColorSpace) =>
-      self.convert(color, sourceColorSpace, self.workingColorSpace),
-    "getPrimaries", (this JsValue self, JsValue colorSpace) => self.spaces[colorSpace].primaries,
-    "getTransfer", (this JsValue self, JsValue colorSpace) => {
-      if (colorSpace === NoColorSpace) return LinearTransfer as JsValue;
-      return self.spaces[colorSpace].transfer;
-    },
-    "getToneMappingMode", (this JsValue self, JsValue colorSpace) =>
-      self.spaces[colorSpace].outputColorSpaceConfig.toneMappingMode || "standard",
-    "getLuminanceCoefficients", (this JsValue self, JsValue target, JsValue colorSpace = undefined) => {
-      JsValue cs = colorSpace;
-      if (cs === undefined) cs = self.workingColorSpace;
-      return target.fromArray(self.spaces[cs].luminanceCoefficients);
-    },
-    "define", (this JsValue self, JsValue colorSpaces) => {
+  JsValue cm = object {
+    enabled: true,
+    workingColorSpace: LinearSRGBColorSpace,
+    spaces: object {},
+    convert: ((this JsValue self, JsValue color, JsValue sourceColorSpace, JsValue targetColorSpace) =>
+      colorSpaceConvert(self, color as Color, sourceColorSpace, targetColorSpace) as JsValue) as JsValue,
+    workingToColorSpace: ((this JsValue self, JsValue color, JsValue targetColorSpace) =>
+      self.convert(color, self.workingColorSpace, targetColorSpace)) as JsValue,
+    colorSpaceToWorking: ((this JsValue self, JsValue color, JsValue sourceColorSpace) =>
+      self.convert(color, sourceColorSpace, self.workingColorSpace)) as JsValue,
+    getPrimaries: ((this JsValue self, JsValue colorSpace) => self.spaces[colorSpace].primaries) as JsValue,
+    getTransfer: ((this JsValue self, JsValue colorSpace) =>
+      colorSpace === NoColorSpace ? (LinearTransfer as JsValue) : self.spaces[colorSpace].transfer) as JsValue,
+    getToneMappingMode: ((this JsValue self, JsValue colorSpace) =>
+      self.spaces[colorSpace].outputColorSpaceConfig.toneMappingMode || "standard") as JsValue,
+    getLuminanceCoefficients: ((this JsValue self, JsValue target, JsValue colorSpace = undefined) =>
+      target.fromArray(self.spaces[colorSpace === undefined ? self.workingColorSpace : colorSpace].luminanceCoefficients)) as JsValue,
+    define: ((this JsValue self, JsValue colorSpaces) => {
       Object.assign(self.spaces, colorSpaces);
       return undefined;
-    },
+    }) as JsValue,
     // Internal APIs
-    "_getMatrix", (this JsValue self, JsValue targetMatrix, JsValue sourceColorSpace, JsValue targetColorSpace) =>
-      targetMatrix.copy(self.spaces[targetColorSpace].fromXYZ).multiply(self.spaces[sourceColorSpace].toXYZ),
-    "_getDrawingBufferColorSpace", (this JsValue self, JsValue colorSpace) =>
-      self.spaces[colorSpace].outputColorSpaceConfig.drawingBufferColorSpace,
-    "_getUnpackColorSpace", (this JsValue self, JsValue colorSpace = undefined) => {
-      JsValue cs = colorSpace;
-      if (cs === undefined) cs = self.workingColorSpace;
-      return self.spaces[cs].workingColorSpaceConfig.unpackColorSpace;
-    }
-  );
+    _getMatrix: ((this JsValue self, JsValue targetMatrix, JsValue sourceColorSpace, JsValue targetColorSpace) =>
+      targetMatrix.copy(self.spaces[targetColorSpace].fromXYZ).multiply(self.spaces[sourceColorSpace].toXYZ)) as JsValue,
+    _getDrawingBufferColorSpace: ((this JsValue self, JsValue colorSpace) =>
+      self.spaces[colorSpace].outputColorSpaceConfig.drawingBufferColorSpace) as JsValue,
+    _getUnpackColorSpace: ((this JsValue self, JsValue colorSpace = undefined) =>
+      self.spaces[colorSpace === undefined ? self.workingColorSpace : colorSpace].workingColorSpaceConfig.unpackColorSpace) as JsValue
+  };
 
   // sRGB definitions
   JsValue REC709_PRIMARIES = [0.640, 0.330, 0.300, 0.600, 0.150, 0.060] as JsValue;
@@ -96,25 +88,25 @@ JsValue createColorManagement() {
 
   // Keys: LinearSRGBColorSpace, SRGBColorSpace (object keys must be literal strings).
   cm.define(JS.object(
-    "srgb-linear", JS.object(
-      "primaries", REC709_PRIMARIES,
-      "whitePoint", D65,
-      "transfer", LinearTransfer,
-      "toXYZ", LINEAR_REC709_TO_XYZ,
-      "fromXYZ", XYZ_TO_LINEAR_REC709,
-      "luminanceCoefficients", REC709_LUMINANCE_COEFFICIENTS,
-      "workingColorSpaceConfig", JS.object("unpackColorSpace", SRGBColorSpace),
-      "outputColorSpaceConfig", JS.object("drawingBufferColorSpace", SRGBColorSpace)
-    ),
-    "srgb", JS.object(
-      "primaries", REC709_PRIMARIES,
-      "whitePoint", D65,
-      "transfer", SRGBTransfer,
-      "toXYZ", LINEAR_REC709_TO_XYZ,
-      "fromXYZ", XYZ_TO_LINEAR_REC709,
-      "luminanceCoefficients", REC709_LUMINANCE_COEFFICIENTS,
-      "outputColorSpaceConfig", JS.object("drawingBufferColorSpace", SRGBColorSpace)
-    )
+    "srgb-linear", object {
+      primaries: REC709_PRIMARIES,
+      whitePoint: D65,
+      transfer: LinearTransfer,
+      toXYZ: LINEAR_REC709_TO_XYZ as JsValue,
+      fromXYZ: XYZ_TO_LINEAR_REC709 as JsValue,
+      luminanceCoefficients: REC709_LUMINANCE_COEFFICIENTS,
+      workingColorSpaceConfig: object { unpackColorSpace: SRGBColorSpace },
+      outputColorSpaceConfig: object { drawingBufferColorSpace: SRGBColorSpace }
+    },
+    "srgb", object {
+      primaries: REC709_PRIMARIES,
+      whitePoint: D65,
+      transfer: SRGBTransfer,
+      toXYZ: LINEAR_REC709_TO_XYZ as JsValue,
+      fromXYZ: XYZ_TO_LINEAR_REC709 as JsValue,
+      luminanceCoefficients: REC709_LUMINANCE_COEFFICIENTS,
+      outputColorSpaceConfig: object { drawingBufferColorSpace: SRGBColorSpace }
+    }
   ));
   return cm;
 }

@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 117062,
-          "raw_row": 556134
+          "row": 117015,
+          "raw_row": 554978
         }
       ],
       "files": [
@@ -181,16 +181,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 556134,
-          "codec_bytes": 117062,
-          "sha256": "e0e9c08433e9872f62bd505d35b49ddb44b99a0a5260979ab10a0e731ee207a1"
+          "bytes": 554978,
+          "codec_bytes": 117015,
+          "sha256": "29ed2d6a318c545804ce14bc2009523e25523479dbeda14bf26edaec0c5eb5b1"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 117062,
-      "rows_total": 117062,
+      "codec_total": 117015,
+      "rows_total": 117015,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -241,7 +241,7 @@
       ]
     }
   ],
-  "source_sha256": "55d00b5b90756cc225d4a78947dfc78ad4df5ce29d3e639d29dd22f9f27f83c1",
+  "source_sha256": "336fe8bd817022607adc35a507d8fd649a1dd62d8d15d18749f202cfc6062f58",
   "inputs": {
     "root": 0,
     "entries": [
@@ -253,8 +253,8 @@
     "modules": [
       {
         "path": "/Users/yeargun/threelil/src/three.lil",
-        "bytes": 29908,
-        "sha256": "3d4f4587470be12afe1d706ac49f98f1b8ec492c5076cb5cfd90dd14c05328ec",
+        "bytes": 29938,
+        "sha256": "09645c321c21c86f794509bb583297e29ff3db7d07054ed172021517d804afb0",
         "dependencies": [
           1,
           5,
@@ -402,8 +402,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Vector2.lil",
-        "bytes": 6639,
-        "sha256": "3d16371c0a9508984a65bbdf984b8bd432f43c3e30c7e9ffd3bd5719507b8609",
+        "bytes": 6619,
+        "sha256": "d5a255f1c0f801b1c7d66a5ef07990fab4f1630e9c6f715713cf5d81f86cd7e0",
         "dependencies": [
           2,
           3
@@ -412,15 +412,15 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/host.lil",
-        "bytes": 1607,
-        "sha256": "9199321558268e4d8b3868cb43d60fd03466f427002c779f09fdbab82e3127db",
+        "bytes": 2278,
+        "sha256": "48caaf2ee2636029fd57dfebffc5f7769d9a176c9ea04872987b0a7546a06586",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/math/MathUtils.lil",
-        "bytes": 6800,
-        "sha256": "aaeb0442ab5b75d4f5b2c78e8193864529634827c9cfa54cc8c49173bbea2d20",
+        "bytes": 6780,
+        "sha256": "f58ca8752725ecba1795e51db3dce2872b02887ea25cd0328b01f20f7d2bc79c",
         "dependencies": [
           2,
           4
@@ -438,8 +438,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Vector3.lil",
-        "bytes": 12750,
-        "sha256": "dde066d5c33ef4869ddfeec40946613d59c39fff47bc3b1608d1902c42f94025",
+        "bytes": 12730,
+        "sha256": "60aa6c49b427a796088f756ede26ca19453a2734dba7d1f46b05796cc14abcb6",
         "dependencies": [
           2,
           3,
@@ -452,8 +452,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Quaternion.lil",
-        "bytes": 13711,
-        "sha256": "220eb4521914691c976c49a1318ce57b91db00fd42b3663478cc06e7d65df78b",
+        "bytes": 13691,
+        "sha256": "ea44f1bec4f6aa13910d8971480def38a480a79c56746e69b11ddf8ed8b2c672",
         "dependencies": [
           2,
           3,
@@ -517,8 +517,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Vector4.lil",
-        "bytes": 10641,
-        "sha256": "682209b311d224e278cb60bc71c217d8cac5a61625eaa75bb7da70f397529166",
+        "bytes": 10631,
+        "sha256": "acb5d60ce14f200d9f34cd0d6d10ce41df252e0add6531ecc6a1cfb1b2317e7b",
         "dependencies": [
           2,
           3
@@ -577,8 +577,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Box2.lil",
-        "bytes": 3556,
-        "sha256": "00f1f696830bac1feb7a30457b8480b5714097c477f22b771b924b940e977395",
+        "bytes": 3365,
+        "sha256": "18697aeb89d4791dac35de23a6e6a642b55df9f528f1c59e4e4996a80aadb5fe",
         "dependencies": [
           1
         ],
@@ -641,12 +641,11 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Triangle.lil",
-        "bytes": 9353,
-        "sha256": "d22ed92282a69443f1d10403a4844f6d58bfad98d7ee78af04f516dc82431a71",
+        "bytes": 9161,
+        "sha256": "186b7b9d94a94c1bd67c7559530d2fc25d94fcf68b2f4dfcdc1bb0b910a1f333",
         "dependencies": [
           2,
           5,
-          12,
           13,
           15
         ],
@@ -697,9 +696,10 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/Spherical.lil",
-        "bytes": 1366,
-        "sha256": "41769f07c65c264abfa115fec5aa0a0586fc7152588da443e20e337235cf08b1",
+        "bytes": 1392,
+        "sha256": "782b37c1a9dd072054c27dfae7530ecc4cfb8d3c5dc24cf6a14b1e2b30cb9808",
         "dependencies": [
+          2,
           3,
           5
         ],
@@ -746,8 +746,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/math/ColorManagement.lil",
-        "bytes": 5506,
-        "sha256": "6a1ad5ad333d9cfd82e498d17e9c54f1899524bd48876252ac3f957366161e42",
+        "bytes": 5426,
+        "sha256": "a44ce46f95133db0f1560fbdd4a4ad0317b5ecb0d6257aae5f7195f907ac5605",
         "dependencies": [
           2,
           10,
@@ -1345,8 +1345,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/loaders/ObjectLoader.lil",
-        "bytes": 38284,
-        "sha256": "22567d0a85625cd7404d529feb1a6b710ac702f6be825db50c93af84030f9705",
+        "bytes": 38388,
+        "sha256": "197c109c8fc1ec32f83b33830c9dd33ee82677aa9e8f1118d9bd20a29829573d",
         "dependencies": [
           2,
           50,
@@ -1406,8 +1406,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/core/Object3D.lil",
-        "bytes": 26261,
-        "sha256": "f749099700eddf26e33e4f9b30268e0b2d5cabe4207d0324995ab6ae59b76394",
+        "bytes": 25398,
+        "sha256": "d7bf003e37fd33fa1c72a207ded3351aa7be24636d39aeef88a5a0c0cf5f36b0",
         "dependencies": [
           2,
           5,
@@ -1433,12 +1433,11 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/InstancedMesh.lil",
-        "bytes": 9886,
-        "sha256": "0623093cf8d5500e569ede65dbf2d5dfebf560076042c8bba7e0c6faedf1511d",
+        "bytes": 9843,
+        "sha256": "404800c70f7b8fb13438fd1bedff69c9385fbef961665c5e8158a86019834bb5",
         "dependencies": [
           2,
           43,
-          86,
           89,
           15,
           9,
@@ -1472,13 +1471,12 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/BatchedMesh.lil",
-        "bytes": 49845,
-        "sha256": "4c79a6a8cc3a462da11f4ae8aa99193f86cf73bbec0093da1654cc22006940b3",
+        "bytes": 48218,
+        "sha256": "c9d6624fe864032b4140f6b0ce969a526810e59dd0cd2697ed96bde81c3da756",
         "dependencies": [
           2,
           42,
           78,
-          86,
           74,
           11,
           9,
@@ -1495,8 +1493,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/Sprite.lil",
-        "bytes": 6057,
-        "sha256": "2f7389cfd4740b062c9292c5e102441fb538b6458ba29ea3747c4cb58c4c0e78",
+        "bytes": 6033,
+        "sha256": "ead3bdef3dbe9b3ac0d743030ae0a66b959a76b0a9e2c18aff79b8c98b39eca8",
         "dependencies": [
           2,
           1,
@@ -1531,8 +1529,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/Line.lil",
-        "bytes": 8111,
-        "sha256": "1ae85276d31d65121eed11e77edc05fe84275017b8ea6103f0324e643c21733b",
+        "bytes": 7951,
+        "sha256": "441092fd04078243ae35f6b736c7d86fea1a8cde32e3df63177ede0e952a6bbd",
         "dependencies": [
           2,
           16,
@@ -1570,8 +1568,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/LOD.lil",
-        "bytes": 4797,
-        "sha256": "233e51000b45bd2e25bbd8cb24d9b042c7a20f6bae907491b794ee54525aff75",
+        "bytes": 4751,
+        "sha256": "7be53c978bd6222f8b9ae3026237fb804c02128d1c4eddef378cfdca9b3dce5c",
         "dependencies": [
           2,
           5,
@@ -1582,8 +1580,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/objects/SkinnedMesh.lil",
-        "bytes": 8726,
-        "sha256": "636807bb166db338f85bc7669a9b074a7bfb7a2be8fbd9b5f6be348bc0f418a5",
+        "bytes": 8739,
+        "sha256": "8059c3cf4be54e120fa5f96546522d354654f058cf161945e4e769882b5cb985",
         "dependencies": [
           2,
           15,
@@ -1593,7 +1591,6 @@
           25,
           11,
           4,
-          86,
           89
         ],
         "dynamic_dependencies": []
@@ -1789,20 +1786,19 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/scenes/Scene.lil",
-        "bytes": 2852,
-        "sha256": "0489984f3a0566f19241dfcee5f2ff34dcd9c36a418d57bab596e8f326b88667",
+        "bytes": 2715,
+        "sha256": "0c76b698bbbe9222e3eec97a77db4879a9aafa03a374d92d79da3aa1765e4214",
         "dependencies": [
           2,
           86,
-          8,
-          50
+          8
         ],
         "dynamic_dependencies": []
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/HemisphereLight.lil",
-        "bytes": 1456,
-        "sha256": "b03d66c8002de40bbed8cfa16e0b8e8bffd4c41208c9a44c33e6edfbb673a0ee",
+        "bytes": 1147,
+        "sha256": "bf82389cd7f8bcc20498f74e5b85bbc7b69c3d64ea5090057c876dd6090feed7",
         "dependencies": [
           2,
           86,
@@ -1813,8 +1809,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/Light.lil",
-        "bytes": 1988,
-        "sha256": "74ec8b89c9589c60900375662301b0ea958df15766a0ca3dafb93a3cc27870c4",
+        "bytes": 1699,
+        "sha256": "ec83020732046e1455941a691d10fc38cc2f7609e43012fbe692d5810494f4d8",
         "dependencies": [
           2,
           86,
@@ -1824,8 +1820,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/SpotLight.lil",
-        "bytes": 2584,
-        "sha256": "689dd3bc55aed575c3f0074cf820f28b8545bee065282774673e704eb9fa3f44",
+        "bytes": 2176,
+        "sha256": "5e31ab92411f05ee5b7b0afa148d1c3c56e947585ebee6d06e0bbf0a18931ed1",
         "dependencies": [
           2,
           86,
@@ -1836,8 +1832,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/SpotLightShadow.lil",
-        "bytes": 1639,
-        "sha256": "0adb3ae64e062d82c982b5763741e1555c11a669de3ce07c232d716bad538a52",
+        "bytes": 1531,
+        "sha256": "60ff127c0c35df37c4b687252bb56ca5e64ab70ede20452fb80981205c703eb6",
         "dependencies": [
           3,
           119,
@@ -1847,11 +1843,10 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/cameras/PerspectiveCamera.lil",
-        "bytes": 6196,
-        "sha256": "8ea53a089a06d0149152da25447ad4b676027a5400f728f4517c32ccf6841081",
+        "bytes": 6075,
+        "sha256": "f524a1c31ae33700b12538ba61698cc28af3179ec2a8fba5a8ec81020e16cce5",
         "dependencies": [
           2,
-          86,
           120,
           3,
           9,
@@ -1862,8 +1857,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/cameras/Camera.lil",
-        "bytes": 3251,
-        "sha256": "9b35aec64bd00898740b2bcc33d2e84d4530aef967a64067594f3f886e926b30",
+        "bytes": 3136,
+        "sha256": "c57de824665c310777b38ba0fc453ee0c3581bacdd87bd7f7a24b4e9dff7cc8b",
         "dependencies": [
           2,
           11,
@@ -1876,8 +1871,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/LightShadow.lil",
-        "bytes": 5577,
-        "sha256": "abc6cf2dea332fecf659489a560f015658aecd47b7751a4260c3ca6874d9201d",
+        "bytes": 5209,
+        "sha256": "96b2a54d46a7eb3ffdb4ce5be5f6b74546f4ec3389cd955cbedb4b1d2a49bc16",
         "dependencies": [
           9,
           1,
@@ -1890,11 +1885,10 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/PointLight.lil",
-        "bytes": 1920,
-        "sha256": "fba50479d46ddc07b583e8fde301c492a02237abcc868aecaa5e36f3103d2d2b",
+        "bytes": 1539,
+        "sha256": "5bf098c5f652ccd7a923a8c6c03be127f671909f621484777198029255cd6313",
         "dependencies": [
           2,
-          86,
           116,
           123
         ],
@@ -1912,8 +1906,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/DirectionalLight.lil",
-        "bytes": 1647,
-        "sha256": "22d46d7123c7fd5662c332f610361eba4307c5dfff5cc8ef417c0b39fbdfe3c1",
+        "bytes": 1319,
+        "sha256": "32eef29d756eaee75983b9878414b475ebe3b8a45350abbc75ced5938495d3ed",
         "dependencies": [
           2,
           86,
@@ -1934,11 +1928,10 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/cameras/OrthographicCamera.lil",
-        "bytes": 4181,
-        "sha256": "21d2d6952d8b42d3ba717d206b561de41334d1ea9d490ce22b2104485fc99798",
+        "bytes": 3902,
+        "sha256": "3462d574b0d2056b845d826de6cd4e7fe00a1364ac3913756428576a40b2e166",
         "dependencies": [
           2,
-          86,
           120,
           9
         ],
@@ -1955,8 +1948,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/RectAreaLight.lil",
-        "bytes": 1624,
-        "sha256": "c30929d36b47f6604fae1a0047fc4a1b978706c03c22599f6daecad62aae4a36",
+        "bytes": 1320,
+        "sha256": "89cfe777d081f05bf66200f8d147705ebefb6bce65682a33b15bb3fa1c6dcf4e",
         "dependencies": [
           2,
           116
@@ -1965,8 +1958,8 @@
       },
       {
         "path": "/Users/yeargun/threelil/src/lights/LightProbe.lil",
-        "bytes": 1170,
-        "sha256": "afb3297aa16f87d2ec2b9c513abe536d3298cba79728e25fd8bdb16deccf15cb",
+        "bytes": 916,
+        "sha256": "6809b109b29ca81d4b4b9d1301a009878daf18a37b9d8532b83116b36dfbbe2d",
         "dependencies": [
           2,
           31,

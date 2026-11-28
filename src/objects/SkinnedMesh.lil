@@ -11,15 +11,14 @@ import { Vector3 } from "../math/Vector3.lil";
 import { Ray } from "../math/Ray.lil";
 import { AttachedBindMode, DetachedBindMode } from "../constants.lil";
 import { warn } from "../utils.lil";
-import { object3DUpdateMatrixWorld } from "../core/Object3D.lil";
-import { Mesh, meshCopy, meshGetVertexPosition } from "./Mesh.lil";
+import { Mesh, meshCopy } from "./Mesh.lil";
 
 Matrix4 _matrix4 = newMatrix4();
 Vector3 _vertex = new Vector3();
 
-Sphere _sphere = new Sphere();
-Matrix4 _inverseMatrix = newMatrix4();
-Ray _ray = new Ray();
+JsValue _sphere = null;
+JsValue _inverseMatrix = null;
+JsValue _ray = null;
 
 export class SkinnedMesh extends Mesh {
   init(JsValue geometry, JsValue material) {
@@ -67,7 +66,7 @@ export class SkinnedMesh extends Mesh {
   }
 
   override Vector3 getVertexPosition(float index, Vector3 target) {
-    meshGetVertexPosition(this, index, target);
+    super.getVertexPosition(index, target);
     (this as JsValue).applyBoneTransform(index, target);
     return target;
   }
@@ -114,7 +113,7 @@ export class SkinnedMesh extends Mesh {
   }
 
   override void updateMatrixWorld(JsValue force) {
-    object3DUpdateMatrixWorld(this, force);
+    super.updateMatrixWorld(force);
     JsValue self = this as JsValue;
     if (self.bindMode === AttachedBindMode) {
       (self.bindMatrixInverse as Matrix4).copy(self.matrixWorld as Matrix4).invert();
@@ -214,16 +213,8 @@ defineMethod(_skinnedProto, "copy", ((this JsValue self, JsValue source, JsValue
   (self.bindMatrix as Matrix4).copy(source.bindMatrix as Matrix4);
   (self.bindMatrixInverse as Matrix4).copy(source.bindMatrixInverse as Matrix4);
   self.skeleton = source.skeleton;
-  if (source.boundingBox !== null) {
-    self.boundingBox = source.boundingBox.clone();
-  } else {
-    self.boundingBox = null;
-  }
-  if (source.boundingSphere !== null) {
-    self.boundingSphere = source.boundingSphere.clone();
-  } else {
-    self.boundingSphere = null;
-  }
+  self.boundingBox = source.boundingBox !== null ? source.boundingBox.clone() : null;
+  self.boundingSphere = source.boundingSphere !== null ? source.boundingSphere.clone() : null;
   return self;
 }) as JsValue);
 
@@ -236,20 +227,28 @@ defineMethod(_skinnedProto, "raycast", ((this JsValue self, JsValue raycaster, J
   // test with bounding sphere in world space
   if (self.boundingSphere === null) self.computeBoundingSphere();
 
-  _sphere.copy(self.boundingSphere as Sphere);
-  _sphere.applyMatrix4(matrixWorld);
+  if (_sphere === null) {
+    _sphere = new Sphere() as JsValue;
+    _inverseMatrix = newMatrix4() as JsValue;
+    _ray = new Ray() as JsValue;
+  }
+  Sphere sphere = _sphere as Sphere;
+  sphere.copy(self.boundingSphere as Sphere);
+  sphere.applyMatrix4(matrixWorld);
 
-  if (!(raycaster.ray as Ray).intersectsSphere(_sphere)) return;
+  if (!(raycaster.ray as Ray).intersectsSphere(sphere)) return;
 
   // convert ray to local space of skinned mesh
-  _inverseMatrix.copy(matrixWorld).invert();
-  _ray.copy(raycaster.ray as Ray).applyMatrix4(_inverseMatrix);
+  Matrix4 inv = _inverseMatrix as Matrix4;
+  Ray ray = _ray as Ray;
+  inv.copy(matrixWorld).invert();
+  ray.copy(raycaster.ray as Ray).applyMatrix4(inv);
 
   // test with bounding box in local space
   if (self.boundingBox !== null) {
-    if (!_ray.intersectsBox(self.boundingBox as Box3)) return;
+    if (!ray.intersectsBox(self.boundingBox as Box3)) return;
   }
 
   // test for intersections with geometry
-  self._computeIntersections(raycaster, intersects, _ray);
+  self._computeIntersections(raycaster, intersects, ray);
 }) as JsValue);

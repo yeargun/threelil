@@ -23,8 +23,8 @@ string[] getLut() {
 
 float _seed = 1234567.0;
 
-export float DEG2RAD = 3.141592653589793 / 180.0;
-export float RAD2DEG = 180.0 / 3.141592653589793;
+export float DEG2RAD = Math.PI / 180.0;
+export float RAD2DEG = 180.0 / Math.PI;
 
 export string generateUUID() {
   string[] lut = getLut();

@@ -287,8 +287,8 @@ export class Quaternion {
   }
 
   Quaternion random() {
-    float theta1 = 2.0 * 3.141592653589793 * Math.random();
-    float theta2 = 2.0 * 3.141592653589793 * Math.random();
+    float theta1 = 2.0 * Math.PI * Math.random();
+    float theta2 = 2.0 * Math.PI * Math.random();
     float x0 = Math.random();
     float r1 = (1.0 - x0).sqrt();
     float r2 = x0.sqrt();

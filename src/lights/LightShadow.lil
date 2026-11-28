@@ -66,7 +66,15 @@ export sealed class LightShadow {
   }
 
   virtual void updateMatrices(JsValue light) {
-    lightShadowUpdateMatrices(this, light);
+    JsValue self = this as JsValue;
+    JsValue shadowCamera = this.camera;
+    _lightPositionWorld.setFromMatrixPosition(light.matrixWorld as Matrix4);
+    shadowCamera.position.copy(_lightPositionWorld as JsValue);
+
+    _lookTarget.setFromMatrixPosition(light.target.matrixWorld as Matrix4);
+    shadowCamera.lookAt(_lookTarget as JsValue);
+    shadowCamera.updateMatrixWorld();
+    self._updateMatrix(shadowCamera, self.matrix, self._frustum);
   }
 
   void _updateMatrix(JsValue shadowCamera, JsValue shadowMatrix, JsValue frustum, JsValue viewport) {
@@ -75,10 +83,10 @@ export sealed class LightShadow {
 
     JsValue frameExtents = (this as JsValue)._frameExtents;
     bool hasViewport = viewport.truthy();
-    float scaleX = if (hasViewport) { (viewport.z as float) / (frameExtents.x as float) } else { 1.0 };
-    float scaleY = if (hasViewport) { (viewport.w as float) / (frameExtents.y as float) } else { 1.0 };
-    float offsetX = if (hasViewport) { (viewport.x as float) / (frameExtents.x as float) } else { 0.0 };
-    float offsetY = if (hasViewport) { (viewport.y as float) / (frameExtents.y as float) } else { 0.0 };
+    float scaleX = hasViewport ? (viewport.z as float) / (frameExtents.x as float) : 1.0;
+    float scaleY = hasViewport ? (viewport.w as float) / (frameExtents.y as float) : 1.0;
+    float offsetX = hasViewport ? (viewport.x as float) / (frameExtents.x as float) : 0.0;
+    float offsetY = hasViewport ? (viewport.y as float) / (frameExtents.y as float) : 0.0;
 
     if (shadowCamera.coordinateSystem === WebGPUCoordinateSystem || shadowCamera.reversedDepth.truthy()) {
       shadowMatrix.set(
@@ -117,7 +125,18 @@ export sealed class LightShadow {
   }
 
   virtual LightShadow copy(JsValue source) {
-    return lightShadowCopy(this, source);
+    this.camera = source.camera.clone();
+    this.intensity = source.intensity;
+    this.bias = source.bias;
+    this.radius = source.radius;
+    this.autoUpdate = source.autoUpdate;
+    this.needsUpdate = source.needsUpdate;
+    this.normalBias = source.normalBias;
+    this.blurSamples = source.blurSamples;
+    (this as JsValue).mapSize.copy(source.mapSize);
+    this.mapType = source.mapType;
+    this.biasNode = source.biasNode;
+    return this;
   }
 
   virtual JsValue clone() {
@@ -127,50 +146,19 @@ export sealed class LightShadow {
   }
 
   virtual JsValue toJSON() {
-    return lightShadowToJSON(this);
+    JsValue self = this as JsValue;
+    JsValue obj = object {
+      intensity: this.intensity,
+      bias: this.bias,
+      normalBias: this.normalBias,
+      radius: this.radius,
+      blurSamples: this.blurSamples,
+      mapSize: self.mapSize.toArray(),
+      mapType: this.mapType,
+      camera: this.camera.toJSON(false).object
+    };
+    delete obj.camera.matrix;
+    return obj;
   }
 }
 export constructor LightShadow;
-
-export void lightShadowUpdateMatrices(LightShadow shadow, JsValue light) {
-  JsValue self = shadow as JsValue;
-  JsValue shadowCamera = shadow.camera;
-  _lightPositionWorld.setFromMatrixPosition(light.matrixWorld as Matrix4);
-  shadowCamera.position.copy(_lightPositionWorld as JsValue);
-
-  _lookTarget.setFromMatrixPosition(light.target.matrixWorld as Matrix4);
-  shadowCamera.lookAt(_lookTarget as JsValue);
-  shadowCamera.updateMatrixWorld();
-  self._updateMatrix(shadowCamera, self.matrix, self._frustum);
-}
-
-export LightShadow lightShadowCopy(LightShadow shadow, JsValue source) {
-  shadow.camera = source.camera.clone();
-  shadow.intensity = source.intensity;
-  shadow.bias = source.bias;
-  shadow.radius = source.radius;
-  shadow.autoUpdate = source.autoUpdate;
-  shadow.needsUpdate = source.needsUpdate;
-  shadow.normalBias = source.normalBias;
-  shadow.blurSamples = source.blurSamples;
-  (shadow as JsValue).mapSize.copy(source.mapSize);
-  shadow.mapType = source.mapType;
-  shadow.biasNode = source.biasNode;
-  return shadow;
-}
-
-export JsValue lightShadowToJSON(LightShadow shadow) {
-  JsValue self = shadow as JsValue;
-  JsValue obj = object {
-    intensity: shadow.intensity,
-    bias: shadow.bias,
-    normalBias: shadow.normalBias,
-    radius: shadow.radius,
-    blurSamples: shadow.blurSamples,
-    mapSize: self.mapSize.toArray(),
-    mapType: shadow.mapType,
-    camera: shadow.camera.toJSON(false).object
-  };
-  delete obj.camera.matrix;
-  return obj;
-}

@@ -1,11 +1,11 @@
 // Port of src/lights/SpotLight.js (three r187).
-import { Object, defineMethod, defineAccessor } from "../host.lil";
-import { Object3D, object3DDispose } from "../core/Object3D.lil";
-import { Light, lightCopy, lightToJSON } from "./Light.lil";
+import { Math, defineNamedMethod, defineAccessor } from "../host.lil";
+import { Object3D } from "../core/Object3D.lil";
+import { Light, lightCopy } from "./Light.lil";
 import { SpotLightShadow } from "./SpotLightShadow.lil";
 
 export sealed class SpotLight extends Light {
-  init(JsValue color, JsValue intensity, JsValue distance = 0.0, JsValue angle = 3.141592653589793 / 3.0, JsValue penumbra = 0.0, JsValue decay = 2.0) {
+  init(JsValue color, JsValue intensity, JsValue distance = 0.0, JsValue angle = Math.PI / 3.0, JsValue penumbra = 0.0, JsValue decay = 2.0) {
     super(color, intensity);
     JsValue self = this as JsValue;
     self.isSpotLight = true;
@@ -22,19 +22,32 @@ export sealed class SpotLight extends Light {
   }
 
   override void dispose() {
-    object3DDispose(this);
+    super.dispose();
     (this as JsValue).shadow.dispose();
   }
 
   override JsValue toJSON(JsValue meta) {
-    return spotLightToJSON(this as JsValue, meta);
+    JsValue self = this as JsValue;
+    JsValue data = super.toJSON(meta);
+    data.object.distance = self.distance;
+    data.object.angle = self.angle;
+    data.object.decay = self.decay;
+    data.object.penumbra = self.penumbra;
+    data.object.target = self.target.uuid;
+    if ((self.map && self.map.isTexture).truthy()) data.object.map = self.map.toJSON(meta).uuid;
+    data.object.shadow = self.shadow.toJSON();
+    return data;
   }
 }
 export constructor SpotLight;
 
-export SpotLight spotLightCopy(SpotLight light, JsValue source, JsValue recursive) {
-  lightCopy(light, source, recursive);
-  JsValue self = light as JsValue;
+JsValue _proto = (SpotLight as JsValue).prototype;
+defineAccessor(_proto, "power",
+  ((this JsValue self) => (self.intensity as float) * Math.PI) as JsValue,
+  ((this JsValue self, JsValue power) => { self.intensity = (power as float) / Math.PI; }) as JsValue);
+
+defineNamedMethod(_proto, "copy", ((this JsValue self, JsValue source, JsValue recursive) => {
+  lightCopy(self as Light, source, recursive);
   self.distance = source.distance;
   self.angle = source.angle;
   self.penumbra = source.penumbra;
@@ -42,27 +55,5 @@ export SpotLight spotLightCopy(SpotLight light, JsValue source, JsValue recursiv
   self.target = source.target.clone();
   self.map = source.map;
   self.shadow = source.shadow.clone();
-  return light;
-}
-
-export JsValue spotLightToJSON(JsValue self, JsValue meta) {
-  JsValue data = lightToJSON(self, meta);
-  data.object.distance = self.distance;
-  data.object.angle = self.angle;
-  data.object.decay = self.decay;
-  data.object.penumbra = self.penumbra;
-  data.object.target = self.target.uuid;
-  if ((self.map && self.map.isTexture).truthy()) data.object.map = self.map.toJSON(meta).uuid;
-  data.object.shadow = self.shadow.toJSON();
-  return data;
-}
-
-JsValue _proto = (SpotLight as JsValue).prototype;
-defineAccessor(_proto, "power",
-  ((this JsValue self) => (self.intensity as float) * 3.141592653589793) as JsValue,
-  ((this JsValue self, JsValue power) => { self.intensity = (power as float) / 3.141592653589793; }) as JsValue);
-
-JsValue _copy = ((this JsValue self, JsValue source, JsValue recursive) =>
-  spotLightCopy(self as SpotLight, source, recursive) as JsValue) as JsValue;
-Object.defineProperty(_copy, "name", object { value: "copy", configurable: true });
-defineMethod(_proto, "copy", _copy);
+  return self;
+}) as JsValue);

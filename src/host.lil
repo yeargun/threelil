@@ -1,14 +1,17 @@
 // Host bindings shared by every module of the port. Names are the JavaScript globals.
 export extern class MathHost {
+  float PI;
   float trunc(float x);
   float random();
   float sign(float x);
   float log2(float x);
   float pow(float x, float y);
   float asin(float x);
+  float atan(float x);
   int imul(int a, int b);
 }
 export extern MathHost Math;
+export extern JsValue globalThis;
 export extern JsValue Object;
 export extern JsValue Symbol;
 export extern JsValue Error;
@@ -36,6 +39,18 @@ export void defineAccessor(JsValue target, string key, JsValue getter, JsValue s
 // Installs a read-only, non-enumerable, non-configurable data property (JS defaults for all three flags are false).
 export void defineReadOnly(JsValue target, string key, JsValue value) {
   Object.defineProperty(target, key, object { value: value });
+}
+
+// Installs a named non-enumerable, writable, configurable method (matches class method .name).
+export void defineNamedMethod(JsValue target, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", object { value: key, configurable: true });
+  defineMethod(target, key, fn);
+}
+
+// Installs a named configurable, non-enumerable read-only getter (matches class getter .name).
+export void defineNamedGetter(JsValue target, string key, JsValue getter) {
+  Object.defineProperty(getter, "name", object { value: "get " + key, configurable: true });
+  defineAccessor(target, key, getter, undefined);
 }
 
 export JsValue iteratorKey() {

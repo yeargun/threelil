@@ -91,12 +91,12 @@ export class Vector2 {
   Vector2 normalize() { return this.divideScalar(orOne(this.length())); }
 
   float angle() {
-    return (-this.y).atan2(-this.x) + 3.141592653589793;
+    return (-this.y).atan2(-this.x) + Math.PI;
   }
 
   float angleTo(Vector2 v) {
     float denominator = (this.lengthSq() * v.lengthSq()).sqrt();
-    if (denominator == 0.0) return 3.141592653589793 / 2.0;
+    if (denominator == 0.0) return Math.PI / 2.0;
     float theta = this.dot(v) / denominator;
     return clamp(theta, -1.0, 1.0).acos();
   }

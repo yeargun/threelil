@@ -7,13 +7,7 @@ import { WebGLCoordinateSystem } from "../constants.lil";
 import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
 import { Vector3 } from "../math/Vector3.lil";
 import { Quaternion } from "../math/Quaternion.lil";
-import {
-  Object3D,
-  object3DCopy,
-  object3DGetWorldDirection,
-  object3DUpdateMatrixWorld,
-  object3DUpdateWorldMatrix
-} from "../core/Object3D.lil";
+import { Object3D, object3DCopy } from "../core/Object3D.lil";
 
 Vector3 _position = new Vector3();
 Quaternion _quaternion = new Quaternion();
@@ -33,16 +27,16 @@ export sealed class Camera extends Object3D {
   }
 
   override Vector3 getWorldDirection(Vector3 target) {
-    return object3DGetWorldDirection(this, target).negate();
+    return super.getWorldDirection(target).negate();
   }
 
   override void updateMatrixWorld(JsValue force) {
-    object3DUpdateMatrixWorld(this, force);
+    super.updateMatrixWorld(force);
     updateCameraMatrixWorldInverse(this as JsValue);
   }
 
   override void updateWorldMatrix(JsValue updateParents, JsValue updateChildren, JsValue force = false) {
-    object3DUpdateWorldMatrix(this, updateParents, updateChildren, force);
+    super.updateWorldMatrix(updateParents, updateChildren, force);
     updateCameraMatrixWorldInverse(this as JsValue);
   }
 }
