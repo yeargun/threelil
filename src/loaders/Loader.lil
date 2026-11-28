@@ -1,44 +1,18 @@
 // Port of src/loaders/Loader.js (three r187).
 // `load`/`parse`/`abort` are the override points every loader subclass replaces, so they are installed on the
 // prototype (empty, arity 0 as upstream) rather than declared: subclasses in LilScript and JS define their own.
-import { defineMethod } from "../host.lil";
+import { defineMethod, globalThis } from "../host.lil";
 import { DefaultLoadingManager } from "./LoadingManager.lil";
 
 extern JsValue Promise;
 extern JsValue CustomEvent;
-extern JsValue __THREE_DEVTOOLS__;
-extern JsValue self;
-extern JsValue global;
-
-// Upstream probes `typeof __THREE_DEVTOOLS__` in every Loader constructor (the devtools extension sets it
-// on the global object). `typeof` of an undeclared global throws in the emitted code (compiler issue 9),
-// and a try/catch around the bare read throws a ReferenceError on every construction when devtools are
-// absent: 75x slower construction (round 2). So the global object is found once at load (`self` in
-// browsers and workers, `global` in Node; `globalThis` is taken by MathUtils' typed extern, issue 5) and
-// the probe reads its property, which never throws and sees the same value at the same time.
-JsValue findGlobal() {
-  try {
-    return self;
-  } catch (auto e) {}
-  try {
-    return global;
-  } catch (auto e) {}
-  return undefined;
-}
-export JsValue _global = findGlobal();
-
-JsValue devtoolsBare() {
-  try {
-    return __THREE_DEVTOOLS__;
-  } catch (auto e) {
-    return undefined;
-  }
-}
 
 // The constructor's devtools announcement (upstream: `if (typeof __THREE_DEVTOOLS__ !== 'undefined')`), the
-// last statement of `init`, so the field writes before it stay straight-line.
+// last statement of `init`, so the field writes before it stay straight-line. A bare `typeof` of an undeclared
+// extern throws in emitted code (compiler issue 9, L3), so the probe reads the global object's property, which
+// never throws and sees the same value at the same time.
 export void observeDevtools(JsValue o) {
-  JsValue d = if (_global !== undefined) { _global.__THREE_DEVTOOLS__ } else { devtoolsBare() };
+  JsValue d = globalThis.__THREE_DEVTOOLS__;
   if (d !== undefined) d.dispatchEvent(new CustomEvent("observe", object { detail: o }));
 }
 

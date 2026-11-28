@@ -439,3 +439,28 @@ Result, two runs of 120 scenes (6.35 M samples, 7,718 records each): 105 and 106
 15 and 14 are within noise, and in every one of them threelil's distance to the nearest upstream run (max 5.96e-8)
 is no larger than that scene's own upstream-vs-upstream distance. Records and console (217 lines) are equal, with
 0 failures. AudioLoader and the five `src/audio` files are now `verified`, so all 21 files of the slice are.
+
+## Round 13: global probes through `globalThis`, perf rows re-attributed
+
+`host.lil` now exports `globalThis` as a plain `JsValue`, so the round-2 workaround for issue 9 / L3 (find the
+global object once from `self` or `global`, and an IIFE with a try/catch around the bare read when neither exists)
+is gone. `Loader`'s devtools announcement reads `globalThis.__THREE_DEVTOOLS__`. `ImageBitmapLoader` checks
+`typeof globalThis.createImageBitmap` / `typeof globalThis.fetch`. The constructor is straight-line: 8 field
+writes, one property read, one compare. The `_global` export and `findGlobal`/`devtoolsBare` are deleted. Same
+observable behaviour, which `loaders-file.diff.mjs` covers: it installs and removes `__THREE_DEVTOOLS__` and
+`createImageBitmap` on `globalThis`.
+
+Size against a fresh build of the same tree: on b52c845 555,332/142,343/116,881 → 554,889/142,251/116,801
+(−443/−92/−80). After rebasing onto 190de5f: 557,825/143,385/118,012 → 557,539/143,287/117,811 (−286/−98/−201).
+Main's committed dist on 190de5f (557,903/143,258/117,666) is stale and not a valid base.
+
+Loaders bench, 5 runs, load avg 6-9: Loader construct + setters 1.02 (0.997 before the change; 3k constructions
+take 47 µs, so this row is noise either way), ObjectLoader.parse 10k 0.985, 100k 0.954, parametric 0.594,
+BGL 2k small 0.922, MaterialLoader 2k 0.819. The remaining losing rows are not in the slice's own code:
+- `DataTextureLoader.createDataTexture` 1.036: a bare `new DataTexture()` (materials lane) is 1.07× upstream
+  (1.244/1.252 vs 1.164/1.168 ms per 2k). The loader's own part (`parse` plus applying 13 fields) costs less than
+  upstream's: −0.03 vs +0.02 ms per 2k.
+- `Audio: listener + 200 PositionalAudio updateMatrixWorld` 1.086 in the suite, but 0.99/0.97 when measured on
+  its own (21 medians). A plain 201-node Object3D tree is 1.03/1.00. That makes it noise.
+- `Audio: construct + play/pause/stop` 1.028: the emitted constructor is upstream's field list as written, after
+  `Object3D`'s super call.

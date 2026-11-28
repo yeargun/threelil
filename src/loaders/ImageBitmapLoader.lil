@@ -2,9 +2,9 @@
 // fetch -> blob -> createImageBitmap, with the pending promise cached under `image-bitmap:<url>`; a failed
 // promise is remembered in `_errorMap` (WeakMap keyed by the cached promise, as upstream) so later loads of
 // the same URL that found the promise in the cache report the error too.
-import { Object } from "../host.lil";
+import { Object, globalThis } from "../host.lil";
 import { Cache } from "./Cache.lil";
-import { Loader, _global } from "./Loader.lil";
+import { Loader } from "./Loader.lil";
 import { warn } from "../utils.lil";
 
 extern JsValue WeakMap;
@@ -16,24 +16,13 @@ extern JsValue createImageBitmap;
 
 JsValue _errorMap = new WeakMap();
 
-// Upstream's `typeof X === 'undefined'`: read off the global object (see Loader.lil); without one, a throw
-// of the bare read (compiler issue 9) means "undefined".
+// Upstream's `typeof X === 'undefined'`, read off the global object (see Loader.lil, compiler issue 9).
 bool noCreateImageBitmap() {
-  if (_global !== undefined) return typeof _global.createImageBitmap === "undefined";
-  try {
-    return typeof createImageBitmap === "undefined";
-  } catch (auto e) {
-    return true;
-  }
+  return typeof globalThis.createImageBitmap === "undefined";
 }
 
 bool noFetch() {
-  if (_global !== undefined) return typeof _global.fetch === "undefined";
-  try {
-    return typeof fetch === "undefined";
-  } catch (auto e) {
-    return true;
-  }
+  return typeof globalThis.fetch === "undefined";
 }
 
 export class ImageBitmapLoader extends Loader {

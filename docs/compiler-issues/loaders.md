@@ -32,6 +32,9 @@ another contract (issue 5), so a per-call probe of an optional global (`__THREE_
 (3.456 vs 0.046 ms per 3k). Workaround: find the global object once (`self` / `global`) and read properties
 off it. Wanted: `typeof` of an extern global emitted as a bare `typeof X`.
 
+Round 13: the workaround is now `globalThis.X` through `host.lil`'s `export extern JsValue globalThis`
+(issue 5 resolved there). That costs one property read per probe and no exception. The bare `typeof X` is still wanted.
+
 ## L4. Field pre-initialisation, then `Object.defineProperty` on the same key: constructors 2-3.7x slower
 
 Every declared field is first written with a placeholder (`this.id=0;this.name=null;...`) and then assigned
