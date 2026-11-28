@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 222 | 910,376 |
-| todo | 165 | 1,316,834 |
+| converted | 226 | 995,939 |
+| todo | 161 | 1,231,271 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
