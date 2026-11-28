@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 111547,
-          "raw_row": 539790
+          "row": 111580,
+          "raw_row": 539394
         }
       ],
       "files": [
@@ -176,16 +176,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 539790,
-          "codec_bytes": 111547,
-          "sha256": "bc65b96f0d3c70815249ee963943742e4c9c1d153b128c62e24f4a5d94dfe59b"
+          "bytes": 539394,
+          "codec_bytes": 111580,
+          "sha256": "60a0c2cf77bac039c89c6c61c5ce654538bdc7e4a09ae34f5e60ede9e3315812"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 111547,
-      "rows_total": 111547,
+      "codec_total": 111580,
+      "rows_total": 111580,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -236,7 +236,7 @@
       ]
     }
   ],
-  "source_sha256": "41d7a6c9bf25807e1b727e70a75dc3bac6deb5c2f228a8a3eaa8ae43d2937bd4",
+  "source_sha256": "5c1f55b909b14b53d30e70100d77bcf431fe691d9392113345f9fcd4f855db39",
   "inputs": {
     "root": 0,
     "entries": [
@@ -247,7 +247,7 @@
     ],
     "modules": [
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/three.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/three.lil",
         "bytes": 28330,
         "sha256": "3ef2c151bb2f51f053de2d17087ca1abb47b8146850f40665221b2a6c449f7fa",
         "dependencies": [
@@ -392,7 +392,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Vector2.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Vector2.lil",
         "bytes": 6716,
         "sha256": "a1b778396d99a0aa0b99b4e3dc561595a4980efd23c34a4f1a5681dccb6d3703",
         "dependencies": [
@@ -403,14 +403,14 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/host.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/host.lil",
         "bytes": 1007,
         "sha256": "f13bb2f09e3f6f8e64a683a59381ee5db058028b562c72721a22e33624e93a85",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/MathUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/MathUtils.lil",
         "bytes": 9748,
         "sha256": "83ae13476fb77af5045aad26e86b4eecf0084b6fd5d824a2e15b1cd7ed44a25a",
         "dependencies": [
@@ -421,7 +421,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Quaternion.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Quaternion.lil",
         "bytes": 14011,
         "sha256": "0cdc7eba6cbd7b0c8a526643e9afb2f58cb084df746d29899ac6a3d37e8d8350",
         "dependencies": [
@@ -434,7 +434,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Euler.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Euler.lil",
         "bytes": 6344,
         "sha256": "e891010fa8d7e8ab00aeced314c1afa2d36daec74951a714393e7df46f435d17",
         "dependencies": [
@@ -447,7 +447,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Matrix4.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Matrix4.lil",
         "bytes": 23657,
         "sha256": "c8487ba5492dc28513e2f601df89107bbe0646901af9f72d355b2e0aea60b0db",
         "dependencies": [
@@ -460,7 +460,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Vector3.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Vector3.lil",
         "bytes": 12800,
         "sha256": "c82ad62e49761e8fb617fc9d476cb53368afe8753e17d308aa9ba4e1cb365071",
         "dependencies": [
@@ -474,7 +474,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Matrix3.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Matrix3.lil",
         "bytes": 8820,
         "sha256": "903e8ad7639bfa0dd953cf8badcfbb2141e85721ba8afde4b645a0a8ba75bde7",
         "dependencies": [
@@ -486,7 +486,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/utils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/utils.lil",
         "bytes": 6676,
         "sha256": "0df7ce9015b4b33a11f6d96f457d0142e3ee9aa29ba29f23d5b4576a4568ae7e",
         "dependencies": [
@@ -495,14 +495,14 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/constants.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/constants.lil",
         "bytes": 10286,
         "sha256": "643f32e6658743fe1dda8c505b8d467a434d519944ec89b4328e80445eeeb94a",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Vector4.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Vector4.lil",
         "bytes": 11149,
         "sha256": "1e6040ae26e3624da2704120da5fd84bbf6f371a2f1c1cc5fceaf11384004d7d",
         "dependencies": [
@@ -513,7 +513,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Plane.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Plane.lil",
         "bytes": 4200,
         "sha256": "59158aabac12261bb001d41fa87f252828df0b1c3c68a06373a497b1c4a30902",
         "dependencies": [
@@ -527,7 +527,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Line3.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Line3.lil",
         "bytes": 3618,
         "sha256": "c8f0d5320ef719c2ab4c3e4d00f72415cf17e140c104d37d67995c1dbd6f98a2",
         "dependencies": [
@@ -538,7 +538,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Box3.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Box3.lil",
         "bytes": 10983,
         "sha256": "73f38113d4689049e0eda894c050ab11b49125e0c2f00fc1b3758f1cae67f411",
         "dependencies": [
@@ -551,7 +551,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Sphere.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Sphere.lil",
         "bytes": 4389,
         "sha256": "72639cc845eba167eb77fee69f653b042a46eeb61baec8ca0f73d0564d64c388",
         "dependencies": [
@@ -563,7 +563,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Box2.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Box2.lil",
         "bytes": 3556,
         "sha256": "00f1f696830bac1feb7a30457b8480b5714097c477f22b771b924b940e977395",
         "dependencies": [
@@ -572,7 +572,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Interpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Interpolant.lil",
         "bytes": 4552,
         "sha256": "650985c217b8bbf4d05cf45e489edddf803bf4f3621ec1ec8fd832eec5dc0bc5",
         "dependencies": [
@@ -582,7 +582,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/interpolants/LinearInterpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/interpolants/LinearInterpolant.lil",
         "bytes": 939,
         "sha256": "b901af5b04ff16e768429aaf914e337d377805e9dd5e9d43cd3b581abbd24a34",
         "dependencies": [
@@ -591,7 +591,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/interpolants/DiscreteInterpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/interpolants/DiscreteInterpolant.lil",
         "bytes": 578,
         "sha256": "c95865ca320184f8e3ec07baff7b0550de8c7ea6b9d7fb93210527bed1864ac8",
         "dependencies": [
@@ -600,7 +600,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/interpolants/CubicInterpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/interpolants/CubicInterpolant.lil",
         "bytes": 3616,
         "sha256": "10810917f82cea8a999ea1c85a2158bab92765e14121da9f211794ba71c66453",
         "dependencies": [
@@ -609,7 +609,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/interpolants/BezierInterpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/interpolants/BezierInterpolant.lil",
         "bytes": 3194,
         "sha256": "46b9d50e81d1608d42e0119af3084a1f0e5631fb76333f4cba7027cebe1cac4d",
         "dependencies": [
@@ -618,7 +618,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/interpolants/QuaternionLinearInterpolant.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/interpolants/QuaternionLinearInterpolant.lil",
         "bytes": 938,
         "sha256": "77a2dae293d020b18dc847faf49706d5c19d46edc5569024d29bf5796859fede",
         "dependencies": [
@@ -628,7 +628,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Triangle.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Triangle.lil",
         "bytes": 10705,
         "sha256": "0022bf8259524b8969a0d466cd8c27b8b201a364bc3fd6a1917ecfdd590867c2",
         "dependencies": [
@@ -641,7 +641,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Ray.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Ray.lil",
         "bytes": 14203,
         "sha256": "a92df47f1bb737682be951e137346afe0ebc66ac10ab0e70cf42f6226e6e344d",
         "dependencies": [
@@ -654,7 +654,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Frustum.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Frustum.lil",
         "bytes": 5688,
         "sha256": "8d9169e228b9b9830961015eea76f09aca019ac2a759b5904b96d7e27d96985e",
         "dependencies": [
@@ -670,7 +670,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/FrustumArray.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/FrustumArray.lil",
         "bytes": 3052,
         "sha256": "ad2bf8be30a4e180a32a891198ed0fc5e3336e9ff318423baeaedcace56aef50",
         "dependencies": [
@@ -684,7 +684,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Spherical.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Spherical.lil",
         "bytes": 1366,
         "sha256": "41769f07c65c264abfa115fec5aa0a0586fc7152588da443e20e337235cf08b1",
         "dependencies": [
@@ -694,7 +694,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Cylindrical.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Cylindrical.lil",
         "bytes": 1046,
         "sha256": "3c17b8ad4ab5d9fa56b93cb93963aee7007e77df2d72051f79b1519738f43b45",
         "dependencies": [
@@ -703,14 +703,14 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Matrix2.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Matrix2.lil",
         "bytes": 851,
         "sha256": "cbe790fb52396df02d7484d1d9db6258305375439b2a4a2f13fb154c97fbd511",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/SphericalHarmonics3.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/SphericalHarmonics3.lil",
         "bytes": 4790,
         "sha256": "2dd99a77726107e81f8dd76b8179ff1ff36780123aefefa89b81edaa4015644f",
         "dependencies": [
@@ -720,7 +720,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/Color.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/Color.lil",
         "bytes": 17009,
         "sha256": "a8e454434c2f9b6b1c87e99c2d5ceead45b4f3ee6e30e59b6a376b39a1085b2f",
         "dependencies": [
@@ -735,7 +735,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/math/ColorManagement.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/math/ColorManagement.lil",
         "bytes": 5528,
         "sha256": "2c2d2677d8bb0b74416bac1f225634c368f85599209b2e8838cdfb710fffee73",
         "dependencies": [
@@ -747,21 +747,21 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/EventDispatcher.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/EventDispatcher.lil",
         "bytes": 1941,
         "sha256": "92660bfbbed753bfad7b96744a14211b6e9f51d3bdc093f80ef968fe73fb889c",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Layers.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Layers.lil",
         "bytes": 1118,
         "sha256": "43dc8c72a3dde10d55fcb90c54a228968277a316d1e323d67a30e2f105223139",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Clock.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Clock.lil",
         "bytes": 1367,
         "sha256": "7612f73c60169d6070b55cf78a9b780e2afba95be8b8b4c576a64aece9cb1750",
         "dependencies": [
@@ -771,21 +771,21 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Timer.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Timer.lil",
         "bytes": 2561,
         "sha256": "e7dfe394f7ba09eab1bac29930dd53cd7480166ecad44a5df0e9ec096814d186",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Uniform.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Uniform.lil",
         "bytes": 326,
         "sha256": "49aa6e6cfb258292787e8f7af400148ecc3dd43b7a67c25e87a7aa44e4e2d6bb",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/UniformsGroup.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/UniformsGroup.lil",
         "bytes": 2126,
         "sha256": "ff5964ab23c3252254e44dea7fa18548f6c50d1b9b4a9c05f4191c8e3354f1f0",
         "dependencies": [
@@ -796,7 +796,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/DataUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/DataUtils.lil",
         "bytes": 5319,
         "sha256": "7968d6cb46475d25c7c741140616ba05e78b6e785695c54c98cdfba6370c0ee8",
         "dependencies": [
@@ -806,7 +806,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/statics.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/statics.lil",
         "bytes": 449,
         "sha256": "b104f8d9d111af083e9448434bc0c6a499e285af8a6bc9aefa707cf8b30e6c01",
         "dependencies": [
@@ -815,7 +815,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/BufferAttribute.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/BufferAttribute.lil",
         "bytes": 17692,
         "sha256": "51c894ee3c5e4f973f6c75f07d9d2e2be3c9e6830c3533b5812fcc69c6aa8d7e",
         "dependencies": [
@@ -830,7 +830,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/InstancedBufferAttribute.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/InstancedBufferAttribute.lil",
         "bytes": 1130,
         "sha256": "49c828a3dc8d3c1531a9694be6f5555b618397933991565a051e8421284142d2",
         "dependencies": [
@@ -839,7 +839,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/GLBufferAttribute.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/GLBufferAttribute.lil",
         "bytes": 1564,
         "sha256": "8fbbe5a65426375a812e6a0c426bf16b1897602c243fd9d3e3b11efa5cae704e",
         "dependencies": [
@@ -848,7 +848,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/InterleavedBuffer.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/InterleavedBuffer.lil",
         "bytes": 4131,
         "sha256": "8468bb7b0993a6ab05a30d5a637790dcfabb06a1e570049b8ac0a311f55d417e",
         "dependencies": [
@@ -859,7 +859,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/InstancedInterleavedBuffer.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/InstancedInterleavedBuffer.lil",
         "bytes": 1196,
         "sha256": "6cde89b808c16bb92719cc3ad820dba1a3739f333385493b330084ef81600ec3",
         "dependencies": [
@@ -868,7 +868,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/InterleavedBufferAttribute.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/InterleavedBufferAttribute.lil",
         "bytes": 10763,
         "sha256": "a2517fb8d20c261baef14a9fa4fcc32b5e52bd1f9b6c2cc901cf9e753acde34a",
         "dependencies": [
@@ -881,7 +881,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/Cache.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/Cache.lil",
         "bytes": 1747,
         "sha256": "5f17bd19f3015994455952346995c725e8dc518054096ffbef398e5de8b10216",
         "dependencies": [
@@ -890,7 +890,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/LoadingManager.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/LoadingManager.lil",
         "bytes": 3532,
         "sha256": "b22d56dfbf4819183347efcf2cda315e3d88c79d795ebdc4213a98eaade6cae0",
         "dependencies": [
@@ -899,7 +899,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/Loader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/Loader.lil",
         "bytes": 3590,
         "sha256": "7405ccf92423d59368712488a9712ba43fb5580f5c6f27f84774f0e5ec696471",
         "dependencies": [
@@ -909,7 +909,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/LoaderUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/LoaderUtils.lil",
         "bytes": 1654,
         "sha256": "ffb1f3ff86ccf78635cd4224885cdccb8ffcb54fb0768aa6517497c7317a39aa",
         "dependencies": [
@@ -918,7 +918,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/FileLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/FileLoader.lil",
         "bytes": 8128,
         "sha256": "526ea408845e237fc80332878222bc6afa829234e5e8333d1ee2c1d95b28b3f4",
         "dependencies": [
@@ -929,7 +929,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/ImageLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/ImageLoader.lil",
         "bytes": 3101,
         "sha256": "740ee6a05dfe52273cc2fe77581919dc8ff7a820119460b2f861346f81ef71ed",
         "dependencies": [
@@ -940,7 +940,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/audio/AudioContext.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/audio/AudioContext.lil",
         "bytes": 932,
         "sha256": "c0abbdf0bf33f044874ad386a7349c03f6488fa9fe1603bd56219cb4cb76a4e4",
         "dependencies": [
@@ -949,7 +949,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/AudioLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/AudioLoader.lil",
         "bytes": 1947,
         "sha256": "1f823ebe4a82230b2feffb1aac167641b4578f8ffe6bd627d7347f6c481c1b9f",
         "dependencies": [
@@ -961,7 +961,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/ImageBitmapLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/ImageBitmapLoader.lil",
         "bytes": 4461,
         "sha256": "c6da62b802cc6813bf32ec92d9b617dcfae94ca35877665ba9e33c4d3a70ff91",
         "dependencies": [
@@ -973,7 +973,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/AnimationLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/AnimationLoader.lil",
         "bytes": 1590,
         "sha256": "568e15256565f26a8ca68463fa1652d1e812df7677b6d97133b656bd04cce854",
         "dependencies": [
@@ -985,7 +985,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/AnimationClip.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/AnimationClip.lil",
         "bytes": 9269,
         "sha256": "77b89c0231dbed8a87919ecc7acd1387d87df290d2dac1e9e01a9c1c15b5dc00",
         "dependencies": [
@@ -1004,7 +1004,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/AnimationUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/AnimationUtils.lil",
         "bytes": 9980,
         "sha256": "6adb7a4cf80af9788f4d2057099ae9a2fbe8f64d8f55361e8467bc884595cfcf",
         "dependencies": [
@@ -1016,7 +1016,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/KeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/KeyframeTrack.lil",
         "bytes": 12661,
         "sha256": "c2b0d5b79e41d6a955bf71fe22da9f6789f6784d3eb9d23e7077fa3665cd7bb4",
         "dependencies": [
@@ -1032,7 +1032,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/BooleanKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/BooleanKeyframeTrack.lil",
         "bytes": 743,
         "sha256": "ccd6b57d63670bfcc5daf48b485ca6132cf35297a8f1d302138d5493bbbd4659",
         "dependencies": [
@@ -1043,7 +1043,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/ColorKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/ColorKeyframeTrack.lil",
         "bytes": 441,
         "sha256": "d1a5ec35fb2f543330679d4820ec413485ba5d200bb246286180a483a0e41ac2",
         "dependencies": [
@@ -1052,7 +1052,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/NumberKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/NumberKeyframeTrack.lil",
         "bytes": 446,
         "sha256": "7a5ca36c4bb465840a2759b2d757045a86f85503bfac6b30c3a417c59ee235f1",
         "dependencies": [
@@ -1061,7 +1061,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/QuaternionKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/QuaternionKeyframeTrack.lil",
         "bytes": 1303,
         "sha256": "3d91a71ff172b883abcb874f8ec360ad7c7a8d3ab3e4109df27471e20c40739c",
         "dependencies": [
@@ -1072,7 +1072,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/StringKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/StringKeyframeTrack.lil",
         "bytes": 741,
         "sha256": "0a6b2a6a5dded7f430bed399cc400747ef602cca73ce11c82850e122a977b636",
         "dependencies": [
@@ -1083,7 +1083,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/tracks/VectorKeyframeTrack.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/tracks/VectorKeyframeTrack.lil",
         "bytes": 446,
         "sha256": "29d331c17f847938e7a2b8f4b09d3c4adb84bc49b54304699a7344fc10ea9977",
         "dependencies": [
@@ -1092,7 +1092,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/TextureLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/TextureLoader.lil",
         "bytes": 1084,
         "sha256": "bc9daef5023ef5853f50161486aa1bd5bd7fefaa667a6cd62a5f08f961aa3178",
         "dependencies": [
@@ -1103,7 +1103,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/Texture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/Texture.lil",
         "bytes": 11767,
         "sha256": "22ff000fa3ae1c0efd2d8213bef543a0e1dbb5598c48fc6199723842ffbf7074",
         "dependencies": [
@@ -1121,7 +1121,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/TextureSource.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/TextureSource.lil",
         "bytes": 3509,
         "sha256": "b19925f1485badec0f85eee8a0e5cc0b27b3263151a362b6f5277e69b2f15328",
         "dependencies": [
@@ -1133,7 +1133,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/dom.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/dom.lil",
         "bytes": 2686,
         "sha256": "fce71e5af565c57b3cfc6abe02c3edb97339489fd8e3362df2cc48456ec2c446",
         "dependencies": [
@@ -1142,7 +1142,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/CubeTextureLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/CubeTextureLoader.lil",
         "bytes": 1469,
         "sha256": "09d523e781702e25dafb6c83bc1ab680ddf39f7d936d7a5e260d18fdb2b4e33b",
         "dependencies": [
@@ -1154,7 +1154,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/CubeTexture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/CubeTexture.lil",
         "bytes": 2733,
         "sha256": "202ec8231d5498f12a4f3edcdc7127677050c089821410c15fc3c49d865685c8",
         "dependencies": [
@@ -1166,7 +1166,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/DataTextureLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/DataTextureLoader.lil",
         "bytes": 3923,
         "sha256": "bfc8fbaba6d53cbd62517df64ed53b065af9e4a3c82f4b30a193272043d4cd9f",
         "dependencies": [
@@ -1180,7 +1180,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/DataTexture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/DataTexture.lil",
         "bytes": 2979,
         "sha256": "a4e04a9b6fffaf702408cd914e7a59af488fdb2479d4cd8e591ea8d954b6e0c5",
         "dependencies": [
@@ -1190,7 +1190,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/CompressedTextureLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/CompressedTextureLoader.lil",
         "bytes": 3574,
         "sha256": "63f112671ad0435555e94650590ff47c2a9c89eab46ce6bbc4ee4fcdb184e779",
         "dependencies": [
@@ -1203,7 +1203,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/CompressedTexture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/CompressedTexture.lil",
         "bytes": 2499,
         "sha256": "26c47df1d707a5c651df7b4d0ea9f81a70a41367473a68f9c8c86e3fa23088fa",
         "dependencies": [
@@ -1213,7 +1213,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/BufferGeometryLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/BufferGeometryLoader.lil",
         "bytes": 5981,
         "sha256": "a209a19754e5589e75884aed08c97c4233a6ecf0be711944d943ce02afc2d7b5",
         "dependencies": [
@@ -1231,7 +1231,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/BufferGeometry.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/BufferGeometry.lil",
         "bytes": 39011,
         "sha256": "eea90c41b9d290d5122afac96fa8be3b6224e0d3c531207b9720a0b25eee8e90",
         "dependencies": [
@@ -1250,7 +1250,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/InstancedBufferGeometry.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/InstancedBufferGeometry.lil",
         "bytes": 1026,
         "sha256": "7decb75adf630fa082458ad2b9c352ab747f04e994625488003d0fb7f4fca592",
         "dependencies": [
@@ -1259,7 +1259,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/MaterialLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/MaterialLoader.lil",
         "bytes": 4800,
         "sha256": "63a413aa979837947fd0fbc651c83759ddef8d159377b20f57368e8339d33908",
         "dependencies": [
@@ -1274,7 +1274,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/materials/Material.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/materials/Material.lil",
         "bytes": 29484,
         "sha256": "b9e2420c386f44568375787199a9b086f032075b404c7409672d7a50d26e985c",
         "dependencies": [
@@ -1292,7 +1292,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/materials/ShaderMaterial.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/materials/ShaderMaterial.lil",
         "bytes": 7070,
         "sha256": "25e9bf0b29c4460a53b57a49a6533355178458d9ca0c8b0dc66063861d7677fc",
         "dependencies": [
@@ -1309,7 +1309,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/shaders/UniformsUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/shaders/UniformsUtils.lil",
         "bytes": 2723,
         "sha256": "93340c4bd7deea0f06744ad1225a998fd4d25efad0466c5a44734572d7caeb82",
         "dependencies": [
@@ -1319,7 +1319,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/materials/Materials.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/materials/Materials.lil",
         "bytes": 27864,
         "sha256": "cd73a489775c9df85627f179f04106f9b143224f7a4528480550f78c122c0c61",
         "dependencies": [
@@ -1335,7 +1335,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/loaders/ObjectLoader.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/loaders/ObjectLoader.lil",
         "bytes": 36479,
         "sha256": "c4f1b5dd974a05b2de5debf94be357990c10d478b28f006d03d564978e380ef7",
         "dependencies": [
@@ -1391,7 +1391,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Object3D.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Object3D.lil",
         "bytes": 26280,
         "sha256": "18116b09848297f30d792e8ee84ee415421660960c23d5bd0e532705b238b827",
         "dependencies": [
@@ -1409,7 +1409,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Group.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Group.lil",
         "bytes": 366,
         "sha256": "b8981501d3d8ca3065f744d1a80849f8c33aa8c1615bb22b0dfcadcfcae4f249",
         "dependencies": [
@@ -1418,7 +1418,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/InstancedMesh.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/InstancedMesh.lil",
         "bytes": 9904,
         "sha256": "94698d4e43004c733d601e0f66ace21dec22d5d7b3ae579e4dda542ef6a1d8e0",
         "dependencies": [
@@ -1436,7 +1436,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Mesh.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Mesh.lil",
         "bytes": 13235,
         "sha256": "7fff312ea1432017084904cd1d4366c02f47a7367ca46a0e23a5df9859fe32c1",
         "dependencies": [
@@ -1457,7 +1457,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/BatchedMesh.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/BatchedMesh.lil",
         "bytes": 49921,
         "sha256": "66567fad8c02edbeeedf7a6f6d433f15b1b3bdbc3dd5866c2212af44691a55f9",
         "dependencies": [
@@ -1480,7 +1480,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Sprite.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Sprite.lil",
         "bytes": 6057,
         "sha256": "2f7389cfd4740b062c9292c5e102441fb538b6458ba29ea3747c4cb58c4c0e78",
         "dependencies": [
@@ -1500,7 +1500,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Points.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Points.lil",
         "bytes": 5787,
         "sha256": "7fb1971dbef370214a43225d7ff73bb6089965be70744670464d52be60bfc685",
         "dependencies": [
@@ -1516,7 +1516,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Line.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Line.lil",
         "bytes": 8111,
         "sha256": "1ae85276d31d65121eed11e77edc05fe84275017b8ea6103f0324e643c21733b",
         "dependencies": [
@@ -1534,7 +1534,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/LineLoop.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/LineLoop.lil",
         "bytes": 425,
         "sha256": "0e4469694768dc294f7bd86539cbf76a3159493792b96fe4c399502537fae49a",
         "dependencies": [
@@ -1543,7 +1543,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/LineSegments.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/LineSegments.lil",
         "bytes": 1694,
         "sha256": "57850b5bdd2ef97ae1f32dd5df67d650897d70e812c1bea19a688e926f7c54ef",
         "dependencies": [
@@ -1555,7 +1555,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/LOD.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/LOD.lil",
         "bytes": 4797,
         "sha256": "233e51000b45bd2e25bbd8cb24d9b042c7a20f6bae907491b794ee54525aff75",
         "dependencies": [
@@ -1567,7 +1567,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/SkinnedMesh.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/SkinnedMesh.lil",
         "bytes": 8726,
         "sha256": "636807bb166db338f85bc7669a9b074a7bfb7a2be8fbd9b5f6be348bc0f418a5",
         "dependencies": [
@@ -1585,7 +1585,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Bone.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Bone.lil",
         "bytes": 361,
         "sha256": "7dca0c13c927dd0a181d119783f97610ebff9e2321f0ac1f9eb180daad97db78",
         "dependencies": [
@@ -1594,7 +1594,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/objects/Skeleton.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/objects/Skeleton.lil",
         "bytes": 7183,
         "sha256": "6a38d6f1c843f77e918bcab4c04b6aa7c909d8f291c889db1e09e97a6a6576b3",
         "dependencies": [
@@ -1610,7 +1610,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/core/Paths.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/core/Paths.lil",
         "bytes": 21247,
         "sha256": "b8e82062bb0075f8d08b3783eacaf8e30aafb6c00117159dae1f27db51b809d1",
         "dependencies": [
@@ -1626,7 +1626,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/core/Curve.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/core/Curve.lil",
         "bytes": 9807,
         "sha256": "31c272084354bdade18a2246d89dbd4f302354cf66b810d9cc5e9b00cd2d388c",
         "dependencies": [
@@ -1640,7 +1640,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/curves/Curves.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/curves/Curves.lil",
         "bytes": 23704,
         "sha256": "391da428f5e8ecfc32e990e248123c95261ab30f3d543b3c3c8e2280e23afe4f",
         "dependencies": [
@@ -1653,14 +1653,14 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/core/Interpolations.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/core/Interpolations.lil",
         "bytes": 827,
         "sha256": "6e62f24d4b75011fc3994bbdec9e51936c5eb8d77d263557c382fb55774a119b",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/ShapeUtils.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/ShapeUtils.lil",
         "bytes": 3239,
         "sha256": "fef5cfba43cad6141713d1b42a0f5a23d4277e566bf92c9b4f3f27b86d97b0cb",
         "dependencies": [
@@ -1670,14 +1670,14 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/Earcut.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/extras/Earcut.lil",
         "bytes": 26297,
         "sha256": "9a8062d11e4483f9c54869d8e69e5b876b9b1d35d72dea0d01158aa3025017d1",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/geometries/Primitives.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/geometries/Primitives.lil",
         "bytes": 14144,
         "sha256": "dea7b67591a3999d6b7212b78f8fac4511b66fffaf993c92a6b56c15096d4c7e",
         "dependencies": [
@@ -1689,7 +1689,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/scenes/Fog.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/scenes/Fog.lil",
         "bytes": 682,
         "sha256": "ec0d354fa2224f0f358593ca4d3821e3276290c3cbe4da3f12ccefbb6968a4bc",
         "dependencies": [
@@ -1698,7 +1698,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/scenes/FogExp2.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/scenes/FogExp2.lil",
         "bytes": 655,
         "sha256": "c70cdedafc34f07eed8867061edda617cb55044d74a0abdc8f625c59568da0ce",
         "dependencies": [
@@ -1707,7 +1707,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/scenes/Scene.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/scenes/Scene.lil",
         "bytes": 2852,
         "sha256": "0489984f3a0566f19241dfcee5f2ff34dcd9c36a418d57bab596e8f326b88667",
         "dependencies": [
@@ -1719,7 +1719,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/HemisphereLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/HemisphereLight.lil",
         "bytes": 1456,
         "sha256": "b03d66c8002de40bbed8cfa16e0b8e8bffd4c41208c9a44c33e6edfbb673a0ee",
         "dependencies": [
@@ -1731,7 +1731,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/Light.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/Light.lil",
         "bytes": 1988,
         "sha256": "74ec8b89c9589c60900375662301b0ea958df15766a0ca3dafb93a3cc27870c4",
         "dependencies": [
@@ -1742,7 +1742,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/SpotLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/SpotLight.lil",
         "bytes": 2584,
         "sha256": "689dd3bc55aed575c3f0074cf820f28b8545bee065282774673e704eb9fa3f44",
         "dependencies": [
@@ -1754,7 +1754,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/SpotLightShadow.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/SpotLightShadow.lil",
         "bytes": 1639,
         "sha256": "0adb3ae64e062d82c982b5763741e1555c11a669de3ce07c232d716bad538a52",
         "dependencies": [
@@ -1765,7 +1765,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/PerspectiveCamera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/PerspectiveCamera.lil",
         "bytes": 6196,
         "sha256": "8ea53a089a06d0149152da25447ad4b676027a5400f728f4517c32ccf6841081",
         "dependencies": [
@@ -1780,7 +1780,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/Camera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/Camera.lil",
         "bytes": 3251,
         "sha256": "9b35aec64bd00898740b2bcc33d2e84d4530aef967a64067594f3f886e926b30",
         "dependencies": [
@@ -1794,7 +1794,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/LightShadow.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/LightShadow.lil",
         "bytes": 5577,
         "sha256": "abc6cf2dea332fecf659489a560f015658aecd47b7751a4260c3ca6874d9201d",
         "dependencies": [
@@ -1808,7 +1808,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/PointLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/PointLight.lil",
         "bytes": 1920,
         "sha256": "fba50479d46ddc07b583e8fde301c492a02237abcc868aecaa5e36f3103d2d2b",
         "dependencies": [
@@ -1820,7 +1820,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/PointLightShadow.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/PointLightShadow.lil",
         "bytes": 399,
         "sha256": "d0e5e42ad3e664021a54fa58e1e75a38f3c6cae258619032ba070cbcd280f4f3",
         "dependencies": [
@@ -1830,7 +1830,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/DirectionalLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/DirectionalLight.lil",
         "bytes": 1647,
         "sha256": "22d46d7123c7fd5662c332f610361eba4307c5dfff5cc8ef417c0b39fbdfe3c1",
         "dependencies": [
@@ -1842,7 +1842,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/DirectionalLightShadow.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/DirectionalLightShadow.lil",
         "bytes": 437,
         "sha256": "22e74c6c02751b99f946b248a2b568bfb5d26ea3612f2750a042f0b2fab55ce2",
         "dependencies": [
@@ -1852,7 +1852,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/OrthographicCamera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/OrthographicCamera.lil",
         "bytes": 4181,
         "sha256": "21d2d6952d8b42d3ba717d206b561de41334d1ea9d490ce22b2104485fc99798",
         "dependencies": [
@@ -1864,7 +1864,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/AmbientLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/AmbientLight.lil",
         "bytes": 343,
         "sha256": "caf66ff8f9d38cba6488f2d6c34a367f75036298b10410ceb9e9c0b0f2c65718",
         "dependencies": [
@@ -1873,7 +1873,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/RectAreaLight.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/RectAreaLight.lil",
         "bytes": 1624,
         "sha256": "c30929d36b47f6604fae1a0047fc4a1b978706c03c22599f6daecad62aae4a36",
         "dependencies": [
@@ -1883,7 +1883,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/lights/LightProbe.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/lights/LightProbe.lil",
         "bytes": 1170,
         "sha256": "afb3297aa16f87d2ec2b9c513abe536d3298cba79728e25fd8bdb16deccf15cb",
         "dependencies": [
@@ -1894,7 +1894,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/audio/Audio.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/audio/Audio.lil",
         "bytes": 9040,
         "sha256": "e5da6f581a1fc23bbd06f4cf3bd436e3dffe94420deb6514a2040fa5fbd880ae",
         "dependencies": [
@@ -1905,7 +1905,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/audio/PositionalAudio.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/audio/PositionalAudio.lil",
         "bytes": 3629,
         "sha256": "c44f41f856d9e93d62f6f04c62c52fa79bb7cfe130708a4ebd15b17ff78c751a",
         "dependencies": [
@@ -1918,7 +1918,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/audio/AudioListener.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/audio/AudioListener.lil",
         "bytes": 3759,
         "sha256": "a46fd153df5664a976ff7f620f9ac79e0ae1c4d82f144273b5894a6c0e77faf3",
         "dependencies": [
@@ -1932,21 +1932,21 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/audio/AudioAnalyser.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/audio/AudioAnalyser.lil",
         "bytes": 970,
         "sha256": "bda8f6961eaa7db524ad772f1850698052189bacffb22fec6574be6fe06c91ad",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/shaders/ShaderChunk.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/shaders/ShaderChunk.lil",
         "bytes": 164454,
         "sha256": "42f564dac74fd91385b3a894b02a62b2335abb7d44220cdc4e21432a2da3d728",
         "dependencies": [],
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/shaders/UniformsLib.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/shaders/UniformsLib.lil",
         "bytes": 5820,
         "sha256": "0a1953e6d1e62fad5e4607b358dbeeaab5b0aef9df7b3f154475c12f720c98bd",
         "dependencies": [
@@ -1957,7 +1957,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/shaders/ShaderLib.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/shaders/ShaderLib.lil",
         "bytes": 9378,
         "sha256": "5a209adee09f79d72073730f4eb2800a7444073c05039e9024fd945025726ba3",
         "dependencies": [
@@ -1972,7 +1972,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/Raycaster.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/Raycaster.lil",
         "bytes": 3650,
         "sha256": "21913546ad33a8989743c557d46f477db54a0f57322a90e208309ef0ce8afdac",
         "dependencies": [
@@ -1986,7 +1986,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/RenderTarget.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/RenderTarget.lil",
         "bytes": 7740,
         "sha256": "82da58f9f5d1fbb84960da3bf5f7a4f8955907533581cce58cd92a0a7358e882",
         "dependencies": [
@@ -2000,7 +2000,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/core/RenderTarget3D.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/core/RenderTarget3D.lil",
         "bytes": 931,
         "sha256": "a1ab90453603883451397759da2a536f95de72da66ff4cdde6ef6e37ab41d7df",
         "dependencies": [
@@ -2010,7 +2010,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/ArrayCamera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/ArrayCamera.lil",
         "bytes": 536,
         "sha256": "9018218399ff619f30f74551bc8a6994895ce797f70fbac87e84aa95522d3e0b",
         "dependencies": [
@@ -2019,7 +2019,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/CubeCamera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/CubeCamera.lil",
         "bytes": 5479,
         "sha256": "3756aa4b15eefa3109e3ce9c67ac39e7cb110223d2bf6fc37549a191706f6aef",
         "dependencies": [
@@ -2031,7 +2031,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/cameras/StereoCamera.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/cameras/StereoCamera.lil",
         "bytes": 3667,
         "sha256": "367b2374a0f15bf27009212db6da94dabf3d75c3de3492d9689b7d0790bd437e",
         "dependencies": [
@@ -2043,7 +2043,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/PropertyBinding.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/PropertyBinding.lil",
         "bytes": 17725,
         "sha256": "62788e2b3c4c2f8886fb9bf7adf707181ad62d25be3589902740e142eb66a1d1",
         "dependencies": [
@@ -2053,7 +2053,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/PropertyMixer.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/PropertyMixer.lil",
         "bytes": 6812,
         "sha256": "892f922d4a46685c15d45d6cee628cf0e3f8d35e01d04240b70e1c7e6e7ed9da",
         "dependencies": [
@@ -2063,9 +2063,9 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/AnimationMixer.lil",
-        "bytes": 35505,
-        "sha256": "8f41bc4c6378fd8c9ba5f97f528be63df68328b38523fe4390908ba8de161905",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/AnimationMixer.lil",
+        "bytes": 35539,
+        "sha256": "656b05e37c692fb2e28a909b4360b194397f8a5a2aab33385102cc7933a9d738",
         "dependencies": [
           33,
           18,
@@ -2079,7 +2079,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/animation/AnimationObjectGroup.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/animation/AnimationObjectGroup.lil",
         "bytes": 11164,
         "sha256": "3b7ff9e460ce3f96dc94370279a2c856178d2f32927d2809496375f20374c21f",
         "dependencies": [
@@ -2091,7 +2091,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/DepthTexture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/DepthTexture.lil",
         "bytes": 3213,
         "sha256": "2b8b4037b635c49bb633da700b11346ad1ddeed221f281885fd1621cc5c069f5",
         "dependencies": [
@@ -2104,7 +2104,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/textures/VideoTexture.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/textures/VideoTexture.lil",
         "bytes": 3952,
         "sha256": "ef268f195ed9a1bbcaa9d898088de8d39e710e45aca7d97cbc0e243fadd1fcee",
         "dependencies": [
@@ -2114,7 +2114,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/geometries/Radial.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/geometries/Radial.lil",
         "bytes": 20156,
         "sha256": "5a5bf85ef9dc927890b3f5cc848a6fa6b7a336583a73b7297af995a00ad8076a",
         "dependencies": [
@@ -2126,7 +2126,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/webgl/Context.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/webgl/Context.lil",
         "bytes": 17074,
         "sha256": "80efc4a3cf70398dc72e9b6d004ed3f649dad98fc0b957051fd3822bab7d032b",
         "dependencies": [
@@ -2137,7 +2137,7 @@
         "dynamic_dependencies": []
       },
       {
-        "path": "/Users/yeargun/threelil-lanes/geometry/src/renderers/webgl/GL.lil",
+        "path": "/Users/yeargun/threelil-lanes/animation/src/renderers/webgl/GL.lil",
         "bytes": 8655,
         "sha256": "6ecca5a3e37b3390a7571f282b21b443f72a3dd6a1fd13c7c452a15afd08313b",
         "dependencies": [],
