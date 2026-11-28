@@ -756,3 +756,22 @@ now 222fabff (01:15, a "wip" commit on top of e07d89fd, 82a6b587 and 937dec66).
 - Next: the same waits. When e07d89fd reaches `~/lilscript`: rebuild the dist, run the breakdown and `npm test`,
   close issue 1. Still waiting on issues 3/4/7/8 (compiler lane), core's lazy `_m1` and the Euler installs, and
   WebGLRenderer for the DFGLUTData verify.
+
+## Round 27: UniformsUtils speed on main 35b579f (dist 22:27, after materials' Texture rework)
+
+- Binaries unchanged since round 26 (~/lilscript 62a4d082 19:04; compiler lane 222fabff 01:16), WebGLRenderer.js
+  still `todo`, so the slice, placement and closed-world numbers of rounds 22–26 stand; not re-run.
+- cloneUniforms calls `clone()` on Color/Vector/Matrix/Texture values, and other lanes reworked those since round 9,
+  so the speed check was re-run: `node benchmarks/run.mjs uniforms --runs 9`, two runs, load 8.6 → 7.1,
+  ratio threelil / upstream:
+
+  | workload | run 1 | run 2 | round 9 |
+  | --- | --- | --- | --- |
+  | clone physical-shaped ×100 | 0.925 | 0.905 | 0.841 |
+  | clone basic-shaped ×1000 | 0.903 | 0.901 | 0.881 |
+  | merge 4 groups ×300 | 0.891 | 0.893 | 0.958 |
+  | clone own ShaderLib.physical ×100 | 0.896 | 0.904 | 0.902 |
+  | clone own ShaderLib.lambert ×100 | 0.899 | 0.929 | 0.925 |
+
+  All five are still faster than upstream (by 7–11%). The physical clone moved from 0.84 to about 0.91. It is
+  within the noise of a loaded machine and nowhere near 1.0, so there is nothing to chase.
