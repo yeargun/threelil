@@ -1,0 +1,962 @@
+// Port of src/core/BufferGeometry.js (three r187).
+// Every call upstream makes on `this` (getAttribute, setAttribute, setIndex, addGroup, applyMatrix4, translate,
+// computeBoundingBox, normalizeNormals, copy, ...) and on attributes, boxes and spheres held in public fields goes
+// through the prototype, so JS subclasses (the geometries, user code) and prototype patches behave as upstream.
+// Per-vertex work (bounding box/sphere, vertex normals, normalizeNormals, tangents) runs on scalar locals in
+// upstream's float operation order. When an attribute's getX/getY/getZ (and setXYZ when written) are
+// BufferAttribute.prototype's own and it is not normalized, those accessors are `this.array[i * itemSize + k]`
+// reads/writes with no other effect, so the loops read and write `array` directly, in upstream's order of
+// accesses (identical results, including aliasing between attributes and out-of-range indices); any other
+// attribute (interleaved, Float16, normalized, JS subclass or patched prototype) goes through its accessors.
+// Upstream's module `_obj = new Object3D()` (used only by lookAt) is replaced by its non-camera lookAt +
+// updateMatrix arithmetic: position (0, 0, 0), up (0, 1, 0), scale (1, 1, 1).
+import { Object } from "../host.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Matrix3, newMatrix3 } from "../math/Matrix3.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { arrayNeedsUint32, warn, error } from "../utils.lil";
+import { EventDispatcher } from "./EventDispatcher.lil";
+import { BufferAttribute, Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute } from "./BufferAttribute.lil";
+
+extern JsValue Float32Array;
+extern JsValue Float64Array;
+extern JsValue Uint8Array;
+extern JsValue TypeError;
+extern JsValue JSON;
+JsValue _Float32Array = Float32Array;
+JsValue _Float64Array = Float64Array;
+JsValue _Uint8Array = Uint8Array;
+// %Array% from an array literal: BufferAttribute.lil holds the `Array` contract (compiler issue 5).
+JsValue _Array = ([] as JsValue).constructor;
+
+float _inf = 1.0 / 0.0;
+float _id = 0.0;
+
+Matrix4 _m1 = newMatrix4();
+Vector3 _offset = new Vector3();
+Box3 _box = new Box3();
+Box3 _boxMorphTargets = new Box3();
+Vector3 _vector = new Vector3();
+// lookAt (upstream's `_obj`): Object3D's `_target`, its lookAt matrix, quaternion and `matrix`.
+Vector3 _target = new Vector3();
+Vector3 _origin = new Vector3();
+Vector3 _up = new Vector3(0.0, 1.0, 0.0);
+Vector3 _unitScale = new Vector3(1.0, 1.0, 1.0);
+Matrix4 _lookMatrix = newMatrix4();
+Quaternion _objQuaternion = new Quaternion();
+Matrix4 _objMatrix = newMatrix4();
+
+// BufferAttribute.prototype's accessors, to recognise attributes whose reads/writes are plain array accesses.
+JsValue _baProto = (BufferAttribute as JsValue).prototype;
+JsValue _getX = _baProto.getX;
+JsValue _getY = _baProto.getY;
+JsValue _getZ = _baProto.getZ;
+JsValue _setXYZ = _baProto.setXYZ;
+
+bool plainRead(JsValue a) {
+  if (a === undefined || a === null) return false;
+  return a.getX === _getX && a.getY === _getY && a.getZ === _getZ && !a.normalized.truthy();
+}
+
+bool plainIndex(JsValue a) {
+  return a.getX === _getX && !a.normalized.truthy();
+}
+
+bool plainWrite(JsValue a) {
+  return a.setXYZ === _setXYZ && !a.normalized.truthy();
+}
+
+// Box3.setFromBufferAttribute: makeEmpty, then expandByPoint (Math.min/Math.max) per vertex.
+void boxFromAttribute(Box3 box, JsValue attribute) {
+  if (!plainRead(attribute)) {
+    box.setFromBufferAttribute(attribute);
+    return;
+  }
+  box.makeEmpty();
+  float minX = _inf; float minY = _inf; float minZ = _inf;
+  float maxX = -_inf; float maxY = -_inf; float maxZ = -_inf;
+  JsValue array = attribute.array;
+  float itemSize = attribute.itemSize as float;
+  float il = attribute.count as float;
+  for (float i = 0.0; i < il; i += 1.0) {
+    float o = i * itemSize;
+    float x = array[o] as float;
+    float y = array[o + 1.0] as float;
+    float z = array[o + 2.0] as float;
+    minX = minX.min(x); minY = minY.min(y); minZ = minZ.min(z);
+    maxX = maxX.max(x); maxY = maxY.max(y); maxZ = maxZ.max(z);
+  }
+  Vector3 mn = box.min;
+  mn.x = minX; mn.y = minY; mn.z = minZ;
+  Vector3 mx = box.max;
+  mx.x = maxX; mx.y = maxY; mx.z = maxZ;
+}
+
+// Throws where upstream's `tan1[ a ].add( sdir )` reads a missing array slot.
+void checkSlot(JsValue v, float count) {
+  float a = v as float;
+  if (!(a >= 0.0 && a < count && a.floor() == a)) {
+    throw new TypeError("Cannot read properties of undefined (reading 'add')");
+  }
+}
+
+JsValue convertBufferAttribute(JsValue attribute, JsValue indices) {
+  JsValue array = attribute.array;
+  JsValue itemSize = attribute.itemSize;
+  JsValue normalized = attribute.normalized;
+  JsValue array2 = new array.constructor(indices.length * (itemSize as float));
+  JsValue index = 0.0;
+  float index2 = 0.0;
+  float l = indices.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    if (attribute.isInterleavedBufferAttribute.truthy()) {
+      index = ((indices[i] as float) * (attribute.data.stride as float)) as JsValue + attribute.offset;
+    } else {
+      index = ((indices[i] as float) * (itemSize as float)) as JsValue;
+    }
+    for (float j = 0.0; j < itemSize; j += 1.0) {
+      array2[index2] = array[index];
+      index2 += 1.0;
+      index = index + 1.0;
+    }
+  }
+  return new BufferAttribute(array2, itemSize, normalized) as JsValue;
+}
+
+export sealed class BufferGeometry extends EventDispatcher {
+  bool isBufferGeometry;
+  // Read-only, non-enumerable (Object.defineProperty in init); declared so its key keeps upstream's place.
+  float id;
+  JsValue uuid;
+  JsValue name;
+  JsValue type;
+  JsValue index;
+  JsValue indirect;
+  JsValue indirectOffset;
+  JsValue attributes;
+  JsValue morphAttributes;
+  JsValue morphTargetsRelative;
+  JsValue groups;
+  JsValue boundingBox;
+  JsValue boundingSphere;
+  JsValue drawRange;
+  JsValue userData;
+  JsValue _transformed;
+
+  init() {
+    super();
+    this.isBufferGeometry = true;
+    Object.defineProperty(this as JsValue, "id", JS.object("value", _id, "writable", false, "enumerable", false, "configurable", false));
+    _id += 1.0;
+    this.uuid = generateUUID();
+    this.name = "";
+    this.type = "BufferGeometry";
+    this.index = null;
+    this.indirect = null;
+    this.indirectOffset = 0.0;
+    this.attributes = JS.object();
+    this.morphAttributes = JS.object();
+    this.morphTargetsRelative = false;
+    this.groups = [] as JsValue;
+    this.boundingBox = null;
+    this.boundingSphere = null;
+    this.drawRange = JS.object("start", 0.0, "count", _inf);
+    this.userData = JS.object();
+    this._transformed = false;
+  }
+
+  JsValue getIndex() {
+    return this.index;
+  }
+
+  BufferGeometry setIndex(JsValue index) {
+    if (_Array["isArray"](index) as bool) {
+      if (arrayNeedsUint32(index)) {
+        this.index = new Uint32BufferAttribute(index, 1.0, undefined) as JsValue;
+      } else {
+        this.index = new Uint16BufferAttribute(index, 1.0, undefined) as JsValue;
+      }
+    } else {
+      this.index = index;
+    }
+    return this;
+  }
+
+  BufferGeometry setIndirect(JsValue indirect, JsValue indirectOffset = 0.0) {
+    this.indirect = indirect;
+    this.indirectOffset = indirectOffset;
+    return this;
+  }
+
+  JsValue getIndirect() {
+    return this.indirect;
+  }
+
+  JsValue getAttribute(JsValue name) {
+    return this.attributes[name];
+  }
+
+  BufferGeometry setAttribute(JsValue name, JsValue attribute) {
+    this.attributes[name] = attribute;
+    return this;
+  }
+
+  BufferGeometry deleteAttribute(JsValue name) {
+    delete this.attributes[name];
+    return this;
+  }
+
+  bool hasAttribute(JsValue name) {
+    return this.attributes[name] !== undefined;
+  }
+
+  void addGroup(JsValue start, JsValue count, JsValue materialIndex = 0.0) {
+    this.groups.push(JS.object("start", start, "count", count, "materialIndex", materialIndex));
+  }
+
+  void clearGroups() {
+    this.groups = [] as JsValue;
+  }
+
+  void setDrawRange(JsValue start, JsValue count) {
+    this.drawRange.start = start;
+    this.drawRange.count = count;
+  }
+
+  BufferGeometry applyMatrix4(JsValue matrix) {
+    JsValue self = this as JsValue;
+    JsValue position = this.attributes.position;
+    if (position !== undefined) {
+      position.applyMatrix4(matrix);
+      position.needsUpdate = true;
+    }
+    JsValue normal = this.attributes.normal;
+    if (normal !== undefined) {
+      Matrix3 normalMatrix = newMatrix3().getNormalMatrix(matrix as Matrix4);
+      normal.applyNormalMatrix(normalMatrix);
+      normal.needsUpdate = true;
+    }
+    JsValue tangent = this.attributes.tangent;
+    if (tangent !== undefined) {
+      tangent.transformDirection(matrix);
+      tangent.needsUpdate = true;
+    }
+    if (this.boundingBox !== null) {
+      self.computeBoundingBox();
+    }
+    if (this.boundingSphere !== null) {
+      self.computeBoundingSphere();
+    }
+    this._transformed = true;
+    return this;
+  }
+
+  BufferGeometry applyQuaternion(JsValue q) {
+    _m1.makeRotationFromQuaternion(q as Quaternion);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  BufferGeometry rotateX(JsValue angle) {
+    _m1.makeRotationX(angle as float);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  BufferGeometry rotateY(JsValue angle) {
+    _m1.makeRotationY(angle as float);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  BufferGeometry rotateZ(JsValue angle) {
+    _m1.makeRotationZ(angle as float);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  BufferGeometry translate(JsValue x, JsValue y, JsValue z) {
+    _m1.makeTranslation(x, y as float, z as float);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  BufferGeometry scale(JsValue x, JsValue y, JsValue z) {
+    _m1.makeScale(x as float, y as float, z as float);
+    (this as JsValue).applyMatrix4(_m1);
+    return this;
+  }
+
+  // Object3D.lookAt (non-camera: `_m1.lookAt( _target, _position, this.up )`, `_target.copy(x)` or
+  // `_target.set(x, y, z)`), quaternion.setFromRotationMatrix, then updateMatrix's compose.
+  BufferGeometry lookAt(JsValue vector) {
+    if (vector.isVector3.truthy()) {
+      _target.copy(vector as Vector3);
+    } else {
+      // Vector3.set( x, undefined, undefined ): y is stored as given, z is kept.
+      JsValue t = _target as JsValue;
+      t.x = vector;
+      t.y = undefined;
+    }
+    _lookMatrix.lookAt(_target, _origin, _up);
+    _objQuaternion.setFromRotationMatrix(_lookMatrix);
+    _objMatrix.compose(_origin, _objQuaternion, _unitScale);
+    (this as JsValue).applyMatrix4(_objMatrix);
+    return this;
+  }
+
+  BufferGeometry center() {
+    JsValue self = this as JsValue;
+    self.computeBoundingBox();
+    self.boundingBox.getCenter(_offset).negate();
+    self.translate(_offset.x, _offset.y, _offset.z);
+    return this;
+  }
+
+  BufferGeometry setFromPoints(JsValue points) {
+    JsValue self = this as JsValue;
+    JsValue positionAttribute = self.getAttribute("position");
+    if (positionAttribute === undefined) {
+      JsValue position = [] as JsValue;
+      float l = points.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue point = points[i];
+        position.push(point.x, point.y, point.z || 0.0);
+      }
+      self.setAttribute("position", new Float32BufferAttribute(position, 3.0, undefined));
+    } else {
+      float l = points.length.min(positionAttribute.count as float); // make sure data do not exceed buffer size
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue point = points[i];
+        positionAttribute.setXYZ(i, point.x, point.y, point.z || 0.0);
+      }
+      if (points.length > positionAttribute.count) {
+        warn("BufferGeometry: Buffer size too small for points data. Use .dispose() and create a new geometry.");
+      }
+      positionAttribute.needsUpdate = true;
+    }
+    return this;
+  }
+
+  void computeBoundingBox() {
+    JsValue self = this as JsValue;
+    if (this.boundingBox === null) {
+      this.boundingBox = new Box3() as JsValue;
+    }
+    JsValue position = this.attributes.position;
+    JsValue morphAttributesPosition = this.morphAttributes.position;
+    if (position.truthy() && position.isGLBufferAttribute.truthy()) {
+      error("BufferGeometry.computeBoundingBox(): GLBufferAttribute requires a manual bounding box.", self);
+      this.boundingBox.set(new Vector3(-_inf, -_inf, -_inf), new Vector3(_inf, _inf, _inf));
+      return;
+    }
+    Box3 boundingBox = this.boundingBox as Box3;
+    if (position !== undefined) {
+      boxFromAttribute(boundingBox, position);
+      // process morph attributes if present
+      if (morphAttributesPosition.truthy()) {
+        float il = morphAttributesPosition.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          JsValue morphAttribute = morphAttributesPosition[i];
+          boxFromAttribute(_box, morphAttribute);
+          if (this.morphTargetsRelative.truthy()) {
+            _vector.addVectors(boundingBox.min, _box.min);
+            boundingBox.expandByPoint(_vector);
+            _vector.addVectors(boundingBox.max, _box.max);
+            boundingBox.expandByPoint(_vector);
+          } else {
+            boundingBox.expandByPoint(_box.min);
+            boundingBox.expandByPoint(_box.max);
+          }
+        }
+      }
+    } else {
+      boundingBox.makeEmpty();
+    }
+    Vector3 mn = boundingBox.min;
+    if (mn.x != mn.x || mn.y != mn.y || mn.z != mn.z) {
+      error("BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The \"position\" attribute is likely to have NaN values.", self);
+    }
+  }
+
+  void computeBoundingSphere() {
+    JsValue self = this as JsValue;
+    if (this.boundingSphere === null) {
+      this.boundingSphere = new Sphere() as JsValue;
+    }
+    JsValue position = this.attributes.position;
+    JsValue morphAttributesPosition = this.morphAttributes.position;
+    if (position.truthy() && position.isGLBufferAttribute.truthy()) {
+      error("BufferGeometry.computeBoundingSphere(): GLBufferAttribute requires a manual bounding sphere.", self);
+      this.boundingSphere.set(new Vector3(), _inf);
+      return;
+    }
+    if (position.truthy()) {
+      // first, find the center of the bounding sphere
+      Vector3 center = this.boundingSphere.center as Vector3;
+      boxFromAttribute(_box, position);
+      // process morph attributes if present
+      if (morphAttributesPosition.truthy()) {
+        float il = morphAttributesPosition.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          JsValue morphAttribute = morphAttributesPosition[i];
+          boxFromAttribute(_boxMorphTargets, morphAttribute);
+          if (this.morphTargetsRelative.truthy()) {
+            _vector.addVectors(_box.min, _boxMorphTargets.min);
+            _box.expandByPoint(_vector);
+            _vector.addVectors(_box.max, _boxMorphTargets.max);
+            _box.expandByPoint(_vector);
+          } else {
+            _box.expandByPoint(_boxMorphTargets.min);
+            _box.expandByPoint(_boxMorphTargets.max);
+          }
+        }
+      }
+      _box.getCenter(center);
+      float cx = center.x;
+      float cy = center.y;
+      float cz = center.z;
+
+      // second, try to find a boundingSphere with a radius smaller than the
+      // boundingSphere of the boundingBox: sqrt(3) smaller in the best case
+      // (center.distanceToSquared( v ): dx = center.x - v.x, ...; dx * dx + dy * dy + dz * dz)
+      float maxRadiusSq = 0.0;
+      bool plainPosition = plainRead(position);
+      JsValue pa = undefined;
+      float ps = 0.0;
+      if (plainPosition) {
+        pa = position.array;
+        ps = position.itemSize as float;
+      }
+      float pl = position.count as float;
+      if (plainPosition) {
+        for (float i = 0.0; i < pl; i += 1.0) {
+          float o = i * ps;
+          float dx = cx - (pa[o] as float);
+          float dy = cy - (pa[o + 1.0] as float);
+          float dz = cz - (pa[o + 2.0] as float);
+          maxRadiusSq = maxRadiusSq.max(dx * dx + dy * dy + dz * dz);
+        }
+      } else {
+        for (float i = 0.0; i < pl; i += 1.0) {
+          float dx = cx - (position.getX(i) as float);
+          float dy = cy - (position.getY(i) as float);
+          float dz = cz - (position.getZ(i) as float);
+          maxRadiusSq = maxRadiusSq.max(dx * dx + dy * dy + dz * dz);
+        }
+      }
+
+      // process morph attributes if present
+      if (morphAttributesPosition.truthy()) {
+        float il = morphAttributesPosition.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          JsValue morphAttribute = morphAttributesPosition[i];
+          bool morphTargetsRelative = this.morphTargetsRelative.truthy();
+          float jl = morphAttribute.count as float;
+          bool plain = plainRead(morphAttribute) && (plainPosition || !morphTargetsRelative);
+          JsValue ma = undefined;
+          float ms = 0.0;
+          if (plain) {
+            ma = morphAttribute.array;
+            ms = morphAttribute.itemSize as float;
+          }
+          for (float j = 0.0; j < jl; j += 1.0) {
+            float x = 0.0;
+            float y = 0.0;
+            float z = 0.0;
+            if (plain) {
+              float o = j * ms;
+              x = ma[o] as float;
+              y = ma[o + 1.0] as float;
+              z = ma[o + 2.0] as float;
+              if (morphTargetsRelative) {
+                float p = j * ps;
+                x = x + (pa[p] as float);
+                y = y + (pa[p + 1.0] as float);
+                z = z + (pa[p + 2.0] as float);
+              }
+            } else {
+              x = morphAttribute.getX(j) as float;
+              y = morphAttribute.getY(j) as float;
+              z = morphAttribute.getZ(j) as float;
+              if (morphTargetsRelative) {
+                float ox = position.getX(j) as float;
+                float oy = position.getY(j) as float;
+                float oz = position.getZ(j) as float;
+                x = x + ox;
+                y = y + oy;
+                z = z + oz;
+              }
+            }
+            float dx = cx - x;
+            float dy = cy - y;
+            float dz = cz - z;
+            maxRadiusSq = maxRadiusSq.max(dx * dx + dy * dy + dz * dz);
+          }
+        }
+      }
+      this.boundingSphere.radius = maxRadiusSq.sqrt();
+      float radius = this.boundingSphere.radius as float;
+      if (radius != radius) {
+        error("BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values.", self);
+      }
+    }
+  }
+
+  // based on http://www.terathon.com/code/tangent.html (per vertex tangents). tan1/tan2 hold upstream's
+  // per-vertex Vector3 accumulators as xyz triples.
+  void computeTangents() {
+    JsValue self = this as JsValue;
+    JsValue index = this.index;
+    JsValue attributes = this.attributes;
+    if (index === null || attributes.position === undefined || attributes.normal === undefined || attributes.uv === undefined) {
+      error("BufferGeometry: .computeTangents() failed. Missing required attributes (index, position, normal or uv)");
+      return;
+    }
+    JsValue positionAttribute = attributes.position;
+    JsValue normalAttribute = attributes.normal;
+    JsValue uvAttribute = attributes.uv;
+    JsValue tangentAttribute = self.getAttribute("tangent");
+    if (tangentAttribute === undefined || tangentAttribute.count !== positionAttribute.count) {
+      tangentAttribute = new BufferAttribute(new _Float32Array(4.0 * (positionAttribute.count as float)), 4.0) as JsValue;
+      self.setAttribute("tangent", tangentAttribute);
+    }
+    JsValue used = new _Uint8Array(positionAttribute.count);
+    float count = positionAttribute.count as float;
+    float slots = 0.0;
+    if (count > 0.0) slots = count.ceil();
+    JsValue tan1 = new _Float64Array(slots * 3.0);
+    JsValue tan2 = new _Float64Array(slots * 3.0);
+
+    JsValue groups = this.groups;
+    if (groups.length === 0) {
+      groups = [JS.object("start", 0.0, "count", index.count)] as JsValue;
+    }
+    float gl = groups.length;
+    for (float g = 0.0; g < gl; g += 1.0) {
+      JsValue group = groups[g];
+      JsValue start = group.start;
+      JsValue cnt = group.count;
+      JsValue jl = start + cnt;
+      for (JsValue j = start; j < jl; j += 3.0) {
+        JsValue a = index.getX(j + 0.0);
+        JsValue b = index.getX(j + 1.0);
+        JsValue c = index.getX(j + 2.0);
+        // handleTriangle( a, b, c )
+        used[c] = 1.0;
+        used[b] = 1.0;
+        used[a] = 1.0;
+        float ax = positionAttribute.getX(a) as float;
+        float ay = positionAttribute.getY(a) as float;
+        float az = positionAttribute.getZ(a) as float;
+        float bx = positionAttribute.getX(b) as float;
+        float by = positionAttribute.getY(b) as float;
+        float bz = positionAttribute.getZ(b) as float;
+        float cx = positionAttribute.getX(c) as float;
+        float cy = positionAttribute.getY(c) as float;
+        float cz = positionAttribute.getZ(c) as float;
+        float uax = uvAttribute.getX(a) as float;
+        float uay = uvAttribute.getY(a) as float;
+        float ubx = uvAttribute.getX(b) as float;
+        float uby = uvAttribute.getY(b) as float;
+        float ucx = uvAttribute.getX(c) as float;
+        float ucy = uvAttribute.getY(c) as float;
+        bx = bx - ax; by = by - ay; bz = bz - az;
+        cx = cx - ax; cy = cy - ay; cz = cz - az;
+        ubx = ubx - uax; uby = uby - uay;
+        ucx = ucx - uax; ucy = ucy - uay;
+        float r = 1.0 / (ubx * ucy - ucx * uby);
+        // silently ignore degenerate uv triangles having coincident or colinear vertices
+        if (r != r || r.abs() == _inf) continue;
+        float nuby = -uby;
+        float nucx = -ucx;
+        float sx = (bx * ucy + cx * nuby) * r;
+        float sy = (by * ucy + cy * nuby) * r;
+        float sz = (bz * ucy + cz * nuby) * r;
+        float tx = (cx * ubx + bx * nucx) * r;
+        float ty = (cy * ubx + by * nucx) * r;
+        float tz = (cz * ubx + bz * nucx) * r;
+        float ia = (a as float) * 3.0;
+        float ib = (b as float) * 3.0;
+        float ic = (c as float) * 3.0;
+        checkSlot(a, slots);
+        tan1[ia] = (tan1[ia] as float) + sx; tan1[ia + 1.0] = (tan1[ia + 1.0] as float) + sy; tan1[ia + 2.0] = (tan1[ia + 2.0] as float) + sz;
+        checkSlot(b, slots);
+        tan1[ib] = (tan1[ib] as float) + sx; tan1[ib + 1.0] = (tan1[ib + 1.0] as float) + sy; tan1[ib + 2.0] = (tan1[ib + 2.0] as float) + sz;
+        checkSlot(c, slots);
+        tan1[ic] = (tan1[ic] as float) + sx; tan1[ic + 1.0] = (tan1[ic + 1.0] as float) + sy; tan1[ic + 2.0] = (tan1[ic + 2.0] as float) + sz;
+        tan2[ia] = (tan2[ia] as float) + tx; tan2[ia + 1.0] = (tan2[ia + 1.0] as float) + ty; tan2[ia + 2.0] = (tan2[ia + 2.0] as float) + tz;
+        tan2[ib] = (tan2[ib] as float) + tx; tan2[ib + 1.0] = (tan2[ib + 1.0] as float) + ty; tan2[ib + 2.0] = (tan2[ib + 2.0] as float) + tz;
+        tan2[ic] = (tan2[ic] as float) + tx; tan2[ic + 1.0] = (tan2[ic + 1.0] as float) + ty; tan2[ic + 2.0] = (tan2[ic + 2.0] as float) + tz;
+      }
+    }
+
+    // handleVertex( v ): Gram-Schmidt orthogonalize, then handedness.
+    for (float v = 0.0; v < count; v += 1.0) {
+      if (!used[v].truthy()) continue;
+      float nx = normalAttribute.getX(v) as float;
+      float ny = normalAttribute.getY(v) as float;
+      float nz = normalAttribute.getZ(v) as float;
+      float o = v * 3.0;
+      float tx = tan1[o] as float;
+      float ty = tan1[o + 1.0] as float;
+      float tz = tan1[o + 2.0] as float;
+      float d = nx * tx + ny * ty + nz * tz;
+      float px = tx - nx * d;
+      float py = ty - ny * d;
+      float pz = tz - nz * d;
+      float len = (px * px + py * py + pz * pz).sqrt();
+      if (len == 0.0 || len != len) len = 1.0;
+      float s = 1.0 / len;
+      px = px * s; py = py * s; pz = pz * s;
+      float qx = ny * tz - nz * ty;
+      float qy = nz * tx - nx * tz;
+      float qz = nx * ty - ny * tx;
+      float test = qx * (tan2[o] as float) + qy * (tan2[o + 1.0] as float) + qz * (tan2[o + 2.0] as float);
+      float w = 1.0;
+      if (test < 0.0) w = -1.0;
+      tangentAttribute.setXYZW(v, px, py, pz, w);
+    }
+    this._transformed = true;
+  }
+
+  void computeVertexNormals() {
+    JsValue self = this as JsValue;
+    JsValue index = this.index;
+    JsValue positionAttribute = self.getAttribute("position");
+    if (positionAttribute === undefined) return;
+    JsValue normalAttribute = self.getAttribute("normal");
+    bool fresh = false;
+    if (normalAttribute === undefined || normalAttribute.count !== positionAttribute.count) {
+      normalAttribute = new BufferAttribute(new _Float32Array((positionAttribute.count as float) * 3.0), 3.0) as JsValue;
+      self.setAttribute("normal", normalAttribute);
+      fresh = true;
+    }
+    bool indexed = index.truthy();
+    bool plain = plainRead(positionAttribute) && plainRead(normalAttribute) && plainWrite(normalAttribute) && (!indexed || plainIndex(index));
+    if (!fresh) {
+      // reset existing normals to zero
+      float il = normalAttribute.count as float;
+      if (plain) {
+        JsValue na = normalAttribute.array;
+        float ns = normalAttribute.itemSize as float;
+        for (float i = 0.0; i < il; i += 1.0) {
+          float o = i * ns;
+          na[o] = 0.0;
+          na[o + 1.0] = 0.0;
+          na[o + 2.0] = 0.0;
+        }
+      } else {
+        for (float i = 0.0; i < il; i += 1.0) normalAttribute.setXYZ(i, 0.0, 0.0, 0.0);
+      }
+    }
+    // cb = pC - pB, ab = pA - pB, cb.cross( ab ); each vertex normal += cb (all three read before any write).
+    if (plain) {
+      JsValue pa = positionAttribute.array;
+      float ps = positionAttribute.itemSize as float;
+      JsValue na = normalAttribute.array;
+      float ns = normalAttribute.itemSize as float;
+      if (indexed) {
+        JsValue ia = index.array;
+        float iz = index.itemSize as float;
+        float il = index.count as float;
+        for (float i = 0.0; i < il; i += 3.0) {
+          JsValue vA = ia[(i + 0.0) * iz];
+          JsValue vB = ia[(i + 1.0) * iz];
+          JsValue vC = ia[(i + 2.0) * iz];
+          float oA = (vA as float) * ps;
+          float oB = (vB as float) * ps;
+          float oC = (vC as float) * ps;
+          float ax = pa[oA] as float; float ay = pa[oA + 1.0] as float; float az = pa[oA + 2.0] as float;
+          float bx = pa[oB] as float; float by = pa[oB + 1.0] as float; float bz = pa[oB + 2.0] as float;
+          float cx = pa[oC] as float; float cy = pa[oC + 1.0] as float; float cz = pa[oC + 2.0] as float;
+          float cbx = cx - bx; float cby = cy - by; float cbz = cz - bz;
+          float abx = ax - bx; float aby = ay - by; float abz = az - bz;
+          float nx = cby * abz - cbz * aby;
+          float ny = cbz * abx - cbx * abz;
+          float nz = cbx * aby - cby * abx;
+          float qA = (vA as float) * ns;
+          float qB = (vB as float) * ns;
+          float qC = (vC as float) * ns;
+          float nAx = (na[qA] as float) + nx; float nAy = (na[qA + 1.0] as float) + ny; float nAz = (na[qA + 2.0] as float) + nz;
+          float nBx = (na[qB] as float) + nx; float nBy = (na[qB + 1.0] as float) + ny; float nBz = (na[qB + 2.0] as float) + nz;
+          float nCx = (na[qC] as float) + nx; float nCy = (na[qC + 1.0] as float) + ny; float nCz = (na[qC + 2.0] as float) + nz;
+          na[qA + 0.0] = nAx; na[qA + 1.0] = nAy; na[qA + 2.0] = nAz;
+          na[qB + 0.0] = nBx; na[qB + 1.0] = nBy; na[qB + 2.0] = nBz;
+          na[qC + 0.0] = nCx; na[qC + 1.0] = nCy; na[qC + 2.0] = nCz;
+        }
+      } else {
+        float il = positionAttribute.count as float;
+        for (float i = 0.0; i < il; i += 3.0) {
+          float oA = (i + 0.0) * ps;
+          float oB = (i + 1.0) * ps;
+          float oC = (i + 2.0) * ps;
+          float ax = pa[oA] as float; float ay = pa[oA + 1.0] as float; float az = pa[oA + 2.0] as float;
+          float bx = pa[oB] as float; float by = pa[oB + 1.0] as float; float bz = pa[oB + 2.0] as float;
+          float cx = pa[oC] as float; float cy = pa[oC + 1.0] as float; float cz = pa[oC + 2.0] as float;
+          float cbx = cx - bx; float cby = cy - by; float cbz = cz - bz;
+          float abx = ax - bx; float aby = ay - by; float abz = az - bz;
+          float nx = cby * abz - cbz * aby;
+          float ny = cbz * abx - cbx * abz;
+          float nz = cbx * aby - cby * abx;
+          float qA = (i + 0.0) * ns;
+          float qB = (i + 1.0) * ns;
+          float qC = (i + 2.0) * ns;
+          na[qA + 0.0] = nx; na[qA + 1.0] = ny; na[qA + 2.0] = nz;
+          na[qB + 0.0] = nx; na[qB + 1.0] = ny; na[qB + 2.0] = nz;
+          na[qC + 0.0] = nx; na[qC + 1.0] = ny; na[qC + 2.0] = nz;
+        }
+      }
+    } else if (indexed) {
+      float il = index.count as float;
+      for (float i = 0.0; i < il; i += 3.0) {
+        JsValue vA = index.getX(i + 0.0);
+        JsValue vB = index.getX(i + 1.0);
+        JsValue vC = index.getX(i + 2.0);
+        float ax = positionAttribute.getX(vA) as float; float ay = positionAttribute.getY(vA) as float; float az = positionAttribute.getZ(vA) as float;
+        float bx = positionAttribute.getX(vB) as float; float by = positionAttribute.getY(vB) as float; float bz = positionAttribute.getZ(vB) as float;
+        float cx = positionAttribute.getX(vC) as float; float cy = positionAttribute.getY(vC) as float; float cz = positionAttribute.getZ(vC) as float;
+        float cbx = cx - bx; float cby = cy - by; float cbz = cz - bz;
+        float abx = ax - bx; float aby = ay - by; float abz = az - bz;
+        float nx = cby * abz - cbz * aby;
+        float ny = cbz * abx - cbx * abz;
+        float nz = cbx * aby - cby * abx;
+        float nAx = normalAttribute.getX(vA) as float; float nAy = normalAttribute.getY(vA) as float; float nAz = normalAttribute.getZ(vA) as float;
+        float nBx = normalAttribute.getX(vB) as float; float nBy = normalAttribute.getY(vB) as float; float nBz = normalAttribute.getZ(vB) as float;
+        float nCx = normalAttribute.getX(vC) as float; float nCy = normalAttribute.getY(vC) as float; float nCz = normalAttribute.getZ(vC) as float;
+        nAx = nAx + nx; nAy = nAy + ny; nAz = nAz + nz;
+        nBx = nBx + nx; nBy = nBy + ny; nBz = nBz + nz;
+        nCx = nCx + nx; nCy = nCy + ny; nCz = nCz + nz;
+        normalAttribute.setXYZ(vA, nAx, nAy, nAz);
+        normalAttribute.setXYZ(vB, nBx, nBy, nBz);
+        normalAttribute.setXYZ(vC, nCx, nCy, nCz);
+      }
+    } else {
+      // non-indexed elements (unconnected triangle soup)
+      float il = positionAttribute.count as float;
+      for (float i = 0.0; i < il; i += 3.0) {
+        float ax = positionAttribute.getX(i + 0.0) as float; float ay = positionAttribute.getY(i + 0.0) as float; float az = positionAttribute.getZ(i + 0.0) as float;
+        float bx = positionAttribute.getX(i + 1.0) as float; float by = positionAttribute.getY(i + 1.0) as float; float bz = positionAttribute.getZ(i + 1.0) as float;
+        float cx = positionAttribute.getX(i + 2.0) as float; float cy = positionAttribute.getY(i + 2.0) as float; float cz = positionAttribute.getZ(i + 2.0) as float;
+        float cbx = cx - bx; float cby = cy - by; float cbz = cz - bz;
+        float abx = ax - bx; float aby = ay - by; float abz = az - bz;
+        float nx = cby * abz - cbz * aby;
+        float ny = cbz * abx - cbx * abz;
+        float nz = cbx * aby - cby * abx;
+        normalAttribute.setXYZ(i + 0.0, nx, ny, nz);
+        normalAttribute.setXYZ(i + 1.0, nx, ny, nz);
+        normalAttribute.setXYZ(i + 2.0, nx, ny, nz);
+      }
+    }
+    self.normalizeNormals();
+    normalAttribute.needsUpdate = true;
+  }
+
+  // _vector.fromBufferAttribute( normals, i ).normalize() (multiplyScalar( 1 / ( length() || 1 ) )), setXYZ.
+  void normalizeNormals() {
+    JsValue normals = this.attributes.normal;
+    float il = normals.count as float;
+    if (plainRead(normals) && plainWrite(normals)) {
+      JsValue array = normals.array;
+      float itemSize = normals.itemSize as float;
+      for (float i = 0.0; i < il; i += 1.0) {
+        float o = i * itemSize;
+        float x = array[o] as float;
+        float y = array[o + 1.0] as float;
+        float z = array[o + 2.0] as float;
+        float len = (x * x + y * y + z * z).sqrt();
+        if (len == 0.0 || len != len) len = 1.0;
+        float s = 1.0 / len;
+        array[o + 0.0] = x * s;
+        array[o + 1.0] = y * s;
+        array[o + 2.0] = z * s;
+      }
+    } else {
+      for (float i = 0.0; i < il; i += 1.0) {
+        float x = normals.getX(i) as float;
+        float y = normals.getY(i) as float;
+        float z = normals.getZ(i) as float;
+        float len = (x * x + y * y + z * z).sqrt();
+        if (len == 0.0 || len != len) len = 1.0;
+        float s = 1.0 / len;
+        normals.setXYZ(i, x * s, y * s, z * s);
+      }
+    }
+  }
+
+  JsValue toNonIndexed() {
+    if (this.index === null) {
+      warn("BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed.");
+      return this as JsValue;
+    }
+    JsValue geometry2 = new BufferGeometry() as JsValue;
+    JsValue indices = this.index.array;
+    JsValue attributes = this.attributes;
+    // attributes
+    for (string name in attributes) {
+      JsValue attribute = attributes[name];
+      JsValue newAttribute = convertBufferAttribute(attribute, indices);
+      geometry2.setAttribute(name, newAttribute);
+    }
+    // morph attributes
+    JsValue morphAttributes = this.morphAttributes;
+    for (string name in morphAttributes) {
+      JsValue morphArray = [] as JsValue;
+      JsValue morphAttribute = morphAttributes[name]; // morphAttribute: array of Float32BufferAttributes
+      float il = morphAttribute.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue attribute = morphAttribute[i];
+        JsValue newAttribute = convertBufferAttribute(attribute, indices);
+        morphArray.push(newAttribute);
+      }
+      geometry2.morphAttributes[name] = morphArray;
+    }
+    geometry2.morphTargetsRelative = this.morphTargetsRelative;
+    // groups
+    JsValue groups = this.groups;
+    float l = groups.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      JsValue group = groups[i];
+      geometry2.addGroup(group.start, group.count, group.materialIndex);
+    }
+    return geometry2;
+  }
+
+  virtual JsValue toJSON() {
+    JsValue self = this as JsValue;
+    JsValue data = JS.object("metadata", JS.object("version", 4.7, "type", "BufferGeometry", "generator", "BufferGeometry.toJSON"));
+    // standard BufferGeometry serialization
+    data.uuid = this.uuid;
+    if (self.parameters !== undefined && this._transformed === true) {
+      data.type = "BufferGeometry";
+    } else {
+      data.type = this.type;
+    }
+    data.name = this.name;
+    if (Object.keys(this.userData).length > 0.0) data.userData = this.userData;
+    if (self.parameters !== undefined && this._transformed !== true) {
+      JsValue parameters = self.parameters;
+      for (string key in parameters) {
+        if (parameters[key] !== undefined) data[key] = parameters[key];
+      }
+      return data;
+    }
+    // for simplicity the code assumes attributes are not shared across geometries, see #15811
+    data.data = JS.object("attributes", JS.object());
+    JsValue index = this.index;
+    if (index !== null) {
+      data.data.index = JS.object("type", index.array.constructor.name, "array", _Array.prototype.slice.call(index.array));
+    }
+    JsValue attributes = this.attributes;
+    for (string key in attributes) {
+      JsValue attribute = attributes[key];
+      data.data.attributes[key] = attribute.toJSON(data.data);
+    }
+    JsValue morphAttributes = JS.object();
+    bool hasMorphAttributes = false;
+    for (string key in this.morphAttributes) {
+      JsValue attributeArray = this.morphAttributes[key];
+      JsValue array = [] as JsValue;
+      float il = attributeArray.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue attribute = attributeArray[i];
+        array.push(attribute.toJSON(data.data));
+      }
+      if (array.length > 0.0) {
+        morphAttributes[key] = array;
+        hasMorphAttributes = true;
+      }
+    }
+    if (hasMorphAttributes) {
+      data.data.morphAttributes = morphAttributes;
+      data.data.morphTargetsRelative = this.morphTargetsRelative;
+    }
+    JsValue groups = this.groups;
+    if (groups.length > 0.0) {
+      data.data.groups = JSON.parse(JSON.stringify(groups));
+    }
+    JsValue boundingSphere = this.boundingSphere;
+    if (boundingSphere !== null) {
+      data.data.boundingSphere = boundingSphere.toJSON();
+    }
+    return data;
+  }
+
+  JsValue clone() {
+    JsValue self = this as JsValue;
+    JsValue ctor = self.constructor;
+    return new ctor().copy(self);
+  }
+
+  virtual BufferGeometry copy(JsValue source) {
+    JsValue self = this as JsValue;
+    // reset
+    this.index = null;
+    this.attributes = JS.object();
+    this.morphAttributes = JS.object();
+    this.groups = [] as JsValue;
+    this.boundingBox = null;
+    this.boundingSphere = null;
+    // used for storing cloned, shared data
+    JsValue data = JS.object();
+    // name
+    this.name = source.name;
+    // index
+    JsValue index = source.index;
+    if (index !== null) {
+      self.setIndex(index.clone());
+    }
+    // attributes
+    JsValue attributes = source.attributes;
+    for (string name in attributes) {
+      JsValue attribute = attributes[name];
+      self.setAttribute(name, attribute.clone(data));
+    }
+    // morph attributes
+    JsValue morphAttributes = source.morphAttributes;
+    for (string name in morphAttributes) {
+      JsValue array = [] as JsValue;
+      JsValue morphAttribute = morphAttributes[name]; // morphAttribute: array of Float32BufferAttributes
+      float l = morphAttribute.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        array.push(morphAttribute[i].clone(data));
+      }
+      this.morphAttributes[name] = array;
+    }
+    this.morphTargetsRelative = source.morphTargetsRelative;
+    // groups
+    JsValue groups = source.groups;
+    float gl = groups.length;
+    for (float i = 0.0; i < gl; i += 1.0) {
+      JsValue group = groups[i];
+      self.addGroup(group.start, group.count, group.materialIndex);
+    }
+    // bounding box
+    JsValue boundingBox = source.boundingBox;
+    if (boundingBox !== null) {
+      this.boundingBox = boundingBox.clone();
+    }
+    // bounding sphere
+    JsValue boundingSphere = source.boundingSphere;
+    if (boundingSphere !== null) {
+      this.boundingSphere = boundingSphere.clone();
+    }
+    // draw range
+    this.drawRange.start = source.drawRange.start;
+    this.drawRange.count = source.drawRange.count;
+    // user data
+    this.userData = source.userData;
+    // transformed flag
+    this._transformed = source._transformed;
+    return this;
+  }
+
+  void dispose() {
+    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  }
+}
+export constructor BufferGeometry;

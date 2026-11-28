@@ -1,0 +1,99 @@
+// Port of src/core/Raycaster.js (three r187).
+// Objects and cameras are duck-typed `JsValue` (Object3D and the cameras are not converted yet).
+// `object.raycast(...)` and `object.layers.test(...)` dispatch dynamically: `raycast` is the override point
+// (subclasses and three-mesh-bvh's `Mesh.prototype.raycast` patch). As upstream, `intersectObjects` walks the
+// tree with the module function `intersect`, not through `this.intersectObject`.
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Ray } from "../math/Ray.lil";
+import { Layers } from "./Layers.lil";
+import { error } from "../utils.lil";
+
+Matrix4 _matrix = newMatrix4();
+
+export class Raycaster {
+  Ray ray;
+  float near;
+  float far;
+  JsValue camera;
+  Layers layers;
+  JsValue params;
+
+  init(Vector3 origin, Vector3 direction, float near = 0.0, float far = 1.0 / 0.0) {
+    this.ray = new Ray(origin, direction);
+    this.near = near;
+    this.far = far;
+    this.camera = null;
+    this.layers = new Layers();
+    this.params = JS.object(
+      "Mesh", JS.object(),
+      "Line", JS.object("threshold", 1),
+      "LOD", JS.object(),
+      "Points", JS.object("threshold", 1),
+      "Sprite", JS.object()
+    );
+  }
+
+  void set(Vector3 origin, Vector3 direction) {
+    // direction is assumed to be normalized (for accurate distance calculations)
+    this.ray.set(origin, direction);
+  }
+
+  void setFromCamera(Vector2 coords, JsValue camera) {
+    if (camera.isPerspectiveCamera as bool) {
+      this.ray.origin.setFromMatrixPosition(camera.matrixWorld as Matrix4);
+      this.ray.direction.set(coords.x, coords.y, 0.5).unproject(camera).sub(this.ray.origin).normalize();
+      this.camera = camera;
+    } else if (camera.isOrthographicCamera as bool) {
+      this.ray.origin.set(coords.x, coords.y, camera.projectionMatrix.elements[14]).unproject(camera); // set origin in plane of camera
+      this.ray.direction.set(0.0, 0.0, -1.0).transformDirection(camera.matrixWorld as Matrix4);
+      this.camera = camera;
+    } else {
+      error("Raycaster: Unsupported camera type: " + camera.type);
+    }
+  }
+
+  Raycaster setFromXRController(JsValue controller) {
+    _matrix.identity().extractRotation(controller.matrixWorld as Matrix4);
+    this.ray.origin.setFromMatrixPosition(controller.matrixWorld as Matrix4);
+    this.ray.direction.set(0.0, 0.0, -1.0).applyMatrix4(_matrix);
+    return this;
+  }
+
+  JsValue intersectObject(JsValue object, JsValue recursive = true, JsValue intersects = []) {
+    intersect(object, this as JsValue, intersects, recursive);
+    intersects.sort(ascSort);
+    return intersects;
+  }
+
+  JsValue intersectObjects(JsValue objects, JsValue recursive = true, JsValue intersects = []) {
+    JsValue raycaster = this as JsValue;
+    float l = objects.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      intersect(objects[i], raycaster, intersects, recursive);
+    }
+    intersects.sort(ascSort);
+    return intersects;
+  }
+}
+export constructor Raycaster;
+
+JsValue ascSort(JsValue a, JsValue b) {
+  return a.distance - b.distance;
+}
+
+void intersect(JsValue object, JsValue raycaster, JsValue intersects, JsValue recursive) {
+  bool propagate = true;
+  if (object.layers.test(raycaster.layers) as bool) {
+    JsValue result = object.raycast(raycaster, intersects);
+    if (result === false) propagate = false;
+  }
+  if (propagate && recursive === true) {
+    JsValue children = object.children;
+    float l = children.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      intersect(children[i], raycaster, intersects, true);
+    }
+  }
+}

@@ -1,0 +1,32 @@
+// Port of src/core/InstancedBufferGeometry.js (three r187).
+// `super.copy/toJSON` are read from BufferGeometry.prototype at call time, which is what JS `super` does
+// (`super.f()` is not accepted in an `override`, compiler issue 16).
+import { BufferGeometry } from "./BufferGeometry.lil";
+
+JsValue _base = (BufferGeometry as JsValue).prototype;
+
+export class InstancedBufferGeometry extends BufferGeometry {
+  bool isInstancedBufferGeometry;
+  JsValue instanceCount;
+
+  init() {
+    super();
+    this.isInstancedBufferGeometry = true;
+    this.type = "InstancedBufferGeometry";
+    this.instanceCount = 1.0 / 0.0;
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    _base.copy.call(this as JsValue, source);
+    this.instanceCount = source.instanceCount;
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = _base.toJSON.call(this as JsValue);
+    data.instanceCount = this.instanceCount;
+    data.isInstancedBufferGeometry = true;
+    return data;
+  }
+}
+export constructor InstancedBufferGeometry;

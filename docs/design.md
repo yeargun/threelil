@@ -187,3 +187,36 @@ normal 0.85; BufferAttribute applyNormalMatrix 0.77, applyMatrix4 1.00, setXYZ 1
 fromBufferAttribute 1.15, normalized Int16 1.49, Float16 get/set 1.50, Float16 applyMatrix4 1.49, DataUtils 1.78
 (module functions emitted as top-level `let` arrows, issue 4), construct+clone 2.11 (pre-fill + `id` redefinition,
 issues 17/18). Math suite unchanged within noise (Vector3 add/scale/dot 1.13, applyMatrix4/normalize 1.24 open).
+
+## Round 7: Object3D, BufferGeometry, InstancedBufferGeometry, Raycaster
+
+- **Public entry = `three`'s names only** (`test/differential/exports.diff.mjs`): internal helpers (utils `arrayMin`...,
+  ColorManagement `SRGBToLinear`, UniformsUtils `cloneUniforms`...) are no longer exported; their differential tests go
+  through the public API (`UniformsUtils.clone/merge`); the redirect loader keeps upstream's file for modules whose
+  only unprovided names are internal.
+- **Object3D declares no fields.** A declared field is pre-filled (`this.x = null` for every field at the top of the
+  constructor) whenever `this` escapes before init ends; Object3D's `defineProperty(this, 'id')` is its second
+  statement, and redefining a pre-filled property (writable → read-only) cost ~3× per object (micro: 337 vs 114 ms per
+  200k; `construct 10k` 2.80× → 1.08–1.19×). All own properties are written dynamically in upstream's order; internal
+  reads use `as Matrix4`/`as Vector3` views (no code), so compose/multiply/decompose stay static calls on the math
+  classes. Cost: closed-world builds cannot mangle these property names until the compiler stops pre-filling for an
+  early escape (compiler issue 19).
+- **Object3D dispatch:** calls on other nodes (children, parent, arguments) and on `this` at override points
+  (updateMatrix, updateMatrixWorld, updateWorldMatrix, add/remove, clone/copy/toJSON, getObjectByProperty) go through
+  the prototype as upstream (Camera overrides updateMatrixWorld; three-mesh-bvh patches prototypes); the test patches
+  `Object3D.prototype.updateMatrix` and checks the internal call reaches it. rotateX/translateX also dispatch (cheap).
+  User-assignable flags are JsValue so `=== true` and truthiness match upstream for non-booleans.
+- **BufferGeometry** (agent H): per-vertex loops on scalar locals in upstream's float order, with a direct typed-array
+  path when an attribute's accessors are BufferAttribute's own and it is not normalized (identical reads/writes);
+  everything else through the accessors. computeTangents accumulators are typed arrays. `lookAt` reproduces
+  Object3D's non-camera math without an Object3D.
+- **Write own properties as `this.x =` in init, not through an alias.** V8 sizes a class's in-object property slots
+  from the `this.x =` writes it counts in the constructor source; `let a = this; a.x = ...` (what `JsValue self =
+  this as JsValue; self.x = ...` emits) gave 12 in-object properties + a 21-slot out-of-object array vs upstream's 31
+  in-object, and traverse 100k ran 1.8-2.7x upstream. With `(this as JsValue).x = ...` per line the emitted
+  constructor writes `this.x=` and the layout matches upstream (31 in-object); traverse then measured 0.89.
+- Bench (prod, machine at load 40+, so only large ratios mean anything): BufferGeometry computeVertexNormals indexed
+  0.18, non-indexed 0.39, computeBoundingSphere 0.32, computeBoundingBox 0.25. Object3D (after both fixes, load ~30): traverse 100k 0.89,
+  updateWorldMatrix(false,true) 0.75, lookAt+getWorldPosition 0.84, add/remove 1.04 (rest-parameter array per call),
+  updateMatrixWorld 10k/100k 1.11/1.18 and construct 1.34 (both swung 0.68-1.5 between runs at this load; re-measure
+  on an idle machine).

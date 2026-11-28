@@ -202,3 +202,19 @@ The workaround did not work for `BufferAttribute` (extends EventDispatcher, `thr
 `id`): the helpers are inlined back and pre-fill stays. Measured cost there: `BufferAttribute` construct+clone
 2.1x upstream (prod, `node benchmarks/run.mjs bufferattribute`). Wanted: emit fields in init's first-assignment
 order (or skip pre-fill when every path assigns the field before any read).
+
+## 19. Early `this` escape pre-fills every declared field
+
+```lil
+export class O { bool a; JsValue b;
+  init() { Object.defineProperty(this as JsValue, "id", JS.object("value", 1)); this.a = true; this.b = null; } }
+export constructor O;
+// emitted: constructor(){this.a=!1;this.b=null;Object.defineProperty(this,"id",...);this.a=!0;this.b=null}
+```
+
+A declared field that is redefined by `defineProperty` (non-writable `id`, Object3D's read-only `position`...) is then a
+reconfiguration of an existing property, ~3× slower per construction in V8 than defining it fresh (Object3D
+`construct 10k` 2.80× upstream). Wanted: no pre-fill when every declared field is written exactly once on all paths
+(the escape only exposes fields that are not yet written, which upstream code also has), or a way to declare a field
+as "defined by defineProperty". Workaround: Object3D declares no fields and reads them through `as T` views; costs
+closed-world property mangling of those names.

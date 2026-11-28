@@ -46,18 +46,18 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/cameras/StereoCamera.js` | 4,030 | todo |  |
 | `src/constants.js` | 33,389 | converted | generated `src/constants.lil` (scripts/gen/constants.mjs); constants.tests.js green, 1334 upstream unit tests same list as upstream (constants.js redirected); test/differential/constants.diff.mjs: 211 exports Object.is-equal, objects plain/extensible with same key order and descriptors |
 | `src/core/BufferAttribute.js` | 25,589 | converted | BufferAttribute.tests.js green; BufferAttribute.diff.mjs 28,000+2,400 steps, all typed subclasses + Float16; key order and id descriptor equal |
-| `src/core/BufferGeometry.js` | 34,311 | todo |  |
+| `src/core/BufferGeometry.js` | 34,311 | converted | BufferGeometry.tests.js green; BufferGeometry.diff.mjs 30,000 steps prod (all attribute kinds, morphs, groups, JS subclasses); computeVertexNormals 0.18-0.39x upstream |
 | `src/core/Clock.js` | 2,244 | converted | Clock.tests.js green; Clock.diff.mjs 24,000 steps (stubbed performance.now, JS subclass override of start) |
 | `src/core/EventDispatcher.js` | 2,733 | converted | EventDispatcher.tests.js green, 1334 upstream same list; EventDispatcher.diff.mjs 24,000 steps (JS subclass, mixin on plain objects); shape equal |
 | `src/core/GLBufferAttribute.js` | 3,965 | converted | GLBufferAttribute.tests.js green; covered in BufferAttribute.diff.mjs |
 | `src/core/InstancedBufferAttribute.js` | 1,529 | converted | InstancedBufferAttribute.tests.js green; covered in BufferAttribute.diff.mjs |
-| `src/core/InstancedBufferGeometry.js` | 870 | todo |  |
+| `src/core/InstancedBufferGeometry.js` | 870 | converted | InstancedBufferGeometry.tests.js green; covered in BufferGeometry.diff.mjs |
 | `src/core/InstancedInterleavedBuffer.js` | 1,493 | converted | InstancedInterleavedBuffer.tests.js green; InterleavedBuffer.diff.mjs |
 | `src/core/InterleavedBuffer.js` | 7,595 | converted | InterleavedBuffer.tests.js green; InterleavedBuffer.diff.mjs 24,000 steps (9 array types, caches, uuids seeded) |
 | `src/core/InterleavedBufferAttribute.js` | 13,524 | converted | InterleavedBufferAttribute.tests.js green; InterleavedBuffer.diff.mjs (JS overrides of getX/setXYZ, toJSON/clone) |
 | `src/core/Layers.js` | 2,259 | converted | Layers.tests.js green; Layers.diff.mjs 24,000 steps (layers 31/32/NaN/strings, direct mask writes); shape equal |
-| `src/core/Object3D.js` | 41,868 | todo |  |
-| `src/core/Raycaster.js` | 8,514 | todo |  |
+| `src/core/Object3D.js` | 41,868 | converted | Object3D.tests.js green; Object3D.diff.mjs 24,000 steps prod (JS subclasses, pivots, events, toJSON/clone/copy, prototype patching), own-key order + descriptors, statics |
+| `src/core/Raycaster.js` | 8,514 | converted | Raycaster.tests.js green; Raycaster.diff.mjs 24,000 steps prod (cameras, XR controller, layers, prototype-patched raycast) |
 | `src/core/RenderTarget.js` | 15,927 | todo |  |
 | `src/core/RenderTarget3D.js` | 1,178 | todo |  |
 | `src/core/Timer.js` | 4,022 | converted | Timer.diff.mjs 24,000 steps (stubbed performance.now, fake document visibility); deviation: bound handler .name mangled |

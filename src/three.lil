@@ -160,10 +160,21 @@ export { ShaderChunk, UniformsLib, ShaderLib, UniformsUtils };
 // --- end lane shaders ---
 // --- lane core ---
 // --- core G (Object3D) ---
+import { Object3D } from "./core/Object3D.lil";
+export { Object3D };
+export constructor Object3D;
 // --- end core G ---
 // --- core H (BufferGeometry, InstancedBufferGeometry) ---
+import { BufferGeometry } from "./core/BufferGeometry.lil";
+import { InstancedBufferGeometry } from "./core/InstancedBufferGeometry.lil";
+export { BufferGeometry, InstancedBufferGeometry };
+export constructor BufferGeometry;
+export constructor InstancedBufferGeometry;
 // --- end core H ---
 // --- core I (Raycaster) ---
+import { Raycaster } from "./core/Raycaster.lil";
+export { Raycaster };
+export constructor Raycaster;
 // --- end core I ---
 // --- end lane core ---
 // --- lane animation ---
