@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T21:35:21.287Z",
+ "measuredAt": "2026-11-28T21:44:35.731Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -513,7 +513,7 @@
       "brotli11": 103295
      },
      "sha256": "02a176da901f7dfd17f31a7ed3e09ce41c85f2f565264a2af030c9016b36cc81",
-     "buildSeconds": 0.176,
+     "buildSeconds": 0.19,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -532,7 +532,7 @@
       "brotli11": 103692
      },
      "sha256": "a978b7e1fc73694a6a0220d8213871f6a8e4833840285fc0b3307f6053e3b25b",
-     "buildSeconds": 0.118,
+     "buildSeconds": 0.115,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -551,7 +551,7 @@
       "brotli11": 105807
      },
      "sha256": "bb883722361a05755c0a31b29b8acf54c2881c94806567f2c183347715c92872",
-     "buildSeconds": 0.077,
+     "buildSeconds": 0.094,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -570,7 +570,7 @@
       "brotli11": 103733
      },
      "sha256": "713911aea40e9ccbd5ea5b830d30aaefa024b31d65728d441c0f3c051198a04c",
-     "buildSeconds": 1.235,
+     "buildSeconds": 1.431,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -589,7 +589,7 @@
       "brotli11": 103275
      },
      "sha256": "11e2bd34948a04dff51b539066056aed88369961472af3ebe60712c8eda6d6b2",
-     "buildSeconds": 0.069,
+     "buildSeconds": 0.073,
      "minified": true,
      "exports": 418,
      "missingExports": [],

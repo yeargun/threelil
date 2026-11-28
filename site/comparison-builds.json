@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T21:33:47.773Z",
+ "measuredAt": "2026-11-28T21:59:05.010Z",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -28,7 +28,7 @@
     "--out-dir",
     ".tmp/comparison/raw"
    ],
-   "buildSeconds": 17.91835675,
+   "buildSeconds": 16.424559042,
    "config": "./comparison-artifacts/lilscript-raw.toml"
   },
   {
@@ -46,7 +46,7 @@
     "--out-dir",
     ".tmp/comparison/gzip"
    ],
-   "buildSeconds": 15.406330458,
+   "buildSeconds": 20.799010334,
    "config": "./comparison-artifacts/lilscript-gzip.toml"
   },
   {
@@ -64,7 +64,7 @@
     "--out-dir",
     ".tmp/comparison/brotli"
    ],
-   "buildSeconds": 25.277139917,
+   "buildSeconds": 28.851248917,
    "config": "./comparison-artifacts/lilscript-brotli.toml"
   }
  ],
@@ -86,7 +86,7 @@
     "--out-dir",
     ".tmp/comparison/native-raw"
    ],
-   "buildSeconds": 22.225951125,
+   "buildSeconds": 22.766869166,
    "config": "./comparison-artifacts/lilscript-native-raw.toml"
   },
   {
@@ -106,7 +106,7 @@
     "--out-dir",
     ".tmp/comparison/native-gzip"
    ],
-   "buildSeconds": 15.0963015,
+   "buildSeconds": 17.708478958,
    "config": "./comparison-artifacts/lilscript-native-gzip.toml"
   },
   {
@@ -126,7 +126,7 @@
     "--out-dir",
     ".tmp/comparison/native-brotli"
    ],
-   "buildSeconds": 23.6599805,
+   "buildSeconds": 24.183767125,
    "config": "./comparison-artifacts/lilscript-native-brotli.toml"
   }
  ],
@@ -507,7 +507,7 @@
       "brotli11": 103295
      },
      "sha256": "02a176da901f7dfd17f31a7ed3e09ce41c85f2f565264a2af030c9016b36cc81",
-     "buildSeconds": 0.235,
+     "buildSeconds": 0.19,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -526,7 +526,7 @@
       "brotli11": 103692
      },
      "sha256": "a978b7e1fc73694a6a0220d8213871f6a8e4833840285fc0b3307f6053e3b25b",
-     "buildSeconds": 0.095,
+     "buildSeconds": 0.115,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -545,7 +545,7 @@
       "brotli11": 105807
      },
      "sha256": "bb883722361a05755c0a31b29b8acf54c2881c94806567f2c183347715c92872",
-     "buildSeconds": 0.085,
+     "buildSeconds": 0.094,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -564,7 +564,7 @@
       "brotli11": 103733
      },
      "sha256": "713911aea40e9ccbd5ea5b830d30aaefa024b31d65728d441c0f3c051198a04c",
-     "buildSeconds": 1.436,
+     "buildSeconds": 1.431,
      "minified": true,
      "exports": 418,
      "missingExports": [],
@@ -583,7 +583,7 @@
       "brotli11": 103275
      },
      "sha256": "11e2bd34948a04dff51b539066056aed88369961472af3ebe60712c8eda6d6b2",
-     "buildSeconds": 0.067,
+     "buildSeconds": 0.073,
      "minified": true,
      "exports": 418,
      "missingExports": [],
