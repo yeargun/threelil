@@ -97,4 +97,10 @@ export const workloads = {
   'BoxGeometry(1, 1, 1, 10, 10, 10) x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) { const g = new T.BoxGeometry(1, 1, 1, 10, 10, 10); s += g.attributes.uv.array[77] + g.groups.length; } return s; },
   'SphereGeometry(1, 128, 64)': (T) => () => { const g = new T.SphereGeometry(1, 128, 64); return g.attributes.normal.array[4321] + g.index.count; },
   'SphereGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.SphereGeometry().attributes.position.array[100]; return s; },
+  'CircleGeometry(1, 64) x50': (T) => () => { let s = 0; for (let k = 0; k < 50; k++) s += new T.CircleGeometry(1, 64).attributes.uv.array[33]; return s; },
+  'RingGeometry(0.5, 1, 128, 32)': (T) => () => { const g = new T.RingGeometry(0.5, 1, 128, 32); return g.attributes.position.array[555] + g.index.count; },
+  'CylinderGeometry(1, 0.5, 2, 128, 64)': (T) => () => { const g = new T.CylinderGeometry(1, 0.5, 2, 128, 64); return g.attributes.normal.array[999] + g.groups.length; },
+  'ConeGeometry() default x20': (T) => () => { let s = 0; for (let k = 0; k < 20; k++) s += new T.ConeGeometry().attributes.position.array[50]; return s; },
+  'TorusGeometry(1, 0.4, 64, 256)': (T) => () => { const g = new T.TorusGeometry(1, 0.4, 64, 256); return g.attributes.normal.array[4321] + g.index.count; },
+  'TorusKnotGeometry(1, 0.4, 512, 32)': (T) => () => { const g = new T.TorusKnotGeometry(1, 0.4, 512, 32); return g.attributes.position.array[4321] + g.index.count; },
 };

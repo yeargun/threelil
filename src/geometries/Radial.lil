@@ -1,0 +1,517 @@
+// Port of src/geometries/{CircleGeometry,RingGeometry,CylinderGeometry,ConeGeometry,TorusGeometry,
+// TorusKnotGeometry}.js (three r187), in the same shape as Primitives.lil: one preallocated typed array per
+// attribute sized from the parameters, filled in upstream's loops, vertex order and float operation order.
+// Upstream's Vector2/Vector3 helpers are scalar locals. Loop counters stay floats (Circle and Ring do not floor
+// their segment counts upstream, so fractional counts give fractional indices, kept as doubles and truncated by
+// the index attribute exactly like upstream's plain array).
+import { Object } from "../host.lil";
+import { defineStatic } from "../extras/statics.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { setBuffers, upTo, below } from "./Primitives.lil";
+
+// ---------------------------------------------------------------- CircleGeometry
+
+export class CircleGeometry extends BufferGeometry {
+  init(JsValue radius = 1.0, JsValue segments = 32.0, JsValue thetaStart = 0.0, JsValue thetaLength = 6.283185307179586) {
+    super();
+    this.type = "CircleGeometry";
+    (this as JsValue).parameters = object{ radius: radius, segments: segments, thetaStart: thetaStart, thetaLength: thetaLength };
+    float r = float(radius);
+    float n = (3.0).max(float(segments));
+    float t0 = float(thetaStart);
+    float tl = float(thetaLength);
+
+    // the center, then `s <= segments`; indices for 1 <= i <= segments
+    float ring = upTo(n);
+    float vertexCount = ring + 1.0;
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((3.0 * (0.0).max(ring - 1.0)).toInt());
+
+    normals[2] = 1.0;
+    uvs[0] = 0.5;
+    uvs[1] = 0.5;
+    int o = 3;
+    int t = 2;
+    for (float s = 0.0; s <= n; s += 1.0) {
+      float segment = t0 + s / n * tl;
+      float x = r * segment.cos();
+      float y = r * segment.sin();
+      vertices[o] = x;
+      vertices[o + 1] = y;
+      normals[o + 2] = 1.0;
+      // upstream reads the uv back from its double `vertices` array
+      uvs[t] = (x / r + 1.0) / 2.0;
+      uvs[t + 1] = (y / r + 1.0) / 2.0;
+      o += 3;
+      t += 2;
+    }
+    int k = 0;
+    for (float i = 1.0; i <= n; i += 1.0) {
+      indices[k] = i;
+      indices[k + 1] = i + 1.0;
+      k += 3;
+    }
+
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor CircleGeometry;
+
+// ---------------------------------------------------------------- RingGeometry
+
+export class RingGeometry extends BufferGeometry {
+  init(JsValue innerRadius = 0.5, JsValue outerRadius = 1.0, JsValue thetaSegments = 32.0, JsValue phiSegments = 1.0,
+       JsValue thetaStart = 0.0, JsValue thetaLength = 6.283185307179586) {
+    super();
+    this.type = "RingGeometry";
+    (this as JsValue).parameters = object{ innerRadius: innerRadius, outerRadius: outerRadius, thetaSegments: thetaSegments,
+      phiSegments: phiSegments, thetaStart: thetaStart, thetaLength: thetaLength };
+    float ri = float(innerRadius);
+    float ro = float(outerRadius);
+    float ts = (3.0).max(float(thetaSegments));
+    float ps = (1.0).max(float(phiSegments));
+    float t0 = float(thetaStart);
+    float tl = float(thetaLength);
+
+    float vertexCount = upTo(ps) * upTo(ts);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((6.0 * below(ps) * below(ts)).toInt());
+
+    float radius = ri;
+    float radiusStep = (ro - ri) / ps;
+    int o = 0;
+    int t = 0;
+    for (float j = 0.0; j <= ps; j += 1.0) {
+      for (float i = 0.0; i <= ts; i += 1.0) {
+        // values are generated from the inside of the ring to the outside
+        float segment = t0 + i / ts * tl;
+        float x = radius * segment.cos();
+        float y = radius * segment.sin();
+        vertices[o] = x;
+        vertices[o + 1] = y;
+        normals[o + 2] = 1.0;
+        uvs[t] = (x / ro + 1.0) / 2.0;
+        uvs[t + 1] = (y / ro + 1.0) / 2.0;
+        o += 3;
+        t += 2;
+      }
+      radius += radiusStep;
+    }
+
+    int k = 0;
+    for (float j = 0.0; j < ps; j += 1.0) {
+      float level = j * (ts + 1.0);
+      for (float i = 0.0; i < ts; i += 1.0) {
+        float a = i + level;
+        float b = a + ts + 1.0;
+        float d = a + 1.0;
+        indices[k] = a;
+        indices[k + 1] = b;
+        indices[k + 2] = d;
+        indices[k + 3] = b;
+        indices[k + 4] = a + ts + 2.0;
+        indices[k + 5] = d;
+        k += 6;
+      }
+    }
+
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor RingGeometry;
+
+// ---------------------------------------------------------------- CylinderGeometry, ConeGeometry
+
+// One cap starting at vertex `start` (float) and index `k`: `rs` center vertices, then the rim. Returns the index end.
+int cylinderCap(JsValue self, Float32Array vertices, Float32Array normals, Float32Array uvs, Float64Array indices,
+                bool top, float radius, float halfHeight, float rs, float t0, float tl, float start, int k) {
+  float sign = if (top) { 1.0 } else { -1.0 };
+  float y = halfHeight * sign;
+  int o = (start * 3.0).toInt();
+  int t = (start * 2.0).toInt();
+  // one center vertex per segment, because the geometry needs one set of uvs per face
+  for (float x = 1.0; x <= rs; x += 1.0) {
+    vertices[o + 1] = y;
+    normals[o + 1] = sign;
+    uvs[t] = 0.5;
+    uvs[t + 1] = 0.5;
+    o += 3;
+    t += 2;
+  }
+  float end = start + below(rs);
+  for (float x = 0.0; x <= rs; x += 1.0) {
+    float theta = x / rs * tl + t0;
+    float cosTheta = theta.cos();
+    float sinTheta = theta.sin();
+    vertices[o] = radius * sinTheta;
+    vertices[o + 1] = y;
+    vertices[o + 2] = radius * cosTheta;
+    normals[o + 1] = sign;
+    uvs[t] = cosTheta * 0.5 + 0.5;
+    uvs[t + 1] = sinTheta * 0.5 * sign + 0.5;
+    o += 3;
+    t += 2;
+  }
+  int k0 = k;
+  for (float x = 0.0; x < rs; x += 1.0) {
+    float i = end + x;
+    indices[k] = if (top) { i } else { i + 1.0 };
+    indices[k + 1] = if (top) { i + 1.0 } else { i };
+    indices[k + 2] = start + x;
+    k += 3;
+  }
+  self.addGroup(float(k0), float(k - k0), if (top) { 1.0 } else { 2.0 });
+  return k;
+}
+
+export class CylinderGeometry extends BufferGeometry {
+  init(JsValue radiusTop = 1.0, JsValue radiusBottom = 1.0, JsValue height = 1.0, JsValue radialSegments = 32.0,
+       JsValue heightSegments = 1.0, JsValue openEnded = false, JsValue thetaStart = 0.0,
+       JsValue thetaLength = 6.283185307179586) {
+    super();
+    this.type = "CylinderGeometry";
+    (this as JsValue).parameters = object{ radiusTop: radiusTop, radiusBottom: radiusBottom, height: height,
+      radialSegments: radialSegments, heightSegments: heightSegments, openEnded: openEnded, thetaStart: thetaStart,
+      thetaLength: thetaLength };
+    float rt = float(radiusTop);
+    float rb = float(radiusBottom);
+    float h = float(height);
+    float rs = float(radialSegments).floor();
+    float hs = float(heightSegments).floor();
+    float t0 = float(thetaStart);
+    float tl = float(thetaLength);
+    float halfHeight = h / 2.0;
+    bool capTop = openEnded === false && rt > 0.0;
+    bool capBottom = openEnded === false && rb > 0.0;
+
+    float rim = upTo(rs);
+    float torso = upTo(hs) * rim;
+    float cap = below(rs) + rim;
+    float vertexCount = torso + (if (capTop) { cap } else { 0.0 }) + (if (capBottom) { cap } else { 0.0 });
+    // a quad row drops its first triangle at the top row when radiusTop <= 0, its second at the bottom row
+    // when radiusBottom <= 0
+    float rows = 0.0;
+    if (hs > 0.0) rows = 2.0 * hs - (if (rt > 0.0) { 0.0 } else { 1.0 }) - (if (rb > 0.0) { 0.0 } else { 1.0 });
+    float capIndices = 3.0 * below(rs);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((3.0 * below(rs) * rows + (if (capTop) { capIndices } else { 0.0 })
+      + (if (capBottom) { capIndices } else { 0.0 })).toInt());
+
+    // torso; the slope is used to calculate the normal
+    float slope = (rb - rt) / h;
+    int o = 0;
+    int t = 0;
+    for (float y = 0.0; y <= hs; y += 1.0) {
+      float v = y / hs;
+      float radius = v * (rb - rt) + rt;
+      float py = -v * h + halfHeight;
+      for (float x = 0.0; x <= rs; x += 1.0) {
+        float u = x / rs;
+        float theta = u * tl + t0;
+        float sinTheta = theta.sin();
+        float cosTheta = theta.cos();
+        vertices[o] = radius * sinTheta;
+        vertices[o + 1] = py;
+        vertices[o + 2] = radius * cosTheta;
+        // Vector3.normalize: multiplyScalar(1 / (length() || 1))
+        float len = (sinTheta * sinTheta + slope * slope + cosTheta * cosTheta).sqrt();
+        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+        normals[o] = sinTheta * inv;
+        normals[o + 1] = slope * inv;
+        normals[o + 2] = cosTheta * inv;
+        uvs[t] = u;
+        uvs[t + 1] = 1.0 - v;
+        o += 3;
+        t += 2;
+      }
+    }
+    int k = 0;
+    for (float x = 0.0; x < rs; x += 1.0) {
+      for (float y = 0.0; y < hs; y += 1.0) {
+        float a = y * rim + x;
+        float b = (y + 1.0) * rim + x;
+        if (rt > 0.0 || y != 0.0) {
+          indices[k] = a;
+          indices[k + 1] = b;
+          indices[k + 2] = a + 1.0;
+          k += 3;
+        }
+        if (rb > 0.0 || y != hs - 1.0) {
+          indices[k] = b;
+          indices[k + 1] = b + 1.0;
+          indices[k + 2] = a + 1.0;
+          k += 3;
+        }
+      }
+    }
+    JsValue self = this as JsValue;
+    // add a group to the geometry. this will ensure multi material support
+    self.addGroup(0.0, float(k), 0.0);
+    float start = torso;
+    if (capTop) {
+      k = cylinderCap(self, vertices, normals, uvs, indices, true, rt, halfHeight, rs, t0, tl, start, k);
+      start += cap;
+    }
+    if (capBottom) cylinderCap(self, vertices, normals, uvs, indices, false, rb, halfHeight, rs, t0, tl, start, k);
+
+    setBuffers(self, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor CylinderGeometry;
+
+export class ConeGeometry extends CylinderGeometry {
+  init(JsValue radius = 1.0, JsValue height = 1.0, JsValue radialSegments = 32.0, JsValue heightSegments = 1.0,
+       JsValue openEnded = false, JsValue thetaStart = 0.0, JsValue thetaLength = 6.283185307179586) {
+    super(0.0, radius, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength);
+    this.type = "ConeGeometry";
+    (this as JsValue).parameters = object{ radius: radius, height: height, radialSegments: radialSegments,
+      heightSegments: heightSegments, openEnded: openEnded, thetaStart: thetaStart, thetaLength: thetaLength };
+  }
+}
+export constructor ConeGeometry;
+
+// ---------------------------------------------------------------- TorusGeometry
+
+export class TorusGeometry extends BufferGeometry {
+  init(JsValue radius = 1.0, JsValue tube = 0.4, JsValue radialSegments = 12.0, JsValue tubularSegments = 48.0,
+       JsValue arc = 6.283185307179586, JsValue thetaStart = 0.0, JsValue thetaLength = 6.283185307179586) {
+    super();
+    this.type = "TorusGeometry";
+    (this as JsValue).parameters = object{ radius: radius, tube: tube, radialSegments: radialSegments,
+      tubularSegments: tubularSegments, arc: arc, thetaStart: thetaStart, thetaLength: thetaLength };
+    float r = float(radius);
+    float tb = float(tube);
+    float rs = float(radialSegments).floor();
+    float ts = float(tubularSegments).floor();
+    float ar = float(arc);
+    float t0 = float(thetaStart);
+    float tl = float(thetaLength);
+
+    float vertexCount = upTo(rs) * upTo(ts);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((6.0 * below(rs) * below(ts)).toInt());
+
+    int o = 0;
+    int t = 0;
+    for (float j = 0.0; j <= rs; j += 1.0) {
+      float v = t0 + (j / rs) * tl;
+      float ring = r + tb * v.cos();
+      float z = tb * v.sin();
+      for (float i = 0.0; i <= ts; i += 1.0) {
+        float u = i / ts * ar;
+        float cu = u.cos();
+        float su = u.sin();
+        float x = ring * cu;
+        float y = ring * su;
+        vertices[o] = x;
+        vertices[o + 1] = y;
+        vertices[o + 2] = z;
+        // normal = (vertex - center).normalize(), center = (radius cos u, radius sin u, 0)
+        float nx = x - r * cu;
+        float ny = y - r * su;
+        float len = (nx * nx + ny * ny + z * z).sqrt();
+        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+        normals[o] = nx * inv;
+        normals[o + 1] = ny * inv;
+        normals[o + 2] = z * inv;
+        uvs[t] = i / ts;
+        uvs[t + 1] = j / rs;
+        o += 3;
+        t += 2;
+      }
+    }
+
+    float row = ts + 1.0;
+    int k = 0;
+    for (float j = 1.0; j <= rs; j += 1.0) {
+      for (float i = 1.0; i <= ts; i += 1.0) {
+        float a = row * j + i - 1.0;
+        float b = row * (j - 1.0) + i - 1.0;
+        float d = row * j + i;
+        indices[k] = a;
+        indices[k + 1] = b;
+        indices[k + 2] = d;
+        indices[k + 3] = b;
+        indices[k + 4] = row * (j - 1.0) + i;
+        indices[k + 5] = d;
+        k += 6;
+      }
+    }
+
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor TorusGeometry;
+
+// ---------------------------------------------------------------- TorusKnotGeometry
+
+// calculatePositionOnCurve into _curve[at..at + 2]
+Float64Array _curve = new Float64Array(6);
+void curvePoint(float u, float p, float q, float radius, int at) {
+  float cu = u.cos();
+  float su = u.sin();
+  float quOverP = q / p * u;
+  float cs = quOverP.cos();
+  _curve[at] = radius * (2.0 + cs) * 0.5 * cu;
+  _curve[at + 1] = radius * (2.0 + cs) * su * 0.5;
+  _curve[at + 2] = radius * quOverP.sin() * 0.5;
+}
+
+export class TorusKnotGeometry extends BufferGeometry {
+  init(JsValue radius = 1.0, JsValue tube = 0.4, JsValue tubularSegments = 64.0, JsValue radialSegments = 8.0,
+       JsValue p = 2.0, JsValue q = 3.0) {
+    super();
+    this.type = "TorusKnotGeometry";
+    (this as JsValue).parameters = object{ radius: radius, tube: tube, tubularSegments: tubularSegments,
+      radialSegments: radialSegments, p: p, q: q };
+    float r = float(radius);
+    float tb = float(tube);
+    float ts = float(tubularSegments).floor();
+    float rs = float(radialSegments).floor();
+    float pp = float(p);
+    float qq = float(q);
+    float pi = 3.141592653589793;
+
+    float vertexCount = upTo(ts) * upTo(rs);
+    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+    Float64Array indices = new Float64Array((6.0 * below(ts) * below(rs)).toInt());
+
+    int o = 0;
+    int t = 0;
+    for (float i = 0.0; i <= ts; i += 1.0) {
+      // P1 is the current position on the curve, P2 a little farther ahead
+      float u = i / ts * pp * pi * 2.0;
+      curvePoint(u, pp, qq, r, 0);
+      curvePoint(u + 0.01, pp, qq, r, 3);
+      float p1x = _curve[0];
+      float p1y = _curve[1];
+      float p1z = _curve[2];
+      // T = P2 - P1, N = P2 + P1, B = T x N, N = B x T
+      float tx = _curve[3] - p1x;
+      float ty = _curve[4] - p1y;
+      float tz = _curve[5] - p1z;
+      float nx = _curve[3] + p1x;
+      float ny = _curve[4] + p1y;
+      float nz = _curve[5] + p1z;
+      float bx = ty * nz - tz * ny;
+      float by = tz * nx - tx * nz;
+      float bz = tx * ny - ty * nx;
+      nx = by * tz - bz * ty;
+      ny = bz * tx - bx * tz;
+      nz = bx * ty - by * tx;
+      float lb = (bx * bx + by * by + bz * bz).sqrt();
+      float ib = 1.0 / (if (lb > 0.0) { lb } else { 1.0 });
+      bx *= ib;
+      by *= ib;
+      bz *= ib;
+      float ln = (nx * nx + ny * ny + nz * nz).sqrt();
+      float iN = 1.0 / (if (ln > 0.0) { ln } else { 1.0 });
+      nx *= iN;
+      ny *= iN;
+      nz *= iN;
+      for (float j = 0.0; j <= rs; j += 1.0) {
+        float v = j / rs * pi * 2.0;
+        float cx = -tb * v.cos();
+        float cy = tb * v.sin();
+        float x = p1x + (cx * nx + cy * bx);
+        float y = p1y + (cx * ny + cy * by);
+        float z = p1z + (cx * nz + cy * bz);
+        vertices[o] = x;
+        vertices[o + 1] = y;
+        vertices[o + 2] = z;
+        // P1 is the center of the extrusion
+        float ex = x - p1x;
+        float ey = y - p1y;
+        float ez = z - p1z;
+        float len = (ex * ex + ey * ey + ez * ez).sqrt();
+        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+        normals[o] = ex * inv;
+        normals[o + 1] = ey * inv;
+        normals[o + 2] = ez * inv;
+        uvs[t] = i / ts;
+        uvs[t + 1] = j / rs;
+        o += 3;
+        t += 2;
+      }
+    }
+
+    float row = rs + 1.0;
+    int k = 0;
+    for (float j = 1.0; j <= ts; j += 1.0) {
+      for (float i = 1.0; i <= rs; i += 1.0) {
+        float a = row * (j - 1.0) + (i - 1.0);
+        float b = row * j + (i - 1.0);
+        float d = row * (j - 1.0) + i;
+        indices[k] = a;
+        indices[k + 1] = b;
+        indices[k + 2] = d;
+        indices[k + 3] = b;
+        indices[k + 4] = row * j + i;
+        indices[k + 5] = d;
+        k += 6;
+      }
+    }
+
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+}
+export constructor TorusKnotGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initRadialABI() {
+  defineStatic(CircleGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new CircleGeometry(d.radius, d.segments, d.thetaStart, d.thetaLength) as JsValue) as JsValue);
+  defineStatic(RingGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new RingGeometry(d.innerRadius, d.outerRadius, d.thetaSegments, d.phiSegments, d.thetaStart, d.thetaLength) as JsValue) as JsValue);
+  defineStatic(CylinderGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new CylinderGeometry(d.radiusTop, d.radiusBottom, d.height, d.radialSegments, d.heightSegments, d.openEnded,
+      d.thetaStart, d.thetaLength) as JsValue) as JsValue);
+  defineStatic(ConeGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new ConeGeometry(d.radius, d.height, d.radialSegments, d.heightSegments, d.openEnded, d.thetaStart, d.thetaLength) as JsValue) as JsValue);
+  defineStatic(TorusGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new TorusGeometry(d.radius, d.tube, d.radialSegments, d.tubularSegments, d.arc, d.thetaStart, d.thetaLength) as JsValue) as JsValue);
+  defineStatic(TorusKnotGeometry as JsValue, "fromJSON", ((JsValue d) =>
+    new TorusKnotGeometry(d.radius, d.tube, d.tubularSegments, d.radialSegments, d.p, d.q) as JsValue) as JsValue);
+}

@@ -2,6 +2,63 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Circle, Ring, Cylinder, Cone, Torus, TorusKnot (round 5)
+
+**Native shape** (`src/geometries/Radial.lil`): Primitives' pattern. Counts come from upstream's loop bounds
+through two shared helpers in Primitives.lil, `upTo(n)` (iterations of `k <= n`: `floor(n) + 1`, none for
+negative/NaN) and `below(n)` (`k < n`: `ceil(n)`). Circle and Ring do not floor their segment counts upstream
+(`Math.max(3, segments)`), so a fractional count runs `floor + 1` vertex columns but `ceil` index columns, and
+Ring's indices become fractional (`j * (thetaSegments + 1)`): they stay doubles in the Float64Array and the
+index attribute truncates them exactly as it truncates upstream's plain array. Circle/Ring uvs read the double
+vertex value (upstream reads its JS `vertices` array back, not float32). Cylinder: torso rows drop their first
+triangle at the top row when `radiusTop <= 0` and their second at the bottom row when `radiusBottom <= 0`, so the
+torso index count is `3 * radialSegments * (2 * heightSegments - dropped rows)`; caps exist when
+`openEnded === false` (strict, as upstream) and the cap radius is > 0; one `cylinderCap` function writes both
+caps from a known vertex start, the group start is the running index count (upstream's `groupStart` equals it).
+Cone is a real subclass (`super(0, radius, ...)`, its own `parameters`), inheriting Cylinder's `copy`, with its
+own static `fromJSON`. TorusKnot's two curve points go through a module `Float64Array(6)` (upstream's P1/P2
+Vector3s) and the T/N/B basis, cross products and normalizations are scalar locals in upstream's component
+order. Vector3 `normalize` everywhere is `x * (1 / (len || 1))`. `copy` is now `super.copy(source)` (compiler
+issue 16 fixed) in all nine geometries; `parameters` are `object{...}` literals.
+
+**Uint16/Uint32 by scan.** Round 4 computed the largest index ahead (per geometry, ~350 B). `setBuffers` now
+scans the Float64Array from the end for a value >= 65535 like upstream's `arrayNeedsUint32`, for all nine
+geometries: no per-geometry max logic, and it stays right for Cylinder's dropped triangles and Ring's fractional
+indices. Cost: one pass over the indices in the Uint16 case (upstream makes the same pass over its JS array).
+
+**Known deviation** (as Sphere): parameters that upstream combines with `+` concatenate when they are strings:
+Circle/Ring/Torus `thetaStart`, Cylinder/Cone `thetaStart` and `radiusTop` (torso radius `... + radiusTop`), Ring
+`innerRadius` (the running radius), Torus `radius`. Here every parameter is ToNumber'd once. TorusKnot has none.
+
+**Evidence.** `test/differential/geometries-radial.diff.mjs`: class shapes (Cone's prototype chain and inherited
+statics included), 4,800 random constructions (sizes with 0/-0/NaN/±Infinity/null/'2'/1e300 where no `+` reads
+them, segments 0/0.5/2.9/-1/NaN/null/'3'/'1.5'/'x', openEnded false/true/undefined/0/null/'x', angles with
+NaN/±PI/2PI, partial argument lists, 48 cases over 65,535 vertices or indices so the index is Uint32), each
+followed by clone, toJSON + fromJSON, bounds/normals/rotateX with console, or copy into another class; every
+attribute bit for bit; JS subclasses logging setIndex/setAttribute/addGroup. Primitives differential unchanged
+(3,009 cases) on the shared scan.
+
+**No attribute copy.** Core's `Float32BufferAttribute(array)` copies (as upstream's does). Our arrays are fresh
+and unshared, so `adopt` builds the attribute over an empty array and then sets upstream's `array` and
+`count = array.length / itemSize`: same public state, one allocation and copy fewer per attribute (Circle x50
+1.14 -> 1.04, Plane 0.43 -> 0.39). The index stays a Float64Array converted by the Uint16/Uint32 attribute
+(Ring needs doubles for a JS subclass's `setIndex`, which gets upstream's plain array).
+
+**Speed** (prod effort 16, load 6-8): Circle(1, 64) x50 1.03 (9 runs), Ring(0.5, 1, 128, 32) 0.55, Cylinder(1,
+0.5, 2, 128, 64) 0.43, default Cone x20 0.73, Torus(1, 0.4, 64, 256) 0.65, TorusKnot(1, 0.4, 512, 32) 0.61.
+Primitives after the scan + adopt: Plane 0.39 (was 0.33 with the precomputed max), Box x20 0.15, Sphere 0.58,
+default Sphere x20 0.58. Circle's remaining loss is core's code: profiled over 400k small circles,
+`BufferGeometry`'s constructor takes 211 ms vs upstream's 42 ms (+55 ms generateUUID), about 7% of a small
+geometry; the circle body itself is 745 vs 663 ms and the four attribute constructors 640 vs 588 ms.
+
+**Size: loss on raw, small on brotli.** Bundle delta of the six classes (prod, with vs without their exports):
++8,617 raw / +2,103 gzip / +1,604 brotli; upstream through esbuild (delta over BufferGeometry + BufferAttribute +
+Vector2/3): 6,146 / 1,602 / 1,313. Of the raw delta, the classes are 5,380 B, cylinderCap/curvePoint and
+statics ~1.3 KB, and ~1.4 KB is a compiler choice outside the geometry files (geometry compiler issue 10: Matrix3
+construction sites spelled with nine `void 0`). Inside the classes: `|0` on offsets (issue 4), `+x` ToNumber on
+every parameter (~2 B each), 17-char 2*PI literals in seven defaults (upstream `Math.PI*2`). Primitives after the
+scan + adopt: +3,941 / +1,447 / +1,232 (round 4: 3,923 / 1,463 / 1,267; esbuild 3,308 / 1,124 / 953).
+
 ## PlaneGeometry, BoxGeometry, SphereGeometry (round 4)
 
 **Public surface.** Public classes users build, subclass and serialise: constructor defaults and `length` 0,
@@ -16,8 +73,8 @@ typed array. Here the vertex and index counts follow from the parameters (upstre
 side <= 0 or NaN, Sphere's first/last row skip their top/bottom triangles unless `thetaStart > 0` /
 `thetaEnd < PI`), so each attribute is one preallocated `Float32Array` written in upstream's vertex order with
 upstream's float expressions (same float32 bits), and the indices go into a `Float64Array` of exact integers. The
-Uint16/Uint32 choice comes from the largest index, known in advance (Box: the last vertex of the last side that
-has faces). When `setIndex` is not BufferGeometry's own, it receives upstream's plain array (`Array.from`). Loop
+Uint16/Uint32 choice came from the largest index, known in advance (Box: the last vertex of the last side that
+has faces); since round 5 it is a scan, see above. When `setIndex` is not BufferGeometry's own, it receives upstream's plain array (`Array.from`). Loop
 counters and index values stay floats as upstream's (NaN and fractional segment counts behave the same), only the
 typed-array write offsets are ints stepping by 3/2/6 (typed-array subscripts must be `int`; fewer `|0`). The box
 sides share one `buildPlane` with component offsets 0..2 instead of upstream's `vector[u]` string keys, and the

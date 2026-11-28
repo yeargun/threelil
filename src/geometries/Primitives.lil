@@ -16,17 +16,22 @@ import { Object } from "../host.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
 import { Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute } from "../core/BufferAttribute.lil";
 
-// `super.copy(source)` reads BufferGeometry.prototype at call time (compiler issue 16).
-JsValue _base = (BufferGeometry as JsValue).prototype;
-JsValue _setIndex = _base.setIndex;
+JsValue _setIndex = (BufferGeometry as JsValue).prototype.setIndex;
 JsValue _Array = ([] as JsValue).constructor;
 
-// `this.setIndex(indices)` with upstream's choice of Uint16/Uint32 (some index >= 65535), then the three
-// attributes in upstream's order.
-void setBuffers(JsValue self, Float64Array indices, float maxIndex, Float32Array vertices, Float32Array normals, Float32Array uvs) {
+// `this.setIndex(indices)` with upstream's choice of Uint16/Uint32 (arrayNeedsUint32: some index >= 65535,
+// scanned from the end), then the three attributes in upstream's order.
+export void setBuffers(JsValue self, Float64Array indices, Float32Array vertices, Float32Array normals, Float32Array uvs) {
   JsValue list = indices as JsValue;
   if (self.setIndex === _setIndex) {
-    if (maxIndex >= 65535.0) {
+    bool big = false;
+    for (int i = indices.length - 1; i >= 0; i -= 1) {
+      if (indices[i] >= 65535.0) {
+        big = true;
+        break;
+      }
+    }
+    if (big) {
       self.setIndex(new Uint32BufferAttribute(list, 1.0, undefined) as JsValue);
     } else {
       self.setIndex(new Uint16BufferAttribute(list, 1.0, undefined) as JsValue);
@@ -34,19 +39,28 @@ void setBuffers(JsValue self, Float64Array indices, float maxIndex, Float32Array
   } else {
     self.setIndex(_Array.from(list));
   }
-  self.setAttribute("position", new Float32BufferAttribute(vertices as JsValue, 3.0, undefined) as JsValue);
-  self.setAttribute("normal", new Float32BufferAttribute(normals as JsValue, 3.0, undefined) as JsValue);
-  self.setAttribute("uv", new Float32BufferAttribute(uvs as JsValue, 2.0, undefined) as JsValue);
+  self.setAttribute("position", adopt(vertices, 3.0));
+  self.setAttribute("normal", adopt(normals, 3.0));
+  self.setAttribute("uv", adopt(uvs, 2.0));
 }
 
-// Vertices of upstream's `for (iy < gridY + 1) for (ix < gridX + 1)` (none when a side is <= 0 or NaN).
-float gridVertices(float gridX, float gridY) {
-  if (gridX + 1.0 > 0.0 && gridY + 1.0 > 0.0) return (gridX + 1.0) * (gridY + 1.0);
+// `new Float32BufferAttribute(array, itemSize)` without its copy: the array is ours and fresh, so the attribute
+// takes it (an empty Float32Array first, then upstream's `array` and `count = array.length / itemSize`).
+JsValue adopt(Float32Array array, float itemSize) {
+  Float32BufferAttribute a = new Float32BufferAttribute(undefined, itemSize, undefined);
+  a.array = array as JsValue;
+  a.count = float(array.length) / itemSize;
+  return a as JsValue;
+}
+
+// Iterations of `for (k = 0; k <= n; k++)` and of `for (k = 0; k < n; k++)` (none for NaN).
+export float upTo(float n) {
+  if (n >= 0.0) return n.floor() + 1.0;
   return 0.0;
 }
 
-float gridIndices(float gridX, float gridY) {
-  if (gridX > 0.0 && gridY > 0.0) return 6.0 * gridX * gridY;
+export float below(float n) {
+  if (n > 0.0) return n.ceil();
   return 0.0;
 }
 
@@ -69,13 +83,6 @@ int gridQuads(Float64Array indices, int k, float start, float gridX, float gridY
   return k;
 }
 
-BufferGeometry copyGeometry(BufferGeometry self, JsValue source) {
-  JsValue g = self as JsValue;
-  _base.copy.call(g, source);
-  g.parameters = Object.assign(JS.object(), source.parameters);
-  return self;
-}
-
 // ---------------------------------------------------------------- PlaneGeometry
 
 export class PlaneGeometry extends BufferGeometry {
@@ -83,7 +90,7 @@ export class PlaneGeometry extends BufferGeometry {
     super();
     this.type = "PlaneGeometry";
     // Not a declared field: a derived class pre-fills declared fields with null (compiler issue 6).
-    (this as JsValue).parameters = JS.object("width", width, "height", height, "widthSegments", widthSegments, "heightSegments", heightSegments);
+    (this as JsValue).parameters = object{ width: width, height: height, widthSegments: widthSegments, heightSegments: heightSegments };
     float w = float(width);
     float h = float(height);
     float widthHalf = w / 2.0;
@@ -93,8 +100,8 @@ export class PlaneGeometry extends BufferGeometry {
     float segmentWidth = w / gridX;
     float segmentHeight = h / gridY;
 
-    float vertexCount = gridVertices(gridX, gridY);
-    float indexCount = gridIndices(gridX, gridY);
+    float vertexCount = upTo(gridX) * upTo(gridY);
+    float indexCount = 6.0 * below(gridX) * below(gridY);
     Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
     Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
     Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
@@ -117,11 +124,13 @@ export class PlaneGeometry extends BufferGeometry {
     }
     gridQuads(indices, 0, 0.0, gridX, gridY);
 
-    setBuffers(this as JsValue, indices, if (indexCount > 0.0) { vertexCount - 1.0 } else { -1.0 }, vertices, normals, uvs);
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
   }
 
   override BufferGeometry copy(JsValue source) {
-    return copyGeometry(this, source);
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
   }
 }
 export constructor PlaneGeometry;
@@ -167,8 +176,7 @@ export class BoxGeometry extends BufferGeometry {
        JsValue heightSegments = 1.0, JsValue depthSegments = 1.0) {
     super();
     this.type = "BoxGeometry";
-    (this as JsValue).parameters = JS.object("width", width, "height", height, "depth", depth, "widthSegments", widthSegments,
-      "heightSegments", heightSegments, "depthSegments", depthSegments);
+    (this as JsValue).parameters = object{ width: width, height: height, depth: depth, widthSegments: widthSegments, heightSegments: heightSegments, depthSegments: depthSegments };
     float w = float(width);
     float h = float(height);
     float d = float(depth);
@@ -177,20 +185,15 @@ export class BoxGeometry extends BufferGeometry {
     float ds = float(depthSegments).floor();
 
     // Sides px, nx use (depth, height) segments, py, ny (width, depth), pz, nz (width, height).
-    float vx = gridVertices(ds, hs);
-    float vy = gridVertices(ws, ds);
-    float vz = gridVertices(ws, hs);
+    float vx = upTo(ds) * upTo(hs);
+    float vy = upTo(ws) * upTo(ds);
+    float vz = upTo(ws) * upTo(hs);
     float vertexCount = 2.0 * (vx + vy + vz);
-    // The largest index is the last vertex of the last side that has indices.
-    float maxIndex = -1.0;
-    if (ds > 0.0 && hs > 0.0) maxIndex = 2.0 * vx - 1.0;
-    if (ws > 0.0 && ds > 0.0) maxIndex = 2.0 * (vx + vy) - 1.0;
-    if (ws > 0.0 && hs > 0.0) maxIndex = vertexCount - 1.0;
 
     Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
     Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
     Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
-    Float64Array indices = new Float64Array((2.0 * (gridIndices(ds, hs) + gridIndices(ws, ds) + gridIndices(ws, hs))).toInt());
+    Float64Array indices = new Float64Array((2.0 * 6.0 * (below(ds) * below(hs) + below(ws) * below(ds) + below(ws) * below(hs))).toInt());
 
     JsValue self = this as JsValue;
     int k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, -1.0, -1.0, d, h, w, ds, hs, 0.0, 0.0, 0); // px
@@ -200,11 +203,13 @@ export class BoxGeometry extends BufferGeometry {
     k = buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, 1.0, -1.0, w, h, d, ws, hs, 4.0, 2.0 * (vx + vy), k); // pz
     buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, -1.0, -1.0, w, h, -d, ws, hs, 5.0, 2.0 * (vx + vy) + vz, k); // nz
 
-    setBuffers(self, indices, maxIndex, vertices, normals, uvs);
+    setBuffers(self, indices, vertices, normals, uvs);
   }
 
   override BufferGeometry copy(JsValue source) {
-    return copyGeometry(this, source);
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
   }
 }
 export constructor BoxGeometry;
@@ -216,8 +221,7 @@ export class SphereGeometry extends BufferGeometry {
        JsValue phiLength = 6.283185307179586, JsValue thetaStart = 0.0, JsValue thetaLength = 3.141592653589793) {
     super();
     this.type = "SphereGeometry";
-    (this as JsValue).parameters = JS.object("radius", radius, "widthSegments", widthSegments, "heightSegments", heightSegments,
-      "phiStart", phiStart, "phiLength", phiLength, "thetaStart", thetaStart, "thetaLength", thetaLength);
+    (this as JsValue).parameters = object{ radius: radius, widthSegments: widthSegments, heightSegments: heightSegments, phiStart: phiStart, phiLength: phiLength, thetaStart: thetaStart, thetaLength: thetaLength };
     float pi = 3.141592653589793;
     float r = float(radius);
     float ws = (3.0).max(float(widthSegments).floor());
@@ -298,11 +302,13 @@ export class SphereGeometry extends BufferGeometry {
       }
     }
 
-    setBuffers(this as JsValue, indices, if (k > 0) { vertexCount - 1.0 } else { -1.0 }, vertices, normals, uvs);
+    setBuffers(this as JsValue, indices, vertices, normals, uvs);
   }
 
   override BufferGeometry copy(JsValue source) {
-    return copyGeometry(this, source);
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
   }
 }
 export constructor SphereGeometry;

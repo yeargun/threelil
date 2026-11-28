@@ -32,3 +32,14 @@
    `export void init<Name>ABI()` functions called from `src/three.lil` only; the leaf `export constructor` lines stay
    until the compiler accepts the re-export. Curve's `getTangent`/`getPoint` prototype installs stay at module top level:
    they are behaviour, not ABI (every curve's getTangentAt and computeFrenetFrames call them through the prototype).
+
+9. **Issue 8 still open on lilscript 02035fd0 (round 5).** Dropping the leaf `export constructor PlaneGeometry;`
+   again gives "constructor re-export requires an imported constructor value" (`src/three.lil:377`). The nine
+   geometry classes keep their leaf `export constructor` lines.
+10. **Zero-argument `new Matrix3()` became `new o(void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0)`
+    at every site when the six radial geometries were added (round 5).** Same source elsewhere, prod build
+    (effort 16, brotli objective): the build without them had one factory `p=()=>new o(...)` and `p()` at the sites.
+    Roughly 1.4 KB raw of the radial delta (+8,617 raw) sits in Matrix3 construction sites outside the geometry
+    files; brotli moves less (+1,604 br). The lowering of a no-argument `new` should not spell out the declared
+    parameters as `void 0` (`new o` is the same call); with that, the choice between factory and inline would not
+    swing raw size by 1 KB+.

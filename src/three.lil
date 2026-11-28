@@ -381,6 +381,15 @@ export constructor PlaneGeometry;
 export constructor BoxGeometry;
 export constructor SphereGeometry;
 initPrimitivesABI();
+import { CircleGeometry, RingGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, TorusKnotGeometry, initRadialABI } from "./geometries/Radial.lil";
+export { CircleGeometry, RingGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, TorusKnotGeometry };
+export constructor CircleGeometry;
+export constructor RingGeometry;
+export constructor CylinderGeometry;
+export constructor ConeGeometry;
+export constructor TorusGeometry;
+export constructor TorusKnotGeometry;
+initRadialABI();
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";
