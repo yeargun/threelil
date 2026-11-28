@@ -1,0 +1,57 @@
+// Port of src/loaders/Cache.js (three r187).
+// `Cache` is a public mutable object (`THREE.Cache.enabled = true`, `Cache.files[...]`); its methods read
+// `this` like upstream's, and the loaders call them through the object, so user replacements are seen.
+import { Object } from "../host.lil";
+
+extern JsValue URL;
+
+bool isBlobURL(JsValue key) {
+  try {
+    JsValue urlString = key.slice(key.indexOf(":") + 1); // remove type identifier
+    JsValue url = new URL(urlString);
+    return url.protocol === "blob:";
+  } catch (auto e) {
+    // If the string is not a valid URL, it throws an error
+    return false;
+  }
+}
+
+
+// Object-literal methods are named after their key upstream (`Cache.add.name === "add"`).
+JsValue named(JsValue fn, string key) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  return fn;
+}
+
+JsValue createCache() {
+  JsValue cache = JS.object(
+    "enabled", false,
+    "files", JS.object(),
+    "add", (this JsValue self, JsValue key, JsValue file) => {
+      if (self.enabled === false) return undefined;
+      if (isBlobURL(key)) return undefined;
+      self.files[key] = file;
+      return undefined;
+    },
+    "get", (this JsValue self, JsValue key) => {
+      if (self.enabled === false) return undefined;
+      if (isBlobURL(key)) return undefined;
+      return self.files[key];
+    },
+    "remove", (this JsValue self, JsValue key) => {
+      delete self.files[key];
+      return undefined;
+    },
+    "clear", (this JsValue self) => {
+      self.files = JS.object();
+      return undefined;
+    }
+  );
+  named(cache.add, "add");
+  named(cache.get, "get");
+  named(cache.remove, "remove");
+  named(cache.clear, "clear");
+  return cache;
+}
+
+export JsValue Cache = createCache();

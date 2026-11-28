@@ -1,0 +1,49 @@
+// Port of src/loaders/LoaderUtils.js (three r187): a class with two static methods.
+import { Object, defineMethod } from "../host.lil";
+
+extern JsValue RegExp;
+
+JsValue _httpPrefix = new RegExp("^https?:\\/\\/", "i");
+JsValue _rootPath = new RegExp("^\\/");
+JsValue _origin = new RegExp("(^https?:\\/\\/[^\\/]+).*", "i");
+JsValue _absolute = new RegExp("^(https?:)?\\/\\/", "i");
+JsValue _dataURI = new RegExp("^data:.*,.*$", "i");
+JsValue _blobURL = new RegExp("^blob:.*$", "i");
+
+export JsValue extractUrlBase(JsValue url) {
+  JsValue index = url.lastIndexOf("/");
+  if (index === -1) return "./";
+  return url.slice(0, index + 1);
+}
+
+export JsValue resolveURL(JsValue url, JsValue path) {
+  // Invalid URL
+  if (typeof url !== "string" || url === "") return "";
+  JsValue p = path;
+  // Host Relative URL
+  if ((_httpPrefix.test(p) as bool) && (_rootPath.test(url) as bool)) {
+    p = p.replace(_origin, "$1");
+  }
+  // Absolute URL http://,https://,//
+  if (_absolute.test(url) as bool) return url;
+  // Data URI
+  if (_dataURI.test(url) as bool) return url;
+  // Blob URL
+  if (_blobURL.test(url) as bool) return url;
+  // Relative URL
+  return p + url;
+}
+
+export class LoaderUtils {
+  init() {}
+}
+export constructor LoaderUtils;
+
+// Upstream's static methods, with their `name` (a class body would give it).
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = LoaderUtils as JsValue;
+defineStatic(_ctor, "extractUrlBase", ((JsValue url) => extractUrlBase(url)) as JsValue);
+defineStatic(_ctor, "resolveURL", ((JsValue url, JsValue path) => resolveURL(url, path)) as JsValue);

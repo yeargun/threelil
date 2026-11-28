@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 44 | 456,700 |
-| todo | 343 | 1,770,510 |
+| converted | 51 | 486,278 |
+| todo | 336 | 1,740,932 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -35,7 +35,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/animation/tracks/VectorKeyframeTrack.js` | 872 | todo |  |
 | `src/audio/Audio.js` | 15,238 | todo |  |
 | `src/audio/AudioAnalyser.js` | 2,328 | todo |  |
-| `src/audio/AudioContext.js` | 631 | todo |  |
+| `src/audio/AudioContext.js` | 631 | converted | upstream AudioContext.tests; loaders-base.diff |
 | `src/audio/AudioListener.js` | 4,904 | todo |  |
 | `src/audio/PositionalAudio.js` | 6,126 | todo |  |
 | `src/cameras/ArrayCamera.js` | 1,584 | todo |  |
@@ -138,16 +138,16 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/loaders/AnimationLoader.js` | 2,247 | todo |  |
 | `src/loaders/AudioLoader.js` | 2,571 | todo |  |
 | `src/loaders/BufferGeometryLoader.js` | 6,806 | todo |  |
-| `src/loaders/Cache.js` | 2,194 | todo |  |
+| `src/loaders/Cache.js` | 2,194 | converted | upstream Cache.tests; loaders-base.diff (random ops, method names/arity) |
 | `src/loaders/CompressedTextureLoader.js` | 4,338 | todo |  |
 | `src/loaders/CubeTextureLoader.js` | 3,138 | todo |  |
 | `src/loaders/DataTextureLoader.js` | 5,584 | todo |  |
-| `src/loaders/FileLoader.js` | 7,901 | todo |  |
+| `src/loaders/FileLoader.js` | 7,901 | converted | upstream FileLoader.tests; loaders-base.diff (mocked fetch: progress, HttpError, status 0, JSON errors, Cache, dedup, abort) |
 | `src/loaders/ImageBitmapLoader.js` | 5,745 | todo |  |
-| `src/loaders/ImageLoader.js` | 3,587 | todo |  |
-| `src/loaders/Loader.js` | 6,460 | todo |  |
-| `src/loaders/LoaderUtils.js` | 1,286 | todo |  |
-| `src/loaders/LoadingManager.js` | 7,519 | todo |  |
+| `src/loaders/ImageLoader.js` | 3,587 | converted | upstream ImageLoader.tests; loaders-base.diff (mocked document: listeners, Cache, pending callbacks) |
+| `src/loaders/Loader.js` | 6,460 | converted | upstream Loader.tests; loaders-base.diff (shape, setters, loadAsync dispatch) |
+| `src/loaders/LoaderUtils.js` | 1,286 | converted | upstream LoaderUtils.tests; loaders-base.diff (20k random URLs) |
+| `src/loaders/LoadingManager.js` | 7,519 | converted | upstream LoadingManager.tests; loaders-base.diff (item sequences, handlers, URL modifier, abort) |
 | `src/loaders/MaterialLoader.js` | 4,560 | todo |  |
 | `src/loaders/ObjectLoader.js` | 32,332 | todo |  |
 | `src/loaders/TextureLoader.js` | 2,138 | todo |  |

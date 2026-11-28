@@ -1,0 +1,31 @@
+// Port of src/audio/AudioContext.js (three r187): a class with two static methods over one module context.
+import { Object, defineMethod } from "../host.lil";
+
+extern JsValue window;
+
+JsValue _context = undefined;
+
+export JsValue getContext() {
+  if (_context === undefined) {
+    JsValue Ctor = window.AudioContext || window.webkitAudioContext;
+    _context = new Ctor();
+  }
+  return _context;
+}
+
+export void setContext(JsValue value) {
+  _context = value;
+}
+
+export class AudioContext {
+  init() {}
+}
+export constructor AudioContext;
+
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = AudioContext as JsValue;
+defineStatic(_ctor, "getContext", (() => getContext()) as JsValue);
+defineStatic(_ctor, "setContext", ((JsValue value) => { setContext(value); return undefined; }) as JsValue);

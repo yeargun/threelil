@@ -1,0 +1,250 @@
+// Port of src/loaders/FileLoader.js (three r187).
+// Host edge: fetch, Request/Headers/Response, ReadableStream, ProgressEvent, TextDecoder, DOMParser are all
+// host values; the observable order (manager.itemStart after the fetch is issued, Cache key "file:" + url,
+// progress events per chunk for every waiting callback, itemError/itemEnd order) follows upstream exactly.
+import { Cache } from "./Cache.lil";
+import { Loader } from "./Loader.lil";
+import { warn } from "../utils.lil";
+
+extern JsValue AbortController;
+extern JsValue AbortSignal;
+extern JsValue Request;
+extern JsValue Headers;
+extern JsValue Response;
+extern JsValue ProgressEvent;
+extern JsValue TextDecoder;
+extern JsValue DOMParser;
+extern JsValue RegExp;
+extern JsValue fetch;
+extern JsValue parseInt;
+extern JsValue setTimeout;
+extern JsValue ReadableStream;
+
+extern class Error {
+  init(JsValue message);
+}
+
+// Upstream's error for non-2xx responses: `err instanceof Error`, `err.response`, constructor `HttpError`.
+class HttpError extends Error {
+  JsValue response;
+  init(JsValue message, JsValue response) {
+    super(message);
+    this.response = response;
+  }
+}
+
+// url -> waiting callbacks ({onLoad, onProgress, onError} objects, as upstream).
+JsValue loading = JS.object();
+
+JsValue _charset = new RegExp("charset=\"?([^;\"\\s]*)\"?", "i");
+
+// `typeof ReadableStream === 'undefined'` (the typeof of an undeclared global throws in emitted code,
+// compiler issue 9).
+bool noReadableStream() {
+  try {
+    return typeof ReadableStream === "undefined";
+  } catch (auto e) {
+    return true;
+  }
+}
+
+// State of one progress-reporting stream (upstream's closure locals of `start`).
+class StreamRead {
+  JsValue reader;
+  JsValue controller;
+  JsValue callbacks;
+  float total;
+  bool lengthComputable;
+  float loaded;
+  init(JsValue reader, JsValue controller, JsValue callbacks, float total, bool lengthComputable) {
+    this.reader = reader;
+    this.controller = controller;
+    this.callbacks = callbacks;
+    this.total = total;
+    this.lengthComputable = lengthComputable;
+    this.loaded = 0.0;
+  }
+}
+
+void readData(StreamRead s) {
+  s.reader.read().then((JsValue result) => {
+    JsValue done = result.done;
+    JsValue value = result.value;
+    if (done as bool) {
+      s.controller.close();
+    } else {
+      s.loaded = s.loaded + (value.byteLength as float);
+      JsValue event = new ProgressEvent("progress", JS.object("lengthComputable", s.lengthComputable, "loaded", s.loaded, "total", s.total));
+      JsValue callbacks = s.callbacks;
+      float il = callbacks.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue callback = callbacks[i];
+        if (callback.onProgress as bool) callback.onProgress(event);
+      }
+      s.controller.enqueue(value);
+      readData(s);
+    }
+    return undefined;
+  }, (JsValue e) => {
+    s.controller.error(e);
+    return undefined;
+  });
+}
+
+JsValue checkResponse(JsValue url, JsValue response) {
+  if (response.status === 200 || response.status === 0) {
+    if (response.status === 0) {
+      warn("FileLoader: HTTP Status 0 received.");
+    }
+    if (noReadableStream() || response.body === undefined || response.body.getReader === undefined) {
+      return response;
+    }
+    JsValue callbacks = loading[url];
+    JsValue reader = response.body.getReader();
+    JsValue contentLength = response.headers.get("X-File-Size") || response.headers.get("Content-Length");
+    float total = if (contentLength as bool) { parseInt(contentLength) as float } else { 0.0 };
+    bool lengthComputable = total != 0.0;
+    JsValue stream = new ReadableStream(JS.object(
+      "start", (this JsValue self, JsValue controller) => {
+        readData(new StreamRead(reader, controller, callbacks, total, lengthComputable));
+        return undefined;
+      }
+    ));
+    return new Response(stream);
+  }
+  throw new HttpError("fetch for \"" + response.url + "\" responded with " + response.status + ": " + response.statusText, response) as JsValue;
+}
+
+JsValue readBody(JsValue response, JsValue responseType, JsValue mimeType) {
+  if (responseType === "arraybuffer") return response.arrayBuffer();
+  if (responseType === "blob") return response.blob();
+  if (responseType === "document") {
+    return response.text().then((JsValue text) => {
+      JsValue parser = new DOMParser();
+      return parser.parseFromString(text, mimeType);
+    });
+  }
+  if (responseType === "json") return response.json();
+  if (mimeType === "") {
+    return response.text();
+  }
+  JsValue exec = _charset.exec(mimeType);
+  JsValue label = undefined;
+  if ((exec as bool) && (exec[1] as bool)) label = exec[1].toLowerCase();
+  JsValue decoder = new TextDecoder(label);
+  return response.arrayBuffer().then((JsValue ab) => decoder.decode(ab));
+}
+
+export class FileLoader extends Loader {
+  JsValue mimeType;
+  JsValue responseType;
+  JsValue _abortController;
+
+  init(JsValue manager) {
+    super(manager);
+    this.mimeType = "";
+    this.responseType = "";
+    this._abortController = new AbortController();
+  }
+
+  void load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    JsValue u = url;
+    if (u === undefined) u = "";
+    if (this.path !== undefined) u = this.path + u;
+    u = this.manager.resolveURL(u);
+
+    JsValue cached = Cache.get("file:" + u);
+    if (cached !== undefined) {
+      scope.manager.itemStart(u);
+      setTimeout(() => {
+        if (onLoad as bool) onLoad(cached);
+        scope.manager.itemEnd(u);
+      }, 0);
+      return;
+    }
+
+    if (loading[u] !== undefined) {
+      loading[u].push(JS.object("onLoad", onLoad, "onProgress", onProgress, "onError", onError));
+      return;
+    }
+
+    loading[u] = [];
+    loading[u].push(JS.object("onLoad", onLoad, "onProgress", onProgress, "onError", onError));
+
+    JsValue signal = undefined;
+    if (typeof AbortSignal.any === "function") {
+      signal = AbortSignal.any([this._abortController.signal, this.manager.abortController.signal]);
+    } else {
+      signal = this._abortController.signal;
+    }
+    JsValue credentials = "same-origin";
+    if (this.withCredentials as bool) credentials = "include";
+    JsValue req = new Request(u, JS.object(
+      "headers", new Headers(this.requestHeader),
+      "credentials", credentials,
+      "priority", this.priority,
+      "cache", this.cache,
+      "signal", signal
+    ));
+
+    // record states ( avoid data race )
+    JsValue mimeType = this.mimeType;
+    JsValue responseType = this.responseType;
+
+    fetch(req)
+      .then((JsValue response) => checkResponse(u, response))
+      .then((JsValue response) => readBody(response, responseType, mimeType))
+      .then((JsValue data) => {
+        Cache.add("file:" + u, data);
+        JsValue callbacks = loading[u];
+        delete loading[u];
+        float il = callbacks.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          JsValue callback = callbacks[i];
+          if (callback.onLoad as bool) callback.onLoad(data);
+        }
+        return undefined;
+      })
+      .catch((JsValue err) => {
+        // Abort errors and other errors are handled the same
+        JsValue callbacks = loading[u];
+        if (callbacks === undefined) {
+          // When onLoad was called and url was deleted in `loading`
+          scope.manager.itemError(u);
+          throw err;
+        }
+        delete loading[u];
+        float il = callbacks.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          JsValue callback = callbacks[i];
+          if (callback.onError as bool) callback.onError(err);
+        }
+        scope.manager.itemError(u);
+        return undefined;
+      })
+      .finally(() => {
+        scope.manager.itemEnd(u);
+        return undefined;
+      });
+
+    scope.manager.itemStart(u);
+  }
+
+  FileLoader setResponseType(JsValue value) {
+    this.responseType = value;
+    return this;
+  }
+
+  FileLoader setMimeType(JsValue value) {
+    this.mimeType = value;
+    return this;
+  }
+
+  FileLoader abort() {
+    this._abortController.abort();
+    this._abortController = new AbortController();
+    return this;
+  }
+}
+export constructor FileLoader;

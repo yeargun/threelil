@@ -1,0 +1,120 @@
+// Port of src/loaders/LoadingManager.js (three r187).
+// Upstream's per-instance closures are public ABI (own properties users call, replace and destructure), and
+// a manager is created a handful of times per app, so they stay closures over local counters here too.
+import { defineAccessor } from "../host.lil";
+
+extern JsValue AbortController;
+
+export class LoadingManager {
+  JsValue onStart;
+  JsValue onLoad;
+  JsValue onProgress;
+  JsValue onError;
+  JsValue _abortController;
+
+  // Upstream arity 3 with no defaults (compiler issue 7): required JsValue parameters.
+  init(JsValue onLoad, JsValue onProgress, JsValue onError) {
+    // Refer to #5689 for the reason why we don't set .onStart in the constructor
+    this.onStart = undefined;
+    this.onLoad = onLoad;
+    this.onProgress = onProgress;
+    this.onError = onError;
+    this._abortController = null;
+
+    JsValue scope = this as JsValue;
+    bool isLoading = false;
+    float itemsLoaded = 0.0;
+    float itemsTotal = 0.0;
+    JsValue urlModifier = undefined;
+    JsValue handlers = [];
+
+    scope.itemStart = (JsValue url) => {
+      itemsTotal += 1.0;
+      if (isLoading === false) {
+        if (scope.onStart !== undefined) {
+          scope.onStart(url, itemsLoaded, itemsTotal);
+        }
+      }
+      isLoading = true;
+      return undefined;
+    };
+
+    scope.itemEnd = (JsValue url) => {
+      itemsLoaded += 1.0;
+      if (scope.onProgress !== undefined) {
+        scope.onProgress(url, itemsLoaded, itemsTotal);
+      }
+      if (itemsLoaded == itemsTotal) {
+        isLoading = false;
+        if (scope.onLoad !== undefined) {
+          scope.onLoad();
+        }
+      }
+      return undefined;
+    };
+
+    scope.itemError = (JsValue url) => {
+      if (scope.onError !== undefined) {
+        scope.onError(url);
+      }
+      return undefined;
+    };
+
+    scope.resolveURL = (JsValue url) => {
+      // Normalize to NFC so that Unicode URIs (e.g. from glTF) are percent-encoded correctly per RFC 3987.
+      JsValue u = url.normalize("NFC");
+      if (urlModifier as bool) {
+        return urlModifier(u);
+      }
+      return u;
+    };
+
+    scope.setURLModifier = (this JsValue self, JsValue transform) => {
+      urlModifier = transform;
+      return self;
+    };
+
+    scope.addHandler = (this JsValue self, JsValue regex, JsValue loader) => {
+      handlers.push(regex, loader);
+      return self;
+    };
+
+    scope.removeHandler = (this JsValue self, JsValue regex) => {
+      JsValue index = handlers.indexOf(regex);
+      if (index !== -1) {
+        handlers.splice(index, 2);
+      }
+      return self;
+    };
+
+    scope.getHandler = (JsValue file) => {
+      float l = handlers.length;
+      for (float i = 0.0; i < l; i += 2.0) {
+        JsValue regex = handlers[i];
+        JsValue loader = handlers[i + 1.0];
+        if (regex.global as bool) regex.lastIndex = 0; // see #17920
+        if (regex.test(file) as bool) {
+          return loader;
+        }
+      }
+      return null;
+    };
+
+    scope.abort = (this JsValue self) => {
+      self.abortController.abort();
+      self._abortController = null;
+      return self;
+    };
+  }
+}
+export constructor LoadingManager;
+
+defineAccessor((LoadingManager as JsValue).prototype, "abortController",
+  ((this JsValue self) => {
+    if (!(self._abortController as bool)) {
+      self._abortController = new AbortController();
+    }
+    return self._abortController;
+  }) as JsValue, undefined);
+
+export LoadingManager DefaultLoadingManager = new LoadingManager(undefined, undefined, undefined);

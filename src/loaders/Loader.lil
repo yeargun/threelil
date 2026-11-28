@@ -1,0 +1,99 @@
+// Port of src/loaders/Loader.js (three r187).
+// `load`/`parse`/`abort` are the override points every loader subclass replaces, so they are installed on the
+// prototype (empty, arity 0 as upstream) rather than declared: subclasses in LilScript and JS define their own.
+import { defineMethod } from "../host.lil";
+import { DefaultLoadingManager } from "./LoadingManager.lil";
+
+extern JsValue Promise;
+extern JsValue CustomEvent;
+extern JsValue __THREE_DEVTOOLS__;
+
+// `typeof __THREE_DEVTOOLS__` on an undeclared global throws in the emitted code (compiler issue 9); a
+// throw while reading the binding means "undefined". Only the read is guarded, as upstream's typeof is.
+JsValue devtools() {
+  try {
+    return __THREE_DEVTOOLS__;
+  } catch (auto e) {
+    return undefined;
+  }
+}
+
+export class Loader {
+  JsValue manager;
+  JsValue crossOrigin;
+  JsValue withCredentials;
+  JsValue path;
+  JsValue resourcePath;
+  JsValue requestHeader;
+  JsValue priority;
+  JsValue cache;
+
+  init(JsValue manager) {
+    if (manager !== undefined) {
+      this.manager = manager;
+    } else {
+      this.manager = DefaultLoadingManager as JsValue;
+    }
+    this.crossOrigin = "anonymous";
+    this.withCredentials = false;
+    this.path = "";
+    this.resourcePath = "";
+    this.requestHeader = JS.object();
+    this.priority = "auto";
+    this.cache = "default";
+    JsValue d = devtools();
+    if (typeof d !== "undefined") {
+      d.dispatchEvent(new CustomEvent("observe", JS.object("detail", this as JsValue)));
+    }
+  }
+
+  JsValue loadAsync(JsValue url, JsValue onProgress) {
+    JsValue scope = this as JsValue;
+    return new Promise((JsValue resolve, JsValue reject) => {
+      scope.load(url, resolve, onProgress, reject);
+    });
+  }
+
+  Loader setCrossOrigin(JsValue crossOrigin) {
+    this.crossOrigin = crossOrigin;
+    return this;
+  }
+
+  Loader setWithCredentials(JsValue value) {
+    this.withCredentials = value;
+    return this;
+  }
+
+  Loader setPath(JsValue path) {
+    this.path = path;
+    return this;
+  }
+
+  Loader setResourcePath(JsValue resourcePath) {
+    this.resourcePath = resourcePath;
+    return this;
+  }
+
+  Loader setRequestHeader(JsValue requestHeader) {
+    this.requestHeader = requestHeader;
+    return this;
+  }
+
+  Loader setPriority(JsValue value) {
+    this.priority = value;
+    return this;
+  }
+
+  Loader setCache(JsValue value) {
+    this.cache = value;
+    return this;
+  }
+}
+export constructor Loader;
+
+JsValue _proto = (Loader as JsValue).prototype;
+defineMethod(_proto, "load", ((this JsValue self) => undefined) as JsValue);
+defineMethod(_proto, "parse", ((this JsValue self) => undefined) as JsValue);
+// Overridden by FileLoader and others (a declared method could not be shadowed by a LilScript subclass).
+defineMethod(_proto, "abort", ((this JsValue self) => self) as JsValue);
+(Loader as JsValue).DEFAULT_MATERIAL_NAME = "__DEFAULT";

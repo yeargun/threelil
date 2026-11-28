@@ -121,3 +121,19 @@ export constructor InterleavedBuffer;
 export constructor InterleavedBufferAttribute;
 export constructor InstancedInterleavedBuffer;
 // --- end group F ---
+// --- lane loaders ---
+import { Cache } from "./loaders/Cache.lil";
+import { LoadingManager, DefaultLoadingManager } from "./loaders/LoadingManager.lil";
+import { Loader } from "./loaders/Loader.lil";
+import { LoaderUtils } from "./loaders/LoaderUtils.lil";
+import { FileLoader } from "./loaders/FileLoader.lil";
+import { ImageLoader } from "./loaders/ImageLoader.lil";
+import { AudioContext } from "./audio/AudioContext.lil";
+export { Cache, LoadingManager, DefaultLoadingManager, Loader, LoaderUtils, FileLoader, ImageLoader, AudioContext };
+export constructor FileLoader;
+export constructor ImageLoader;
+export constructor LoadingManager;
+export constructor Loader;
+export constructor LoaderUtils;
+export constructor AudioContext;
+// --- end lane loaders ---
