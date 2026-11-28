@@ -410,6 +410,11 @@ export constructor EdgesGeometry;
 export constructor WireframeGeometry;
 export constructor TubeGeometry;
 initDerivedABI();
+import { ShapeGeometry, ExtrudeGeometry, initShapesABI } from "./geometries/Shapes.lil";
+export { ShapeGeometry, ExtrudeGeometry };
+export constructor ShapeGeometry;
+export constructor ExtrudeGeometry;
+initShapesABI();
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";

@@ -391,16 +391,20 @@ export class TubeGeometry extends BufferGeometry {
 }
 export constructor TubeGeometry;
 
-// ---------------------------------------------------------------- public statics
-
-// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
-export void initDerivedABI() {
-  // upstream's `Curves[ type ]` (the curves module namespace)
-  JsValue curves = object{ ArcCurve: ArcCurve as JsValue, CatmullRomCurve3: CatmullRomCurve3 as JsValue,
+// upstream's `Curves[ type ]` (the curves module namespace), for fromJSON of Tube and Extrude.
+export JsValue curveTypes() {
+  return object{ ArcCurve: ArcCurve as JsValue, CatmullRomCurve3: CatmullRomCurve3 as JsValue,
     CubicBezierCurve: CubicBezierCurve as JsValue, CubicBezierCurve3: CubicBezierCurve3 as JsValue,
     EllipseCurve: EllipseCurve as JsValue, LineCurve: LineCurve as JsValue, LineCurve3: LineCurve3 as JsValue,
     QuadraticBezierCurve: QuadraticBezierCurve as JsValue, QuadraticBezierCurve3: QuadraticBezierCurve3 as JsValue,
     SplineCurve: SplineCurve as JsValue };
+}
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initDerivedABI() {
+  JsValue curves = curveTypes();
   defineStatic(TubeGeometry as JsValue, "fromJSON", ((JsValue data) => {
     JsValue C = curves[data.path.type];
     return new TubeGeometry(new C().fromJSON(data.path), data.tubularSegments, data.radius, data.radialSegments,

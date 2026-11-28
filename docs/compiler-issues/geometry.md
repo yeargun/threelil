@@ -43,3 +43,14 @@
     files; brotli moves less (+1,604 br). The lowering of a no-argument `new` should not spell out the declared
     parameters as `void 0` (`new o` is the same call); with that, the choice between factory and inline would not
     swing raw size by 1 KB+.
+11. **A dissolved internal class becomes an object literal with every key written twice (round 8).** Prod build
+    (effort 16) of `src/geometries/Shapes.lil`: `class Outline { Float64Array x; Float64Array y; Int32Array start;
+    Int32Array len; Int32Array tlen; int count; init(...) { this.x = x; ... this.count = count; } }` (every field
+    assigned once, in declaration order, no reads or calls on `this`) is emitted as
+    `return{a:new Float64Array(0),c:new Float64Array(0),e:new Int32Array(0),d:new Int32Array(0),f:new Int32Array(0),b:0,a:h,c:i,e,d:f,f:new Int32Array(m),b:m}`,
+    and `new Extruder(self)` as `{h:null,g:new Float32Array(0),...,c:0,h:c,g:new Float32Array(0),...}`. In an
+    object literal a later key replaces an earlier one, so the first (typed-default pre-fill) half is dead code:
+    ~240 B raw for these two classes. Wanted: drop pre-fill entries that the same literal overwrites, at least when
+    their value has no side effects (`new Float64Array(0)`, `0`, `null`, `void 0`). Same family as materials
+    issue 1 / geometry issue 6, but here it can be removed after lowering. Passing every field as a constructor
+    parameter instead made it worse (+250 raw: the pre-fill stays and the call sites grow).

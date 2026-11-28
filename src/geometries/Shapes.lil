@@ -1,0 +1,700 @@
+// Port of src/geometries/{ShapeGeometry,ExtrudeGeometry}.js (three r187).
+// Upstream keeps every outline as an array of Vector2s (reversed, spliced, concatenated, cloned per bevel layer),
+// triangulates through ShapeUtils (which copies them again into earcut's input and returns arrays of faces),
+// pushes Extrude's layered vertices into a `placeholder` array, then every emitted vertex and uv into JS arrays
+// (three Vector2s per lid face and four per side quad from the UV generator).
+// Here a shape's outlines are read once into two Float64Arrays (`Outline`, outer contour first, then the holes);
+// reversal, overlap merging, bevel directions and earcut's input are scalar code on them, the placeholder is a
+// Float64Array, and the default (world) UVs are computed inline into the Float32 outputs. Same operations in the
+// same order, so every attribute holds upstream's bits; the order quirks are kept: triangulation drops a
+// duplicated end point from the outlines it is given (which shortens Extrude's side walls but not its layers),
+// Extrude's lookups past the placeholder (fractional steps/bevel segments) give NaN positions and 0 uvs as
+// upstream's `undefined` does. A user `UVGenerator` gets upstream's arguments: the geometry and the plain array
+// of vertex values emitted so far.
+import { Object } from "../host.lil";
+import { defineStatic } from "../extras/statics.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Shape } from "../extras/core/Paths.lil";
+import { earcut, earcutData, earcutHoles, earcutTriangles } from "../extras/Earcut.lil";
+import { setIndexOf, adopt, below } from "./Primitives.lil";
+import { curveTypes } from "./Derived.lil";
+
+JsValue _Array = ([] as JsValue).constructor;
+
+// The outlines of one shape: contour `c` holds points start[c] .. start[c] + len[c] - 1; contour 0 is the outer one.
+class Outline {
+  Float64Array x;
+  Float64Array y;
+  Int32Array start;
+  Int32Array len;
+  Int32Array tlen; // lengths after triangulation's duplicate end point removal
+  int count;
+
+  init(Float64Array x, Float64Array y, Int32Array start, Int32Array len, int count) {
+    this.x = x;
+    this.y = y;
+    this.start = start;
+    this.len = len;
+    this.tlen = new Int32Array(count);
+    this.count = count;
+  }
+}
+
+// ShapeUtils.area of points st .. st + n - 1, as upstream sums it.
+float area(Float64Array x, Float64Array y, int st, int n) {
+  float a = 0.0;
+  int p = n - 1;
+  for (int q = 0; q < n; q += 1) {
+    a += x[st + p] * y[st + q] - x[st + q] * y[st + p];
+    p = q;
+  }
+  return a * 0.5;
+}
+
+void reverse(Float64Array x, Float64Array y, int st, int n) {
+  int i = st;
+  int j = st + n - 1;
+  while (i < j) {
+    float t = x[i];
+    x[i] = x[j];
+    x[j] = t;
+    t = y[i];
+    y[i] = y[j];
+    y[j] = t;
+    i += 1;
+    j -= 1;
+  }
+}
+
+// `shape.extractPoints(curveSegments)` read into an Outline. The outer contour is made clockwise; holes are made
+// counter-clockwise always (ShapeGeometry) or only when the contour was reversed (ExtrudeGeometry).
+Outline outline(JsValue shape, JsValue curveSegments, bool holesAlways) {
+  JsValue points = shape.extractPoints(curveSegments);
+  JsValue contour = points.shape;
+  JsValue holes = points.holes;
+  int count = holes.length.toInt() + 1;
+  Int32Array start = new Int32Array(count);
+  Int32Array len = new Int32Array(count);
+  int total = contour.length.toInt();
+  for (int h = 1; h < count; h += 1) total += holes[h - 1].length.toInt();
+  Float64Array x = new Float64Array(total);
+  Float64Array y = new Float64Array(total);
+  int k = 0;
+  for (int c = 0; c < count; c += 1) {
+    JsValue pts = if (c == 0) { contour } else { holes[c - 1] };
+    int n = pts.length.toInt();
+    start[c] = k;
+    len[c] = n;
+    for (int i = 0; i < n; i += 1) {
+      JsValue pt = pts[i];
+      x[k] = float(pt.x);
+      y[k] = float(pt.y);
+      k += 1;
+    }
+  }
+  bool reversed = !(area(x, y, 0, len[0]) < 0.0);
+  if (reversed) reverse(x, y, 0, len[0]);
+  if (reversed || holesAlways) {
+    for (int c = 1; c < count; c += 1) {
+      if (area(x, y, start[c], len[c]) < 0.0) reverse(x, y, start[c], len[c]);
+    }
+  }
+  return new Outline(x, y, start, len, count);
+}
+
+// ShapeUtils.triangulateShape of the outlines moved by `bs` along (mx, my) (`moved`), else of the outlines
+// themselves; the lengths after dropping a duplicated end point go to `tlen`. Returns the index count of
+// earcutTriangles(); indices address the points of the shortened outlines, packed in order.
+int triangulate(Outline o, bool moved, Float64Array mx, Float64Array my, float bs) {
+  int total = 0;
+  for (int c = 0; c < o.count; c += 1) {
+    int n = o.len[c];
+    int a = o.start[c];
+    int b = a + n - 1;
+    if (n > 2) {
+      float ax = if (moved) { o.x[a] + mx[a] * bs } else { o.x[a] };
+      float ay = if (moved) { o.y[a] + my[a] * bs } else { o.y[a] };
+      float bx = if (moved) { o.x[b] + mx[b] * bs } else { o.x[b] };
+      float by = if (moved) { o.y[b] + my[b] * bs } else { o.y[b] };
+      if (ax == bx && ay == by) n -= 1;
+    }
+    o.tlen[c] = n;
+    total += n;
+  }
+  Float64Array data = earcutData(total * 2);
+  Int32Array holes = earcutHoles(o.count - 1);
+  int k = 0;
+  for (int c = 0; c < o.count; c += 1) {
+    if (c > 0) holes[c - 1] = k >> 1;
+    int st = o.start[c];
+    int end = st + o.tlen[c];
+    for (int i = st; i < end; i += 1) {
+      data[k] = if (moved) { o.x[i] + mx[i] * bs } else { o.x[i] };
+      data[k + 1] = if (moved) { o.y[i] + my[i] * bs } else { o.y[i] };
+      k += 2;
+    }
+  }
+  return earcut(k, o.count - 1);
+}
+
+Float32Array fit(Float32Array a, int need) {
+  if (need <= a.length) return a;
+  Float32Array b = new Float32Array(if (need > a.length * 2) { need } else { a.length * 2 });
+  b.set(a);
+  return b;
+}
+
+Float64Array fit64(Float64Array a, int need) {
+  if (need <= a.length) return a;
+  Float64Array b = new Float64Array(if (need > a.length * 2) { need } else { a.length * 2 });
+  b.set(a);
+  return b;
+}
+
+Float32Array trim(Float32Array a, int n) {
+  if (n == a.length) return a;
+  return a.slice(0, n);
+}
+
+// Default shapes (made before the geometry's uuid, as upstream's parameter defaults are).
+JsValue triangleShape() {
+  return new Shape([new Vector2(0.0, 0.5) as JsValue, new Vector2(-0.5, -0.5) as JsValue,
+    new Vector2(0.5, -0.5) as JsValue] as JsValue) as JsValue;
+}
+JsValue squareShape() {
+  return new Shape([new Vector2(0.5, 0.5) as JsValue, new Vector2(-0.5, 0.5) as JsValue,
+    new Vector2(-0.5, -0.5) as JsValue, new Vector2(0.5, -0.5) as JsValue] as JsValue) as JsValue;
+}
+
+
+// ---------------------------------------------------------------- ShapeGeometry
+
+export class ShapeGeometry extends BufferGeometry {
+  init(JsValue shapes = triangleShape(), JsValue curveSegments = 12.0) {
+    super();
+    this.type = "ShapeGeometry";
+    JsValue self = this as JsValue;
+    self.parameters = object{ shapes: shapes, curveSegments: curveSegments };
+
+    Float64Array indices = new Float64Array(0);
+    Float32Array vertices = new Float32Array(0);
+    Float32Array normals = new Float32Array(0);
+    Float32Array uvs = new Float32Array(0);
+    int nv = 0;
+    int ni = 0;
+
+    // allow single and array values for "shapes" parameter
+    bool many = _Array["isArray"](shapes) as bool;
+    int n = if (many) { shapes.length.toInt() } else { 1 };
+    for (int s = 0; s < n; s += 1) {
+      Outline o = outline(if (many) { shapes[s] } else { shapes }, curveSegments, true);
+      int tn = triangulate(o, false, o.x, o.y, 0.0);
+      Int32Array tri = earcutTriangles();
+      int add = 0;
+      for (int c = 0; c < o.count; c += 1) add += o.tlen[c];
+      vertices = fit(vertices, 3 * (nv + add));
+      normals = fit(normals, 3 * (nv + add));
+      uvs = fit(uvs, 2 * (nv + add));
+      indices = fit64(indices, ni + tn);
+      int indexOffset = nv;
+      for (int c = 0; c < o.count; c += 1) {
+        int st = o.start[c];
+        int end = st + o.tlen[c];
+        for (int i = st; i < end; i += 1) {
+          float x = o.x[i];
+          float y = o.y[i];
+          vertices[3 * nv] = x;
+          vertices[3 * nv + 1] = y;
+          vertices[3 * nv + 2] = 0.0;
+          normals[3 * nv] = 0.0;
+          normals[3 * nv + 1] = 0.0;
+          normals[3 * nv + 2] = 1.0;
+          uvs[2 * nv] = x; // world uvs
+          uvs[2 * nv + 1] = y;
+          nv += 1;
+        }
+      }
+      int groupStart = ni;
+      for (int i = 0; i < tn; i += 1) indices[ni + i] = float(tri[i] + indexOffset);
+      ni += tn;
+      if (many) self.addGroup(float(groupStart), float(tn), float(s)); // enables MultiMaterial support
+    }
+
+    // build geometry
+    setIndexOf(self, if (ni == indices.length) { indices } else { indices.slice(0, ni) });
+    self.setAttribute("position", adopt(trim(vertices, 3 * nv), 3.0));
+    self.setAttribute("normal", adopt(trim(normals, 3 * nv), 3.0));
+    self.setAttribute("uv", adopt(trim(uvs, 2 * nv), 2.0));
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = super.toJSON();
+    shapesJSON((this as JsValue).parameters.shapes, data);
+    return data;
+  }
+}
+export constructor ShapeGeometry;
+
+void shapesJSON(JsValue shapes, JsValue data) {
+  JsValue list = [] as JsValue;
+  data.shapes = list;
+  if (_Array["isArray"](shapes) as bool) {
+    int n = shapes.length.toInt();
+    for (int i = 0; i < n; i += 1) list.push(shapes[i].uuid);
+  } else {
+    list.push(shapes.uuid);
+  }
+}
+
+JsValue shapesOf(JsValue data, JsValue shapes) {
+  JsValue list = [] as JsValue;
+  int n = data.shapes.length.toInt();
+  for (int j = 0; j < n; j += 1) list.push(shapes[data.shapes[j]]);
+  return list;
+}
+
+// ---------------------------------------------------------------- ExtrudeGeometry
+
+// Merges index-adjacent points (cyclically) within a threshold scaled by the coordinates' magnitude, as
+// upstream's mergeOverlappingPoints splices them; returns the new length.
+int merge(Float64Array x, Float64Array y, int st, int n0) {
+  int n = n0;
+  if (n == 0) return 0;
+  float thresholdSq = 1e-10 * 1e-10;
+  float px = x[st];
+  float py = y[st];
+  for (int i = 1; i <= n; i += 1) {
+    int c = i % n;
+    float cx = x[st + c];
+    float cy = y[st + c];
+    float dx = cx - px;
+    float dy = cy - py;
+    float distSq = dx * dx + dy * dy;
+    float scale = cx.abs().max(cy.abs()).max(px.abs()).max(py.abs());
+    if (distSq <= thresholdSq * scale * scale) {
+      for (int m = st + c; m < st + n - 1; m += 1) {
+        x[m] = x[m + 1];
+        y[m] = y[m + 1];
+      }
+      n -= 1;
+      i -= 1;
+      continue;
+    }
+    px = cx;
+    py = cy;
+  }
+  return n;
+}
+
+float sign(float v) {
+  return if (v > 0.0) { 1.0 } else { if (v < 0.0) { -1.0 } else { v } };
+}
+
+// Direction (stored at mx/my[i]) in which point i moves for a unit bevel, from its neighbours p (previous) and
+// n (next): the intersection of the two edges shifted one unit to the left, as upstream's getBevelVec.
+void bevelVec(Float64Array x, Float64Array y, int i, int p, int n, Float64Array mx, Float64Array my) {
+  float eps = 2.220446049250313e-16;
+  float ix = x[i];
+  float iy = y[i];
+  float vpx = ix - x[p];
+  float vpy = iy - y[p];
+  float vnx = x[n] - ix;
+  float vny = y[n] - iy;
+  float prevLenSq = vpx * vpx + vpy * vpy;
+  // check for collinear edges
+  float collinear = vpx * vny - vpy * vnx;
+  float tx = 0.0;
+  float ty = 0.0;
+  float shrink = 0.0;
+  if (collinear.abs() > eps) {
+    float prevLen = prevLenSq.sqrt();
+    float nextLen = (vnx * vnx + vny * vny).sqrt();
+    // shift adjacent points by unit vectors to the left
+    float psx = x[p] - vpy / prevLen;
+    float psy = y[p] + vpx / prevLen;
+    float nsx = x[n] - vny / nextLen;
+    float nsy = y[n] + vnx / nextLen;
+    // scaling factor for v_prev to intersection point
+    float sf = ((nsx - psx) * vny - (nsy - psy) * vnx) / (vpx * vny - vpy * vnx);
+    tx = psx + vpx * sf - ix;
+    ty = psy + vpy * sf - iy;
+    // don't normalize (sharp corners), but prevent crazy spikes
+    float lenSq = tx * tx + ty * ty;
+    if (lenSq <= 2.0) {
+      mx[i] = tx;
+      my[i] = ty;
+      return;
+    }
+    shrink = (lenSq / 2.0).sqrt();
+  } else {
+    // collinear edges: a straight sequence or a spike
+    bool same = if (vpx > eps) { vnx > eps } else { if (vpx < -eps) { vnx < -eps } else { sign(vpy) == sign(vny) } };
+    if (same) {
+      tx = -vpy;
+      ty = vpx;
+      shrink = prevLenSq.sqrt();
+    } else {
+      tx = vpx;
+      ty = vpy;
+      shrink = (prevLenSq / 2.0).sqrt();
+    }
+  }
+  mx[i] = tx / shrink;
+  my[i] = ty / shrink;
+}
+
+// Placeholder value at index q (upstream's `placeholder[ q ]`), `undefined` (false from `has`) past it.
+bool has(int n, float q) {
+  return q >= 0.0 && q < float(n) && q.floor() == q;
+}
+float at(Float64Array ph, int n, float q) {
+  return if (has(n, q)) { ph[q.toInt()] } else { 0.0 / 0.0 };
+}
+
+// Writes a vertex layer of the outlines moved by `bs` (or not, `moved` false) at depth z from `k`.
+int layer(Float64Array ph, int k, Outline o, Float64Array mx, Float64Array my, bool moved, float bs, float z) {
+  int at0 = k;
+  for (int c = 0; c < o.count; c += 1) {
+    int st = o.start[c];
+    int end = st + o.len[c];
+    for (int i = st; i < end; i += 1) {
+      ph[at0] = if (moved) { o.x[i] + mx[i] * bs } else { o.x[i] };
+      ph[at0 + 1] = if (moved) { o.y[i] + my[i] * bs } else { o.y[i] };
+      ph[at0 + 2] = z;
+      at0 += 3;
+    }
+  }
+  return at0;
+}
+
+// The vertices and uvs ExtrudeGeometry emits, shape after shape.
+class Extruder {
+  JsValue geo;
+  // emitted vertices (3 per vertex), uvs (2 per vertex), their count, the user UV generator's view of them
+  Float32Array pos;
+  Float32Array uv;
+  int nv;
+  JsValue verts;
+  JsValue uvgen;
+  // placeholder of the shape being built
+  Float64Array ph;
+  int phn;
+
+  init(JsValue geo) {
+    this.geo = geo;
+    this.pos = new Float32Array(0);
+    this.uv = new Float32Array(0);
+    this.nv = 0;
+    this.verts = undefined;
+    this.uvgen = undefined;
+    this.ph = new Float64Array(0);
+    this.phn = 0;
+  }
+
+  void addShape(JsValue shape, JsValue options) {
+    JsValue self = this.geo;
+    // options
+    JsValue curveSegments = if (options.curveSegments !== undefined) { options.curveSegments } else { 12.0 as JsValue };
+    JsValue stepsV = if (options.steps !== undefined) { options.steps } else { 1.0 as JsValue };
+    float steps = float(stepsV);
+    float depth = if (options.depth !== undefined) { float(options.depth) } else { 1.0 };
+    bool bevelEnabled = if (options.bevelEnabled !== undefined) { options.bevelEnabled.truthy() } else { true };
+    float bevelThickness = if (options.bevelThickness !== undefined) { float(options.bevelThickness) } else { 0.2 };
+    float bevelSize = if (options.bevelSize !== undefined) { float(options.bevelSize) } else { bevelThickness - 0.1 };
+    float bevelOffset = if (options.bevelOffset !== undefined) { float(options.bevelOffset) } else { 0.0 };
+    float bevelSegments = if (options.bevelSegments !== undefined) { float(options.bevelSegments) } else { 3.0 };
+    JsValue extrudePath = options.extrudePath;
+    JsValue gen = options.UVGenerator;
+    if (gen !== undefined && this.verts === undefined) {
+      // the user's generator reads the plain array of every vertex value emitted so far
+      JsValue all = [] as JsValue;
+      for (int i = 0; i < 3 * this.nv; i += 1) all.push(this.pos[i]);
+      this.verts = all;
+    }
+    this.uvgen = gen;
+
+    bool byPath = extrudePath.truthy();
+    JsValue extrudePts = undefined;
+    JsValue frames = undefined;
+    if (byPath) {
+      extrudePts = extrudePath.getSpacedPoints(stepsV);
+      bevelEnabled = false; // bevels not supported for path extrusion
+      JsValue isClosed = if (extrudePath.isCatmullRomCurve3.truthy()) { extrudePath.closed } else { false as JsValue };
+      frames = extrudePath.computeFrenetFrames(stepsV, isClosed);
+    }
+    // safeguards if bevels are not enabled
+    if (!bevelEnabled) {
+      bevelSegments = 0.0;
+      bevelThickness = 0.0;
+      bevelSize = 0.0;
+      bevelOffset = 0.0;
+    }
+
+    Outline o = outline(shape, curveSegments, false);
+    int vlen = 0;
+    for (int c = 0; c < o.count; c += 1) {
+      o.len[c] = merge(o.x, o.y, o.start[c], o.len[c]);
+      vlen += o.len[c];
+    }
+
+    // directions for point movement
+    Float64Array mx = new Float64Array(o.x.length);
+    Float64Array my = new Float64Array(o.x.length);
+    for (int c = 0; c < o.count; c += 1) {
+      int st = o.start[c];
+      int il = o.len[c];
+      for (int i = 0; i < il; i += 1) {
+        int j = if (i == 0) { il - 1 } else { i - 1 };
+        int k = if (i + 1 == il) { 0 } else { i + 1 };
+        bevelVec(o.x, o.y, st + i, st + j, st + k, mx, my);
+      }
+    }
+
+    int tn = 0;
+    int k = 0;
+    this.phn = 0;
+    if (bevelSegments == 0.0) {
+      tn = triangulate(o, false, mx, my, 0.0);
+    } else {
+      // bevel layers for the front: contracted shape, expanded holes; the first one is triangulated
+      bool any = false;
+      for (float b = 0.0; b < bevelSegments; b += 1.0) {
+        float t = b / bevelSegments;
+        float z = bevelThickness * (t * 3.141592653589793 / 2.0).cos();
+        float bs = bevelSize * (t * 3.141592653589793 / 2.0).sin() + bevelOffset;
+        this.ph = fit64(this.ph, k + 3 * vlen);
+        k = layer(this.ph, k, o, mx, my, true, bs, -z);
+        if (t == 0.0) {
+          any = true;
+          tn = triangulate(o, true, mx, my, bs);
+        }
+      }
+      // the outlines themselves keep their lengths
+      for (int c = 0; c < o.count; c += 1) o.tlen[c] = o.len[c];
+      if (!any) tn = 0;
+    }
+    // triangles stay in earcut's buffer until the next shape
+    float bsAll = bevelSize + bevelOffset;
+
+    // back facing vertices, then the stepped ones (including the front facing ones)
+    for (float s = 0.0; s == 0.0 || s <= steps; s += 1.0) {
+      this.ph = fit64(this.ph, k + 3 * vlen);
+      if (!byPath) {
+        k = layer(this.ph, k, o, mx, my, bevelEnabled, bsAll, if (s == 0.0) { 0.0 } else { depth / steps * s });
+      } else {
+        JsValue N = frames.normals[s];
+        JsValue B = frames.binormals[s];
+        JsValue P = extrudePts[s];
+        float nx = float(N.x);
+        float ny = float(N.y);
+        float nz = float(N.z);
+        float bx = float(B.x);
+        float by = float(B.y);
+        float bz = float(B.z);
+        float px = float(P.x);
+        float py = float(P.y);
+        float pz = float(P.z);
+        for (int c = 0; c < o.count; c += 1) {
+          int st = o.start[c];
+          int end = st + o.len[c];
+          for (int i = st; i < end; i += 1) {
+            float vx = o.x[i];
+            float vy = o.y[i];
+            this.ph[k] = px + nx * vx + bx * vy;
+            this.ph[k + 1] = py + ny * vx + by * vy;
+            this.ph[k + 2] = pz + nz * vx + bz * vy;
+            k += 3;
+          }
+        }
+      }
+    }
+
+    // bevel layers for the back (none when extruding along a path)
+    for (float b = bevelSegments - 1.0; b >= 0.0; b -= 1.0) {
+      float t = b / bevelSegments;
+      float z = bevelThickness * (t * 3.141592653589793 / 2.0).cos();
+      float bs = bevelSize * (t * 3.141592653589793 / 2.0).sin() + bevelOffset;
+      this.ph = fit64(this.ph, k + 3 * vlen);
+      k = layer(this.ph, k, o, mx, my, true, bs, depth + z);
+    }
+    this.phn = k;
+
+    // faces: room for the lids (two per triangle) and the side quads
+    float sl = steps + bevelSegments * 2.0;
+    float walls = below(sl);
+    int sideQuads = 0;
+    for (int c = 0; c < o.count; c += 1) sideQuads += o.tlen[c];
+    int need = this.nv + 2 * tn + 6 * (walls * float(sideQuads)).toInt();
+    this.pos = fit(this.pos, 3 * need);
+    this.uv = fit(this.uv, 2 * need);
+
+    // top and bottom faces
+    Int32Array tri = earcutTriangles();
+    int start = this.nv;
+    float top = float(vlen) * sl;
+    for (int i = 0; i < tn; i += 3) {
+      this.f3(float(tri[i + 2]), float(tri[i + 1]), float(tri[i]));
+    }
+    for (int i = 0; i < tn; i += 3) {
+      this.f3(float(tri[i]) + top, float(tri[i + 1]) + top, float(tri[i + 2]) + top);
+    }
+    self.addGroup(float(start), float(this.nv - start), 0.0);
+
+    // sides faces
+    start = this.nv;
+    int layeroffset = 0;
+    for (int c = 0; c < o.count; c += 1) {
+      int len = o.tlen[c];
+      for (int i = len - 1; i >= 0; i -= 1) {
+        int j = layeroffset + i;
+        int kk = layeroffset + (if (i == 0) { len - 1 } else { i - 1 });
+        for (float s = 0.0; s < sl; s += 1.0) {
+          float slen1 = float(vlen) * s;
+          float slen2 = float(vlen) * (s + 1.0);
+          this.f4(float(j) + slen1, float(kk) + slen1, float(kk) + slen2, float(j) + slen2);
+        }
+      }
+      layeroffset += len;
+    }
+    self.addGroup(float(start), float(this.nv - start), 1.0);
+  }
+
+  // Emits placeholder vertex `index` (3 values; NaN past the placeholder, where upstream reads undefined).
+  void vertex(float index) {
+    int o = 3 * this.nv;
+    for (int c = 0; c < 3; c += 1) {
+      float q = index * 3.0 + float(c);
+      float v = at(this.ph, this.phn, q);
+      this.pos[o + c] = v;
+      if (this.verts !== undefined) this.verts.push(if (has(this.phn, q)) { v as JsValue } else { undefined });
+    }
+    this.nv += 1;
+  }
+
+  // World uv of vertex `index`: (x, y) for lids; (x or y, 1 - z) for sides (upstream's Vector2 turns an undefined
+  // component into 0).
+  void uvAt(int o, float index, bool alongY, bool side) {
+    float q = index * 3.0 + (if (alongY) { 1.0 } else { 0.0 });
+    this.uv[o] = if (has(this.phn, q)) { this.ph[q.toInt()] } else { 0.0 };
+    float qv = index * 3.0 + (if (side) { 2.0 } else { 1.0 });
+    float w = if (has(this.phn, qv)) { this.ph[qv.toInt()] } else { if (side) { 0.0 / 0.0 } else { 0.0 } };
+    this.uv[o + 1] = if (side) { 1.0 - w } else { w };
+  }
+
+  void userUV(int o, JsValue v) {
+    this.uv[o] = float(v.x);
+    this.uv[o + 1] = float(v.y);
+  }
+
+  void f3(float a, float b, float c) {
+    this.vertex(a);
+    this.vertex(b);
+    this.vertex(c);
+    int o = 2 * (this.nv - 3);
+    if (this.uvgen === undefined) {
+      this.uvAt(o, a, false, false);
+      this.uvAt(o + 2, b, false, false);
+      this.uvAt(o + 4, c, false, false);
+    } else {
+      float next = float(this.nv);
+      JsValue uvs = this.uvgen.generateTopUV(this.geo, this.verts, next - 3.0, next - 2.0, next - 1.0);
+      this.userUV(o, uvs[0]);
+      this.userUV(o + 2, uvs[1]);
+      this.userUV(o + 4, uvs[2]);
+    }
+  }
+
+  void f4(float a, float b, float c, float d) {
+    this.vertex(a);
+    this.vertex(b);
+    this.vertex(d);
+    this.vertex(b);
+    this.vertex(c);
+    this.vertex(d);
+    int o = 2 * (this.nv - 6);
+    if (this.uvgen === undefined) {
+      float ax = at(this.ph, this.phn, a * 3.0);
+      float ay = at(this.ph, this.phn, a * 3.0 + 1.0);
+      float bx = at(this.ph, this.phn, b * 3.0);
+      float by = at(this.ph, this.phn, b * 3.0 + 1.0);
+      bool alongY = !((ay - by).abs() < (ax - bx).abs());
+      this.uvAt(o, a, alongY, true);
+      this.uvAt(o + 2, b, alongY, true);
+      this.uvAt(o + 4, d, alongY, true);
+      this.uvAt(o + 6, b, alongY, true);
+      this.uvAt(o + 8, c, alongY, true);
+      this.uvAt(o + 10, d, alongY, true);
+    } else {
+      float next = float(this.nv);
+      JsValue uvs = this.uvgen.generateSideWallUV(this.geo, this.verts, next - 6.0, next - 3.0, next - 2.0,
+        next - 1.0);
+      this.userUV(o, uvs[0]);
+      this.userUV(o + 2, uvs[1]);
+      this.userUV(o + 4, uvs[3]);
+      this.userUV(o + 6, uvs[1]);
+      this.userUV(o + 8, uvs[2]);
+      this.userUV(o + 10, uvs[3]);
+    }
+  }
+}
+
+export class ExtrudeGeometry extends BufferGeometry {
+  init(JsValue shapes = squareShape(), JsValue options = object{}) {
+    super();
+    this.type = "ExtrudeGeometry";
+    JsValue self = this as JsValue;
+    self.parameters = object{ shapes: shapes, options: options };
+    JsValue list = if (_Array["isArray"](shapes) as bool) { shapes } else { [shapes] as JsValue };
+
+    Extruder e = new Extruder(self);
+    int n = list.length.toInt();
+    for (int i = 0; i < n; i += 1) e.addShape(list[i], options);
+
+    // build geometry
+    self.setAttribute("position", adopt(trim(e.pos, 3 * e.nv), 3.0));
+    self.setAttribute("uv", adopt(trim(e.uv, 2 * e.nv), 2.0));
+    self.computeVertexNormals();
+  }
+
+  override BufferGeometry copy(JsValue source) {
+    super.copy(source);
+    (this as JsValue).parameters = Object.assign(object{}, source.parameters);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = super.toJSON();
+    JsValue p = (this as JsValue).parameters;
+    JsValue options = p.options;
+    shapesJSON(p.shapes, data);
+    data.options = Object.assign(object{}, options);
+    if (options.extrudePath !== undefined) data.options.extrudePath = options.extrudePath.toJSON();
+    return data;
+  }
+}
+export constructor ExtrudeGeometry;
+
+// ---------------------------------------------------------------- public statics
+
+// Called from src/three.lil only, so closed-world builds keep these classes dissolvable.
+export void initShapesABI() {
+  JsValue curves = curveTypes();
+  defineStatic(ShapeGeometry as JsValue, "fromJSON", ((JsValue data, JsValue shapes) =>
+    new ShapeGeometry(shapesOf(data, shapes), data.curveSegments) as JsValue) as JsValue);
+  defineStatic(ExtrudeGeometry as JsValue, "fromJSON", ((JsValue data, JsValue shapes) => {
+    JsValue geometryShapes = shapesOf(data, shapes);
+    JsValue extrudePath = data.options.extrudePath;
+    if (extrudePath !== undefined) {
+      JsValue C = curves[extrudePath.type];
+      data.options.extrudePath = new C().fromJSON(extrudePath);
+    }
+    return new ExtrudeGeometry(geometryShapes, data.options) as JsValue;
+  }) as JsValue);
+}

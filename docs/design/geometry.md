@@ -2,6 +2,38 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Shape, Extrude (round 8)
+
+**Outlines** (`src/geometries/Shapes.lil`): upstream keeps each outline as Vector2 arrays (reversed, spliced by
+Extrude's `mergeOverlappingPoints`, concatenated, cloned per bevel layer by `scalePt2`), triangulates through
+`ShapeUtils.triangulateShape` (another copy into earcut's input, faces returned as arrays) and pushes Extrude's
+layers into a `placeholder` JS array, then every emitted vertex and uv into JS arrays (three or four Vector2s per
+face from the UV generator). Here `extractPoints` is read once into an `Outline` (two Float64Arrays, outer contour
+then holes, start/length per contour); area/winding, reversal, merging (splice = shift within the contour),
+bevel directions (`bevelVec`, scalar `getBevelVec`) and earcut's input are scalar code on it; the placeholder is a
+Float64Array and default world uvs are computed inline into the Float32 outputs (sized from the triangle and wall
+counts, so a single shape allocates each attribute once). Extrude's working state lives in an internal `Extruder`
+object, not on the geometry (no extra own keys).
+
+Quirks kept, all covered by the differential: triangulation drops a duplicated end point only from the outlines
+it is given, so without bevel the side walls (and their layer offsets) use the shortened lengths while the vertex
+layers keep the full ones, exactly as upstream (with bevel the contracted copies are shortened, not the outline);
+lookups past the placeholder (fractional steps or bevel segments) give NaN positions and uv components of 0
+(upstream's `new Vector2(undefined)`) or NaN (`1 - undefined`); a contour of one point is merged away; defaults
+(the default Shape and its uuid) are parameter-default calls so they run before `super()` as upstream's do.
+A user `UVGenerator` gets upstream's arguments: the geometry (with the groups added so far) and a plain array of
+every vertex value emitted so far (`undefined` past the placeholder), built only when a generator is given.
+Deviation: Extrude's numeric options are read with ToNumber, so a string `steps`/`depth`/`bevelOffset` that
+upstream would concatenate in `steps + bevelSegments * 2`, `depth + z` or `... + bevelOffset` differs (the raw
+`steps` still goes to `getSpacedPoints`/`computeFrenetFrames`).
+
+**Tests.** `geometries-shapes.diff.mjs`: 3,002 cases bit-equal (155 throwing), random outlines from
+lineTo/quadratic/bezier/splineThru/absarc/absellipse in both windings, holes in both windings, explicit closing
+points, exact and sub-threshold repeats, degenerate (empty, 1-2 points, spikes), 1e-6/1e6 scales, single shapes
+and arrays; Extrude options with 0/fractional/negative/NaN steps, depth, bevel values and segments, truthy/falsy
+`bevelEnabled`, `extrudePath` on each side's curves (closed CatmullRom included), a recording `UVGenerator`;
+clone/copy/toJSON/fromJSON, JS subclasses (setIndex/setAttribute/addGroup/computeVertexNormals), statics.
+
 ## Edges, Wireframe, Tube (round 7)
 
 **Edges and Wireframe** (`src/geometries/Derived.lil`): upstream builds strings for every edge (Wireframe: two
