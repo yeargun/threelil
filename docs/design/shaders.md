@@ -324,3 +324,27 @@ which must stay: upstream's `warn` goes through `setConsoleFunction`), whose `im
 the slice's own code is ~0.7 KB. Oxc's twin is 4,369 / 1,801 / 1,538, so the app still loses until core/math's
 leaf modules are pure. The internal differential (`UniformsUtils-internal`) now imports the function from the new
 module.
+
+## Round 11: what `utils.lil`'s Matrix4 import costs the closed world, and a miscompile it would expose
+
+Counterfactual on a scratch copy of `src` (main at afef994, compiler d985d6ff, effort 16, the repo's
+`lilscript.toml` options): `src/utils.lil` with `import { Matrix4 }` and its only two users,
+`toNormalizedProjectionMatrix` / `toReversedProjectionMatrix`, removed. Neither is used anywhere in `src`;
+`three` exports them only through utils. Raw / gzip / brotli:
+
+| App | `utils.lil` as on main | without the Matrix4 import | Oxc twin |
+| --- | --- | --- | --- |
+| clone + merge (round 10 app) | 30,653 / 10,043 / 8,159 | 1,190 / 639 / 576 | 4,369 / 1,801 / 1,538 |
+| same, plus a render-target texture uniform | 30,987 / 10,054 / 8,168 | 1,226 / 650 / 586 | |
+
+(Main's figure for the round-10 app grew by about 1 KB raw since round 10 (29,629), from other lanes' changes to core/math.) With
+the import gone, the closed-world UniformsUtils app is 27% of Oxc's size raw and 37% brotli: the slice's own code
+was never the loss. **For the core lane:** move the two projection helpers (the only Matrix4 users) out of
+`utils.lil` into their own module, re-exported from `src/three.lil`. The public build keeps the same exports.
+
+That build then exposes a miscompile (compiler issue 4): with `warn` inlined, `cloneUniforms` on a render-target
+texture throws `TypeError: e.shift is not a function` instead of warning, because `warnOnce`'s `warn(...params)` in
+the same module makes the inlined call bind `rest` to the bare string. Main's build is not affected (it calls
+`warn` as a function), and neither is the public bundle. So the core change and the compiler fix have to land
+together, or the fix first. The 1,190 B figure comes from the miscompiled output; the correct one is a few bytes
+larger (the `["…"]` array literal).

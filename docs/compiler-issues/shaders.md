@@ -66,3 +66,38 @@ Cost: `ShaderLib` (18 `ShaderLibEntry` shapes in a `ShaderLibKeys` shape, round 
 `ShaderLib.basic.vertexShader`/`fragmentShader` is 93,343 B raw today (all 18 entries, 32 shader strings, 39.7 KB of
 GLSL kept); the same ShaderLib.lil pasted into the entry module is 54,234 B (2 strings kept): −39,109 B raw. Of the
 54 KB left, ~40 KB are the math classes anchored at module level (Matrix4/Quaternion/Euler/Color, core lane).
+
+## 4. Miscompile: an inlined call to an imported variadic binds the rest parameter to the bare argument
+
+Compiler d985d6ff (main's `LILSCRIPT_REVISION` 3cbdfd53 too), the repo's `lilscript.toml` options, effort 16. Wrong
+output, not a size issue.
+
+```lil
+// o/u.lil
+extern JsValue console;
+export void w(JsValue... rest) {
+  JsValue p = rest as JsValue;
+  console.log(p.shift(), p.length);
+}
+export void v(JsValue... params) {   // a spread call to w anywhere in w's module; v itself is never used
+  w(...params);
+}
+```
+```lil
+// entry.lil
+import { w } from "./o/u.lil";
+w("x");
+```
+
+emits `(()=>{{let a="x";console.log(a.shift(),a.length)}})();`, which throws `TypeError: a.shift is not a function`.
+Expected `let a=["x"]` (what the compiler emits when `v` is removed, or when `w` and its caller share a module).
+The rest array is dropped only when all three hold: `w` is imported from another module, the call is inlined, and
+`w`'s module has a spread call `w(...xs)`.
+
+Where it bites: `src/utils.lil` has exactly that shape (`warnOnce(...params)` calls `warn(...params)`). Any
+closed-world app in which the compiler inlines a `warn("…")`/`error("…")` call throws instead of warning. Today
+it shows up once `utils.lil` stops anchoring Matrix4 (shaders round 11): `cloneUniforms` on a render-target
+texture throws `e.shift is not a function` where upstream warns
+`THREE.UniformsUtils: Textures of render targets cannot be cloned…`. The public `dist/three.module.js` is not
+affected (exported `warn` is not inlined; checked: no inlined `"THREE."+x.shift()` copies). No workaround in
+the port.
