@@ -199,3 +199,29 @@ the 27 `_XBase.m.call(this, ...)` sites: public −918 / +83 / −15, closed app
 longer kept), clone speed in noise (Standard clone 1.06 → 1.04, Texture clone 1.04 → 1.06). Mixed on size, no speed
 gain, and a JS patch of `Material.prototype.copy` would no longer reach the subclasses' `super.copy` (upstream's
 `super` resolves through the prototype at call time). Dropped.
+
+## 9. Round 5: where the texture 1.04–1.13x ratios come from
+
+`benchmarks/run.mjs textures --runs 9`, three runs, load 7–16: Texture construct 1.05, DataTexture construct
+1.06–1.09, Texture clone 1.04–1.07, updateMatrix 1.09–1.13. The emitted Texture constructor and `updateMatrix`
+are upstream's statements, so each part was timed in isolation (scratch script, 21 medians):
+
+| Part | upstream | threelil | threelil, top-level `let` → `var` (measurement copy) |
+| --- | --- | --- | --- |
+| `Matrix3.setUvTransform` x 20,000 | 4.85–4.88 ms | 4.85–5.21 | 4.67–4.72 |
+| `generateUUID` x 2,000 | 1.82–1.85 | — | 1.90–1.93 |
+| `new Source(null)` x 2,000 | 2.88–2.91 | — | 3.10–3.13 |
+| `new Texture(...)` x 2,000 | 5.73–5.76 | — | 6.13–6.23 |
+
+- updateMatrix: the whole gap is the top-level `let` list (root compiler issue #4, the compiler lane's P0);
+  with `var` it is 0.99x. Nothing to change in this slice.
+- Construct: about 0.16 of the 0.4 ms gap is core's `generateUUID` (two per texture: Texture.uuid and
+  TextureSource.uuid), which reads `Math.random` through the module alias `_math`. The rest is spread over
+  TextureSource/Vector2/Matrix3 (core) and is under 2% of construction each.
+- Found on the way: `Source` (deprecated alias of TextureSource, r186) was missed in round 3 and still pre-filled
+  `isSource = false` before `isSource = true` (a JS subclass setter saw both). Fixed with the §7 shape;
+  subclass-setters.diff.mjs now covers 33 classes and failed on the old dist.
+- The same pre-fill pattern exists outside this slice (emitted `super(...);this.isX=!1;...`): BufferAttribute,
+  BufferGeometry, InstancedBufferAttribute/Geometry, InstancedInterleavedBuffer, UniformsGroup (core); FileLoader,
+  ImageBitmapLoader, MaterialLoader, HttpError (loaders); the Curve classes, CurvePath, Path, Shape (geometry);
+  AnimationMixer, CubicInterpolant (animation).

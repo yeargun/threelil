@@ -11,7 +11,7 @@ const classes = [['Material'], ['LineBasicMaterial'], ['LineDashedMaterial'], ['
   ['MeshPhysicalMaterial'], ['ShaderMaterial'], ['RawShaderMaterial'], ['Texture'], ['DataTexture'], ['Data3DTexture'],
   ['DataArrayTexture'], ['CompressedTexture'], ['CompressedArrayTexture', [], 1, 1, 1], ['CompressedCubeTexture', [{ width: 1, height: 1 }]],
   ['CubeTexture'], ['CanvasTexture'], ['FramebufferTexture', 1, 1], ['ExternalTexture'], ['DepthTexture', 1, 1],
-  ['CubeDepthTexture', 1], ['TextureSource']];
+  ['CubeDepthTexture', 1], ['TextureSource'], ['Source']];
 const kind = (k, v) => k === 'uuid' ? 'uuid' : v === null ? 'null' : typeof v === 'object' ? v.constructor?.name : typeof v + ':' + String(v);
 function trace(L, name, args) {
   const keys = Reflect.ownKeys(new U[name](...args)).filter((k) => typeof k === 'string' && k !== 'id');

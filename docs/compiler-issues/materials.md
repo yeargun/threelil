@@ -101,3 +101,23 @@ defineAccessor((M as JsValue).prototype, "needsUpdate", undefined,
 Wanted, either: class accessors in the language (`set needsUpdate(bool v) { ... }`) so the install is a class
 member the closed world can prune with its class, and issue 1 fixed so `extends EventDispatcher` replaces the
 `setPrototypeOf` link; or pruning of unreferenced methods of an anchored class in application builds.
+
+## 4 (root, compiler-issues.md #4) measured on this slice: top-level `let` lists (round 5)
+
+Not a new issue; measurement for the compiler lane's P0. `Texture.updateMatrix` is a straight forward to
+`Matrix3.setUvTransform` (emitted as upstream's statement). Same dist with only its leading `let a,b=...` list turned
+into `var` (measurement copy, not delivered), `benchmarks/run.mjs textures --runs 9`, load 7–16:
+`Texture updateMatrix` 1.09–1.13x upstream → 0.99x; isolated `Matrix3.setUvTransform` 4.85–4.91 ms → 4.67–4.72
+(upstream 4.85–4.88). Texture/DataTexture construct (1.05–1.09x) do not move with `var`: two `generateUUID` calls
+are 3.7 of 5.7 ms per texture, and core's `generateUUID` reads `Math` through the module alias `_math`
+(`Vf.random()`, 1.90 vs 1.83 ms per 2,000 calls); see the digest line for the core lane.
+
+## 8. Size search flips literal-table encodings on unrelated edits (round 5)
+
+Dropping the declared `bool isSource` field of `Source` (TextureSource.lil; emitted code shrinks by
+`this.isSource=!1;`, 16 B) moved the whole bundle by −866 raw / −109 gzip / **+103 brotli** (518,283 / 129,680 /
+106,743 → 517,417 / 129,571 / 106,846, same compiler 02035fd0, effort 16; baseline rebuilt byte-identical). With short
+identifiers normalized, the first difference is the prelude: the four key-table decoders (`Mw`, `Nw`, `Ow`, `Pw`)
+became one (`Mw`), i.e. the search packed the literal tables differently. Lanes cannot land "size-neutral" reliably
+while a 16 B source change swings brotli by ±100 B; a search that keeps the per-table choice stable (or scores the
+choice with brotli as well) would make per-change measurements meaningful.

@@ -100,12 +100,12 @@ JsValue warnRenamed(JsValue data) {
   return data;
 }
 
+// Declares no fields, writes through `self` (compiler-issue: 1, derived-class pre-fill; design/materials.md §7).
 export class Source extends TextureSource {
-  bool isSource;
-
   init(JsValue data = null) {
     super(warnRenamed(data));
-    this.isSource = true;
+    JsValue self = this as JsValue;
+    self.isSource = true;
   }
 }
 export constructor Source;
