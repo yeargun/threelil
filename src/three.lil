@@ -230,6 +230,28 @@ export constructor ExternalTexture;
 export constructor VideoTexture;
 export constructor VideoFrameTexture;
 export constructor HTMLTexture;
+import { Material } from "./materials/Material.lil";
+import { ShaderMaterial, RawShaderMaterial } from "./materials/ShaderMaterial.lil";
+import { LineBasicMaterial, LineDashedMaterial, PointsMaterial, SpriteMaterial, ShadowMaterial, MeshBasicMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshLambertMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshPhongMaterial, MeshToonMaterial, MeshStandardMaterial, MeshPhysicalMaterial } from "./materials/Materials.lil";
+export { Material, ShaderMaterial, RawShaderMaterial, LineBasicMaterial, LineDashedMaterial, PointsMaterial, SpriteMaterial, ShadowMaterial, MeshBasicMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshLambertMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshPhongMaterial, MeshToonMaterial, MeshStandardMaterial, MeshPhysicalMaterial };
+export constructor Material;
+export constructor ShaderMaterial;
+export constructor RawShaderMaterial;
+export constructor LineBasicMaterial;
+export constructor LineDashedMaterial;
+export constructor PointsMaterial;
+export constructor SpriteMaterial;
+export constructor ShadowMaterial;
+export constructor MeshBasicMaterial;
+export constructor MeshDepthMaterial;
+export constructor MeshDistanceMaterial;
+export constructor MeshLambertMaterial;
+export constructor MeshMatcapMaterial;
+export constructor MeshNormalMaterial;
+export constructor MeshPhongMaterial;
+export constructor MeshToonMaterial;
+export constructor MeshStandardMaterial;
+export constructor MeshPhysicalMaterial;
 // --- end lane materials ---
 // --- lane geometry ---
 import { ShapeUtils } from "./extras/ShapeUtils.lil";

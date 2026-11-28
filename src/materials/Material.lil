@@ -1,0 +1,528 @@
+// Port of src/materials/Material.js (three r187).
+// The fields the renderer reads per draw (blending, side, depth*, stencil*, flags, version) are typed own data
+// properties with upstream's names and defaults (docs/design/webgl.md §2); the ones upstream lets be `null`
+// (blendSrcAlpha/DstAlpha/EquationAlpha, shadowSide, precision, clippingPlanes) stay JsValue.
+// toJSON/fromJSON walk one key table each, in upstream's statement order (the output's key order and the order
+// in which fromJSON creates properties are visible); docs/design/materials.md §4.
+import { Object } from "../host.lil";
+import { defineAccessor } from "../host.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { Color } from "../math/Color.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Plane } from "../math/Plane.lil";
+import { FrontSide, NormalBlending, LessEqualDepth, AddEquation, OneMinusSrcAlphaFactor, SrcAlphaFactor, AlwaysStencilFunc, KeepStencilOp } from "../constants.lil";
+import { EventDispatcher } from "../core/EventDispatcher.lil";
+import { warn } from "../utils.lil";
+import { JSON } from "../textures/dom.lil";
+
+float _materialId = 0.0;
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+
+// toJSON table after the always-written head (an object literal in toJSON). First letter: C getHex() if isColor, D copied if defined,
+// M texture uuid if isTexture; after an M that matched: x copied, a toArray(), e copied if defined;
+// R toArray() if defined, K getHex() if defined, L clippingPlanes.
+JsValue _toKeys = ("Ccolor Droughness Dmetalness Dsheen CsheenColor DsheenRoughness Cemissive DemissiveIntensity Cspecular " +
+  "DspecularIntensity CspecularColor Dshininess Dclearcoat DclearcoatRoughness DdiffuseRoughness " +
+  "MdiffuseRoughnessMap MclearcoatMap MclearcoatRoughnessMap MclearcoatNormalMap aclearcoatNormalScale " +
+  "MsheenColorMap MsheenRoughnessMap Ddispersion Dretroreflectivity Diridescence DiridescenceIOR " +
+  "DiridescenceThicknessMinimum DiridescenceThicknessMaximum MiridescenceMap MiridescenceThicknessMap " +
+  "Danisotropy DanisotropyRotation ManisotropyMap Mmap Mmatcap MalphaMap MlightMap xlightMapIntensity MaoMap " +
+  "xaoMapIntensity MbumpMap xbumpScale MnormalMap xnormalMapType anormalScale MdisplacementMap " +
+  "xdisplacementScale xdisplacementBias MroughnessMap MmetalnessMap MemissiveMap MspecularMap " +
+  "MspecularIntensityMap MspecularColorMap MenvMap ecombine RenvMapRotation DenvMapIntensity Dreflectivity " +
+  "DrefractionRatio MgradientMap Dtransmission MtransmissionMap Dthickness MthicknessMap DattenuationDistance " +
+  "KattenuationColor Dsize DsizeAttenuation LclippingPlanes Drotation DdepthPacking Dlinewidth Dlinecap " +
+  "Dlinejoin DdashSize DgapSize Dscale Dwireframe DwireframeLinewidth DwireframeLinecap DwireframeLinejoin " +
+  "DflatShading Dfog" as JsValue).split(" ");
+
+
+// Kinds as char codes and keys as strings, split once (no string work per call).
+JsValue _toKind = _toKeys.map(((JsValue s) => s.charCodeAt(0)) as JsValue);
+JsValue _toKey = _toKeys.map(((JsValue s) => s.slice(1)) as JsValue);
+
+JsValue extractFromCache(JsValue cache) {
+  JsValue values = [];
+  for (string key in cache) {
+    JsValue data = cache[key];
+    delete data.metadata;
+    values.push(data);
+  }
+  return values;
+}
+
+// Material is a LilScript base class linked to EventDispatcher after the class, as Texture is
+// (docs/design/materials.md §3: `extends` would pre-fill and write every field twice).
+export sealed class Material {
+  bool isMaterial;
+  string uuid;
+  string name;
+  string type;
+  int blending;
+  int side;
+  bool vertexColors;
+  float opacity;
+  bool transparent;
+  bool alphaHash;
+  int blendSrc;
+  int blendDst;
+  int blendEquation;
+  JsValue blendSrcAlpha;
+  JsValue blendDstAlpha;
+  JsValue blendEquationAlpha;
+  Color blendColor;
+  float blendAlpha;
+  int depthFunc;
+  bool depthTest;
+  bool depthWrite;
+  int stencilWriteMask;
+  int stencilFunc;
+  int stencilRef;
+  int stencilFuncMask;
+  int stencilFail;
+  int stencilZFail;
+  int stencilZPass;
+  bool stencilWrite;
+  JsValue clippingPlanes;
+  bool clipIntersection;
+  bool clipShadows;
+  JsValue shadowSide;
+  bool colorWrite;
+  JsValue precision;
+  bool polygonOffset;
+  float polygonOffsetFactor;
+  float polygonOffsetUnits;
+  bool dithering;
+  bool alphaToCoverage;
+  bool premultipliedAlpha;
+  bool forceSinglePass;
+  bool allowOverride;
+  bool visible;
+  bool toneMapped;
+  JsValue userData;
+  float version;
+  float _alphaTest;
+
+  init() {
+    this.isMaterial = true;
+    float id = _materialId;
+    _materialId += 1.0;
+    this.uuid = generateUUID();
+    this.name = "";
+    this.type = "Material";
+    this.blending = NormalBlending;
+    this.side = FrontSide;
+    this.vertexColors = false;
+    this.opacity = 1.0;
+    this.transparent = false;
+    this.alphaHash = false;
+    this.blendSrc = SrcAlphaFactor;
+    this.blendDst = OneMinusSrcAlphaFactor;
+    this.blendEquation = AddEquation;
+    this.blendSrcAlpha = null;
+    this.blendDstAlpha = null;
+    this.blendEquationAlpha = null;
+    this.blendColor = new Color(0, 0, 0);
+    this.blendAlpha = 0.0;
+    this.depthFunc = LessEqualDepth;
+    this.depthTest = true;
+    this.depthWrite = true;
+    this.stencilWriteMask = 255;
+    this.stencilFunc = AlwaysStencilFunc;
+    this.stencilRef = 0;
+    this.stencilFuncMask = 255;
+    this.stencilFail = KeepStencilOp;
+    this.stencilZFail = KeepStencilOp;
+    this.stencilZPass = KeepStencilOp;
+    this.stencilWrite = false;
+    this.clippingPlanes = null;
+    this.clipIntersection = false;
+    this.clipShadows = false;
+    this.shadowSide = null;
+    this.colorWrite = true;
+    this.precision = null;
+    this.polygonOffset = false;
+    this.polygonOffsetFactor = 0.0;
+    this.polygonOffsetUnits = 0.0;
+    this.dithering = false;
+    this.alphaToCoverage = false;
+    this.premultipliedAlpha = false;
+    this.forceSinglePass = false;
+    this.allowOverride = true;
+    this.visible = true;
+    this.toneMapped = true;
+    this.userData = JS.object();
+    this.version = 0.0;
+    this._alphaTest = 0.0;
+    // Last, as in Texture (docs/design/materials.md §3). Deviation: `id` comes last among Material's own keys in
+    // Reflect.ownKeys (upstream: second); it is non-enumerable, so Object.keys, for-in, JSON and spread match.
+    Object.defineProperty(this as JsValue, "id", JS.object("value", id));
+  }
+
+  virtual void onBeforeRender() {}
+
+  virtual void onBeforeCompile() {}
+
+  virtual JsValue customProgramCacheKey() {
+    return (this as JsValue).onBeforeCompile.toString();
+  }
+
+  virtual void setValues(JsValue values) {
+    if (values === undefined) return;
+    JsValue self = this as JsValue;
+    for (string key in values) {
+      JsValue newValue = values[key];
+      if (newValue === undefined) {
+        warn("Material: parameter '" + key + "' has value of undefined.");
+        continue;
+      }
+      JsValue currentValue = self[key];
+      if (currentValue === undefined) {
+        warn("Material: '" + key + "' is not a property of THREE." + self.type + ".");
+        continue;
+      }
+      if ((currentValue && currentValue.isColor).truthy()) {
+        currentValue.set(newValue);
+      } else if ((currentValue && newValue).truthy() &&
+          ((currentValue.isVector2 && newValue.isVector2).truthy() || (currentValue.isEuler && newValue.isEuler).truthy() ||
+           (currentValue.isVector3 && newValue.isVector3).truthy())) {
+        currentValue.copy(newValue);
+      } else {
+        self[key] = newValue;
+      }
+    }
+  }
+
+  virtual JsValue toJSON(JsValue meta) {
+    bool isRootObject = meta === undefined || typeof meta === "string";
+    if (isRootObject) {
+      meta = JS.object("textures", JS.object(), "images", JS.object());
+    }
+    JsValue self = this as JsValue;
+    JsValue data = JS.object("metadata", JS.object("version", 4.7, "type", "Material", "generator", "Material.toJSON"),
+      "uuid", self.uuid,
+      "type", self.type,
+      "blending", self.blending,
+      "side", self.side,
+      "shadowSide", self.shadowSide,
+      "vertexColors", self.vertexColors,
+      "opacity", self.opacity,
+      "transparent", self.transparent,
+      "blendSrc", self.blendSrc,
+      "blendDst", self.blendDst,
+      "blendEquation", self.blendEquation,
+      "blendSrcAlpha", self.blendSrcAlpha,
+      "blendDstAlpha", self.blendDstAlpha,
+      "blendEquationAlpha", self.blendEquationAlpha,
+      "blendColor", self.blendColor.getHex(),
+      "blendAlpha", self.blendAlpha,
+      "depthFunc", self.depthFunc,
+      "depthTest", self.depthTest,
+      "depthWrite", self.depthWrite,
+      "colorWrite", self.colorWrite,
+      "clipIntersection", self.clipIntersection,
+      "clipShadows", self.clipShadows,
+      "stencilWriteMask", self.stencilWriteMask,
+      "stencilFunc", self.stencilFunc,
+      "stencilRef", self.stencilRef,
+      "stencilFuncMask", self.stencilFuncMask,
+      "stencilFail", self.stencilFail,
+      "stencilZFail", self.stencilZFail,
+      "stencilZPass", self.stencilZPass,
+      "stencilWrite", self.stencilWrite,
+      "polygonOffset", self.polygonOffset,
+      "polygonOffsetFactor", self.polygonOffsetFactor,
+      "polygonOffsetUnits", self.polygonOffsetUnits,
+      "dithering", self.dithering,
+      "alphaTest", self.alphaTest,
+      "alphaHash", self.alphaHash,
+      "alphaToCoverage", self.alphaToCoverage,
+      "premultipliedAlpha", self.premultipliedAlpha,
+      "forceSinglePass", self.forceSinglePass,
+      "allowOverride", self.allowOverride,
+      "visible", self.visible,
+      "toneMapped", self.toneMapped,
+      "name", self.name);
+    bool matched = false;
+    float n = _toKeys.length;
+    for (float i = 0.0; i < n; i += 1.0) {
+      int kind = _toKind[i] as int;
+      JsValue key = _toKey[i];
+      if (kind == 67) {
+        JsValue v = self[key];
+        if ((v && v.isColor).truthy()) data[key] = v.getHex();
+      } else if (kind == 68) {
+        JsValue v = self[key];
+        if (v !== undefined) data[key] = v;
+      } else if (kind == 77) {
+        JsValue v = self[key];
+        matched = (v && v.isTexture).truthy();
+        if (matched) data[key] = v.toJSON(meta).uuid;
+      } else if (kind == 120) {
+        if (matched) data[key] = self[key];
+      } else if (kind == 97) {
+        if (matched) data[key] = self[key].toArray();
+      } else if (kind == 101) {
+        if (matched && self[key] !== undefined) data[key] = self[key];
+      } else if (kind == 82) {
+        JsValue v = self[key];
+        if (v !== undefined) data[key] = v.toArray();
+      } else if (kind == 75) {
+        JsValue v = self[key];
+        if (v !== undefined) data[key] = v.getHex();
+      } else {
+        JsValue planes = self.clippingPlanes;
+        if ((_Array["isArray"](planes) as bool) && planes.length > 0) {
+          data.clippingPlanes = planes.map(((JsValue plane) => plane.toJSON()) as JsValue);
+        }
+      }
+    }
+    if (Object.keys(self.userData).length > 0) data.userData = self.userData;
+    if (isRootObject) {
+      JsValue textures = extractFromCache(meta.textures);
+      JsValue images = extractFromCache(meta.images);
+      if (textures.length > 0) data.textures = textures;
+      if (images.length > 0) data.images = images;
+    }
+    return data;
+  }
+
+  // Named reads and writes, as upstream: a key table here was 25x slower (keyed access misses V8's inline caches).
+  virtual JsValue fromJSON(JsValue json, JsValue textures) {
+    JsValue self = this as JsValue;
+    if (json.uuid !== undefined) self.uuid = json.uuid;
+    if (json.name !== undefined) self.name = json.name;
+    if (json.color !== undefined && self.color !== undefined) self.color.setHex(json.color);
+    if (json.roughness !== undefined) self.roughness = json.roughness;
+    if (json.metalness !== undefined) self.metalness = json.metalness;
+    if (json.sheen !== undefined) self.sheen = json.sheen;
+    if (json.sheenColor !== undefined) self.sheenColor = new Color(undefined, undefined, undefined).setHex(json.sheenColor as float);
+    if (json.sheenRoughness !== undefined) self.sheenRoughness = json.sheenRoughness;
+    if (json.emissive !== undefined && self.emissive !== undefined) self.emissive.setHex(json.emissive);
+    if (json.specular !== undefined && self.specular !== undefined) self.specular.setHex(json.specular);
+    if (json.specularIntensity !== undefined) self.specularIntensity = json.specularIntensity;
+    if (json.specularColor !== undefined && self.specularColor !== undefined) self.specularColor.setHex(json.specularColor);
+    if (json.shininess !== undefined) self.shininess = json.shininess;
+    if (json.clearcoat !== undefined) self.clearcoat = json.clearcoat;
+    if (json.clearcoatRoughness !== undefined) self.clearcoatRoughness = json.clearcoatRoughness;
+    if (json.diffuseRoughness !== undefined) self.diffuseRoughness = json.diffuseRoughness;
+    if (json.dispersion !== undefined) self.dispersion = json.dispersion;
+    if (json.retroreflectivity !== undefined) self.retroreflectivity = json.retroreflectivity;
+    if (json.iridescence !== undefined) self.iridescence = json.iridescence;
+    if (json.iridescenceIOR !== undefined) self.iridescenceIOR = json.iridescenceIOR;
+    if (json.iridescenceThicknessMinimum !== undefined) self.iridescenceThicknessMinimum = json.iridescenceThicknessMinimum;
+    if (json.iridescenceThicknessMaximum !== undefined) self.iridescenceThicknessMaximum = json.iridescenceThicknessMaximum;
+    if (json.iridescenceThicknessRange !== undefined) { // @deprecated r187
+      self.iridescenceThicknessMinimum = json.iridescenceThicknessRange[0];
+      self.iridescenceThicknessMaximum = json.iridescenceThicknessRange[1];
+    }
+    if (json.transmission !== undefined) self.transmission = json.transmission;
+    if (json.thickness !== undefined) self.thickness = json.thickness;
+    if (json.attenuationDistance !== undefined) self.attenuationDistance = json.attenuationDistance;
+    if (json.attenuationColor !== undefined && self.attenuationColor !== undefined) self.attenuationColor.setHex(json.attenuationColor);
+    if (json.anisotropy !== undefined) self.anisotropy = json.anisotropy;
+    if (json.anisotropyRotation !== undefined) self.anisotropyRotation = json.anisotropyRotation;
+    if (json.fog !== undefined) self.fog = json.fog;
+    if (json.flatShading !== undefined) self.flatShading = json.flatShading;
+    if (json.blending !== undefined) self.blending = json.blending;
+    if (json.combine !== undefined) self.combine = json.combine;
+    if (json.side !== undefined) self.side = json.side;
+    if (json.shadowSide !== undefined) self.shadowSide = json.shadowSide;
+    if (json.opacity !== undefined) self.opacity = json.opacity;
+    if (json.transparent !== undefined) self.transparent = json.transparent;
+    if (json.alphaTest !== undefined) self.alphaTest = json.alphaTest;
+    if (json.alphaHash !== undefined) self.alphaHash = json.alphaHash;
+    if (json.depthFunc !== undefined) self.depthFunc = json.depthFunc;
+    if (json.depthTest !== undefined) self.depthTest = json.depthTest;
+    if (json.depthWrite !== undefined) self.depthWrite = json.depthWrite;
+    if (json.colorWrite !== undefined) self.colorWrite = json.colorWrite;
+    if (json.clippingPlanes !== undefined) self.clippingPlanes = json.clippingPlanes.map(((JsValue plane) => new Plane().fromJSON(plane)) as JsValue);
+    if (json.clipIntersection !== undefined) self.clipIntersection = json.clipIntersection;
+    if (json.clipShadows !== undefined) self.clipShadows = json.clipShadows;
+    if (json.depthPacking !== undefined) self.depthPacking = json.depthPacking;
+    if (json.blendSrc !== undefined) self.blendSrc = json.blendSrc;
+    if (json.blendDst !== undefined) self.blendDst = json.blendDst;
+    if (json.blendEquation !== undefined) self.blendEquation = json.blendEquation;
+    if (json.blendSrcAlpha !== undefined) self.blendSrcAlpha = json.blendSrcAlpha;
+    if (json.blendDstAlpha !== undefined) self.blendDstAlpha = json.blendDstAlpha;
+    if (json.blendEquationAlpha !== undefined) self.blendEquationAlpha = json.blendEquationAlpha;
+    if (json.blendColor !== undefined && self.blendColor !== undefined) self.blendColor.setHex(json.blendColor);
+    if (json.blendAlpha !== undefined) self.blendAlpha = json.blendAlpha;
+    if (json.stencilWriteMask !== undefined) self.stencilWriteMask = json.stencilWriteMask;
+    if (json.stencilFunc !== undefined) self.stencilFunc = json.stencilFunc;
+    if (json.stencilRef !== undefined) self.stencilRef = json.stencilRef;
+    if (json.stencilFuncMask !== undefined) self.stencilFuncMask = json.stencilFuncMask;
+    if (json.stencilFail !== undefined) self.stencilFail = json.stencilFail;
+    if (json.stencilZFail !== undefined) self.stencilZFail = json.stencilZFail;
+    if (json.stencilZPass !== undefined) self.stencilZPass = json.stencilZPass;
+    if (json.stencilWrite !== undefined) self.stencilWrite = json.stencilWrite;
+    if (json.wireframe !== undefined) self.wireframe = json.wireframe;
+    if (json.wireframeLinewidth !== undefined) self.wireframeLinewidth = json.wireframeLinewidth;
+    if (json.wireframeLinecap !== undefined) self.wireframeLinecap = json.wireframeLinecap;
+    if (json.wireframeLinejoin !== undefined) self.wireframeLinejoin = json.wireframeLinejoin;
+    if (json.rotation !== undefined) self.rotation = json.rotation;
+    if (json.linewidth !== undefined) self.linewidth = json.linewidth;
+    if (json.linecap !== undefined) self.linecap = json.linecap;
+    if (json.linejoin !== undefined) self.linejoin = json.linejoin;
+    if (json.dashSize !== undefined) self.dashSize = json.dashSize;
+    if (json.gapSize !== undefined) self.gapSize = json.gapSize;
+    if (json.scale !== undefined) self.scale = json.scale;
+    if (json.polygonOffset !== undefined) self.polygonOffset = json.polygonOffset;
+    if (json.polygonOffsetFactor !== undefined) self.polygonOffsetFactor = json.polygonOffsetFactor;
+    if (json.polygonOffsetUnits !== undefined) self.polygonOffsetUnits = json.polygonOffsetUnits;
+    if (json.dithering !== undefined) self.dithering = json.dithering;
+    if (json.alphaToCoverage !== undefined) self.alphaToCoverage = json.alphaToCoverage;
+    if (json.premultipliedAlpha !== undefined) self.premultipliedAlpha = json.premultipliedAlpha;
+    if (json.forceSinglePass !== undefined) self.forceSinglePass = json.forceSinglePass;
+    if (json.allowOverride !== undefined) self.allowOverride = json.allowOverride;
+    if (json.visible !== undefined) self.visible = json.visible;
+    if (json.toneMapped !== undefined) self.toneMapped = json.toneMapped;
+    if (json.userData !== undefined) self.userData = json.userData;
+    if (json.vertexColors !== undefined) {
+      if (typeof json.vertexColors === "number") {
+        self.vertexColors = json.vertexColors > 0;
+      } else {
+        self.vertexColors = json.vertexColors;
+      }
+    }
+    if (json.size !== undefined) self.size = json.size;
+    if (json.sizeAttenuation !== undefined) self.sizeAttenuation = json.sizeAttenuation;
+    if (json.map !== undefined) self.map = textures[json.map] || null;
+    if (json.matcap !== undefined) self.matcap = textures[json.matcap] || null;
+    if (json.alphaMap !== undefined) self.alphaMap = textures[json.alphaMap] || null;
+    if (json.bumpMap !== undefined) self.bumpMap = textures[json.bumpMap] || null;
+    if (json.bumpScale !== undefined) self.bumpScale = json.bumpScale;
+    if (json.normalMap !== undefined) self.normalMap = textures[json.normalMap] || null;
+    if (json.normalMapType !== undefined) self.normalMapType = json.normalMapType;
+    if (json.normalScale !== undefined) {
+      JsValue normalScale = json.normalScale;
+      if ((_Array["isArray"](normalScale) as bool) === false) {
+        // Blender exporter used to export a scalar. See #7459
+        normalScale = [normalScale, normalScale];
+      }
+      self.normalScale = new Vector2().fromArray(normalScale);
+    }
+    if (json.displacementMap !== undefined) self.displacementMap = textures[json.displacementMap] || null;
+    if (json.displacementScale !== undefined) self.displacementScale = json.displacementScale;
+    if (json.displacementBias !== undefined) self.displacementBias = json.displacementBias;
+    if (json.roughnessMap !== undefined) self.roughnessMap = textures[json.roughnessMap] || null;
+    if (json.metalnessMap !== undefined) self.metalnessMap = textures[json.metalnessMap] || null;
+    if (json.emissiveMap !== undefined) self.emissiveMap = textures[json.emissiveMap] || null;
+    if (json.emissiveIntensity !== undefined) self.emissiveIntensity = json.emissiveIntensity;
+    if (json.specularMap !== undefined) self.specularMap = textures[json.specularMap] || null;
+    if (json.specularIntensityMap !== undefined) self.specularIntensityMap = textures[json.specularIntensityMap] || null;
+    if (json.specularColorMap !== undefined) self.specularColorMap = textures[json.specularColorMap] || null;
+    if (json.envMap !== undefined) self.envMap = textures[json.envMap] || null;
+    if (json.envMapRotation !== undefined) self.envMapRotation.fromArray(json.envMapRotation);
+    if (json.envMapIntensity !== undefined) self.envMapIntensity = json.envMapIntensity;
+    if (json.reflectivity !== undefined) self.reflectivity = json.reflectivity;
+    if (json.refractionRatio !== undefined) self.refractionRatio = json.refractionRatio;
+    if (json.lightMap !== undefined) self.lightMap = textures[json.lightMap] || null;
+    if (json.lightMapIntensity !== undefined) self.lightMapIntensity = json.lightMapIntensity;
+    if (json.aoMap !== undefined) self.aoMap = textures[json.aoMap] || null;
+    if (json.aoMapIntensity !== undefined) self.aoMapIntensity = json.aoMapIntensity;
+    if (json.gradientMap !== undefined) self.gradientMap = textures[json.gradientMap] || null;
+    if (json.clearcoatMap !== undefined) self.clearcoatMap = textures[json.clearcoatMap] || null;
+    if (json.clearcoatRoughnessMap !== undefined) self.clearcoatRoughnessMap = textures[json.clearcoatRoughnessMap] || null;
+    if (json.clearcoatNormalMap !== undefined) self.clearcoatNormalMap = textures[json.clearcoatNormalMap] || null;
+    if (json.clearcoatNormalScale !== undefined) self.clearcoatNormalScale = new Vector2().fromArray(json.clearcoatNormalScale);
+    if (json.diffuseRoughnessMap !== undefined) self.diffuseRoughnessMap = textures[json.diffuseRoughnessMap] || null;
+    if (json.iridescenceMap !== undefined) self.iridescenceMap = textures[json.iridescenceMap] || null;
+    if (json.iridescenceThicknessMap !== undefined) self.iridescenceThicknessMap = textures[json.iridescenceThicknessMap] || null;
+    if (json.transmissionMap !== undefined) self.transmissionMap = textures[json.transmissionMap] || null;
+    if (json.thicknessMap !== undefined) self.thicknessMap = textures[json.thicknessMap] || null;
+    if (json.anisotropyMap !== undefined) self.anisotropyMap = textures[json.anisotropyMap] || null;
+    if (json.sheenColorMap !== undefined) self.sheenColorMap = textures[json.sheenColorMap] || null;
+    if (json.sheenRoughnessMap !== undefined) self.sheenRoughnessMap = textures[json.sheenRoughnessMap] || null;
+    return self;
+  }
+
+  virtual JsValue clone() {
+    JsValue self = this as JsValue;
+    return new self.constructor().copy(self);
+  }
+
+  // Members a user may have replaced (blendColor, a clipping plane) are called through the value, as upstream.
+  virtual Material copy(JsValue source) {
+    JsValue self = this as JsValue;
+    this.name = source.name as string;
+    this.blending = source.blending as int;
+    this.side = source.side as int;
+    this.vertexColors = source.vertexColors as bool;
+    this.opacity = source.opacity as float;
+    this.transparent = source.transparent as bool;
+    this.blendSrc = source.blendSrc as int;
+    this.blendDst = source.blendDst as int;
+    this.blendEquation = source.blendEquation as int;
+    this.blendSrcAlpha = source.blendSrcAlpha;
+    this.blendDstAlpha = source.blendDstAlpha;
+    this.blendEquationAlpha = source.blendEquationAlpha;
+    self.blendColor.copy(source.blendColor);
+    this.blendAlpha = source.blendAlpha as float;
+    this.depthFunc = source.depthFunc as int;
+    this.depthTest = source.depthTest as bool;
+    this.depthWrite = source.depthWrite as bool;
+    this.stencilWriteMask = source.stencilWriteMask as int;
+    this.stencilFunc = source.stencilFunc as int;
+    this.stencilRef = source.stencilRef as int;
+    this.stencilFuncMask = source.stencilFuncMask as int;
+    this.stencilFail = source.stencilFail as int;
+    this.stencilZFail = source.stencilZFail as int;
+    this.stencilZPass = source.stencilZPass as int;
+    this.stencilWrite = source.stencilWrite as bool;
+    JsValue srcPlanes = source.clippingPlanes;
+    JsValue dstPlanes = null;
+    if (srcPlanes !== null) {
+      float n = srcPlanes.length;
+      dstPlanes = new _Array(n);
+      for (float i = 0.0; i !== n; i += 1.0) {
+        dstPlanes[i] = srcPlanes[i].clone();
+      }
+    }
+    this.clippingPlanes = dstPlanes;
+    this.clipIntersection = source.clipIntersection as bool;
+    this.clipShadows = source.clipShadows as bool;
+    this.shadowSide = source.shadowSide;
+    this.colorWrite = source.colorWrite as bool;
+    this.precision = source.precision;
+    this.polygonOffset = source.polygonOffset as bool;
+    this.polygonOffsetFactor = source.polygonOffsetFactor as float;
+    this.polygonOffsetUnits = source.polygonOffsetUnits as float;
+    this.dithering = source.dithering as bool;
+    self.alphaTest = source.alphaTest;
+    this.alphaHash = source.alphaHash as bool;
+    this.alphaToCoverage = source.alphaToCoverage as bool;
+    this.premultipliedAlpha = source.premultipliedAlpha as bool;
+    this.forceSinglePass = source.forceSinglePass as bool;
+    this.allowOverride = source.allowOverride as bool;
+    this.visible = source.visible as bool;
+    this.toneMapped = source.toneMapped as bool;
+    this.userData = JSON.parse(JSON.stringify(source.userData));
+    return this;
+  }
+
+  virtual void dispose() {
+    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+  }
+}
+export constructor Material;
+
+// Accessor with upstream's 0-crossing rule: `version` is bumped when the value moves across 0 (the renderer
+// switches the ALPHATEST/clearcoat/... define). Shared by MeshPhysicalMaterial's eight accessors.
+export void defineThresholdAccessor(JsValue proto, string name, string field) {
+  defineAccessor(proto, name, ((this JsValue self) => self[field]) as JsValue,
+    ((this JsValue self, JsValue value) => {
+      if ((self[field] > 0) !== (value > 0)) {
+        self.version = self.version + 1;
+      }
+      self[field] = value;
+    }) as JsValue);
+}
+
+JsValue _proto = (Material as JsValue).prototype;
+Object.setPrototypeOf(_proto, (EventDispatcher as JsValue).prototype);
+Object.setPrototypeOf(Material as JsValue, EventDispatcher as JsValue);
+defineThresholdAccessor(_proto, "alphaTest", "_alphaTest");
+defineAccessor(_proto, "needsUpdate", undefined,
+  ((this JsValue self, JsValue value) => {
+    if (value === true) self.version = self.version + 1;
+  }) as JsValue);

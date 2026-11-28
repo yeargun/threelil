@@ -47,3 +47,20 @@ which compiles and dispatches as wanted.
 
 `if ((a && b) && (a.isVector2 && b.isVector2))` → "expected `bool`, found `JsValue`". Workaround: `(...).truthy()`.
 R12 lists truthiness as open; noted so the materials `setValues` port (same shape, 20 classes) keeps the form.
+
+## 1 (cont.). Measured cost on the materials (round 2)
+
+The 15 material subclasses pre-fill 6,117 B raw of `this.f=<default>` writes in their constructors
+(`constructor(a){super();this.isPointsMaterial=!1;this.color=null;...;this.isPointsMaterial=!0;...}`), which is more
+than the slice's raw loss: the materials slice is +41,364 B raw in threelil against +40,608 B upstream (oxc), and
+about 35.2 KB without the pre-fill. Speed: `new MeshStandardMaterial({...})` 1.07–1.5x upstream while `new MeshBasicMaterial()`
+(fewer subclass fields) is 0.77–0.83x (the base Material is a pre-fill-free base class, §3 of the design).
+Same fix wanted as above.
+
+## 6. Keyed access over a key table is far slower than named access (not a bug, a codegen opportunity)
+
+`for (i...) { v = json[keys[i]]; if (v !== undefined) this[keys[i]] = v; }` over ~150 keys: 2,074 ns with an
+empty `json` and 10,474 ns with a full one, against 27 / 424 ns for upstream's 150 named `if (json.k !== undefined)
+this.k = json.k;` statements (V8 megamorphic keyed ICs). The table was 3.6 KB raw smaller. The port uses the named
+form (Material.fromJSON). A compiler that unrolled a loop over a constant string table into named accesses (or a
+`static for` construct) would give both.

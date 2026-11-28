@@ -1,0 +1,178 @@
+// Ports of src/materials/ShaderMaterial.js and RawShaderMaterial.js (three r187).
+// `uniforms`, `defines`, `extensions` and `defaultAttributeValues` are user data (plain objects) and stay
+// JsValue; the shader strings are the built package's (build/three.module.js trims the GLSL template literals).
+import { Object } from "../host.lil";
+import { cloneUniforms, cloneUniformsGroups } from "../renderers/shaders/UniformsUtils.lil";
+import { Color } from "../math/Color.lil";
+import { Vector2 } from "../math/Vector2.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Vector4 } from "../math/Vector4.lil";
+import { Matrix3, newMatrix3 } from "../math/Matrix3.lil";
+import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Material } from "./Material.lil";
+
+JsValue _MaterialBase = (Material as JsValue).prototype;
+
+export class ShaderMaterial extends Material {
+  bool isShaderMaterial;
+  JsValue defines;
+  JsValue uniforms;
+  JsValue uniformsGroups;
+  string vertexShader;
+  string fragmentShader;
+  float linewidth;
+  bool wireframe;
+  float wireframeLinewidth;
+  bool fog;
+  bool lights;
+  bool clipping;
+  JsValue extensions;
+  JsValue defaultAttributeValues;
+  JsValue index0AttributeName;
+  bool uniformsNeedUpdate;
+  JsValue glslVersion;
+
+  init(JsValue parameters) {
+    super();
+    this.isShaderMaterial = true;
+    this.type = "ShaderMaterial";
+    this.defines = JS.object();
+    this.uniforms = JS.object();
+    this.uniformsGroups = [] as JsValue;
+    this.vertexShader = "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}";
+    this.fragmentShader = "void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}";
+    this.linewidth = 1.0;
+    this.wireframe = false;
+    this.wireframeLinewidth = 1.0;
+    this.fog = false;
+    this.lights = false;
+    this.clipping = false;
+    this.forceSinglePass = true;
+    this.extensions = JS.object("clipCullDistance", false, "multiDraw", false);
+    this.defaultAttributeValues = JS.object("color", [1, 1, 1] as JsValue, "uv", [0, 0] as JsValue, "uv1", [0, 0] as JsValue);
+    this.index0AttributeName = undefined;
+    this.uniformsNeedUpdate = false;
+    this.glslVersion = null;
+    if (parameters !== undefined) {
+      (this as JsValue).setValues(parameters);
+    }
+  }
+
+  override Material copy(JsValue source) {
+    _MaterialBase.copy.call(this, source);
+    this.fragmentShader = source.fragmentShader as string;
+    this.vertexShader = source.vertexShader as string;
+    this.uniforms = cloneUniforms(source.uniforms);
+    this.uniformsGroups = cloneUniformsGroups(source.uniformsGroups);
+    this.defines = Object.assign(JS.object(), source.defines);
+    this.wireframe = source.wireframe as bool;
+    this.wireframeLinewidth = source.wireframeLinewidth as float;
+    this.fog = source.fog as bool;
+    this.lights = source.lights as bool;
+    this.clipping = source.clipping as bool;
+    this.extensions = Object.assign(JS.object(), source.extensions);
+    this.glslVersion = source.glslVersion;
+    this.defaultAttributeValues = Object.assign(JS.object(), source.defaultAttributeValues);
+    this.index0AttributeName = source.index0AttributeName;
+    this.uniformsNeedUpdate = source.uniformsNeedUpdate as bool;
+    return this;
+  }
+
+  override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
+    JsValue data = _MaterialBase.toJSON.call(this, meta);
+    data.glslVersion = self.glslVersion;
+    JsValue out = JS.object();
+    data.uniforms = out;
+    JsValue uniforms = self.uniforms;
+    for (string name in uniforms) {
+      JsValue uniform = uniforms[name];
+      JsValue value = uniform.value;
+      if ((value && value.isTexture).truthy()) {
+        out[name] = JS.object("type", "t", "value", value.toJSON(meta).uuid);
+      } else if ((value && value.isColor).truthy()) {
+        out[name] = JS.object("type", "c", "value", value.getHex());
+      } else if ((value && value.isVector2).truthy()) {
+        out[name] = JS.object("type", "v2", "value", value.toArray());
+      } else if ((value && value.isVector3).truthy()) {
+        out[name] = JS.object("type", "v3", "value", value.toArray());
+      } else if ((value && value.isVector4).truthy()) {
+        out[name] = JS.object("type", "v4", "value", value.toArray());
+      } else if ((value && value.isMatrix3).truthy()) {
+        out[name] = JS.object("type", "m3", "value", value.toArray());
+      } else if ((value && value.isMatrix4).truthy()) {
+        out[name] = JS.object("type", "m4", "value", value.toArray());
+      } else {
+        out[name] = JS.object("value", value);
+      }
+    }
+    if (Object.keys(self.defines).length > 0) data.defines = self.defines;
+    data.vertexShader = self.vertexShader;
+    data.fragmentShader = self.fragmentShader;
+    data.lights = self.lights;
+    data.clipping = self.clipping;
+    JsValue extensions = JS.object();
+    JsValue ext = self.extensions;
+    for (string key in ext) {
+      if (ext[key] === true) extensions[key] = true;
+    }
+    if (Object.keys(extensions).length > 0) data.extensions = extensions;
+    return data;
+  }
+
+  override JsValue fromJSON(JsValue json, JsValue textures) {
+    JsValue self = this as JsValue;
+    _MaterialBase.fromJSON.call(this, json, textures);
+    if (json.uniforms !== undefined) {
+      for (string name in json.uniforms) {
+        JsValue uniform = json.uniforms[name];
+        self.uniforms[name] = JS.object();
+        JsValue type = uniform.type;
+        JsValue v = uniform.value;
+        JsValue value;
+        if (type === "t") {
+          value = textures[v] || null;
+        } else if (type === "c") {
+          value = new Color(undefined, undefined, undefined).setHex(v as float);
+        } else if (type === "v2") {
+          value = new Vector2().fromArray(v);
+        } else if (type === "v3") {
+          value = new Vector3().fromArray(v);
+        } else if (type === "v4") {
+          value = new Vector4().fromArray(v);
+        } else if (type === "m3") {
+          value = newMatrix3().fromArray(v);
+        } else if (type === "m4") {
+          value = newMatrix4().fromArray(v);
+        } else {
+          value = v;
+        }
+        self.uniforms[name].value = value;
+      }
+    }
+    if (json.defines !== undefined) self.defines = json.defines;
+    if (json.vertexShader !== undefined) self.vertexShader = json.vertexShader;
+    if (json.fragmentShader !== undefined) self.fragmentShader = json.fragmentShader;
+    if (json.glslVersion !== undefined) self.glslVersion = json.glslVersion;
+    if (json.extensions !== undefined) {
+      for (string key in json.extensions) {
+        self.extensions[key] = json.extensions[key];
+      }
+    }
+    if (json.lights !== undefined) self.lights = json.lights;
+    if (json.clipping !== undefined) self.clipping = json.clipping;
+    return self;
+  }
+}
+export constructor ShaderMaterial;
+
+export class RawShaderMaterial extends ShaderMaterial {
+  bool isRawShaderMaterial;
+
+  init(JsValue parameters) {
+    super(parameters);
+    this.isRawShaderMaterial = true;
+    this.type = "RawShaderMaterial";
+  }
+}
+export constructor RawShaderMaterial;

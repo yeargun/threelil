@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 226 | 995,939 |
-| todo | 161 | 1,231,271 |
+| converted | 245 | 1,162,575 |
+| todo | 142 | 1,064,635 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -151,25 +151,25 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/loaders/MaterialLoader.js` | 4,560 | todo |  |
 | `src/loaders/ObjectLoader.js` | 32,332 | todo |  |
 | `src/loaders/TextureLoader.js` | 2,138 | converted | upstream TextureLoader.tests; loaders-texture.diff (mocked document: texture state on load/error, Cache, path/crossOrigin) |
-| `src/materials/LineBasicMaterial.js` | 2,583 | todo |  |
-| `src/materials/LineDashedMaterial.js` | 1,595 | todo |  |
-| `src/materials/Material.js` | 43,770 | todo |  |
-| `src/materials/Materials.js` | 1,428 | todo |  |
-| `src/materials/MeshBasicMaterial.js` | 7,031 | todo |  |
-| `src/materials/MeshDepthMaterial.js` | 4,352 | todo |  |
-| `src/materials/MeshDistanceMaterial.js` | 3,808 | todo |  |
-| `src/materials/MeshLambertMaterial.js` | 12,445 | todo |  |
-| `src/materials/MeshMatcapMaterial.js` | 7,519 | todo |  |
-| `src/materials/MeshNormalMaterial.js` | 4,927 | todo |  |
-| `src/materials/MeshPhongMaterial.js` | 12,940 | todo |  |
-| `src/materials/MeshPhysicalMaterial.js` | 18,164 | todo |  |
-| `src/materials/MeshStandardMaterial.js` | 13,835 | todo |  |
-| `src/materials/MeshToonMaterial.js` | 9,742 | todo |  |
-| `src/materials/PointsMaterial.js` | 3,740 | todo |  |
-| `src/materials/RawShaderMaterial.js` | 1,031 | todo |  |
-| `src/materials/ShaderMaterial.js` | 12,619 | todo |  |
-| `src/materials/ShadowMaterial.js` | 1,758 | todo |  |
-| `src/materials/SpriteMaterial.js` | 3,349 | todo |  |
+| `src/materials/LineBasicMaterial.js` | 2,583 | converted | `src/materials/Materials.lil`; LineBasicMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/LineDashedMaterial.js` | 1,595 | converted | `src/materials/Materials.lil`; LineDashedMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/Material.js` | 43,770 | converted | `src/materials/Material.lil`; Material.tests.js green; materials.diff.mjs 21,000 steps (construct with random params + warnings, setValues, copy/clone across classes, toJSON root/meta, fromJSON, 0-crossing accessors + needsUpdate, dispose, hooks) + class shape + own-key order; typed renderer fields; base class linked to EventDispatcher (pre-fill workaround); toJSON/fromJSON key tables |
+| `src/materials/Materials.js` | 1,428 | converted | index: all 18 names exported by `src/three.lil`; exports.diff.mjs |
+| `src/materials/MeshBasicMaterial.js` | 7,031 | converted | `src/materials/Materials.lil`; MeshBasicMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshDepthMaterial.js` | 4,352 | converted | `src/materials/Materials.lil`; MeshDepthMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshDistanceMaterial.js` | 3,808 | converted | `src/materials/Materials.lil`; MeshDistanceMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshLambertMaterial.js` | 12,445 | converted | `src/materials/Materials.lil`; MeshLambertMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshMatcapMaterial.js` | 7,519 | converted | `src/materials/Materials.lil`; MeshMatcapMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshNormalMaterial.js` | 4,927 | converted | `src/materials/Materials.lil`; MeshNormalMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshPhongMaterial.js` | 12,940 | converted | `src/materials/Materials.lil`; MeshPhongMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshPhysicalMaterial.js` | 18,164 | converted | `src/materials/Materials.lil`; MeshPhysicalMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order; 8 version-bumping accessors, reflectivity/ior, iridescenceThicknessRange |
+| `src/materials/MeshStandardMaterial.js` | 13,835 | converted | `src/materials/Materials.lil`; MeshStandardMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/MeshToonMaterial.js` | 9,742 | converted | `src/materials/Materials.lil`; MeshToonMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/PointsMaterial.js` | 3,740 | converted | `src/materials/Materials.lil`; PointsMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/RawShaderMaterial.js` | 1,031 | converted | `src/materials/ShaderMaterial.lil`; RawShaderMaterial.tests.js green; materials.diff.mjs + class shape |
+| `src/materials/ShaderMaterial.js` | 12,619 | converted | `src/materials/ShaderMaterial.lil`; ShaderMaterial.tests.js green; materials.diff.mjs (uniform toJSON/fromJSON, copy via UniformsUtils) + class shape |
+| `src/materials/ShadowMaterial.js` | 1,758 | converted | `src/materials/Materials.lil`; ShadowMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
+| `src/materials/SpriteMaterial.js` | 3,349 | converted | `src/materials/Materials.lil`; SpriteMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |
 | `src/math/Box2.js` | 9,518 | converted | 1334 upstream unit tests, same list as upstream (Box2.tests.js 24/24, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/Box3.js` | 21,515 | converted | 1334 upstream unit tests, same list as upstream (Box3.tests.js 35/35, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/Color.js` | 26,003 | converted | 1334 upstream unit tests, same list as upstream (Color.tests.js green, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |

@@ -60,21 +60,50 @@ code are the next suspects).
 Size (prod, effort 16, whole bundle): 116,007 / 35,297 / 29,213 B (raw/gzip -9/brotli -Z) before the textures,
 129,233 / 38,705 / 32,018 after: textures cost +13,226 / +3,408 / +2,805 B.
 
-## 4. Materials plan (next rounds)
+## 4. Materials (round 2)
 
-- `Material` base as a LilScript base class (same pre-fill workaround) with the webgl §2 fields typed:
-  `blending`, `side`, `depthFunc`, `blendSrc/Dst/Equation`, `stencilFunc/Fail/ZFail/ZPass`, `stencilRef`,
-  `stencilWriteMask`, `stencilFuncMask` (`int`), `blendSrcAlpha/DstAlpha/EquationAlpha`, `shadowSide`,
-  `precision`, `clippingPlanes` (`JsValue`: null or value), `opacity`, `alphaHash`, `polygonOffsetFactor/Units`,
-  `blendAlpha` (`float`), flags `bool`, `version` (`float`, bumped by the `needsUpdate` setter exactly as
-  upstream), `_alphaTest` with the `alphaTest` accessor bumping `version` when crossing 0.
-- `setValues` and `toJSON` are the large shared bodies; every material subclass only declares fields and its
-  `copy`. `toJSON` keeps upstream's key order (it is visible).
-- `onBeforeCompile`, `customProgramCacheKey`, `onBuild`, `onBeforeRender` stay prototype methods (webgl calls
-  them dynamically); the program cache key moves to an int bitset built from the typed fields on the webgl
-  side.
-- Differential tests: construct/setValues/copy/clone/toJSON across all 20 materials, `ObjectLoader`/
-  `MaterialLoader` round trips once the loaders lane lands MaterialLoader.
+- `Material` is a LilScript base class linked to EventDispatcher like Texture (§3), `id` defined last (same
+  deviation: last among Material's own keys in `Reflect.ownKeys`). Typed fields per webgl §2: `blending`, `side`,
+  `blendSrc/Dst/Equation`, `depthFunc`, `stencil*` (`int`), `opacity`, `blendAlpha`, `polygonOffsetFactor/Units`,
+  `version`, `_alphaTest` (`float`), flags `bool`, `blendColor` (`Color`). Upstream `null` defaults stay `JsValue`:
+  `blendSrcAlpha/DstAlpha/EquationAlpha`, `shadowSide`, `precision`, `clippingPlanes`.
+- `alphaTest` and MeshPhysicalMaterial's eight 0-crossing accessors (`anisotropy`, `clearcoat`, `sheen`, ...) share
+  one helper (`defineThresholdAccessor`): prototype get/set, `version` bumped when the value crosses 0.
+  `reflectivity` stays an own non-enumerable accessor per instance, defined after `ior` as upstream (the get/set
+  functions are shared module values instead of per-instance closures: not observable through the API).
+  **Deviation**: it comes last in `Reflect.ownKeys` (upstream: after `ior`), because the derived-class pre-fill
+  (compiler-issues/materials.md 1) creates every declared field before the `defineProperty` runs. Non-enumerable,
+  so `Object.keys`, for-in, JSON and spread are unchanged; goes away with issue 1.
+- `toJSON`: the 43 always-written keys are one object literal (`metadata` first, as upstream); the ~120
+  conditional ones walk a key table (spec string split once at module start into char-code kinds and keys), in
+  upstream's statement order, so the output key order is upstream's. Reads each property once instead of up to
+  twice (internal call order). Measured (300 x MeshPhysicalMaterial.toJSON): table with per-call `charAt/slice`
+  12.1x upstream; kinds precomputed 1.85x; literal head 1.03–1.7x (shared machine noise).
+- `fromJSON`: named statements as upstream. A key table was 3.6 KB raw smaller but 25x slower (2,074 / 10,474 ns
+  per call for empty / full json vs upstream 27 / 424 ns; now 26 / 395 ns): keyed access misses V8's inline
+  caches (compiler-issues/materials.md 6). ObjectLoader.parse is a published benchmark, so speed wins.
+- Subclasses (15 in `Materials.lil`, ShaderMaterial + RawShaderMaterial in `ShaderMaterial.lil`) declare their
+  fields typed (`Color`, `Vector2`, `Euler`, `float`, `int` for `combine`/`normalMapType`/`depthPacking`, maps
+  `JsValue`), end construction with `setValues(parameters)` through the value, and call the parent's `copy` as
+  `Parent.prototype.copy.call(this, source)` (= upstream `super.copy`, looked up at call time). They still pay the
+  derived-class pre-fill (compiler-issues/materials.md 1).
+- ShaderMaterial's default shaders are the built package's strings (build/three.module.js trims the template
+  literals), so the differential test compares against `vendor/three/build/three.module.js`.
+- `onBeforeCompile`, `onBeforeRender`, `customProgramCacheKey` stay prototype methods (users assign them on
+  instances). `customProgramCacheKey()` returns the compiled function's source, which differs from upstream's
+  text; program cache keys are internal (brief: not fixed), equality between materials is what the renderer uses.
+- Differential test: test/differential/materials.diff.mjs (21,000 steps against the built package, 18 class
+  shapes, own-key order of every class).
+
+Size (prod, effort 16, whole bundle, gzip -9 / brotli 11): 313,819 / 73,709 / 61,002 B before the materials,
+355,183 / 80,389 / 66,484 after: materials cost +41,364 / +6,680 / +5,482 B. Upstream on the converted boundary
+(build-original, best lane) +40,608 / +7,015 / +5,429 B. Gzip wins; raw (+756) and brotli (+53) lose, and the
+derived-class pre-fill alone is 6,117 B raw of the slice (compiler-issues/materials.md 1).
+
+Speed (prod, `node benchmarks/run.mjs materials --runs 5`, threelil/upstream, shared machine): MeshBasicMaterial
+construct 0.77–0.83, MeshStandardMaterial construct+params 1.07–1.50 (pre-fill), MeshPhysicalMaterial construct
+0.26–0.34, clone 0.91–1.22, per-frame field reads with needsUpdate 0.94–1.18, clearcoat set (0-crossing accessor)
+0.03–0.05, setValues 0.89–1.10, toJSON 1.03–1.79, fromJSON 0.99.
 
 ## 5. DOM edge
 
