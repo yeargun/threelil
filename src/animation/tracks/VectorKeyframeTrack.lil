@@ -1,0 +1,14 @@
+// Port of src/animation/tracks/VectorKeyframeTrack.js (three r187).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+
+export class VectorKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values, JsValue interpolation) {
+    super(name, times, values, interpolation);
+  }
+
+}
+export constructor VectorKeyframeTrack;
+
+JsValue proto = (VectorKeyframeTrack as JsValue).prototype;
+proto.ValueTypeName = "vector";
+

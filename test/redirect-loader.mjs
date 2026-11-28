@@ -18,7 +18,7 @@ for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
 // upstream module is redirected once threelil provides all of its *public* names; its internal helpers (utils.js
 // `arrayMin`, ColorManagement.js `SRGBToLinear`...: stateless functions and constants that `three` does not
 // export) keep coming from upstream's own file.
-const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils' };
+const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils', 'src/animation/AnimationUtils.js': 'AnimationUtils' };
 const threePublic = new Set(Object.keys(await import(pathToFileURL(resolvePath(root, 'vendor/three/build/three.module.js')).href)));
 const redirected = new Map();
 for (const [file, names] of Object.entries(upstreamExports)) {

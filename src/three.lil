@@ -150,3 +150,24 @@ export { ShaderChunk, UniformsUtils };
 // --- core I (Raycaster) ---
 // --- end core I ---
 // --- end lane core ---
+// --- lane animation ---
+import { AnimationUtils } from "./animation/AnimationUtils.lil";
+import { KeyframeTrack } from "./animation/KeyframeTrack.lil";
+import { BooleanKeyframeTrack } from "./animation/tracks/BooleanKeyframeTrack.lil";
+import { ColorKeyframeTrack } from "./animation/tracks/ColorKeyframeTrack.lil";
+import { NumberKeyframeTrack } from "./animation/tracks/NumberKeyframeTrack.lil";
+import { QuaternionKeyframeTrack } from "./animation/tracks/QuaternionKeyframeTrack.lil";
+import { StringKeyframeTrack } from "./animation/tracks/StringKeyframeTrack.lil";
+import { VectorKeyframeTrack } from "./animation/tracks/VectorKeyframeTrack.lil";
+import { AnimationClip } from "./animation/AnimationClip.lil";
+export { AnimationUtils, KeyframeTrack, BooleanKeyframeTrack, ColorKeyframeTrack, NumberKeyframeTrack, QuaternionKeyframeTrack, StringKeyframeTrack, VectorKeyframeTrack, AnimationClip };
+export constructor AnimationUtils;
+export constructor KeyframeTrack;
+export constructor BooleanKeyframeTrack;
+export constructor ColorKeyframeTrack;
+export constructor NumberKeyframeTrack;
+export constructor QuaternionKeyframeTrack;
+export constructor StringKeyframeTrack;
+export constructor VectorKeyframeTrack;
+export constructor AnimationClip;
+// --- end lane animation ---

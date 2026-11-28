@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 180 | 681,415 |
-| todo | 207 | 1,545,795 |
+| converted | 189 | 727,621 |
+| todo | 198 | 1,499,589 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -20,19 +20,19 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/Three.Legacy.js` | 0 | todo |  |
 | `src/Three.js` | 561 | todo |  |
 | `src/animation/AnimationAction.js` | 19,860 | todo |  |
-| `src/animation/AnimationClip.js` | 11,686 | todo |  |
+| `src/animation/AnimationClip.js` | 11,686 | converted | AnimationClip.tests.js green; Animation.diff.mjs (parse/toJSON/clone/trim/optimize/validate/morph sequences/findByName), JS subclass parse/clone |
 | `src/animation/AnimationMixer.js` | 19,624 | todo |  |
 | `src/animation/AnimationObjectGroup.js` | 10,105 | todo |  |
-| `src/animation/AnimationUtils.js` | 12,715 | todo |  |
-| `src/animation/KeyframeTrack.js` | 14,947 | todo |  |
+| `src/animation/AnimationUtils.js` | 12,715 | converted | AnimationUtils.lil; namespace-redirected; animation tests green; Animation.diff.mjs (subclip, makeClipAdditive, getKeyframeOrder, sortedArray, convertArray, flattenJSON via parse) 21,000 steps equal, static name/length |
+| `src/animation/KeyframeTrack.js` | 14,947 | converted | KeyframeTrack.tests.js green; Animation.diff.mjs 21,000 steps equal (all ops, console output, typed-array types, factory identity), shape + JS subclass static toJSON |
 | `src/animation/PropertyBinding.js` | 18,237 | todo |  |
 | `src/animation/PropertyMixer.js` | 8,069 | todo |  |
-| `src/animation/tracks/BooleanKeyframeTrack.js` | 1,407 | todo |  |
-| `src/animation/tracks/ColorKeyframeTrack.js` | 865 | todo |  |
-| `src/animation/tracks/NumberKeyframeTrack.js` | 873 | todo |  |
-| `src/animation/tracks/QuaternionKeyframeTrack.js` | 1,440 | todo |  |
-| `src/animation/tracks/StringKeyframeTrack.js` | 1,401 | todo |  |
-| `src/animation/tracks/VectorKeyframeTrack.js` | 872 | todo |  |
+| `src/animation/tracks/BooleanKeyframeTrack.js` | 1,407 | converted | tracks/BooleanKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
+| `src/animation/tracks/ColorKeyframeTrack.js` | 865 | converted | tracks/ColorKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
+| `src/animation/tracks/NumberKeyframeTrack.js` | 873 | converted | tracks/NumberKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
+| `src/animation/tracks/QuaternionKeyframeTrack.js` | 1,440 | converted | tracks/QuaternionKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
+| `src/animation/tracks/StringKeyframeTrack.js` | 1,401 | converted | tracks/StringKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
+| `src/animation/tracks/VectorKeyframeTrack.js` | 872 | converted | tracks/VectorKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
 | `src/audio/Audio.js` | 15,238 | todo |  |
 | `src/audio/AudioAnalyser.js` | 2,328 | todo |  |
 | `src/audio/AudioContext.js` | 631 | converted | upstream AudioContext.tests; loaders-base.diff |

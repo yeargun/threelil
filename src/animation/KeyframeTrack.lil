@@ -1,0 +1,339 @@
+// Port of src/animation/KeyframeTrack.js (three r187).
+// The track is a construction-time object (parsing, clip edits); the per-frame work happens in the interpolants
+// it creates. Its public surface is prototype-driven upstream and stays so: subclasses (tracks/*, loaders,
+// user code) replace `ValueTypeName`, `*BufferType`, `DefaultInterpolation` and the `InterpolantFactoryMethod*`
+// members on their prototype, `getInterpolation` compares `createInterpolant` against them by identity, and
+// GLTFLoader installs its own `createInterpolant` on instances. So members are read through `this` dynamically.
+import { Object, Error, defineMethod } from "../host.lil";
+import { InterpolateLinear, InterpolateSmooth, InterpolateDiscrete, InterpolateBezier } from "../constants.lil";
+import { CubicInterpolant } from "../math/interpolants/CubicInterpolant.lil";
+import { LinearInterpolant } from "../math/interpolants/LinearInterpolant.lil";
+import { DiscreteInterpolant } from "../math/interpolants/DiscreteInterpolant.lil";
+import { BezierInterpolant } from "../math/interpolants/BezierInterpolant.lil";
+import { convertArray, hasTangents } from "./AnimationUtils.lil";
+import { warn, error, isTypedArray } from "../utils.lil";
+
+extern JsValue isNaN;
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+
+export class KeyframeTrack {
+  JsValue name;
+  JsValue times;
+  JsValue values;
+
+  init(JsValue name, JsValue times, JsValue values, JsValue interpolation) {
+    if (name === undefined) throw new Error("THREE.KeyframeTrack: track name is undefined");
+    if (times === undefined || times.length === 0) throw new Error("THREE.KeyframeTrack: no keyframes in track named " + name);
+    JsValue self = this as JsValue;
+    this.name = name;
+    this.times = convertArray(times, self.TimeBufferType);
+    this.values = convertArray(values, self.ValueBufferType);
+    self.setInterpolation(interpolation || self.DefaultInterpolation);
+  }
+
+  JsValue InterpolantFactoryMethodDiscrete(JsValue result) {
+    return new DiscreteInterpolant(this.times, this.values, (this as JsValue).getValueSize(), result) as JsValue;
+  }
+
+  JsValue InterpolantFactoryMethodLinear(JsValue result) {
+    return new LinearInterpolant(this.times, this.values, (this as JsValue).getValueSize(), result) as JsValue;
+  }
+
+  JsValue InterpolantFactoryMethodSmooth(JsValue result) {
+    return new CubicInterpolant(this.times, this.values, (this as JsValue).getValueSize(), result) as JsValue;
+  }
+
+  JsValue InterpolantFactoryMethodBezier(JsValue result) {
+    JsValue interpolant = new BezierInterpolant(this.times, this.values, (this as JsValue).getValueSize(), result) as JsValue;
+    JsValue settings = (this as JsValue).settings;
+    if (settings as bool) {
+      interpolant.inTangents = settings.inTangents;
+      interpolant.outTangents = (this as JsValue).settings.outTangents;
+    }
+    return interpolant;
+  }
+
+  JsValue setInterpolation(JsValue interpolation) {
+    JsValue self = this as JsValue;
+    JsValue factoryMethod = undefined;
+    if (interpolation === InterpolateDiscrete) {
+      factoryMethod = self.InterpolantFactoryMethodDiscrete;
+    } else if (interpolation === InterpolateLinear) {
+      factoryMethod = self.InterpolantFactoryMethodLinear;
+    } else if (interpolation === InterpolateSmooth) {
+      factoryMethod = self.InterpolantFactoryMethodSmooth;
+    } else if (interpolation === InterpolateBezier) {
+      factoryMethod = self.InterpolantFactoryMethodBezier;
+    }
+
+    if (factoryMethod === undefined) {
+      JsValue message = "unsupported interpolation for " + self.ValueTypeName + " keyframe track named " + self.name;
+      if (self.createInterpolant === undefined) {
+        // fall back to default, unless the default itself is messed up
+        if (interpolation !== self.DefaultInterpolation) {
+          self.setInterpolation(self.DefaultInterpolation);
+        } else {
+          throw new Error(message); // fatal, in this case
+        }
+      }
+      warn("KeyframeTrack:", message);
+      return self;
+    }
+
+    self.createInterpolant = factoryMethod;
+    return self;
+  }
+
+  JsValue getInterpolation() {
+    JsValue self = this as JsValue;
+    JsValue ci = self.createInterpolant;
+    if (ci === self.InterpolantFactoryMethodDiscrete) return InterpolateDiscrete;
+    if (ci === self.InterpolantFactoryMethodLinear) return InterpolateLinear;
+    if (ci === self.InterpolantFactoryMethodSmooth) return InterpolateSmooth;
+    if (ci === self.InterpolantFactoryMethodBezier) return InterpolateBezier;
+    return undefined;
+  }
+
+  JsValue getValueSize() {
+    return this.values.length / this.times.length;
+  }
+
+  JsValue shift(JsValue timeOffset) {
+    JsValue self = this as JsValue;
+    if (timeOffset !== 0.0) {
+      JsValue times = this.times;
+      JsValue n = times.length;
+      for (JsValue i = 0; i !== n; i = i + 1) {
+        times[i] = times[i] + timeOffset;
+      }
+      if (hasTangents(self.settings)) {
+        shiftTangentTimes(self.settings.inTangents, timeOffset);
+        shiftTangentTimes(self.settings.outTangents, timeOffset);
+      }
+    }
+    return self;
+  }
+
+  JsValue scale(JsValue timeScale) {
+    JsValue self = this as JsValue;
+    if (timeScale !== 1.0) {
+      JsValue times = this.times;
+      JsValue n = times.length;
+      for (JsValue i = 0; i !== n; i = i + 1) {
+        times[i] = times[i] * timeScale;
+      }
+      if (hasTangents(self.settings)) {
+        scaleTangentTimes(self.settings.inTangents, timeScale);
+        scaleTangentTimes(self.settings.outTangents, timeScale);
+      }
+    }
+    return self;
+  }
+
+  JsValue trim(JsValue startTime, JsValue endTime) {
+    JsValue self = this as JsValue;
+    JsValue times = this.times;
+    float nKeys = times.length;
+    float from = 0.0;
+    float to = nKeys - 1.0;
+
+    while (from != nKeys && times[from] < startTime) from += 1.0;
+    while (to != -1.0 && times[to] > endTime) to -= 1.0;
+    to += 1.0; // inclusive -> exclusive bound
+
+    if (from != 0.0 || to != nKeys) {
+      // empty tracks are forbidden, so keep at least one keyframe
+      if (from >= to) {
+        to = to.max(1.0);
+        from = to - 1.0;
+      }
+      JsValue stride = self.getValueSize();
+      this.times = times.slice(from, to);
+      this.values = this.values.slice(from * stride, to * stride);
+    }
+    return self;
+  }
+
+  bool validate() {
+    JsValue self = this as JsValue;
+    bool valid = true;
+
+    JsValue valueSize = self.getValueSize();
+    if (valueSize - (valueSize as float).floor() !== 0) {
+      error("KeyframeTrack: Invalid value size in track.", self);
+      valid = false;
+    }
+
+    JsValue times = this.times;
+    JsValue values = this.values;
+    JsValue nKeys = times.length;
+
+    if (nKeys === 0) {
+      error("KeyframeTrack: Track is empty.", self);
+      valid = false;
+    }
+
+    JsValue prevTime = null;
+    for (JsValue i = 0; i !== nKeys; i = i + 1) {
+      JsValue currTime = times[i];
+      if (typeof currTime === "number" && isNaN(currTime) as bool) {
+        error("KeyframeTrack: Time is not a valid number.", self, i, currTime);
+        valid = false;
+        break;
+      }
+      if (prevTime !== null && prevTime > currTime) {
+        error("KeyframeTrack: Out of order keys.", self, i, currTime, prevTime);
+        valid = false;
+        break;
+      }
+      prevTime = currTime;
+    }
+
+    if (values !== undefined) {
+      if (isTypedArray(values)) {
+        JsValue n = values.length;
+        for (JsValue i = 0; i !== n; i = i + 1) {
+          JsValue value = values[i];
+          if (isNaN(value) as bool) {
+            error("KeyframeTrack: Value is not a valid number.", self, i, value);
+            valid = false;
+            break;
+          }
+        }
+      }
+    }
+    return valid;
+  }
+
+  JsValue optimize() {
+    // (0,0,0,0,1,1,1,0,0,0,0,0,0,0) --> (0,0,1,1,0,0)
+    JsValue self = this as JsValue;
+    // times or values may be shared with other tracks, so overwriting is unsafe
+    JsValue times = this.times.slice();
+    JsValue values = this.values.slice();
+    float stride = self.getValueSize() as float;
+    bool smoothInterpolation = self.getInterpolation() === InterpolateSmooth;
+    float lastIndex = times.length - 1.0;
+
+    float writeIndex = 1.0;
+    for (float i = 1.0; i < lastIndex; i += 1.0) {
+      bool keep = false;
+      JsValue time = times[i];
+      JsValue timeNext = times[i + 1.0];
+
+      // remove adjacent keyframes scheduled at the same time
+      if (time !== timeNext && (i != 1.0 || time !== times[0])) {
+        if (!smoothInterpolation) {
+          // remove unnecessary keyframes same as their neighbors
+          float offset = i * stride;
+          float offsetP = offset - stride;
+          float offsetN = offset + stride;
+          for (float j = 0.0; j != stride; j += 1.0) {
+            JsValue value = values[offset + j];
+            if (value !== values[offsetP + j] || value !== values[offsetN + j]) {
+              keep = true;
+              break;
+            }
+          }
+        } else {
+          keep = true;
+        }
+      }
+
+      // in-place compaction
+      if (keep) {
+        if (i != writeIndex) {
+          times[writeIndex] = times[i];
+          float readOffset = i * stride;
+          float writeOffset = writeIndex * stride;
+          for (float j = 0.0; j != stride; j += 1.0) {
+            values[writeOffset + j] = values[readOffset + j];
+          }
+        }
+        writeIndex += 1.0;
+      }
+    }
+
+    // flush last keyframe (compaction looks ahead)
+    if (lastIndex > 0.0) {
+      times[writeIndex] = times[lastIndex];
+      float readOffset = lastIndex * stride;
+      float writeOffset = writeIndex * stride;
+      for (float j = 0.0; j != stride; j += 1.0) {
+        values[writeOffset + j] = values[readOffset + j];
+      }
+      writeIndex += 1.0;
+    }
+
+    if (writeIndex != times.length) {
+      this.times = times.slice(0, writeIndex);
+      this.values = values.slice(0, writeIndex * stride);
+    } else {
+      this.times = times;
+      this.values = values;
+    }
+    return self;
+  }
+
+  JsValue clone() {
+    JsValue self = this as JsValue;
+    JsValue times = this.times.slice();
+    JsValue values = this.values.slice();
+    JsValue TypedKeyframeTrack = self.constructor;
+    JsValue track = new TypedKeyframeTrack(this.name, times, values);
+    // Interpolant argument to constructor is not saved, so copy the factory method directly.
+    track.createInterpolant = self.createInterpolant;
+    if (hasTangents(self.settings)) {
+      track.settings = JS.object("inTangents", self.settings.inTangents.slice(), "outTangents", self.settings.outTangents.slice());
+    }
+    return track;
+  }
+}
+export constructor KeyframeTrack;
+
+void shiftTangentTimes(JsValue tangents, JsValue timeOffset) {
+  // tangents are [ time, value ] pairs, so only every second entry is a time
+  JsValue n = tangents.length;
+  for (JsValue i = 0; i !== n; i = i + 2) tangents[i] = tangents[i] + timeOffset;
+}
+
+void scaleTangentTimes(JsValue tangents, JsValue timeScale) {
+  JsValue n = tangents.length;
+  for (JsValue i = 0; i !== n; i = i + 2) tangents[i] = tangents[i] * timeScale;
+}
+
+// The default per-track serialization; `KeyframeTrack.toJSON` defers to a subclass's own static toJSON.
+export JsValue trackToJSON(JsValue base, JsValue track) {
+  JsValue trackType = track.constructor;
+  JsValue json = undefined;
+  // derived classes can define a static toJSON method
+  if (trackType.toJSON !== base.toJSON) {
+    json = trackType.toJSON(track);
+  } else {
+    // by default, we assume the data can be serialized as-is
+    json = JS.object("name", track.name, "times", convertArray(track.times, _Array), "values", convertArray(track.values, _Array));
+    JsValue interpolation = track.getInterpolation();
+    if (interpolation !== track.DefaultInterpolation) {
+      json.interpolation = interpolation;
+    }
+    if (hasTangents(track.settings)) {
+      json.settings = JS.object(
+        "inTangents", convertArray(track.settings.inTangents, _Array),
+        "outTangents", convertArray(track.settings.outTangents, _Array));
+    }
+  }
+  json.type = track.ValueTypeName; // mandatory
+  return json;
+}
+
+JsValue _ctor = KeyframeTrack as JsValue;
+JsValue _toJSON = JS.method1((JsValue self, JsValue track) => trackToJSON(self, track));
+Object.defineProperty(_toJSON, "name", JS.object("value", "toJSON", "configurable", true));
+defineMethod(_ctor, "toJSON", _toJSON);
+
+JsValue proto = _ctor.prototype;
+proto.ValueTypeName = "";
+proto.TimeBufferType = _Float32Array;
+proto.ValueBufferType = _Float32Array;
+proto.DefaultInterpolation = InterpolateLinear;

@@ -1,0 +1,18 @@
+// Port of src/animation/tracks/StringKeyframeTrack.js (three r187).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+import { InterpolateDiscrete } from "../../constants.lil";
+import { Object } from "../../host.lil";
+export class StringKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values) {
+    super(name, times, values, undefined);
+  }
+
+}
+export constructor StringKeyframeTrack;
+
+JsValue proto = (StringKeyframeTrack as JsValue).prototype;
+proto.ValueTypeName = "string";
+proto.ValueBufferType = Object.getPrototypeOf([] as JsValue).constructor;
+proto.DefaultInterpolation = InterpolateDiscrete;
+proto.InterpolantFactoryMethodLinear = undefined;
+proto.InterpolantFactoryMethodSmooth = undefined;

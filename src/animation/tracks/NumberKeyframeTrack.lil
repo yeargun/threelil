@@ -1,0 +1,14 @@
+// Port of src/animation/tracks/NumberKeyframeTrack.js (three r187).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+
+export class NumberKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values, JsValue interpolation) {
+    super(name, times, values, interpolation);
+  }
+
+}
+export constructor NumberKeyframeTrack;
+
+JsValue proto = (NumberKeyframeTrack as JsValue).prototype;
+proto.ValueTypeName = "number";
+

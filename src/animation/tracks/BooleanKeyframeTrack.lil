@@ -1,0 +1,18 @@
+// Port of src/animation/tracks/BooleanKeyframeTrack.js (three r187).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+import { InterpolateDiscrete } from "../../constants.lil";
+import { Object } from "../../host.lil";
+export class BooleanKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values) {
+    super(name, times, values, undefined);
+  }
+
+}
+export constructor BooleanKeyframeTrack;
+
+JsValue proto = (BooleanKeyframeTrack as JsValue).prototype;
+proto.ValueTypeName = "bool";
+proto.ValueBufferType = Object.getPrototypeOf([] as JsValue).constructor;
+proto.DefaultInterpolation = InterpolateDiscrete;
+proto.InterpolantFactoryMethodLinear = undefined;
+proto.InterpolantFactoryMethodSmooth = undefined;

@@ -1,0 +1,251 @@
+// Port of src/animation/AnimationUtils.js (three r187).
+// `three` publishes the `AnimationUtils` class (static methods only); the module functions are what the other
+// animation files call statically. Clips and tracks are open JS values (user subclasses, loaders' tracks), so
+// their members are read dynamically, in upstream's order.
+import { Object, defineMethod } from "../host.lil";
+import { Quaternion } from "../math/Quaternion.lil";
+import { AdditiveAnimationBlendMode } from "../constants.lil";
+import { isTypedArray } from "../utils.lil";
+
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+JsValue _slice = _Array.prototype.slice;
+float _infinity = 1.0 / 0.0;
+
+export JsValue convertArray(JsValue array, JsValue type) {
+  if (!(array as bool) || array.constructor === type) return array;
+  if (typeof type.BYTES_PER_ELEMENT === "number") {
+    return new type(array); // create typed array
+  }
+  return _slice.call(array); // create Array
+}
+
+export bool hasTangents(JsValue settings) {
+  return settings !== undefined && settings.inTangents !== undefined && settings.outTangents !== undefined;
+}
+
+export JsValue getKeyframeOrder(JsValue times) {
+  float n = times.length;
+  JsValue result = new _Array(n);
+  for (float i = 0.0; i != n; i += 1.0) result[i] = i;
+  result.sort(((JsValue i, JsValue j) => times[i] - times[j]) as JsValue);
+  return result;
+}
+
+export JsValue sortedArray(JsValue values, JsValue stride, JsValue order) {
+  JsValue nValues = values.length;
+  JsValue result = new values.constructor(nValues);
+  float n = nValues as float;
+  float st = stride as float;
+  float dstOffset = 0.0;
+  for (float i = 0.0; dstOffset != n; i += 1.0) {
+    float srcOffset = (order[i] as float) * st;
+    for (float j = 0.0; j != st; j += 1.0) {
+      result[dstOffset] = values[srcOffset + j];
+      dstOffset += 1.0;
+    }
+  }
+  return result;
+}
+
+export void flattenJSON(JsValue jsonKeys, JsValue times, JsValue values, JsValue valuePropertyName) {
+  float i = 1.0;
+  JsValue key = jsonKeys[0];
+  while (key !== undefined && key[valuePropertyName] === undefined) {
+    key = jsonKeys[i];
+    i += 1.0;
+  }
+  if (key === undefined) return; // no data
+  JsValue value = key[valuePropertyName];
+  if (value === undefined) return; // no data
+
+  if (_Array["isArray"](value) as bool) {
+    while (true) {
+      value = key[valuePropertyName];
+      if (value !== undefined) {
+        times.push(key.time);
+        values.push.apply(values, value); // push all elements
+      }
+      key = jsonKeys[i];
+      i += 1.0;
+      if (key === undefined) break;
+    }
+  } else if (value.toArray !== undefined) {
+    // ...assume THREE.Math-ish
+    while (true) {
+      value = key[valuePropertyName];
+      if (value !== undefined) {
+        times.push(key.time);
+        value.toArray(values, values.length);
+      }
+      key = jsonKeys[i];
+      i += 1.0;
+      if (key === undefined) break;
+    }
+  } else {
+    // otherwise push as-is
+    while (true) {
+      value = key[valuePropertyName];
+      if (value !== undefined) {
+        times.push(key.time);
+        values.push(value);
+      }
+      key = jsonKeys[i];
+      i += 1.0;
+      if (key === undefined) break;
+    }
+  }
+}
+
+export JsValue subclip(JsValue sourceClip, JsValue name, JsValue startFrame, JsValue endFrame, JsValue fps) {
+  JsValue clip = sourceClip.clone();
+  clip.name = name;
+  JsValue tracks = JS.array();
+
+  for (float i = 0.0; i < clip.tracks.length; i += 1.0) {
+    JsValue track = clip.tracks[i];
+    JsValue valueSize = track.getValueSize();
+    JsValue times = JS.array();
+    JsValue values = JS.array();
+
+    for (float j = 0.0; j < track.times.length; j += 1.0) {
+      JsValue frame = track.times[j] * fps;
+      if (frame < startFrame || frame >= endFrame) continue;
+      times.push(track.times[j]);
+      for (float k = 0.0; k < (valueSize as float); k += 1.0) {
+        values.push(track.values[j * (valueSize as float) + k]);
+      }
+    }
+
+    if (times.length === 0) continue;
+
+    track.times = convertArray(times, track.times.constructor);
+    track.values = convertArray(values, track.values.constructor);
+    tracks.push(track);
+  }
+
+  clip.tracks = tracks;
+
+  // find minimum .times value across all tracks in the trimmed clip
+  JsValue minStartTime = _infinity;
+  for (float i = 0.0; i < clip.tracks.length; i += 1.0) {
+    if (minStartTime > clip.tracks[i].times[0]) {
+      minStartTime = clip.tracks[i].times[0];
+    }
+  }
+
+  // shift all tracks such that clip begins at t=0
+  for (float i = 0.0; i < clip.tracks.length; i += 1.0) {
+    clip.tracks[i].shift(-1.0 * (minStartTime as float));
+  }
+
+  clip.resetDuration();
+  return clip;
+}
+
+export JsValue makeClipAdditive(JsValue targetClip, JsValue referenceFrame, JsValue referenceClip, JsValue fps) {
+  if (fps <= 0) fps = 30;
+
+  JsValue numTracks = referenceClip.tracks.length;
+  JsValue referenceTime = (referenceFrame as float) / (fps as float);
+
+  // Make each track's values relative to the values at the reference frame
+  for (float i = 0.0; i < (numTracks as float); i += 1.0) {
+    JsValue referenceTrack = referenceClip.tracks[i];
+    JsValue referenceTrackType = referenceTrack.ValueTypeName;
+
+    // Skip this track if it's non-numeric
+    if (referenceTrackType === "bool" || referenceTrackType === "string") continue;
+
+    // Find the track in the target clip whose name and type matches the reference track
+    JsValue targetTrack = targetClip.tracks.find(((JsValue track) =>
+      track.name === referenceTrack.name && track.ValueTypeName === referenceTrackType) as JsValue);
+
+    if (targetTrack === undefined) continue;
+
+    float referenceOffset = 0.0;
+    JsValue referenceValueSize = referenceTrack.getValueSize();
+    if (referenceTrack.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline as bool) {
+      referenceOffset = (referenceValueSize as float) / 3.0;
+    }
+
+    float targetOffset = 0.0;
+    JsValue targetValueSize = targetTrack.getValueSize();
+    if (targetTrack.createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline as bool) {
+      targetOffset = (targetValueSize as float) / 3.0;
+    }
+
+    float lastIndex = referenceTrack.times.length - 1.0;
+    JsValue referenceValue = undefined;
+
+    // Find the value to subtract out of the track
+    if (referenceTime <= referenceTrack.times[0]) {
+      // Reference frame is earlier than the first keyframe, so just use the first keyframe
+      float startIndex = referenceOffset;
+      float endIndex = (referenceValueSize as float) - referenceOffset;
+      referenceValue = referenceTrack.values.slice(startIndex, endIndex);
+    } else if (referenceTime >= referenceTrack.times[lastIndex]) {
+      // Reference frame is after the last keyframe, so just use the last keyframe
+      float startIndex = lastIndex * (referenceValueSize as float) + referenceOffset;
+      float endIndex = startIndex + (referenceValueSize as float) - referenceOffset;
+      referenceValue = referenceTrack.values.slice(startIndex, endIndex);
+    } else {
+      // Interpolate to the reference value
+      JsValue interpolant = referenceTrack.createInterpolant();
+      interpolant.evaluate(referenceTime);
+      referenceValue = interpolant.resultBuffer.slice();
+    }
+
+    // Conjugate the quaternion
+    if (referenceTrackType === "quaternion") {
+      Quaternion referenceQuat = new Quaternion().fromArray(referenceValue).normalize().conjugate();
+      referenceQuat.toArray(referenceValue);
+    }
+
+    // Subtract the reference value from all of the track values
+    float numTimes = targetTrack.times.length;
+    for (float j = 0.0; j < numTimes; j += 1.0) {
+      float valueStart = j * (targetValueSize as float) + targetOffset;
+      if (referenceTrackType === "quaternion") {
+        // Multiply the conjugate for quaternion track types
+        (Quaternion as JsValue).multiplyQuaternionsFlat(targetTrack.values, valueStart, referenceValue, 0, targetTrack.values, valueStart);
+      } else {
+        float valueEnd = (targetValueSize as float) - targetOffset * 2.0;
+        // Subtract each value for all other numeric track types
+        JsValue tv = targetTrack.values;
+        for (float k = 0.0; k < valueEnd; k += 1.0) {
+          tv[valueStart + k] = tv[valueStart + k] - referenceValue[k];
+        }
+      }
+    }
+  }
+
+  targetClip.blendMode = AdditiveAnimationBlendMode;
+  return targetClip;
+}
+
+export class AnimationUtils {
+  init() {}
+}
+export constructor AnimationUtils;
+
+// Upstream's static methods, with their `name` and `length` (defaults excluded, as in a class body).
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = AnimationUtils as JsValue;
+defineStatic(_ctor, "convertArray", ((JsValue array, JsValue type) => convertArray(array, type)) as JsValue);
+defineStatic(_ctor, "isTypedArray", ((JsValue object) => isTypedArray(object)) as JsValue);
+defineStatic(_ctor, "hasTangents", ((JsValue settings) => hasTangents(settings)) as JsValue);
+defineStatic(_ctor, "getKeyframeOrder", ((JsValue times) => getKeyframeOrder(times)) as JsValue);
+defineStatic(_ctor, "sortedArray", ((JsValue values, JsValue stride, JsValue order) => sortedArray(values, stride, order)) as JsValue);
+defineStatic(_ctor, "flattenJSON", ((JsValue jsonKeys, JsValue times, JsValue values, JsValue valuePropertyName) => {
+  flattenJSON(jsonKeys, times, values, valuePropertyName);
+}) as JsValue);
+defineStatic(_ctor, "subclip", ((JsValue sourceClip, JsValue name, JsValue startFrame, JsValue endFrame, JsValue fps = 30) =>
+  subclip(sourceClip, name, startFrame, endFrame, fps)) as JsValue);
+defineStatic(_ctor, "makeClipAdditive", ((JsValue targetClip, JsValue referenceFrame = 0, JsValue referenceClip = undefined, JsValue fps = 30) => {
+  JsValue ref = referenceClip;
+  if (ref === undefined) ref = targetClip;
+  return makeClipAdditive(targetClip, referenceFrame, ref, fps);
+}) as JsValue);

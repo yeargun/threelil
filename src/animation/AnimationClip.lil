@@ -1,0 +1,231 @@
+// Port of src/animation/AnimationClip.js (three r187).
+// A clip is a construction-time container; tracks are open JS values (any KeyframeTrack subclass), read
+// dynamically. The static factories use `this` as upstream (`new this(...)`), so subclasses get their own type.
+import { Object, Error, defineMethod } from "../host.lil";
+import { getKeyframeOrder, sortedArray, flattenJSON, hasTangents, convertArray } from "./AnimationUtils.lil";
+import { KeyframeTrack } from "./KeyframeTrack.lil";
+import { BooleanKeyframeTrack } from "./tracks/BooleanKeyframeTrack.lil";
+import { ColorKeyframeTrack } from "./tracks/ColorKeyframeTrack.lil";
+import { NumberKeyframeTrack } from "./tracks/NumberKeyframeTrack.lil";
+import { QuaternionKeyframeTrack } from "./tracks/QuaternionKeyframeTrack.lil";
+import { StringKeyframeTrack } from "./tracks/StringKeyframeTrack.lil";
+import { VectorKeyframeTrack } from "./tracks/VectorKeyframeTrack.lil";
+import { generateUUID } from "../math/MathUtils.lil";
+import { NormalAnimationBlendMode } from "../constants.lil";
+
+extern JsValue JSON;
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
+extern JsValue RegExp;
+JsValue _pattern = new RegExp("^([\\w-]*?)([\\d]+)$");
+
+export class AnimationClip {
+  JsValue name;
+  JsValue tracks;
+  JsValue duration;
+  JsValue blendMode;
+  JsValue uuid;
+  JsValue userData;
+
+  init(JsValue name = "", JsValue duration = -1, JsValue tracks = JS.array(), JsValue blendMode = NormalAnimationBlendMode) {
+    this.name = name;
+    this.tracks = tracks;
+    this.duration = duration;
+    this.blendMode = blendMode;
+    this.uuid = generateUUID();
+    this.userData = JS.object();
+    // this means it should figure out its duration by scanning the tracks
+    if (this.duration < 0) {
+      (this as JsValue).resetDuration();
+    }
+  }
+
+  JsValue resetDuration() {
+    JsValue tracks = this.tracks;
+    float duration = 0.0;
+    float n = tracks.length;
+    for (float i = 0.0; i != n; i += 1.0) {
+      JsValue track = this.tracks[i];
+      duration = duration.max(track.times[track.times.length - 1.0] as float);
+    }
+    this.duration = duration;
+    return this as JsValue;
+  }
+
+  JsValue trim() {
+    for (float i = 0.0; i < this.tracks.length; i += 1.0) {
+      this.tracks[i].trim(0, this.duration);
+    }
+    return this as JsValue;
+  }
+
+  JsValue validate() {
+    JsValue valid = true;
+    for (float i = 0.0; i < this.tracks.length; i += 1.0) {
+      valid = valid && this.tracks[i].validate();
+    }
+    return valid;
+  }
+
+  JsValue optimize() {
+    for (float i = 0.0; i < this.tracks.length; i += 1.0) {
+      this.tracks[i].optimize();
+    }
+    return this as JsValue;
+  }
+
+  JsValue clone() {
+    JsValue tracks = JS.array();
+    for (float i = 0.0; i < this.tracks.length; i += 1.0) {
+      tracks.push(this.tracks[i].clone());
+    }
+    JsValue self = this as JsValue;
+    JsValue clip = new self.constructor(this.name, this.duration, tracks, this.blendMode);
+    clip.userData = JSON.parse(JSON.stringify(this.userData));
+    return clip;
+  }
+
+  JsValue toJSON() {
+    JsValue self = this as JsValue;
+    return self.constructor.toJSON(self);
+  }
+}
+export constructor AnimationClip;
+
+JsValue getTrackTypeForValueTypeName(JsValue typeName) {
+  JsValue t = typeName.toLowerCase();
+  if (t === "scalar" || t === "double" || t === "float" || t === "number" || t === "integer") return NumberKeyframeTrack as JsValue;
+  if (t === "vector" || t === "vector2" || t === "vector3" || t === "vector4") return VectorKeyframeTrack as JsValue;
+  if (t === "color") return ColorKeyframeTrack as JsValue;
+  if (t === "quaternion") return QuaternionKeyframeTrack as JsValue;
+  if (t === "bool" || t === "boolean") return BooleanKeyframeTrack as JsValue;
+  if (t === "string") return StringKeyframeTrack as JsValue;
+  throw new Error("THREE.KeyframeTrack: Unsupported typeName: " + typeName);
+}
+
+JsValue parseKeyframeTrack(JsValue json) {
+  if (json.type === undefined) {
+    throw new Error("THREE.KeyframeTrack: track type undefined, can not parse");
+  }
+  JsValue trackType = getTrackTypeForValueTypeName(json.type);
+  if (json.times === undefined) {
+    JsValue times = JS.array();
+    JsValue values = JS.array();
+    flattenJSON(json.keys, times, values, "value");
+    json.times = times;
+    json.values = values;
+  }
+  JsValue track = undefined;
+  // derived classes can define a static parse method
+  if (trackType.parse !== undefined) {
+    track = trackType.parse(json);
+  } else {
+    // by default, we assume a constructor compatible with the base
+    track = new trackType(json.name, json.times, json.values, json.interpolation);
+  }
+  if (hasTangents(json.settings)) {
+    track.settings = JS.object(
+      "inTangents", convertArray(json.settings.inTangents, _Float32Array),
+      "outTangents", convertArray(json.settings.outTangents, _Float32Array));
+  }
+  return track;
+}
+
+JsValue parse(JsValue self, JsValue json) {
+  JsValue tracks = JS.array();
+  JsValue jsonTracks = json.tracks;
+  JsValue frameTime = 1.0 / ((json.fps || 1.0) as float);
+  JsValue n = jsonTracks.length;
+  for (JsValue i = 0; i !== n; i = i + 1) {
+    tracks.push(parseKeyframeTrack(jsonTracks[i]).scale(frameTime));
+  }
+  JsValue clip = new self(json.name, json.duration, tracks, json.blendMode);
+  clip.uuid = json.uuid;
+  clip.userData = JSON.parse(json.userData || "{}");
+  return clip;
+}
+
+JsValue toJSON(JsValue clip) {
+  JsValue tracks = JS.array();
+  JsValue clipTracks = clip.tracks;
+  JsValue json = JS.object("name", clip.name, "duration", clip.duration, "tracks", tracks, "uuid", clip.uuid,
+    "blendMode", clip.blendMode, "userData", JSON.stringify(clip.userData));
+  JsValue n = clipTracks.length;
+  JsValue kt = KeyframeTrack as JsValue;
+  for (JsValue i = 0; i !== n; i = i + 1) {
+    tracks.push(kt.toJSON(clipTracks[i]));
+  }
+  return json;
+}
+
+JsValue createFromMorphTargetSequence(JsValue self, JsValue name, JsValue morphTargetSequence, JsValue fps, JsValue noLoop) {
+  float numMorphTargets = morphTargetSequence.length;
+  JsValue tracks = JS.array();
+  for (float i = 0.0; i < numMorphTargets; i += 1.0) {
+    JsValue times = JS.array();
+    JsValue values = JS.array();
+    times.push((i + numMorphTargets - 1.0) % numMorphTargets, i, (i + 1.0) % numMorphTargets);
+    values.push(0, 1, 0);
+    JsValue order = getKeyframeOrder(times);
+    times = sortedArray(times, 1, order);
+    values = sortedArray(values, 1, order);
+    // if there is a key at the first frame, duplicate it as the last frame as well for perfect loop.
+    if (!(noLoop as bool) && times[0] === 0) {
+      times.push(numMorphTargets);
+      values.push(values[0]);
+    }
+    tracks.push(new NumberKeyframeTrack(
+      ".morphTargetInfluences[" + morphTargetSequence[i].name + "]", times, values, undefined
+    ).scale(1.0 / (fps as float)));
+  }
+  return new self(name, -1, tracks);
+}
+
+JsValue findByName(JsValue objectOrClipArray, JsValue name) {
+  JsValue clipArray = objectOrClipArray;
+  if (!(_Array["isArray"](objectOrClipArray) as bool)) {
+    JsValue o = objectOrClipArray;
+    clipArray = o.geometry && o.geometry.animations || o.animations;
+  }
+  for (float i = 0.0; i < clipArray.length; i += 1.0) {
+    if (clipArray[i].name === name) return clipArray[i];
+  }
+  return null;
+}
+
+JsValue createClipsFromMorphTargetSequences(JsValue self, JsValue morphTargets, JsValue fps, JsValue noLoop) {
+  JsValue animationToMorphTargets = JS.object();
+  // sort morph target names into animation groups based patterns like Walk_001, Walk_002, Run_001, Run_002
+  float il = morphTargets.length;
+  for (float i = 0.0; i < il; i += 1.0) {
+    JsValue morphTarget = morphTargets[i];
+    JsValue parts = morphTarget.name.match(_pattern);
+    if ((parts as bool) && parts.length > 1.0) {
+      JsValue name = parts[1];
+      JsValue animationMorphTargets = animationToMorphTargets[name];
+      if (!(animationMorphTargets as bool)) {
+        animationMorphTargets = JS.array();
+        animationToMorphTargets[name] = animationMorphTargets;
+      }
+      animationMorphTargets.push(morphTarget);
+    }
+  }
+  JsValue clips = JS.array();
+  for (string name in animationToMorphTargets) {
+    clips.push(self.CreateFromMorphTargetSequence(name, animationToMorphTargets[name], fps, noLoop));
+  }
+  return clips;
+}
+
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = AnimationClip as JsValue;
+defineStatic(_ctor, "parse", JS.method1((JsValue self, JsValue json) => parse(self, json)));
+defineStatic(_ctor, "toJSON", ((JsValue clip) => toJSON(clip)) as JsValue);
+defineStatic(_ctor, "CreateFromMorphTargetSequence", JS.method4((JsValue self, JsValue name, JsValue seq, JsValue fps, JsValue noLoop) =>
+  createFromMorphTargetSequence(self, name, seq, fps, noLoop)));
+defineStatic(_ctor, "findByName", ((JsValue objectOrClipArray, JsValue name) => findByName(objectOrClipArray, name)) as JsValue);
+defineStatic(_ctor, "CreateClipsFromMorphTargetSequences", JS.method3((JsValue self, JsValue morphTargets, JsValue fps, JsValue noLoop) =>
+  createClipsFromMorphTargetSequences(self, morphTargets, fps, noLoop)));

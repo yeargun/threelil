@@ -1,0 +1,23 @@
+// Port of src/animation/tracks/QuaternionKeyframeTrack.js (three r187).
+// The InterpolantFactoryMethodLinear override is installed on the prototype with a class method's descriptor
+// (a class-body override would need a sealed base, and KeyframeTrack's members are all prototype-driven).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+import { QuaternionLinearInterpolant } from "../../math/interpolants/QuaternionLinearInterpolant.lil";
+import { Object, defineMethod } from "../../host.lil";
+
+export class QuaternionKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values, JsValue interpolation) {
+    super(name, times, values, interpolation);
+  }
+}
+export constructor QuaternionKeyframeTrack;
+
+JsValue proto = (QuaternionKeyframeTrack as JsValue).prototype;
+JsValue _linear = JS.method1((JsValue self, JsValue result) =>
+  new QuaternionLinearInterpolant(self.times, self.values, self.getValueSize(), result) as JsValue);
+Object.defineProperty(_linear, "name", JS.object("value", "InterpolantFactoryMethodLinear", "configurable", true));
+defineMethod(proto, "InterpolantFactoryMethodLinear", _linear);
+proto.ValueTypeName = "quaternion";
+// ValueBufferType is inherited
+// DefaultInterpolation is inherited;
+proto.InterpolantFactoryMethodSmooth = undefined;

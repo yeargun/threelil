@@ -1,0 +1,14 @@
+// Port of src/animation/tracks/ColorKeyframeTrack.js (three r187).
+import { KeyframeTrack } from "../KeyframeTrack.lil";
+
+export class ColorKeyframeTrack extends KeyframeTrack {
+  init(JsValue name, JsValue times, JsValue values, JsValue interpolation) {
+    super(name, times, values, interpolation);
+  }
+
+}
+export constructor ColorKeyframeTrack;
+
+JsValue proto = (ColorKeyframeTrack as JsValue).prototype;
+proto.ValueTypeName = "color";
+
