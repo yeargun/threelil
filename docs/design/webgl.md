@@ -160,16 +160,36 @@ Ours:
   `vertexShader`, `fragmentShader`, `defines`, ...) and the parameters object for `customProgramCacheKey`/
   `onBeforeCompile`'s second use: on that path we materialize the upstream-shaped parameters object (miss path).
 
-## 6. Uniform upload
+## 6. Uniform upload (round 5, `src/renderers/webgl/Uniforms.lil`)
 
-`WebGLUniforms` keeps upstream's structure (per-program tree of single/array/structured uniforms built once
-from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
+Upstream: per program a tree of `SingleUniform` / `PureArrayUniform` / `StructuredUniform` objects built from
+`gl.getActiveUniform` by a RegExp walk over the names; each leaf has a plain-array `cache` and one of ~40 setter
+functions picked by GL type (`getSingularSetter` / `getPureArraySetter`), called through `u.setValue` (a
+polymorphic call site in `upload`).
 
-- Per-uniform cache is a `Float32Array`/`Int32Array` of the uniform's size, compare-and-copy without allocating
-  (upstream already caches; `flatten()` allocates pooled arrays by size: kept pooled, typed).
-- `WebGLUniforms.upload(gl, seq, values, textures)` iterates the program's uniform sequence; the value lookup
-  `values[u.id]` stays a string-keyed read (user `material.uniforms` is a user object).
-- Texture units: int counter reset per draw.
+Ours: one `GLUniform` class for every node. `kind: int` encodes the component count or texture target (bits
+0..2), the class float / int / uint / matrix / texture (bits 3..5), pure array (bit 6) and struct (bit 7), so
+the upload is one monomorphic function with a few int branches; `kindOf` maps GL types through two range
+tables. Caches: scalars and texture units keep the exact last value in a `JsValue` slot (`last === v`, as
+upstream); single vectors a 4-entry `Float64Array`; single matrices a `Float32Array` of count² written and
+compared in one pass and uploaded directly (no staging copy); array values a grow-only cache with valid
+length `n` (mirrors upstream's `copyArray`, which overwrites the head and compares lengths). Pools by size for
+`flatten` (`Float32Array`) and texture-unit lists (`Int32Array`) as upstream. The name parser is a hand-written
+scan of `\w+`, `]`, `[` / `.` (same tree, no RegExp, no match arrays). `setValue` / `setOptional` are closures
+on the root (internal classes carry no prototype methods).
+
+Public surface kept: `program.getUniforms()` returns a `WebGLUniforms` instance with `seq` (array of nodes,
+shadow samplers first), `map` (by id), `setValue(gl, name, value, textures)`, `setOptional(gl, object, name)`;
+nodes have `id` (string, or int for array indices), `addr`, `type`, `size`, `cache`, `setValue(gl, v,
+textures)`, struct nodes `seq`/`map`. The TSL addon `WebGLNodesHandler` reads `seq[i].id`. `upload` and
+`seqWithValue` are module functions (`uniformsUpload`, `uniformsWithValue`); `seqWithValue` keeps the `in`
+check (inherited keys count).
+
+Known differences, all internal (GL call stream only, same effective uniform state):
+- Vector and matrix components go through the typed caches, so booleans inside float vectors are compared as
+  numbers (`false` then `-0` skips where upstream sends; same effective state). Scalars and texture units compare with `===` exactly.
+- The six fallback textures (`emptyTexture`, shadow, cube shadow, array, 3D, cube) are created at module
+  evaluation as upstream, so they take the same texture ids.
 
 ## 7. State cache, attributes, bindings, textures
 
@@ -354,3 +374,26 @@ Steps (same method): `Map<float>` keys 0.98 / 1.02; dense per-geometry arrays 0.
 attributes 0.82 / 0.90; geometry frame on the record 0.84 / 1.01 (noisy); call-free truthiness 0.92 / 0.91.
 Not in dist until WebGLRenderer lands.
 
+### Round 5: uniforms
+
+`test/differential/webgl-Uniforms.diff.mjs`: 500 random programs (singles, pure arrays, structs and arrays of
+structs to depth 2, every GL uniform type, shuffled `getActiveUniform` order), 4,035 active uniforms, 12,421
+steps (upload full / filtered with unit reset, `setValue`, `setOptional`, in-place component tweaks,
+`seqWithValue`): tree shape, effective per-location GL state (a tracker that models WebGL's rejection of
+non-array / empty `*v` values), texture-binding log and thrown error types identical over 80,073 location
+states. Mutation checks on the built output: shadow-first sort, shadow fallback compare, shadow type list,
+grow-only cache, `w` compare, flatten fast path caught; re-sending the texture unit, the `n` max in the vector
+cache and `n === 0` in the matrix path are state-neutral and not caught.
+
+`uniforms *` (MeshStandard-like program, 39 active uniforms with light structs and samplers, 20 materials;
+per draw `setValue` of receiveShadow / modelViewMatrix / normalMatrix / modelMatrix, `upload` on material
+change; no-op GL), min of 30, load 14-16:
+
+| Workload | upstream ms | threelil ms | ratio |
+| --- | ---: | ---: | ---: |
+| uniforms 1k draws | 0.185 | 0.118 | 0.64 |
+| uniforms 10k draws | 1.66 | 0.99 | 0.59 |
+
+Module size (Uniforms slice, textures and constants external; upstream esbuild-minified): raw 5,717 vs 8,780,
+gzip 2,141 vs 2,117 (+24), brotli 1,894 vs 1,828 (+66). Gzip/brotli still lose: open for a later pass (the
+per-type setter tables upstream compress well; our branches do not repeat as much).

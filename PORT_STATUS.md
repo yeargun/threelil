@@ -376,7 +376,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLShadowMap.js` | 17,630 | todo |  |
 | `src/renderers/webgl/WebGLState.js` | 27,216 | converted | native `src/renderers/webgl/State.lil` (typed fields + known-bitmask, typed texture units, GL enum constants `GL.lil`); `test/differential/webgl-State` (GL call streams on the recording fake context `test/webgl/fake-gl.mjs`, 400 scripts, 120,656 calls) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |
-| `src/renderers/webgl/WebGLUniforms.js` | 22,126 | todo |  |
+| `src/renderers/webgl/WebGLUniforms.js` | 22,126 | converted | native `src/renderers/webgl/Uniforms.lil` (one `GLUniform` kind-int node, typed caches, hand name scan); `test/differential/webgl-Uniforms` (500 programs, 80,073 location states) on the internal build `test/webgl`; bench 0.59-0.64; gzip +24 B / brotli +66 B open; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | todo |  |
 | `src/renderers/webgl/WebGLUtils.js` | 10,058 | converted | native `src/renderers/webgl/Context.lil` (`convertFormat`: `match` over three constants, compressed families by range, ASTC names from one block table), public `WebGLUtils` in dist; `test/differential/webgl-Context` (every numeric three constant + odd inputs × 4 colour spaces × 4 extension sets), `exports` |
 | `src/renderers/webxr/WebXRController.js` | 9,209 | todo |  |

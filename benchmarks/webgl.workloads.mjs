@@ -16,6 +16,10 @@ import { BufferAttribute } from '../vendor/three/src/core/BufferAttribute.js';
 import { InstancedBufferAttribute } from '../vendor/three/src/core/InstancedBufferAttribute.js';
 import { BufferGeometry } from '../vendor/three/src/core/BufferGeometry.js';
 import { EventDispatcher } from '../vendor/three/src/core/EventDispatcher.js';
+import { WebGLUniforms } from '../vendor/three/src/renderers/webgl/WebGLUniforms.js';
+import { Matrix4 } from '../vendor/three/src/math/Matrix4.js';
+import { Matrix3 } from '../vendor/three/src/math/Matrix3.js';
+import { Vector3 } from '../vendor/three/src/math/Vector3.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -127,7 +131,67 @@ const bindFrame = (T, draws) => {
     return list.length;
   };
 };
+// Uniform upload as WebGLRenderer.setProgram does it per draw: object matrices through p_uniforms.setValue,
+// receiveShadow, and the material's uniform list through WebGLUniforms.upload when the material changes.
+// A MeshStandardMaterial-like program (35 active uniforms incl. light struct arrays and samplers); no-op GL.
+const uniFrame = (T, draws) => {
+  const gl = noopGL();
+  const infos = [
+    ['modelMatrix', GL.FLOAT_MAT4], ['modelViewMatrix', GL.FLOAT_MAT4], ['projectionMatrix', GL.FLOAT_MAT4], ['viewMatrix', GL.FLOAT_MAT4],
+    ['normalMatrix', GL.FLOAT_MAT3], ['cameraPosition', GL.FLOAT_VEC3], ['isOrthographic', GL.BOOL], ['receiveShadow', GL.BOOL],
+    ['toneMappingExposure', GL.FLOAT], ['diffuse', GL.FLOAT_VEC3], ['emissive', GL.FLOAT_VEC3], ['opacity', GL.FLOAT], ['roughness', GL.FLOAT],
+    ['metalness', GL.FLOAT], ['envMapIntensity', GL.FLOAT], ['mapTransform', GL.FLOAT_MAT3], ['map', GL.SAMPLER_2D], ['envMap', GL.SAMPLER_CUBE],
+    ['ambientLightColor', GL.FLOAT_VEC3], ['lightProbe[0]', GL.FLOAT_VEC3, 9],
+  ];
+  for (let i = 0; i < 2; i++) infos.push([`directionalLights[${i}].direction`, GL.FLOAT_VEC3], [`directionalLights[${i}].color`, GL.FLOAT_VEC3]);
+  for (let i = 0; i < 4; i++) infos.push([`pointLights[${i}].position`, GL.FLOAT_VEC3], [`pointLights[${i}].color`, GL.FLOAT_VEC3], [`pointLights[${i}].distance`, GL.FLOAT], [`pointLights[${i}].decay`, GL.FLOAT]);
+  gl.getProgramParameter = () => infos.length;
+  gl.getActiveUniform = (p, i) => ({ name: infos[i][0], type: infos[i][1], size: infos[i][2] || 1 });
+  gl.getUniformLocation = (p, name) => ({ name });
+  for (const m of ['uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniform1iv', 'uniformMatrix3fv', 'uniformMatrix4fv']) gl[m] = () => {};
+  const root = T.uniNew ? T.uniNew(gl, {}) : new WebGLUniforms(gl, {});
+  const upload = T.uniUpload || WebGLUniforms.upload, withValue = T.uniWithValue || WebGLUniforms.seqWithValue;
+  let unit = 0;
+  const textures = { allocateTextureUnit: () => unit++, setTexture2D() {}, setTextureCube() {} };
+  const tex = { isTexture: true }, cube = { isCubeTexture: true };
+  const v3 = () => new Vector3(Math.random(), Math.random(), Math.random());
+  const lights = { ambientLightColor: { value: [0.1, 0.1, 0.1] }, lightProbe: { value: Array.from({ length: 9 }, v3) },
+    directionalLights: { value: [0, 1].map(() => ({ direction: v3(), color: new Color(1, 1, 1) })) },
+    pointLights: { value: [0, 1, 2, 3].map(() => ({ position: v3(), color: new Color(1, 0.5, 0.2), distance: 10, decay: 2 })) } };
+  const materials = [];
+  for (let i = 0; i < 20; i++) {
+    const u = Object.assign({ diffuse: { value: new Color(i / 20, 0.5, 0.5) }, emissive: { value: new Color(0, 0, 0) }, opacity: { value: 1 }, roughness: { value: 0.5 }, metalness: { value: i % 2 },
+      envMapIntensity: { value: 1 }, mapTransform: { value: new Matrix3() }, map: { value: i % 3 ? tex : null }, envMap: { value: cube } }, lights);
+    materials.push({ uniforms: u, list: withValue(root.seq, u) });
+  }
+  const objects = [];
+  for (let i = 0; i < draws; i++) objects.push({ matrixWorld: new Matrix4().makeTranslation(i, i % 7, 0), modelViewMatrix: new Matrix4().makeTranslation(i, 0, -i), normalMatrix: new Matrix3(), receiveShadow: i % 3 === 0, material: materials[Math.floor(i / Math.max(1, draws / 20)) % 20] });
+  const proj = new Matrix4().makePerspective(-1, 1, 1, -1, 0.1, 100), view = new Matrix4(), cam = new Vector3(0, 0, 5);
+  return () => {
+    let current = null;
+    for (let i = 0; i < objects.length; i++) {
+      const o = objects[i];
+      unit = 0;
+      if (o.material !== current) {
+        current = o.material;
+        root.setValue(gl, 'projectionMatrix', proj);
+        root.setValue(gl, 'viewMatrix', view);
+        root.setValue(gl, 'cameraPosition', cam);
+        root.setValue(gl, 'isOrthographic', false);
+        root.setValue(gl, 'toneMappingExposure', 1);
+        upload(gl, current.list, current.uniforms, textures);
+      }
+      root.setValue(gl, 'receiveShadow', o.receiveShadow);
+      root.setValue(gl, 'modelViewMatrix', o.modelViewMatrix);
+      root.setValue(gl, 'normalMatrix', o.normalMatrix);
+      root.setValue(gl, 'modelMatrix', o.matrixWorld);
+    }
+    return objects.length;
+  };
+};
 export const workloads = {
+  'uniforms 1k draws': (T) => uniFrame(T, 1000),
+  'uniforms 10k draws': (T) => uniFrame(T, 10000),
   'bind 1k draws': (T) => bindFrame(T, 1000),
   'bind 10k draws': (T) => bindFrame(T, 10000),
   'draw 10k': (T) => drawFrame(T, 10000),

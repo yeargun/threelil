@@ -123,3 +123,9 @@ JsValue recordRow(JsValue rec) {
   row.push(x.size);
   return row;
 }
+
+import { WebGLUniforms, GLUniform, newUniforms, uniformsUpload, uniformsWithValue } from "../../src/renderers/webgl/Uniforms.lil";
+// `new WebGLUniforms(gl, program)`, `WebGLUniforms.upload` and `WebGLUniforms.seqWithValue` as the renderer uses them.
+export JsValue uniNew(JsValue gl, JsValue program) { return newUniforms(gl, program) as JsValue; }
+export void uniUpload(JsValue gl, JsValue seq, JsValue values, JsValue textures) { uniformsUpload(gl, seq, values, textures); }
+export JsValue uniWithValue(JsValue seq, JsValue values) { return uniformsWithValue(seq as GLUniform[], values) as JsValue; }

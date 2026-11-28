@@ -71,3 +71,15 @@ the owner).
   throwaway typed arrays per binding state (cold path here, but the same pattern on a hot constructor would
   cost). Ask: use the field's type default (`null`) for placeholders that `init` assigns unconditionally.
 
+
+## W7. Gaps met in `src/renderers/webgl/Uniforms.lil` (round 5)
+
+- Internal classes dissolve into plain objects without prototype methods, so a public method on an instance
+  (`uniforms.setValue(...)`) must be a closure field assigned after construction.
+- `match` arms cannot be statement blocks (`0 => { stmt; }` parses as a record literal); used if/else chains.
+- `else if` inside an expression-if (`x = if (a) { 1 } else if (b) { 2 } else { 3 }`) is refused; nest it.
+- `pure` is reserved (not listed in language.md keywords).
+- Placeholder typed arrays again (see W6): `Float64Array cache; Float32Array mat;` allocate `new Float64Array(0)`
+  / `new Float32Array(0)` per node before `init` assigns them.
+- A helper called from one site (`newNode`) is inlined as an IIFE wrapping the constructor body instead of a
+  plain call or flat inline, costing bytes.

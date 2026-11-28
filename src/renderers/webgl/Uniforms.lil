@@ -1,0 +1,523 @@
+// Native redesign of three r187's WebGLUniforms (see docs/design/webgl.md §6).
+// Upstream builds a tree of SingleUniform / PureArrayUniform / StructuredUniform objects per program, each with
+// a plain-array cache and a setter function picked from ~40 by GL type. Ours: one `GLUniform` class whose
+// `kind: int` (component class, count, array/struct bits) selects the upload in one `match`, with a typed
+// `Float64Array` cache plus a valid length, a typed texture-unit pool and a hand-written name parser instead
+// of the RegExp. The tree stays observable through `program.getUniforms()` (`seq`, `map`, `id`, `setValue`,
+// `setOptional`; the TSL addon WebGLNodesHandler reads `seq[i].id`), so the containers keep upstream's names.
+// Values are user objects (`material.uniforms[name].value`): `JsValue`, read through upstream's field names.
+import { Texture } from "../../textures/Texture.lil";
+import { DepthTexture, CubeDepthTexture } from "../../textures/DepthTexture.lil";
+import { DataArrayTexture, Data3DTexture } from "../../textures/DataTexture.lil";
+import { CubeTexture } from "../../textures/CubeTexture.lil";
+import { AlwaysCompare } from "../../constants.lil";
+import { GL_ACTIVE_UNIFORMS, GL_SAMPLER_2D_SHADOW, GL_SAMPLER_CUBE_SHADOW, GL_SAMPLER_2D_ARRAY_SHADOW } from "./GL.lil";
+
+extern JsValue Boolean;
+
+// --- kinds: bits 0..2 component count (1..4) or texture target, bits 3..5 class, bit 6 pure array, bit 7 struct
+const int K_FLOAT = 0;
+const int K_INT = 8;
+const int K_UINT = 16;
+const int K_MAT = 24;
+const int K_TEX = 32;
+const int K_ARRAY = 64;
+const int K_STRUCT = 128;
+const int K_NONE = 256;
+// texture targets (count bits of K_TEX)
+const int T_2D = 0;
+const int T_3D = 1;
+const int T_CUBE = 2;
+const int T_2DARRAY = 3;
+
+// GL type -> kind, by range: 0x8B50..0x8B62 (FLOAT_VEC2 .. SAMPLER_2D_SHADOW) and 0x8DC1..0x8DD7 (the
+// WebGL2 samplers and uint vectors) index two strings of kind codes (char 64 '@' = K_NONE marker).
+string _kinds1 = "\u0002\u0003\u0004\n\u000b\f\t\n\u000b\f\u001a\u001b\u001c@ !\"@ ";
+string _kinds2 = "#@@#\"\u0012\u0013\u0014@ !\"@@#@@ !\"@@#";
+int kindOf(int type) {
+  int k = 64;
+  if (type >= 35664 && type <= 35682) {
+    k = _kinds1.charCodeAt(type - 35664);
+  } else if (type >= 36289 && type <= 36311) {
+    k = _kinds2.charCodeAt(type - 36289);
+  } else if (type === 5126) {
+    k = 1;
+  } else if (type === 5124) {
+    k = 9;
+  } else if (type === 5125) {
+    k = 17;
+  } else if (type === 36198) {
+    k = 32;
+  }
+  return if (k === 64) { K_NONE } else { k };
+}
+
+// Fallback textures bound to unset samplers. Created at module evaluation as upstream (texture ids are public:
+// these six take the same ids in the same order).
+Texture _emptyTexture = new Texture();
+DepthTexture _emptyShadowTexture = new DepthTexture(1, 1);
+CubeDepthTexture _emptyCubeShadowTexture = new CubeDepthTexture(1);
+DataArrayTexture _emptyArrayTexture = new DataArrayTexture();
+Data3DTexture _empty3dTexture = new Data3DTexture();
+CubeTexture _emptyCubeTexture = new CubeTexture();
+
+// Pools by size (upstream's arrayCacheF32 / arrayCacheI32).
+JsValue _f32Pool = [];
+JsValue _i32Pool = [];
+
+bool truthy(JsValue v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true || typeof v === "object") return true;
+  return Boolean(v) as bool;
+}
+
+// A boolean uniform value as the number GL stores, so the numeric cache hits for `receiveShadow` & co.
+float num(JsValue v) {
+  if (v === true) return 1.0;
+  if (v === false) return 0.0;
+  return v as float;
+}
+
+export class GLUniform {
+  JsValue id;
+  JsValue addr;
+  JsValue type;
+  JsValue size;
+  int kind;
+  int n;
+  // scalars: the last value sent, compared with `===` as upstream's `cache[0]` (booleans hit, `undefined`
+  // first uploads nothing); vectors, matrices, texture units: typed cache with `n` valid entries
+  JsValue last;
+  Float64Array cache;
+  Float32Array mat;
+  // struct members (K_STRUCT only; `undefined` on leaves, which upstream gives no `seq`/`map`)
+  JsValue seq;
+  JsValue map;
+  init(JsValue id, int kind, JsValue addr, JsValue type, JsValue size) {
+    this.id = id;
+    this.addr = addr;
+    this.type = type;
+    this.size = size;
+    this.kind = kind;
+    this.n = 0;
+    this.last = undefined;
+    bool single = kind < K_ARRAY;
+    this.cache = new Float64Array(if (single && (kind & 7) > 1 && (kind & 56) < K_MAT) { 4 } else { 0 });
+    this.mat = new Float32Array(if (single && (kind & 56) === K_MAT) { (kind & 7) * (kind & 7) } else { 0 });
+    this.seq = if (kind === K_STRUCT) { [] as JsValue } else { undefined };
+    this.map = if (kind === K_STRUCT) { JS.object() } else { undefined };
+  }
+
+}
+
+// `program.getUniforms()`: the root container. Internal classes dissolve to plain objects (no prototype
+// methods), so the two public methods are closures made once per program; the renderer calls the functions.
+export class WebGLUniforms {
+  GLUniform[] seq;
+  JsValue map;
+  JsValue setValue;
+  JsValue setOptional;
+  init() {
+    this.seq = [];
+    this.map = JS.object();
+    this.setValue = undefined;
+    this.setOptional = undefined;
+  }
+}
+
+export void uniformsSetValue(WebGLUniforms root, JsValue gl, JsValue name, JsValue value, JsValue textures) {
+  JsValue u = root.map[name];
+  if (u !== undefined) uniformSet(u as GLUniform, gl, value, textures);
+}
+
+export void uniformsSetOptional(WebGLUniforms root, JsValue gl, JsValue object, JsValue name) {
+  JsValue v = object[name];
+  if (v !== undefined) uniformsSetValue(root, gl, name, v, undefined);
+}
+
+// --- cache helpers: `n` valid entries, grown on demand. Upstream's plain-array cache only ever grows (a
+// shorter copy overwrites the head), and its compare includes the length, so `n` is the longest copy so far.
+
+bool cacheEquals(GLUniform u, JsValue a) {
+  JsValue lv = a.length;
+  if (lv !== (u.n as JsValue)) return false;
+  int len = u.n;
+  Float64Array c = u.cache;
+  for (int i = 0; i < len; i++) {
+    if (c[i] !== (a[i] as float)) return false;
+  }
+  return true;
+}
+
+void cacheCopy(GLUniform u, JsValue a) {
+  JsValue lv = a.length;
+  if (typeof lv !== "number") return;
+  int len = lv as int;
+  if (len > u.cache.length) u.cache = new Float64Array(len);
+  Float64Array c = u.cache;
+  for (int i = 0; i < len; i++) c[i] = a[i] as float;
+  if (len > u.n) u.n = len;
+}
+
+// Vector-object path: `x,y,z,w` (or `r,g,b` for 3 floats). Returns false when nothing changed.
+bool cacheVec(GLUniform u, int count, float x, float y, float z, float w) {
+  Float64Array c = u.cache;
+  if (u.n >= count && c[0] === x && c[1] === y && (count < 3 || c[2] === z) && (count < 4 || c[3] === w)) return false;
+  c[0] = x;
+  c[1] = y;
+  if (count > 2) c[2] = z;
+  if (count > 3) c[3] = w;
+  if (count > u.n) u.n = count;
+  return true;
+}
+
+JsValue flatten(JsValue array, int nBlocks, int blockSize) {
+  JsValue first = array[0];
+  if ((first as float) <= 0.0 || (first as float) > 0.0) return array;
+  int n = nBlocks * blockSize;
+  JsValue r = _f32Pool[n];
+  if (r === undefined) {
+    r = new Float32Array(n) as JsValue;
+    _f32Pool[n] = r;
+  }
+  if (nBlocks !== 0) {
+    first.toArray(r, 0);
+    int offset = 0;
+    for (int i = 1; i !== nBlocks; i++) {
+      offset += blockSize;
+      array[i].toArray(r, offset);
+    }
+  }
+  return r;
+}
+
+Int32Array allocUnits(JsValue textures, int n) {
+  JsValue r = _i32Pool[n];
+  if (r === undefined) {
+    r = new Int32Array(n) as JsValue;
+    _i32Pool[n] = r;
+  }
+  Int32Array units = r as Int32Array;
+  for (int i = 0; i !== n; i++) units[i] = textures.allocateTextureUnit() as int;
+  return units;
+}
+
+JsValue shadowFallback(DepthTexture t) {
+  if (t.version === 0.0) {
+    (t as JsValue).compareFunction = AlwaysCompare;
+    (t as JsValue).needsUpdate = true;
+  }
+  return t as JsValue;
+}
+
+JsValue emptyFor(GLUniform u, int target) {
+  JsValue type = u.type;
+  return match (target) {
+    0 => if (type === GL_SAMPLER_2D_SHADOW) { shadowFallback(_emptyShadowTexture) } else { _emptyTexture as JsValue },
+    1 => _empty3dTexture as JsValue,
+    2 => if (type === GL_SAMPLER_CUBE_SHADOW) { shadowFallback(_emptyCubeShadowTexture) } else { _emptyCubeTexture as JsValue },
+    _ => _emptyArrayTexture as JsValue
+  };
+}
+
+void bindTexture(JsValue textures, int target, JsValue t, JsValue unit) {
+  if (target === 0) {
+    textures.setTexture2D(t, unit);
+  } else if (target === 1) {
+    textures.setTexture3D(t, unit);
+  } else if (target === 2) {
+    textures.setTextureCube(t, unit);
+  } else {
+    textures.setTexture2DArray(t, unit);
+  }
+}
+
+// The upload of one uniform node (upstream's per-type setValue functions).
+export void uniformSet(GLUniform u, JsValue gl, JsValue v, JsValue textures) {
+  int kind = u.kind;
+  JsValue addr = u.addr;
+  if (kind === K_STRUCT) {
+    GLUniform[] seq = u.seq as GLUniform[];
+    int ns = seq.length;
+    for (int i = 0; i !== ns; i++) {
+      GLUniform m = seq[i];
+      uniformSet(m, gl, v[m.id], textures);
+    }
+    return;
+  }
+  int count = kind & 7;
+  int cls = kind & 56;
+  if (kind < K_ARRAY) {
+    if (cls === K_TEX) {
+      JsValue unit = textures.allocateTextureUnit();
+      if (u.last !== unit) {
+        gl.uniform1i(addr, unit);
+        u.last = unit;
+      }
+      bindTexture(textures, count, if (truthy(v)) { v } else { emptyFor(u, count) }, unit);
+      return;
+    }
+    if (cls === K_MAT) {
+      // The cache is a Float32Array of count² entries: compared in float32 (what GL stores, so a skipped
+      // upload never changes GL state) and, for MatrixN values, it is also the array sent (upstream copies
+      // `elements` into a staging array and again into the cache).
+      JsValue elements = v.elements;
+      JsValue src = if (elements === undefined) { v } else { elements };
+      int len = count * count;
+      if (src.length !== (len as JsValue)) {
+        // not a count² list: GL rejects it; upstream's cache compare fails on the length too
+        if (count === 2) {
+          gl.uniformMatrix2fv(addr, false, src);
+        } else if (count === 3) {
+          gl.uniformMatrix3fv(addr, false, src);
+        } else {
+          gl.uniformMatrix4fv(addr, false, src);
+        }
+        return;
+      }
+      Float32Array c = u.mat;
+      bool changed = u.n === 0;
+      for (int i = 0; i < len; i++) {
+        float old = c[i];
+        c[i] = src[i] as float;
+        if (c[i] !== old) changed = true;
+      }
+      if (!changed) return;
+      u.n = len;
+      JsValue data = if (elements === undefined) { v } else { c as JsValue };
+      if (count === 2) {
+        gl.uniformMatrix2fv(addr, false, data);
+      } else if (count === 3) {
+        gl.uniformMatrix3fv(addr, false, data);
+      } else {
+        gl.uniformMatrix4fv(addr, false, data);
+      }
+      return;
+    }
+    if (count === 1) {
+      if (u.last === v) return;
+      if (cls === 0) {
+        gl.uniform1f(addr, v);
+      } else if (cls === 8) {
+        gl.uniform1i(addr, v);
+      } else {
+        gl.uniform1ui(addr, v);
+      }
+      u.last = v;
+      return;
+    }
+    if (v.x !== undefined) {
+      float x = num(v.x);
+      float y = num(v.y);
+      float z = if (count > 2) { num(v.z) } else { 0.0 };
+      float w = if (count > 3) { num(v.w) } else { 0.0 };
+      if (!cacheVec(u, count, x, y, z, w)) return;
+      if (kind === 2) {
+        gl.uniform2f(addr, x, y);
+      } else if (kind === 3) {
+        gl.uniform3f(addr, x, y, z);
+      } else if (kind === 4) {
+        gl.uniform4f(addr, x, y, z, w);
+      } else if (kind === 10) {
+        gl.uniform2i(addr, x, y);
+      } else if (kind === 11) {
+        gl.uniform3i(addr, x, y, z);
+      } else if (kind === 12) {
+        gl.uniform4i(addr, x, y, z, w);
+      } else if (kind === 18) {
+        gl.uniform2ui(addr, x, y);
+      } else if (kind === 19) {
+        gl.uniform3ui(addr, x, y, z);
+      } else {
+        gl.uniform4ui(addr, x, y, z, w);
+      }
+      return;
+    }
+    if (kind === 3 && v.r !== undefined) {
+      float r = num(v.r);
+      float g = num(v.g);
+      float b = num(v.b);
+      if (cacheVec(u, 3, r, g, b, 0.0)) gl.uniform3f(addr, r, g, b);
+      return;
+    }
+    if (cacheEquals(u, v)) return;
+    uploadVector(gl, kind, addr, v);
+    cacheCopy(u, v);
+    return;
+  }
+  // pure arrays: no cache except for texture units
+  if (cls === K_TEX) {
+    int n = v.length as JsValue as int;
+    Int32Array units = allocUnits(textures, n);
+    JsValue uv = units as JsValue;
+    if (!cacheEquals(u, uv)) {
+      gl.uniform1iv(addr, uv);
+      cacheCopy(u, uv);
+    }
+    JsValue fallback = emptyFor(u, count);
+    for (int i = 0; i !== n; i++) {
+      JsValue t = v[i];
+      bindTexture(textures, count, if (truthy(t)) { t } else { fallback }, units[i]);
+    }
+    return;
+  }
+  if (cls === K_MAT) {
+    int size = u.size as int;
+    if (count === 2) {
+      gl.uniformMatrix2fv(addr, false, flatten(v, size, 4));
+    } else if (count === 3) {
+      gl.uniformMatrix3fv(addr, false, flatten(v, size, 9));
+    } else {
+      gl.uniformMatrix4fv(addr, false, flatten(v, size, 16));
+    }
+    return;
+  }
+  if (cls === K_FLOAT && count > 1) {
+    uploadVector(gl, kind & 63, addr, flatten(v, u.size as int, count));
+    return;
+  }
+  if (count === 1) {
+    if (cls === 0) {
+      gl.uniform1fv(addr, v);
+    } else if (cls === 8) {
+      gl.uniform1iv(addr, v);
+    } else {
+      gl.uniform1uiv(addr, v);
+    }
+    return;
+  }
+  uploadVector(gl, kind & 63, addr, v);
+}
+
+void uploadVector(JsValue gl, int kind, JsValue addr, JsValue v) {
+  if (kind === 2) {
+    gl.uniform2fv(addr, v);
+  } else if (kind === 3) {
+    gl.uniform3fv(addr, v);
+  } else if (kind === 4) {
+    gl.uniform4fv(addr, v);
+  } else if (kind === 10) {
+    gl.uniform2iv(addr, v);
+  } else if (kind === 11) {
+    gl.uniform3iv(addr, v);
+  } else if (kind === 12) {
+    gl.uniform4iv(addr, v);
+  } else if (kind === 18) {
+    gl.uniform2uiv(addr, v);
+  } else if (kind === 19) {
+    gl.uniform3uiv(addr, v);
+  } else {
+    gl.uniform4uiv(addr, v);
+  }
+}
+
+// --- building the tree from the program's active uniforms
+
+void addUniform(GLUniform[] seq, JsValue map, GLUniform u) {
+  seq.push(u);
+  map[u.id] = u as JsValue;
+}
+
+bool isWord(int c) {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
+}
+
+GLUniform newNode(JsValue id, int kind, JsValue addr, JsValue type, JsValue size) {
+  return new GLUniform(id, kind, addr, type, size);
+}
+
+// Upstream's /(\w+)(\])?(\[|\.)?/g walk over a uniform name ("lights[0].color", "bones[0]"), by hand.
+void parseUniform(JsValue info, JsValue addr, GLUniform[] rootSeq, JsValue rootMap) {
+  string path = info.name as string;
+  int len = path.length;
+  GLUniform[] seq = rootSeq;
+  JsValue map = rootMap;
+  int i = 0;
+  while (true) {
+    while (i < len && !isWord(path.charCodeAt(i))) i++;
+    int start = i;
+    while (i < len && isWord(path.charCodeAt(i))) i++;
+    JsValue id = path.slice(start, i) as JsValue;
+    if (i < len && path.charCodeAt(i) === 93) {
+      // `id | 0`: the digits as an int (0 for anything else, as NaN | 0)
+      int k = 0;
+      for (int j = start; j < i; j++) {
+        int d = path.charCodeAt(j) - 48;
+        if (d < 0 || d > 9) { k = 0; break; }
+        k = k * 10 + d;
+      }
+      id = k as JsValue;
+      i++;
+    }
+    int sub = if (i < len) { path.charCodeAt(i) } else { 0 };
+    if (sub === 91 || sub === 46) i++;
+    // a leaf: bare name, or a pure bottom-level array ("[0]" suffix)
+    bool bottom = sub === 91 && i + 2 === len;
+    if ((sub !== 91 && sub !== 46) || bottom) {
+      addUniform(seq, map, newNode(id, kindOf(info.type as int) | (if (bottom) { K_ARRAY } else { 0 }), addr, info.type, if (bottom) { info.size } else { undefined }));
+      return;
+    }
+    JsValue next = map[id];
+    if (next === undefined) {
+      GLUniform s = newNode(id, K_STRUCT, undefined, undefined, undefined);
+      addUniform(seq, map, s);
+      next = s as JsValue;
+    }
+    GLUniform c = next as GLUniform;
+    seq = c.seq as GLUniform[];
+    map = c.map;
+  }
+}
+
+export WebGLUniforms newUniforms(JsValue gl, JsValue program) {
+  WebGLUniforms root = new WebGLUniforms();
+  root.setValue = ((JsValue gl1, JsValue name, JsValue value, JsValue textures) => { uniformsSetValue(root, gl1, name, value, textures); }) as JsValue;
+  root.setOptional = ((JsValue gl1, JsValue object, JsValue name) => { uniformsSetOptional(root, gl1, object, name); }) as JsValue;
+  int n = gl.getProgramParameter(program, GL_ACTIVE_UNIFORMS) as int;
+  for (int i = 0; i < n; i++) {
+    JsValue info = gl.getActiveUniform(program, i);
+    JsValue addr = gl.getUniformLocation(program, info.name);
+    parseUniform(info, addr, root.seq, root.map);
+  }
+  // shadow samplers first (texture unit allocation order), stable otherwise
+  GLUniform[] seq = root.seq;
+  GLUniform[] shadow = [];
+  GLUniform[] other = [];
+  int ms = seq.length;
+  for (int i = 0; i < ms; i++) {
+    GLUniform u = seq[i];
+    JsValue t = u.type;
+    if (t === GL_SAMPLER_2D_SHADOW || t === GL_SAMPLER_CUBE_SHADOW || t === GL_SAMPLER_2D_ARRAY_SHADOW) {
+      shadow.push(u);
+    } else {
+      other.push(u);
+    }
+  }
+  if (shadow.length > 0) {
+    int mo = other.length;
+    for (int i = 0; i < mo; i++) shadow.push(other[i]);
+    root.seq = shadow;
+  }
+  return root;
+}
+
+// WebGLUniforms.upload: every uniform of `seq` whose `values[id].needsUpdate !== false`.
+export void uniformsUpload(JsValue gl, JsValue seq, JsValue values, JsValue textures) {
+  int n = seq.length as JsValue as int;
+  for (int i = 0; i !== n; i++) {
+    GLUniform u = seq[i] as GLUniform;
+    JsValue v = values[u.id];
+    if (v.needsUpdate !== false) uniformSet(u, gl, v.value, textures);
+  }
+}
+
+// WebGLUniforms.seqWithValue: the uniforms of `seq` that `values` has (an `in` check: inherited keys count).
+export GLUniform[] uniformsWithValue(GLUniform[] seq, JsValue values) {
+  GLUniform[] r = [];
+  int n = seq.length;
+  for (int i = 0; i !== n; i++) {
+    GLUniform u = seq[i];
+    if (u.id in values) r.push(u);
+  }
+  return r;
+}
