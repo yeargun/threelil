@@ -104,8 +104,7 @@ JsValue warnRenamed(JsValue data) {
 export class Source extends TextureSource {
   init(JsValue data = null) {
     super(warnRenamed(data));
-    JsValue self = this as JsValue;
-    self.isSource = true;
+    (this as JsValue).isSource = true;
   }
 }
 export constructor Source;

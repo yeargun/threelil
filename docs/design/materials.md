@@ -272,3 +272,45 @@ in chrome-headless-shell 151 on SwiftShader at 48×32. It compares public state 
 
 The slice now has 36 of 36 files verified. Speed rows still over 1.0 (round 5): Material setValues at 1.02–1.07
 and MeshStandard clone at 1.04, neither explained by a filed issue yet.
+
+## 12. Round 8: derived constructors write through `this` (V8 in-object slots)
+
+The remaining material speed rows (Standard clone 1.04–1.09, setValues 1.02–1.08 in separate-process runs) came
+from object shape, not from the code. The emitted `setValues`, `copy` and `clone` are upstream's statements, and
+each `setValues` key timed alone (roughness, opacity, color hex, normalScale) is 0.98–1.03. The shape is the
+cause: V8 reserves in-object slots from the literal `this.x =` writes in a constructor, and §7's derived classes
+wrote through `JsValue self = this as JsValue`, emitted as `let b=this;b.x=...`, which V8 does not count.
+`%DebugPrint` on upstream `MeshStandardMaterial`: 680 B, every field in-object. On threelil before this round:
+496 B plus `PropertyArray[24]` (compiler-issues/materials.md 9).
+
+Change: each derived `init` in the slice writes `(this as JsValue).x = ...` and declares no alias. That is 31
+constructors (15 materials, ShaderMaterial, 15 textures/sources, `.tmp/initself.mjs`). HTMLTexture keeps `self`
+because its `onpaint` closure captures it. After the change every material and texture class has upstream's
+instance size with an empty out-of-object store (checked for 33 classes: 680/568/688/552/... B, `FixedArray[0]`).
+
+Speed, in-process interleaved A/B (upstream, before, after in one node process, 300 samples each, two runs, load
+8–25), ratio to upstream:
+
+| Workload | before | after |
+| --- | --- | --- |
+| MeshBasicMaterial construct | 0.996–0.998 | 0.979–0.989 |
+| MeshStandardMaterial construct+params | 1.035–1.037 | 0.986–0.991 |
+| MeshPhysicalMaterial construct | 0.350–0.351 | 0.259–0.261 |
+| MeshStandardMaterial clone | 1.056–1.064 | 0.973–0.984 |
+| Material per-frame fields | 1.008–1.021 | 1.003–1.022 |
+| Material setValues | 1.000–1.009 | 1.000–1.026 |
+| MeshPhysicalMaterial toJSON | 0.546–0.557 | 0.542–0.557 |
+| MeshStandardMaterial fromJSON | 0.957–0.998 | 0.925–0.996 |
+
+`setValues` is in noise at 1.00 in both builds; the 1.02–1.08 of separate-process runs does not reproduce in
+process (the machine's load swings upstream's own time by 2x between processes). Its one non-material part,
+core's `Color.set(hex)`, is 0.99–1.07 alone.
+
+The textures suite does not move (texture shapes already matched upstream): construct 1.07–1.08, DataTexture
+1.05, clone 1.05, transformUv 1.05, toJSON 1.00, updateMatrix 0.69–0.72 (the top-level `let` fix has landed).
+`needsUpdate/width` is 1.11 before and 1.16 after. The Texture and TextureSource code on that path is
+byte-identical in both builds; the size search outlined Box3's empty test and re-packed two literal tables
+(issue 8), so function boundaries moved elsewhere.
+
+Size, whole bundle (prod, effort 16; the baseline was rebuilt from unchanged sources and is byte-identical to the
+committed dist): 550,636 / 139,808 / 114,832 → 551,121 / 139,781 / 114,745 B (+485 raw, −27 gzip -9, −87 brotli -Z).

@@ -22,11 +22,10 @@ export class DepthTexture extends Texture {
        JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
        JsValue anisotropy = undefined, JsValue format = DepthFormat, JsValue depth = 1) {
     super(depthImage(width, height, format, depth), mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    JsValue self = this as JsValue;
-    self.isDepthTexture = true;
+    (this as JsValue).isDepthTexture = true;
     this.flipY = false;
     this.generateMipmaps = false;
-    self.compareFunction = null;
+    (this as JsValue).compareFunction = null;
   }
 
   override Texture copy(JsValue source) {
@@ -56,10 +55,9 @@ export class CubeDepthTexture extends DepthTexture {
        JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
        JsValue anisotropy = undefined, JsValue format = DepthFormat) {
     super(size, size, type, mapping, wrapS, wrapT, magFilter, minFilter, anisotropy, format);
-    JsValue self = this as JsValue;
-    self.image = cubeImages(size);
-    self.isCubeDepthTexture = true;
-    self.isCubeTexture = true;
+    (this as JsValue).image = cubeImages(size);
+    (this as JsValue).isCubeDepthTexture = true;
+    (this as JsValue).isCubeTexture = true;
   }
 }
 export constructor CubeDepthTexture;

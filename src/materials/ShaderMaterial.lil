@@ -20,28 +20,27 @@ JsValue _MaterialBase = (Material as JsValue).prototype;
 export class ShaderMaterial extends Material {
   init(JsValue parameters) {
     super();
-    JsValue self = this as JsValue;
-    self.isShaderMaterial = true;
-    self.type = "ShaderMaterial";
-    self.defines = object{};
-    self.uniforms = object{};
-    self.uniformsGroups = [] as JsValue;
-    self.vertexShader = "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}";
-    self.fragmentShader = "void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}";
-    self.linewidth = 1;
-    self.wireframe = false;
-    self.wireframeLinewidth = 1;
-    self.fog = false;
-    self.lights = false;
-    self.clipping = false;
-    self.forceSinglePass = true;
-    self.extensions = object{ clipCullDistance: false, multiDraw: false };
-    self.defaultAttributeValues = object{ color: [1, 1, 1] as JsValue, uv: [0, 0] as JsValue, uv1: [0, 0] as JsValue };
-    self.index0AttributeName = undefined;
-    self.uniformsNeedUpdate = false;
-    self.glslVersion = null;
+    (this as JsValue).isShaderMaterial = true;
+    (this as JsValue).type = "ShaderMaterial";
+    (this as JsValue).defines = object{};
+    (this as JsValue).uniforms = object{};
+    (this as JsValue).uniformsGroups = [] as JsValue;
+    (this as JsValue).vertexShader = "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}";
+    (this as JsValue).fragmentShader = "void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}";
+    (this as JsValue).linewidth = 1;
+    (this as JsValue).wireframe = false;
+    (this as JsValue).wireframeLinewidth = 1;
+    (this as JsValue).fog = false;
+    (this as JsValue).lights = false;
+    (this as JsValue).clipping = false;
+    (this as JsValue).forceSinglePass = true;
+    (this as JsValue).extensions = object{ clipCullDistance: false, multiDraw: false };
+    (this as JsValue).defaultAttributeValues = object{ color: [1, 1, 1] as JsValue, uv: [0, 0] as JsValue, uv1: [0, 0] as JsValue };
+    (this as JsValue).index0AttributeName = undefined;
+    (this as JsValue).uniformsNeedUpdate = false;
+    (this as JsValue).glslVersion = null;
     if (parameters !== undefined) {
-      self.setValues(parameters);
+      (this as JsValue).setValues(parameters);
     }
   }
 

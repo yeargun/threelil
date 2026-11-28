@@ -121,3 +121,34 @@ identifiers normalized, the first difference is the prelude: the four key-table 
 became one (`Mw`), i.e. the search packed the literal tables differently. Lanes cannot land "size-neutral" reliably
 while a 16 B source change swings brotli by ±100 B; a search that keeps the per-table choice stable (or scores the
 choice with brotli as well) would make per-change measurements meaningful.
+
+## 9. A `this` alias in a constructor costs V8 its in-object slots (round 8)
+
+V8 sizes a class's instances from the number of literal `this.x = ...` assignments in its constructors (the
+parser's expected-properties count, plus 8 slack slots). Writes through an alias (`let b=this;b.x=...`) are not
+counted, so a derived class that writes its own properties through an alias gets the base's slot count. Its own
+fields then go to the out-of-object property array, and every read, write, construction and clone pays for it.
+
+```lil
+export class Base { float version; init() { this.version = 0.0; } }
+export constructor Base;
+export class A extends Base {
+  init(JsValue p) { super(); JsValue self = this as JsValue; self.isA = true; self.r = 1.0; self.setValues(p); }
+}
+// prod: class A extends s{constructor(s){super();let a=this;a.isA=!0;a.r=1;a.setValues(s)}}
+export class B extends Base {
+  init(JsValue p) { super(); (this as JsValue).isB = true; (this as JsValue).r = 1.0; (this as JsValue).setValues(p); }
+}
+// prod: class B extends s{constructor(s){super();this.isB=!0;this.r=1;this.setValues(s)}}
+```
+
+Measured on the slice (`%DebugPrint`, node 26): upstream `MeshStandardMaterial` is 680 B with every field in-object.
+threelil's was 496 B plus a `PropertyArray[24]` (Basic: `PropertyArray[9]`, Phong: 24, ShaderMaterial: 6). Speed cost,
+in-process interleaved A/B, 300 samples, ratio to upstream: Standard clone 1.056–1.064, construct+params
+1.035–1.037, Physical construct 0.350 (0.259 without the alias). The port now writes `(this as JsValue).x` in
+derived constructors (docs/design/materials.md §12), which costs +485 B raw for the 31 constructors (−27 gzip,
+−87 brotli). Wanted: the compiler never introduces or keeps a `this` alias inside a JS `constructor` body (a
+`this`-typed local in `init` emits as `this`). The same alias is in 13 constructors outside this slice (from the
+round-8 dist): InstancedMesh, LineLoop, LineSegments, LOD, SkinnedMesh, Scene, HemisphereLight, Camera,
+DirectionalLight, AmbientLight, CubeCamera (core); Audio, AudioListener (loaders). HTMLTexture keeps its alias
+because a closure in `init` captures it.

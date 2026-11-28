@@ -12,9 +12,8 @@ export class CompressedTexture extends Texture {
        JsValue type = undefined, JsValue mapping = undefined, JsValue wrapS = undefined, JsValue wrapT = undefined,
        JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
     super(null, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
-    JsValue self = this as JsValue;
-    self.isCompressedTexture = true;
-    self.image = object{ width: width, height: height };
+    (this as JsValue).isCompressedTexture = true;
+    (this as JsValue).image = object{ width: width, height: height };
     this.mipmaps = mipmaps;
     this.flipY = false;
     this.generateMipmaps = false;
@@ -25,11 +24,10 @@ export constructor CompressedTexture;
 export class CompressedArrayTexture extends CompressedTexture {
   init(JsValue mipmaps, JsValue width, JsValue height, JsValue depth, JsValue format, JsValue type) {
     super(mipmaps, width, height, format, type);
-    JsValue self = this as JsValue;
-    self.isCompressedArrayTexture = true;
-    self.image.depth = depth;
-    self.wrapR = ClampToEdgeWrapping;
-    self.layerUpdates = new _SetCtor();
+    (this as JsValue).isCompressedArrayTexture = true;
+    (this as JsValue).image.depth = depth;
+    (this as JsValue).wrapR = ClampToEdgeWrapping;
+    (this as JsValue).layerUpdates = new _SetCtor();
   }
 
   override Texture copy(JsValue source) {
@@ -54,10 +52,9 @@ export constructor CompressedArrayTexture;
 export class CompressedCubeTexture extends CompressedTexture {
   init(JsValue images, JsValue format, JsValue type) {
     super(undefined, images[0].width, images[0].height, format, type, CubeReflectionMapping);
-    JsValue self = this as JsValue;
-    self.isCompressedCubeTexture = true;
-    self.isCubeTexture = true;
-    self.image = images;
+    (this as JsValue).isCompressedCubeTexture = true;
+    (this as JsValue).isCubeTexture = true;
+    (this as JsValue).image = images;
   }
 }
 export constructor CompressedCubeTexture;

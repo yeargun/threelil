@@ -12,8 +12,7 @@ export class CubeTexture extends Texture {
        JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue format = undefined, JsValue type = undefined,
        JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
     super(images, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
-    JsValue self = this as JsValue;
-    self.isCubeTexture = true;
+    (this as JsValue).isCubeTexture = true;
     this.flipY = false;
   }
 }
@@ -26,9 +25,8 @@ export class CanvasTexture extends Texture {
   init(JsValue canvas, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format,
        JsValue type, JsValue anisotropy) {
     super(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    JsValue self = this as JsValue;
-    self.isCanvasTexture = true;
-    self.needsUpdate = true;
+    (this as JsValue).isCanvasTexture = true;
+    (this as JsValue).needsUpdate = true;
   }
 }
 export constructor CanvasTexture;
@@ -36,12 +34,11 @@ export constructor CanvasTexture;
 export class FramebufferTexture extends Texture {
   init(JsValue width, JsValue height) {
     super(object{ width: width, height: height });
-    JsValue self = this as JsValue;
-    self.isFramebufferTexture = true;
+    (this as JsValue).isFramebufferTexture = true;
     this.magFilter = NearestFilter;
     this.minFilter = NearestFilter;
     this.generateMipmaps = false;
-    self.needsUpdate = true;
+    (this as JsValue).needsUpdate = true;
   }
 
   override Texture copy(JsValue source) {
@@ -55,9 +52,8 @@ export constructor FramebufferTexture;
 export class ExternalTexture extends Texture {
   init(JsValue sourceTexture = null) {
     super();
-    JsValue self = this as JsValue;
-    self.sourceTexture = sourceTexture;
-    self.isExternalTexture = true;
+    (this as JsValue).sourceTexture = sourceTexture;
+    (this as JsValue).isExternalTexture = true;
   }
 
   override Texture copy(JsValue source) {

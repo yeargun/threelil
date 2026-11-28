@@ -19,13 +19,12 @@ export sealed class VideoTexture extends Texture {
   init(JsValue video, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter = LinearFilter,
        JsValue minFilter = LinearFilter, JsValue format = undefined, JsValue type = undefined, JsValue anisotropy = undefined) {
     super(video, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    JsValue self = this as JsValue;
-    self.isVideoTexture = true;
+    (this as JsValue).isVideoTexture = true;
     this.generateMipmaps = false;
-    self._requestVideoFrameCallbackId = 0;
+    (this as JsValue)._requestVideoFrameCallbackId = 0;
     JsValue updateVideo = videoUpdater(this as JsValue, video);
     if ("requestVideoFrameCallback" in video) {
-      self._requestVideoFrameCallbackId = video.requestVideoFrameCallback(updateVideo);
+      (this as JsValue)._requestVideoFrameCallbackId = video.requestVideoFrameCallback(updateVideo);
     }
   }
 
@@ -60,8 +59,7 @@ export class VideoFrameTexture extends VideoTexture {
   init(JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format, JsValue type,
        JsValue anisotropy) {
     super(object{}, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    JsValue self = this as JsValue;
-    self.isVideoFrameTexture = true;
+    (this as JsValue).isVideoFrameTexture = true;
   }
 
   override void update() {}
