@@ -451,3 +451,8 @@ the M3 Pro, not SwiftShader, so a lane can time the closed-world apps (Vite twin
 GPU path. Smoke run, 1 run per side, load ~8: meshes:1000 CPU 0.97 vs 0.99 ms; rotating-cube and lit-shadows
 0.10 vs 0.10 ms CPU, GPU-inclusive 1.30 / 1.20 and 1.60 / 1.60 ms. Also fixed: the report's `gpu` field was being
 overwritten by the frame-count config (`...cfg`). The config now goes under `frames`.
+
+Bench (`npm run bench`, load 20–48, shared machine): Node 164 workloads, 113 faster, geomean 0.802 (round 9: 147, 88,
+0.838), checksums equal. Worst: traverse 100k 2.82 (r9 3.01), tracks construct + validate 1.20, Vector3
+add/scale/dot 1.14, ShapeGeometry() x200 1.12, AnimationMixer 1k characters 1.12 (r9 1.41). Headless SwiftShader
+scenes 5/6 faster, geomean 0.982 (unpublished, iteration only).
