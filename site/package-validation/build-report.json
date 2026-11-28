@@ -1,11 +1,11 @@
 {
-  "builtAt": "2026-11-28T13:37:23.096Z",
+  "builtAt": "2026-11-28T14:20:55.019Z",
   "command": [
     "node",
     "scripts/build.mjs"
   ],
   "config": "lilscript.toml",
-  "compilerReportedSeconds": 15.55,
-  "lockWaitSeconds": 5.6,
-  "log": "built dist/three.module.js in 15.55 s (waited 5.6 s for the compiler lock)\n"
+  "compilerReportedSeconds": 28.28,
+  "lockWaitSeconds": 17.5,
+  "log": "built dist/three.module.js in 28.28 s (waited 17.5 s for the compiler lock)\n"
 }

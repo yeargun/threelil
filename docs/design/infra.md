@@ -97,3 +97,34 @@ non-zero) as equal. Round 3 package validation at 90ffdf9 passed on the third at
 
 Round 3 numbers (converted boundary at 90ffdf9: 180 files incl. the ShaderChunk sources, 279 of 443 exports, 1331/1334 per objective, same list as
 upstream): see `site/comparison.json`.
+
+## Rendering suite (round 4)
+
+`npm run test:render` (`test/render/run.mjs`, puppeteer-core 25.18.1 driving the cached chrome-headless-shell
+151.0.7922.47, `--use-angle=swiftshader`, 400x250 @1x, one browser, a fresh browser context per page). Upstream's
+`test/e2e/deterministic-injection.js` (seeded `Math.random`, clocks frozen at 0, exactly one animation frame released
+after network idle) and `clean-page.js` are used verbatim; `test/render/gl-recorder.js` wraps every
+`WebGL(2)RenderingContext.prototype` method. `test/render/server.mjs` serves `vendor/three` twice: `/upstream/` as
+shipped (`build/three.module.js`) and `/threelil/`, where `build/three.module.js` is `export * from '../src/Three.js'`
+and every upstream module whose public names the build provides is a shim re-exporting them from `dist` (the rule of
+`test/redirect-loader.mjs`); the rest is upstream source with the rollup `glsl()` transform. Example HTML and import
+maps are untouched, so addons (`examples/jsm`) run unmodified against threelil.
+
+Compared per example: every `shaderSource` text in order (and as a multiset), every GL call with serialised arguments
+before the frame (count + FNV-1a) and in the frame (full list, first differing call reported), console/page errors,
+and the screenshot pixel by pixel (decoded in the browser, no image dependency). 43 WebGL examples cover the brief's
+list (materials, lights + 3 shadow maps, skinning + morph, instancing, post-processing addons, GLTF/OBJ loaders,
+OrbitControls, points/lines/sprites, render targets, env maps, raycast picking).
+
+`--self-check` renders upstream twice: 41/43 reproduce exactly; `webgl_materials_car` and `webgl_animation_keyframes`
+do not (DRACO worker decode order changes the order of program compiles and draw calls), so `run.mjs` judges those
+two on the program multiset + pixels + errors only (`reports/render-self-check.json` drives this). `ERR_ABORTED`
+request failures on large assets appear at random on both sides and are not counted as errors.
+
+Result at dist `cec35c2c` (87 upstream modules served from threelil, WebGLRenderer still upstream): **43/43 equal**,
+0 differing pixels in all 43, programs equal in 43, frame streams equal in 42 (the other one is nondeterministic
+upstream too). ~6 min for the full run. Report: `reports/render.json` (also on the site).
+
+Data refresh at 3955cb4: converted boundary 217 files, 314 shared exports; raw 333,455 vs Oxc 313,191 (+6.5%), gzip
+80,859 vs Oxc 73,342 (+10.2%), brotli 66,951 vs Oxc 60,780 (+10.2%); validation 1331/1334 for all three LilScript
+artifacts and now also for all five original lanes (the Color harness gap is gone).

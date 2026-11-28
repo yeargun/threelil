@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "package": "threelil",
   "version": "0.0.0",
-  "checkedAt": "2026-11-28T13:37:23.096Z",
-  "sourceCommit": "90ffdf9da2f4f9388eaeb03d9b1f8921c75ca619",
+  "checkedAt": "2026-11-28T14:20:55.019Z",
+  "sourceCommit": "fb509bbb49cb0f6342e9158213f50b3f20e627c7",
   "compilerRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
   "compilerSha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
   "buildReport": "./package-validation/build-report.json",
-  "packageBuildSeconds": 15.582,
+  "packageBuildSeconds": 28.362,
   "validation": {
     "ok": true,
     "checks": [
@@ -19,7 +19,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/test.log",
-        "logSha256": "e67ed7de8cc07bb1ccb204fdaa9df20b2d9a42bb46e679ef26d38d246aba989e"
+        "logSha256": "6fc37c987d968bb61c951fe184cf0e95bee1888f7da973994be7410f79782dfc"
       },
       {
         "suite": "pack",
@@ -31,7 +31,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/pack.log",
-        "logSha256": "3eb800739012c0b73a11ee89befb916826238dde855c9b3838e4e3ca53a83b71"
+        "logSha256": "05dba8f4c3d8572234c8abf0ed652b7c07e76a39a719adacad5e992498fc07e0"
       }
     ]
   },
@@ -39,6 +39,50 @@
     {
       "path": "lilscript.toml",
       "sha256": "f87e901a2c67fe48544a4256b41ab67bae9a150ae33e91a84da0054f01cb3b8e"
+    },
+    {
+      "path": "src/animation/AnimationClip.lil",
+      "sha256": "77b89c0231dbed8a87919ecc7acd1387d87df290d2dac1e9e01a9c1c15b5dc00"
+    },
+    {
+      "path": "src/animation/AnimationUtils.lil",
+      "sha256": "6adb7a4cf80af9788f4d2057099ae9a2fbe8f64d8f55361e8467bc884595cfcf"
+    },
+    {
+      "path": "src/animation/KeyframeTrack.lil",
+      "sha256": "c2b0d5b79e41d6a955bf71fe22da9f6789f6784d3eb9d23e7077fa3665cd7bb4"
+    },
+    {
+      "path": "src/animation/PropertyBinding.lil",
+      "sha256": "79b5bc6acebeb17348b9179080c1b5c700b0823806a7ac2f6f905b485b390cbb"
+    },
+    {
+      "path": "src/animation/PropertyMixer.lil",
+      "sha256": "892f922d4a46685c15d45d6cee628cf0e3f8d35e01d04240b70e1c7e6e7ed9da"
+    },
+    {
+      "path": "src/animation/tracks/BooleanKeyframeTrack.lil",
+      "sha256": "ccd6b57d63670bfcc5daf48b485ca6132cf35297a8f1d302138d5493bbbd4659"
+    },
+    {
+      "path": "src/animation/tracks/ColorKeyframeTrack.lil",
+      "sha256": "d1a5ec35fb2f543330679d4820ec413485ba5d200bb246286180a483a0e41ac2"
+    },
+    {
+      "path": "src/animation/tracks/NumberKeyframeTrack.lil",
+      "sha256": "7a5ca36c4bb465840a2759b2d757045a86f85503bfac6b30c3a417c59ee235f1"
+    },
+    {
+      "path": "src/animation/tracks/QuaternionKeyframeTrack.lil",
+      "sha256": "3d91a71ff172b883abcb874f8ec360ad7c7a8d3ab3e4109df27471e20c40739c"
+    },
+    {
+      "path": "src/animation/tracks/StringKeyframeTrack.lil",
+      "sha256": "0a6b2a6a5dded7f430bed399cc400747ef602cca73ce11c82850e122a977b636"
+    },
+    {
+      "path": "src/animation/tracks/VectorKeyframeTrack.lil",
+      "sha256": "29d331c17f847938e7a2b8f4b09d3c4adb84bc49b54304699a7344fc10ea9977"
     },
     {
       "path": "src/audio/AudioContext.lil",
@@ -98,11 +142,27 @@
     },
     {
       "path": "src/extras/DataUtils.lil",
-      "sha256": "2eac7ec3a0e6444740e8e2e3c8367d0c13cdacb19efb0f588374e7f6d0ddd45c"
+      "sha256": "8a719563cc104a55614adf907ed544594cf1d602e64830969ef8060017e577df"
+    },
+    {
+      "path": "src/extras/Earcut.lil",
+      "sha256": "9a8062d11e4483f9c54869d8e69e5b876b9b1d35d72dea0d01158aa3025017d1"
+    },
+    {
+      "path": "src/extras/ShapeUtils.lil",
+      "sha256": "e283f654827de6bca94da0c6f55422fb00045dad3a20de461fadc2c0848f902e"
     },
     {
       "path": "src/host.lil",
       "sha256": "f13bb2f09e3f6f8e64a683a59381ee5db058028b562c72721a22e33624e93a85"
+    },
+    {
+      "path": "src/loaders/AnimationLoader.lil",
+      "sha256": "568e15256565f26a8ca68463fa1652d1e812df7677b6d97133b656bd04cce854"
+    },
+    {
+      "path": "src/loaders/AudioLoader.lil",
+      "sha256": "1f823ebe4a82230b2feffb1aac167641b4578f8ffe6bd627d7347f6c481c1b9f"
     },
     {
       "path": "src/loaders/Cache.lil",
@@ -113,16 +173,20 @@
       "sha256": "526ea408845e237fc80332878222bc6afa829234e5e8333d1ee2c1d95b28b3f4"
     },
     {
+      "path": "src/loaders/ImageBitmapLoader.lil",
+      "sha256": "c6da62b802cc6813bf32ec92d9b617dcfae94ca35877665ba9e33c4d3a70ff91"
+    },
+    {
       "path": "src/loaders/ImageLoader.lil",
       "sha256": "740ee6a05dfe52273cc2fe77581919dc8ff7a820119460b2f861346f81ef71ed"
     },
     {
       "path": "src/loaders/Loader.lil",
-      "sha256": "02827be1ff49373d8c3d5975fca3abc415732ecc09827a78f9a62dd4b85f54f3"
+      "sha256": "d0b850482fc04db4517450e3b949921afde0ea826a53af946846ab6cc11df1fa"
     },
     {
       "path": "src/loaders/LoaderUtils.lil",
-      "sha256": "4d0a4b32408878ee812f24f021c436e02facc134cb3265d9d81422aabf7c1e46"
+      "sha256": "ffb1f3ff86ccf78635cd4224885cdccb8ffcb54fb0768aa6517497c7317a39aa"
     },
     {
       "path": "src/loaders/LoadingManager.lil",
@@ -249,12 +313,64 @@
       "sha256": "42f564dac74fd91385b3a894b02a62b2335abb7d44220cdc4e21432a2da3d728"
     },
     {
+      "path": "src/renderers/shaders/ShaderLib.lil",
+      "sha256": "b308947e2cc5ef3353b83afb700b555cc229287b1a85853ed2c71430f9cb82c5"
+    },
+    {
+      "path": "src/renderers/shaders/UniformsLib.lil",
+      "sha256": "0a1953e6d1e62fad5e4607b358dbeeaab5b0aef9df7b3f154475c12f720c98bd"
+    },
+    {
       "path": "src/renderers/shaders/UniformsUtils.lil",
       "sha256": "ef176586ea3698ca2b08c5c1b5a2e830a4996ad8507c3a796d2ff0f88dad342e"
     },
     {
+      "path": "src/renderers/webgl/GL.lil",
+      "sha256": "6ecca5a3e37b3390a7571f282b21b443f72a3dd6a1fd13c7c452a15afd08313b"
+    },
+    {
+      "path": "src/renderers/webgl/RenderLists.lil",
+      "sha256": "e07bd28fd8f07feed3b531eb4a0dab7ec13b96991e2b351cf828fa878bf496a7"
+    },
+    {
+      "path": "src/renderers/webgl/State.lil",
+      "sha256": "996bb7595ca97f6bdb0df6fb0931a1864ad4ed4a7630a6dc7916e14ab85a49e6"
+    },
+    {
+      "path": "src/textures/CompressedTexture.lil",
+      "sha256": "24974a903248836afbd2c3b7e6987c24f533c983186d55ebf0a37df90de3a989"
+    },
+    {
+      "path": "src/textures/CubeTexture.lil",
+      "sha256": "6c66f4eb570ec326376ca8ebcacfaddb7bc7c721bbfbac2bff097dab895cd062"
+    },
+    {
+      "path": "src/textures/DataTexture.lil",
+      "sha256": "a4fa0c5c57dd70ce21c509af20d33efe37e658fbc981b3605a3517e43eda2472"
+    },
+    {
+      "path": "src/textures/DepthTexture.lil",
+      "sha256": "d8fb47591680a087a46f727c50d16276ec0a11d60a8d377338c7b68c6f514881"
+    },
+    {
+      "path": "src/textures/Texture.lil",
+      "sha256": "25f20694a7b6a0e28268046bc768476c407b50a135b44d6f7a9a30d1f2504d82"
+    },
+    {
+      "path": "src/textures/TextureSource.lil",
+      "sha256": "259983f123bcd0e7db3eed308500e5203489a4cdd719ca0024a5faa6240abf06"
+    },
+    {
+      "path": "src/textures/VideoTexture.lil",
+      "sha256": "d81535d01c58f64573a4c77e355bc413dd939ae8b3fc8ceb51a23ef34cef9c4b"
+    },
+    {
+      "path": "src/textures/dom.lil",
+      "sha256": "fce71e5af565c57b3cfc6abe02c3edb97339489fd8e3362df2cc48456ec2c446"
+    },
+    {
       "path": "src/three.lil",
-      "sha256": "b220ab55f07103019cb9bf0ee496e58aca93a7fbb130bceec8e5e6907bc89c99"
+      "sha256": "14a101762acb9afeddf545b391f962b3703c19f3f3d35ffb498346dec4fa8e81"
     },
     {
       "path": "src/utils.lil",
@@ -264,8 +380,8 @@
   "artifacts": [
     {
       "path": "dist/three.module.js",
-      "bytes": 284794,
-      "sha256": "bbe4053ecacf56ad87b9cbb2da21edb4bd00d649b50254005975e7de2f10f577"
+      "bytes": 335881,
+      "sha256": "cec35c2c47487794315f9c92ce419ee5c8dae0246460e29cca449584270dbc72"
     }
   ],
   "scope": "Checked repository package snapshot (dist built with lilscript.toml, effort 16); independent of npm publication. Main-entry objective comparisons have separate artifacts and timings."

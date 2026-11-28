@@ -1,6 +1,19 @@
 $ npm test
+
+> threelil@0.0.0 test
+> npm run test:upstream && npm run test:differential
+
+
+> threelil@0.0.0 test:upstream
+> node scripts/test-upstream.mjs
+
 {"files":203,"tests":1334,"passed":1331,"failed":2,"skipped":0,"todo":1,"loadErrors":0}
 same pass/fail list as upstream
+
+> threelil@0.0.0 test:differential
+> node scripts/test-differential.mjs
+
+Animation tracks/clips: 21000 differential steps equal
 BezierInterpolant: 24000 differential steps equal
 Box2: 24000 differential steps equal
 Box3: 24000 differential steps equal
@@ -26,10 +39,13 @@ Matrix2: 24000 differential steps equal
 Matrix3: 24000 differential steps equal
 Matrix4: 24000 differential steps equal
 Plane: 24000 differential steps equal
+PropertyBinding/PropertyMixer: 24000 differential steps equal
 Quaternion: 24000 differential steps equal
 QuaternionLinearInterpolant: 24000 differential steps equal
 Ray: 32000 differential steps equal
 ShaderChunk: 141 chunks equal (147485 bytes)
+ShaderLib/UniformsLib: 1442 graph lines equal, 18 libs, 36 shader strings === build
+ShapeUtils: 6000 shapes triangulated equal
 Sphere: 24000 differential steps equal
 Spherical: 24000 differential steps equal
 SphericalHarmonics3: 24000 differential steps equal
@@ -42,8 +58,15 @@ Vector2: 24000 differential steps equal
 Vector3: 24000 differential steps equal
 Vector4: 24000 differential steps equal
 constants: 211 exports equal
+exports: 314/443 of three's names, no extras, same kinds
 loaders-base: 23802 differential steps equal
+loaders-file: 601 differential steps equal
+loaders-file: devtools probe equal
+textures: 21000 differential steps equal, 18 class shapes equal
 utils: 24000 differential steps equal
+built test/webgl/dist in 64.63 s (waited 21.5 s for the compiler lock)
+webgl RenderLists: 30650 sorted items equal over 600 cases
+webgl-State: 400 cases, 120656 GL calls identical
 THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
 THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
 THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
@@ -988,57 +1011,7 @@ THREE.DataUtils.toHalfFloat(): Value out of range.
 THREE.DataUtils.toHalfFloat(): Value out of range.
 THREE.DataUtils.toHalfFloat(): Value out of range.
 THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
-THREE.DataUtils.toHalfFloat(): Value out of range.
+THREE.ImageBitmapLoader: createImageBitmap() not supported.
+THREE.ImageBitmapLoader: createImageBitmap() not supported.
+THREE.Source: "Source" has been renamed to "TextureSource". Please update your code to use "THREE.TextureSource" instead.
+THREE.Source: "Source" has been renamed to "TextureSource". Please update your code to use "THREE.TextureSource" instead.

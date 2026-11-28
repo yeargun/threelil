@@ -2,7 +2,7 @@
  "schemaVersion": 4,
  "name": "threelil",
  "package": "threelil",
- "measuredAt": "2026-11-28T13:35:33.082Z",
+ "measuredAt": "2026-11-28T14:17:49.977Z",
  "compiler": {
   "baseRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
   "binarySha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
@@ -23,27 +23,39 @@
    "AlwaysCompare",
    "AlwaysDepth",
    "AlwaysStencilFunc",
+   "AnimationClip",
+   "AnimationLoader",
+   "AnimationUtils",
    "AttachedBindMode",
    "AudioContext",
+   "AudioLoader",
    "BackSide",
    "BasicDepthPacking",
    "BasicShadowMap",
    "BezierInterpolant",
+   "BooleanKeyframeTrack",
    "Box2",
    "Box3",
    "BufferAttribute",
    "ByteType",
    "Cache",
+   "CanvasTexture",
    "CineonToneMapping",
    "ClampToEdgeWrapping",
    "Clock",
    "Color",
+   "ColorKeyframeTrack",
    "ColorManagement",
    "Compatibility",
+   "CompressedArrayTexture",
+   "CompressedCubeTexture",
+   "CompressedTexture",
    "ConstantAlphaFactor",
    "ConstantColorFactor",
+   "CubeDepthTexture",
    "CubeReflectionMapping",
    "CubeRefractionMapping",
+   "CubeTexture",
    "CubicInterpolant",
    "CullFaceBack",
    "CullFaceFront",
@@ -52,12 +64,16 @@
    "CustomBlending",
    "CustomToneMapping",
    "Cylindrical",
+   "Data3DTexture",
+   "DataArrayTexture",
+   "DataTexture",
    "DataUtils",
    "DecrementStencilOp",
    "DecrementWrapStencilOp",
    "DefaultLoadingManager",
    "DepthFormat",
    "DepthStencilFormat",
+   "DepthTexture",
    "DetachedBindMode",
    "DiscreteInterpolant",
    "DoubleSide",
@@ -73,10 +89,12 @@
    "EquirectangularRefractionMapping",
    "Euler",
    "EventDispatcher",
+   "ExternalTexture",
    "FileLoader",
    "Float16BufferAttribute",
    "Float32BufferAttribute",
    "FloatType",
+   "FramebufferTexture",
    "FrontSide",
    "Frustum",
    "FrustumArray",
@@ -89,7 +107,9 @@
    "GreaterEqualDepth",
    "GreaterEqualStencilFunc",
    "GreaterStencilFunc",
+   "HTMLTexture",
    "HalfFloatType",
+   "ImageBitmapLoader",
    "ImageLoader",
    "IncrementStencilOp",
    "IncrementWrapStencilOp",
@@ -110,6 +130,7 @@
    "InterpolationSamplingType",
    "InvertStencilOp",
    "KeepStencilOp",
+   "KeyframeTrack",
    "Layers",
    "LessCompare",
    "LessDepth",
@@ -165,6 +186,7 @@
    "NotEqualCompare",
    "NotEqualDepth",
    "NotEqualStencilFunc",
+   "NumberKeyframeTrack",
    "ObjectSpaceNormalMap",
    "OneFactor",
    "OneMinusConstantAlphaFactor",
@@ -176,7 +198,10 @@
    "PCFShadowMap",
    "PCFSoftShadowMap",
    "Plane",
+   "PropertyBinding",
+   "PropertyMixer",
    "Quaternion",
+   "QuaternionKeyframeTrack",
    "QuaternionLinearInterpolant",
    "R11_EAC_Format",
    "RED_GREEN_RGTC2_Format",
@@ -235,7 +260,10 @@
    "SRGBColorSpace",
    "SRGBTransfer",
    "ShaderChunk",
+   "ShaderLib",
+   "ShapeUtils",
    "ShortType",
+   "Source",
    "Sphere",
    "Spherical",
    "SphericalHarmonics3",
@@ -248,10 +276,13 @@
    "StreamCopyUsage",
    "StreamDrawUsage",
    "StreamReadUsage",
+   "StringKeyframeTrack",
    "SubtractEquation",
    "SubtractiveBlending",
    "TOUCH",
    "TangentSpaceNormalMap",
+   "Texture",
+   "TextureSource",
    "Timer",
    "TimestampQuery",
    "Triangle",
@@ -265,6 +296,7 @@
    "Uint8ClampedBufferAttribute",
    "Uniform",
    "UniformsGroup",
+   "UniformsLib",
    "UniformsUtils",
    "UnsignedByteType",
    "UnsignedInt101111Type",
@@ -278,6 +310,9 @@
    "Vector2",
    "Vector3",
    "Vector4",
+   "VectorKeyframeTrack",
+   "VideoFrameTexture",
+   "VideoTexture",
    "WebGLCoordinateSystem",
    "WebGPUCoordinateSystem",
    "WrapAroundEnding",
@@ -296,22 +331,17 @@
   "excludedExports": [
    "AmbientLight",
    "AnimationAction",
-   "AnimationClip",
-   "AnimationLoader",
    "AnimationMixer",
    "AnimationObjectGroup",
-   "AnimationUtils",
    "ArcCurve",
    "ArrayCamera",
    "ArrowHelper",
    "Audio",
    "AudioAnalyser",
    "AudioListener",
-   "AudioLoader",
    "AxesHelper",
    "BatchedMesh",
    "Bone",
-   "BooleanKeyframeTrack",
    "Box3Helper",
    "BoxGeometry",
    "BoxHelper",
@@ -319,52 +349,36 @@
    "BufferGeometryLoader",
    "Camera",
    "CameraHelper",
-   "CanvasTexture",
    "CapsuleGeometry",
    "CatmullRomCurve3",
    "CircleGeometry",
-   "ColorKeyframeTrack",
-   "CompressedArrayTexture",
-   "CompressedCubeTexture",
-   "CompressedTexture",
    "CompressedTextureLoader",
    "ConeGeometry",
    "Controls",
    "CubeCamera",
-   "CubeDepthTexture",
-   "CubeTexture",
    "CubeTextureLoader",
    "CubicBezierCurve",
    "CubicBezierCurve3",
    "Curve",
    "CurvePath",
    "CylinderGeometry",
-   "Data3DTexture",
-   "DataArrayTexture",
-   "DataTexture",
    "DataTextureLoader",
-   "DepthTexture",
    "DirectionalLight",
    "DirectionalLightHelper",
    "DodecahedronGeometry",
    "EdgesGeometry",
    "EllipseCurve",
-   "ExternalTexture",
    "ExtrudeGeometry",
    "Fog",
    "FogExp2",
-   "FramebufferTexture",
    "GridHelper",
    "Group",
-   "HTMLTexture",
    "HemisphereLight",
    "HemisphereLightHelper",
    "IcosahedronGeometry",
-   "ImageBitmapLoader",
    "ImageUtils",
    "InstancedBufferGeometry",
    "InstancedMesh",
-   "KeyframeTrack",
    "LOD",
    "LatheGeometry",
    "Light",
@@ -390,7 +404,6 @@
    "MeshPhysicalMaterial",
    "MeshStandardMaterial",
    "MeshToonMaterial",
-   "NumberKeyframeTrack",
    "Object3D",
    "ObjectLoader",
    "OctahedronGeometry",
@@ -407,11 +420,8 @@
    "PolarGridHelper",
    "PolyhedronGeometry",
    "PositionalAudio",
-   "PropertyBinding",
-   "PropertyMixer",
    "QuadraticBezierCurve",
    "QuadraticBezierCurve3",
-   "QuaternionKeyframeTrack",
    "RawShaderMaterial",
    "Raycaster",
    "RectAreaLight",
@@ -419,17 +429,14 @@
    "RenderTarget3D",
    "RingGeometry",
    "Scene",
-   "ShaderLib",
    "ShaderMaterial",
    "ShadowMaterial",
    "Shape",
    "ShapeGeometry",
    "ShapePath",
-   "ShapeUtils",
    "Skeleton",
    "SkeletonHelper",
    "SkinnedMesh",
-   "Source",
    "SphereGeometry",
    "SplineCurve",
    "SpotLight",
@@ -437,19 +444,12 @@
    "Sprite",
    "SpriteMaterial",
    "StereoCamera",
-   "StringKeyframeTrack",
    "TetrahedronGeometry",
-   "Texture",
    "TextureLoader",
-   "TextureSource",
    "TextureUtils",
    "TorusGeometry",
    "TorusKnotGeometry",
    "TubeGeometry",
-   "UniformsLib",
-   "VectorKeyframeTrack",
-   "VideoFrameTexture",
-   "VideoTexture",
    "WebGL3DRenderTarget",
    "WebGLArrayRenderTarget",
    "WebGLCubeRenderTarget",
@@ -459,25 +459,7 @@
    "WebXRController",
    "WireframeGeometry"
   ],
-  "additionalExports": [
-   "LinearToSRGB",
-   "ReversedDepthFuncs",
-   "SRGBToLinear",
-   "arrayMax",
-   "arrayMin",
-   "arrayNeedsUint32",
-   "cloneUniforms",
-   "cloneUniformsGroups",
-   "createElementNS",
-   "getTypedArray",
-   "getUnlitUniformColorSpace",
-   "isTypedArray",
-   "mergeUniforms",
-   "probeAsync",
-   "toNormalizedProjectionMatrix",
-   "toReversedProjectionMatrix",
-   "yieldToMain"
-  ],
+  "additionalExports": [],
   "resolution": {
    "platform": "neutral",
    "conditions": [
@@ -493,7 +475,7 @@
    "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped"
   }
  },
- "scope": "Converted part of three r187: the 180 upstream files PORT_STATUS.md marks converted (279 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
+ "scope": "Converted part of three r187: the 217 upstream files PORT_STATUS.md marks converted (314 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -508,12 +490,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-raw.mjs",
     "sizes": {
-     "raw": 280362,
-     "gzip9": 66477,
-     "brotli11": 54955
+     "raw": 333455,
+     "gzip9": 81872,
+     "brotli11": 67870
     },
-    "sha256": "4aba2f2557602a46fa6e30942ea98e304d38b3be6113e7bc0458422262717a35",
-    "buildSeconds": 10.554521375,
+    "sha256": "4c32903780c8a5a6b24afa9011e21f989f02515b4982f604152ac1b1a69db729",
+    "buildSeconds": 7.765732541,
     "config": "./comparison-artifacts/lilscript-raw.toml",
     "configSha256": "bd660d921340a82405dcb24128efe87d06f84165c717cb4e89a1a997903885b0"
    },
@@ -522,14 +504,14 @@
     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
     "artifact": "./comparison-artifacts/original-oxc.mjs",
     "sizes": {
-     "raw": 262879,
-     "gzip9": 59766,
-     "brotli11": 49219
+     "raw": 313191,
+     "gzip9": 73342,
+     "brotli11": 60780
     },
-    "sha256": "7ffad49f061dcdbcb6e6b33ca97f11c12192a2acea345e55b5a1f49b5bd59b4f",
-    "buildSeconds": 0.061
+    "sha256": "9fc143880b0f2035767e10b8f97b4e82952aff40b32f29eb7bec5412381a7da5",
+    "buildSeconds": 0.075
    },
-   "ratio": 1.0665058829347343
+   "ratio": 1.0647017315312381
   },
   {
    "objective": "gzip",
@@ -537,12 +519,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-gzip.mjs",
     "sizes": {
-     "raw": 283064,
-     "gzip9": 65927,
-     "brotli11": 54485
+     "raw": 335163,
+     "gzip9": 80859,
+     "brotli11": 67032
     },
-    "sha256": "2a2b68f48542f182a60a021cd93c59c6656bfd3db93b2e9431943718627d4982",
-    "buildSeconds": 6.25843625,
+    "sha256": "1b393363a9f1bb82655c86dda1f749241d1540f7a56f10ff29b38636d71cf14e",
+    "buildSeconds": 11.603765125,
     "config": "./comparison-artifacts/lilscript-gzip.toml",
     "configSha256": "e4dff61492d9f1c840c2d9928bf32782070a00ff4b8b179aaf44cb19f7b5e441"
    },
@@ -551,14 +533,14 @@
     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
     "artifact": "./comparison-artifacts/original-oxc.mjs",
     "sizes": {
-     "raw": 262879,
-     "gzip9": 59766,
-     "brotli11": 49219
+     "raw": 313191,
+     "gzip9": 73342,
+     "brotli11": 60780
     },
-    "sha256": "7ffad49f061dcdbcb6e6b33ca97f11c12192a2acea345e55b5a1f49b5bd59b4f",
-    "buildSeconds": 0.061
+    "sha256": "9fc143880b0f2035767e10b8f97b4e82952aff40b32f29eb7bec5412381a7da5",
+    "buildSeconds": 0.075
    },
-   "ratio": 1.1030853662617541
+   "ratio": 1.1024924327124976
   },
   {
    "objective": "brotli",
@@ -566,28 +548,28 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-brotli.mjs",
     "sizes": {
-     "raw": 284794,
-     "gzip9": 65928,
-     "brotli11": 54373
+     "raw": 335881,
+     "gzip9": 80863,
+     "brotli11": 66951
     },
-    "sha256": "bbe4053ecacf56ad87b9cbb2da21edb4bd00d649b50254005975e7de2f10f577",
-    "buildSeconds": 13.952541291,
+    "sha256": "cec35c2c47487794315f9c92ce419ee5c8dae0246460e29cca449584270dbc72",
+    "buildSeconds": 17.475515375,
     "config": "./comparison-artifacts/lilscript-brotli.toml",
     "configSha256": "f87e901a2c67fe48544a4256b41ab67bae9a150ae33e91a84da0054f01cb3b8e"
    },
    "original": {
-    "tool": "Vite (Rolldown + Oxc)",
-    "version": "vite 8.3.8 (rolldown 1.3.3)",
-    "artifact": "./comparison-artifacts/original-vite.mjs",
+    "tool": "Oxc",
+    "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
+    "artifact": "./comparison-artifacts/original-oxc.mjs",
     "sizes": {
-     "raw": 262994,
-     "gzip9": 59875,
-     "brotli11": 49214
+     "raw": 313191,
+     "gzip9": 73342,
+     "brotli11": 60780
     },
-    "sha256": "4c10064fced3ee85f57c38416eb7ce95a83357ddac3500a459b408133b89186f",
-    "buildSeconds": 0.212
+    "sha256": "9fc143880b0f2035767e10b8f97b4e82952aff40b32f29eb7bec5412381a7da5",
+    "buildSeconds": 0.075
    },
-   "ratio": 1.1048278945015646
+   "ratio": 1.1015301085883515
   }
  ],
  "minifiers": [
@@ -596,60 +578,60 @@
    "version": "vite 8.3.8 (rolldown 1.3.3)",
    "artifact": "./comparison-artifacts/original-vite.mjs",
    "sizes": {
-    "raw": 262994,
-    "gzip9": 59875,
-    "brotli11": 49214
+    "raw": 313338,
+    "gzip9": 73473,
+    "brotli11": 60836
    },
-   "sha256": "4c10064fced3ee85f57c38416eb7ce95a83357ddac3500a459b408133b89186f",
-   "buildSeconds": 0.212
+   "sha256": "8e1821c7dfe4bcd8b382a3959f3ac4d6f3d6c2fd68ddce7b1cb903ffb9606345",
+   "buildSeconds": 0.448
   },
   {
    "tool": "Rolldown",
    "version": "rolldown 1.3.3",
    "artifact": "./comparison-artifacts/original-rolldown.mjs",
    "sizes": {
-    "raw": 264331,
-    "gzip9": 59902,
-    "brotli11": 49442
+    "raw": 315559,
+    "gzip9": 73483,
+    "brotli11": 60951
    },
-   "sha256": "0ea6edf7051e24d2b8b8aaa680b51263239e94c0251efbead120999408968dd9",
-   "buildSeconds": 0.103
+   "sha256": "8584fc4de235bcc1f8a3d6772f1fa20944c30d91d51def08d383e0879405252b",
+   "buildSeconds": 0.123
   },
   {
    "tool": "esbuild",
    "version": "esbuild 0.28.2",
    "artifact": "./comparison-artifacts/original-esbuild.mjs",
    "sizes": {
-    "raw": 265276,
-    "gzip9": 60781,
-    "brotli11": 50094
+    "raw": 315850,
+    "gzip9": 74666,
+    "brotli11": 61976
    },
-   "sha256": "cf72398323ecb08612883ff3d42dbd360442379ab26f9514ab12a58cec5fa602",
-   "buildSeconds": 0.11
+   "sha256": "ca7aa7e50131cf6cca798ac5f2df58cdfd6ed6ce95164d532cf4cc4c6216c81f",
+   "buildSeconds": 0.119
   },
   {
    "tool": "Terser",
    "version": "esbuild 0.28.2 link + terser 5.51.4 (compress.passes 2)",
    "artifact": "./comparison-artifacts/original-terser.mjs",
    "sizes": {
-    "raw": 272522,
-    "gzip9": 60301,
-    "brotli11": 49357
+    "raw": 323566,
+    "gzip9": 73913,
+    "brotli11": 60966
    },
-   "sha256": "4799c4bd53280dd48dd3cd473be961f714673232113643ee20c9dd27ee2800e9",
-   "buildSeconds": 0.841
+   "sha256": "57ea8ec7f4c98c1202bb7a8a4a5999f60491fc13ae4fccbd04a9007adf91b62c",
+   "buildSeconds": 1.004
   },
   {
    "tool": "Oxc",
    "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
    "artifact": "./comparison-artifacts/original-oxc.mjs",
    "sizes": {
-    "raw": 262879,
-    "gzip9": 59766,
-    "brotli11": 49219
+    "raw": 313191,
+    "gzip9": 73342,
+    "brotli11": 60780
    },
-   "sha256": "7ffad49f061dcdbcb6e6b33ca97f11c12192a2acea345e55b5a1f49b5bd59b4f",
-   "buildSeconds": 0.061
+   "sha256": "9fc143880b0f2035767e10b8f97b4e82952aff40b32f29eb7bec5412381a7da5",
+   "buildSeconds": 0.075
   }
  ],
  "validation": {
@@ -705,66 +687,66 @@
     "minifier": "Vite (Rolldown + Oxc)",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-vite.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Rolldown",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-rolldown.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "esbuild",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-esbuild.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Terser",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-terser.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Oxc",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-oxc.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    }
   ],
   "note": "Mixed-mode harness limit, not a build defect: an upstream file is redirected only when the artifact exports all its names. src/math/ColorManagement.js also exports LinearToSRGB/SRGBToLinear, which `three` does not, so against an original artifact the tests keep upstream ColorManagement (separate state from the artifact Color) and 12 Color tests differ."

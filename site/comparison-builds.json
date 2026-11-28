@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T13:35:33.082Z",
+ "measuredAt": "2026-11-28T14:17:49.977Z",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -28,7 +28,7 @@
     "--out-dir",
     ".tmp/comparison/raw"
    ],
-   "buildSeconds": 10.554521375,
+   "buildSeconds": 7.765732541,
    "config": "./comparison-artifacts/lilscript-raw.toml"
   },
   {
@@ -46,7 +46,7 @@
     "--out-dir",
     ".tmp/comparison/gzip"
    ],
-   "buildSeconds": 6.25843625,
+   "buildSeconds": 11.603765125,
    "config": "./comparison-artifacts/lilscript-gzip.toml"
   },
   {
@@ -64,7 +64,7 @@
     "--out-dir",
     ".tmp/comparison/brotli"
    ],
-   "buildSeconds": 13.952541291,
+   "buildSeconds": 17.475515375,
    "config": "./comparison-artifacts/lilscript-brotli.toml"
   }
  ],
@@ -78,6 +78,17 @@
   "report": {
    "entry": "converted-entry.js",
    "files": [
+    "src/animation/AnimationClip.js",
+    "src/animation/AnimationUtils.js",
+    "src/animation/KeyframeTrack.js",
+    "src/animation/PropertyBinding.js",
+    "src/animation/PropertyMixer.js",
+    "src/animation/tracks/BooleanKeyframeTrack.js",
+    "src/animation/tracks/ColorKeyframeTrack.js",
+    "src/animation/tracks/NumberKeyframeTrack.js",
+    "src/animation/tracks/QuaternionKeyframeTrack.js",
+    "src/animation/tracks/StringKeyframeTrack.js",
+    "src/animation/tracks/VectorKeyframeTrack.js",
     "src/audio/AudioContext.js",
     "src/constants.js",
     "src/core/BufferAttribute.js",
@@ -93,8 +104,14 @@
     "src/core/Uniform.js",
     "src/core/UniformsGroup.js",
     "src/extras/DataUtils.js",
+    "src/extras/Earcut.js",
+    "src/extras/ShapeUtils.js",
+    "src/extras/lib/earcut.js",
+    "src/loaders/AnimationLoader.js",
+    "src/loaders/AudioLoader.js",
     "src/loaders/Cache.js",
     "src/loaders/FileLoader.js",
+    "src/loaders/ImageBitmapLoader.js",
     "src/loaders/ImageLoader.js",
     "src/loaders/Loader.js",
     "src/loaders/LoaderUtils.js",
@@ -238,6 +255,7 @@
     "src/renderers/shaders/ShaderChunk/uv_pars_vertex.glsl.js",
     "src/renderers/shaders/ShaderChunk/uv_vertex.glsl.js",
     "src/renderers/shaders/ShaderChunk/worldpos_vertex.glsl.js",
+    "src/renderers/shaders/ShaderLib.js",
     "src/renderers/shaders/ShaderLib/background.glsl.js",
     "src/renderers/shaders/ShaderLib/backgroundCube.glsl.js",
     "src/renderers/shaders/ShaderLib/cube.glsl.js",
@@ -256,10 +274,29 @@
     "src/renderers/shaders/ShaderLib/shadow.glsl.js",
     "src/renderers/shaders/ShaderLib/sprite.glsl.js",
     "src/renderers/shaders/ShaderLib/vsm.glsl.js",
+    "src/renderers/shaders/UniformsLib.js",
     "src/renderers/shaders/UniformsUtils.js",
+    "src/renderers/webgl/WebGLState.js",
+    "src/textures/CanvasTexture.js",
+    "src/textures/CompressedArrayTexture.js",
+    "src/textures/CompressedCubeTexture.js",
+    "src/textures/CompressedTexture.js",
+    "src/textures/CubeDepthTexture.js",
+    "src/textures/CubeTexture.js",
+    "src/textures/Data3DTexture.js",
+    "src/textures/DataArrayTexture.js",
+    "src/textures/DataTexture.js",
+    "src/textures/DepthTexture.js",
+    "src/textures/ExternalTexture.js",
+    "src/textures/FramebufferTexture.js",
+    "src/textures/HTMLTexture.js",
+    "src/textures/Texture.js",
+    "src/textures/TextureSource.js",
+    "src/textures/VideoFrameTexture.js",
+    "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 279,
+   "expectedExports": 314,
    "lanes": [
     {
      "lane": "vite",
@@ -269,14 +306,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 262994,
-      "gzip9": 59875,
-      "brotli11": 49214
+      "raw": 313338,
+      "gzip9": 73473,
+      "brotli11": 60836
      },
-     "sha256": "4c10064fced3ee85f57c38416eb7ce95a83357ddac3500a459b408133b89186f",
-     "buildSeconds": 0.212,
+     "sha256": "8e1821c7dfe4bcd8b382a3959f3ac4d6f3d6c2fd68ddce7b1cb903ffb9606345",
+     "buildSeconds": 0.448,
      "minified": true,
-     "exports": 279,
+     "exports": 314,
      "missingExports": [],
      "extraExports": []
     },
@@ -288,14 +325,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 264331,
-      "gzip9": 59902,
-      "brotli11": 49442
+      "raw": 315559,
+      "gzip9": 73483,
+      "brotli11": 60951
      },
-     "sha256": "0ea6edf7051e24d2b8b8aaa680b51263239e94c0251efbead120999408968dd9",
-     "buildSeconds": 0.103,
+     "sha256": "8584fc4de235bcc1f8a3d6772f1fa20944c30d91d51def08d383e0879405252b",
+     "buildSeconds": 0.123,
      "minified": true,
-     "exports": 279,
+     "exports": 314,
      "missingExports": [],
      "extraExports": []
     },
@@ -307,14 +344,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 265276,
-      "gzip9": 60781,
-      "brotli11": 50094
+      "raw": 315850,
+      "gzip9": 74666,
+      "brotli11": 61976
      },
-     "sha256": "cf72398323ecb08612883ff3d42dbd360442379ab26f9514ab12a58cec5fa602",
-     "buildSeconds": 0.11,
+     "sha256": "ca7aa7e50131cf6cca798ac5f2df58cdfd6ed6ce95164d532cf4cc4c6216c81f",
+     "buildSeconds": 0.119,
      "minified": true,
-     "exports": 279,
+     "exports": 314,
      "missingExports": [],
      "extraExports": []
     },
@@ -326,14 +363,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 272522,
-      "gzip9": 60301,
-      "brotli11": 49357
+      "raw": 323566,
+      "gzip9": 73913,
+      "brotli11": 60966
      },
-     "sha256": "4799c4bd53280dd48dd3cd473be961f714673232113643ee20c9dd27ee2800e9",
-     "buildSeconds": 0.841,
+     "sha256": "57ea8ec7f4c98c1202bb7a8a4a5999f60491fc13ae4fccbd04a9007adf91b62c",
+     "buildSeconds": 1.004,
      "minified": true,
-     "exports": 279,
+     "exports": 314,
      "missingExports": [],
      "extraExports": []
     },
@@ -345,14 +382,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 262879,
-      "gzip9": 59766,
-      "brotli11": 49219
+      "raw": 313191,
+      "gzip9": 73342,
+      "brotli11": 60780
      },
-     "sha256": "7ffad49f061dcdbcb6e6b33ca97f11c12192a2acea345e55b5a1f49b5bd59b4f",
-     "buildSeconds": 0.061,
+     "sha256": "9fc143880b0f2035767e10b8f97b4e82952aff40b32f29eb7bec5412381a7da5",
+     "buildSeconds": 0.075,
      "minified": true,
-     "exports": 279,
+     "exports": 314,
      "missingExports": [],
      "extraExports": []
     }
@@ -360,15 +397,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 262879
+     "bytes": 313191
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 59766
+     "bytes": 73342
     },
     "brotli11": {
-     "lane": "vite",
-     "bytes": 49214
+     "lane": "oxc",
+     "bytes": 60780
     }
    }
   }
@@ -426,66 +463,66 @@
     "minifier": "Vite (Rolldown + Oxc)",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-vite.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Rolldown",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-rolldown.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "esbuild",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-esbuild.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Terser",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-terser.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    },
    {
     "minifier": "Oxc",
     "suite": "three r187 test/unit (redirected)",
     "checks": 1334,
-    "passed": 1319,
-    "failed": 14,
+    "passed": 1331,
+    "failed": 2,
     "command": [
      "THREELIL_ARTIFACT=site/comparison-artifacts/original-oxc.mjs",
      "node",
      "scripts/test-upstream.mjs"
     ],
-    "ok": false
+    "ok": true
    }
   ],
   "note": "Mixed-mode harness limit, not a build defect: an upstream file is redirected only when the artifact exports all its names. src/math/ColorManagement.js also exports LinearToSRGB/SRGBToLinear, which `three` does not, so against an original artifact the tests keep upstream ColorManagement (separate state from the artifact Color) and 12 Color tests differ."
