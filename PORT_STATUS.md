@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 166 | 1,181,935 |
-| todo | 90 | 836,505 |
+| converted | 167 | 1,186,495 |
+| todo | 89 | 831,945 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -148,7 +148,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/loaders/Loader.js` | 6,460 | converted | upstream Loader.tests; loaders-base.diff (shape, setters, loadAsync dispatch) |
 | `src/loaders/LoaderUtils.js` | 1,286 | converted | upstream LoaderUtils.tests; loaders-base.diff (20k random URLs) |
 | `src/loaders/LoadingManager.js` | 7,519 | converted | upstream LoadingManager.tests; loaders-base.diff (item sequences, handlers, URL modifier, abort) |
-| `src/loaders/MaterialLoader.js` | 4,560 | todo |  |
+| `src/loaders/MaterialLoader.js` | 4,560 | converted | upstream MaterialLoader.tests; loaders-material.diff (2,617 steps: random upstream toJSON of all 18 classes, textures present/missing, unknown and prototype-key types, registered and shadowing classes, patched static, overridden instance method, round trips both ways, load via mocked fetch) |
 | `src/loaders/ObjectLoader.js` | 32,332 | todo |  |
 | `src/loaders/TextureLoader.js` | 2,138 | converted | upstream TextureLoader.tests; loaders-texture.diff (mocked document: texture state on load/error, Cache, path/crossOrigin) |
 | `src/materials/LineBasicMaterial.js` | 2,583 | converted | `src/materials/Materials.lil`; LineBasicMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order |

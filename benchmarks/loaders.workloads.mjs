@@ -60,4 +60,11 @@ export const workloads = {
     const jsons = seq(2000, smallGeometryJSON); const l = new T.BufferGeometryLoader();
     return () => { let s = 0; for (const j of jsons) { const g = l.parse(j); s += g.attributes.packed.count + g.groups.length; } return s; };
   },
+  // 2k material JSON of six classes (as upstream toJSON writes them; setup is not timed), textures injected.
+  'MaterialLoader.parse 2k': (T) => {
+    const tex = new T.Texture(); const kinds = ['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshBasicMaterial', 'MeshPhongMaterial', 'LineBasicMaterial', 'PointsMaterial'];
+    const jsons = seq(2000, (i) => { const m = new T[kinds[i % 6]](); m.color.setHex(i * 77); m.opacity = (i % 10) / 10; m.transparent = i % 3 === 0; if (i % 2) m.map = tex; m.name = 'm' + i; const j = m.toJSON(); delete j.textures; delete j.images; return j; });
+    const l = new T.MaterialLoader().setTextures({ [tex.uuid]: tex });
+    return () => { let s = 0; for (const j of jsons) { const m = l.parse(j); s += m.opacity + (m.map ? 1 : 0); } return s; };
+  },
 };

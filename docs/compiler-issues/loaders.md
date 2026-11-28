@@ -61,3 +61,14 @@ Port side (core lane): not declaring `id` as a field removes the redefine (1.4x 
 temporaries keep evaluation order when the receiver moves to the first argument, though reading a local
 receiver has no side effect. A module function called once is inlined as `((a,b,c)=>{...})(x,y,z)` (same as
 L2). Both cost bytes in every converted loader; no runtime loss measured here.
+
+## L6. One added module lengthens mangled names across the whole bundle
+
+Adding MaterialLoader (about 1 KB of emitted code: one object literal of 18 classes, two statics, a small
+class) to main at 418793c, same compiler and effort 16, built with and without it: 439,235 / 106,288 / 87,764
+-> 442,882 / 106,773 / 87,876 raw/gzip/brotli (+3,647 / +485 / +112). Identifier characters over the whole
+file go 305,487 -> 308,556 (+3,069) for only 356 more identifier tokens, so about 2.6 KB of the raw growth
+is other bindings getting longer names. On the previous base (20f6fed) the same change was -115 raw. Raw size
+swings by kilobytes on unrelated additions; wanted: name assignment by use frequency that stays stable when a
+low-use module is added (the new module's 20 or so bindings take the long names).
+Repro: `src/three.lil` with and without the two `MaterialLoader` lines in the loaders block, `node scripts/build.mjs`.

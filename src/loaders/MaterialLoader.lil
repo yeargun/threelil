@@ -1,0 +1,109 @@
+// Port of src/loaders/MaterialLoader.js (three r187).
+// `parse` and `createMaterialFromType` stay override points (reached through the object, and the instance
+// method calls the static through the constructor, as upstream). Upstream builds the type -> class table on
+// every call (an object literal with `..._customMaterials` spread last); here the built-in table is built once
+// and the registered classes are looked up first, which is the same precedence. Both are plain objects, so a
+// prototype key ("constructor", "toString") resolves the same way upstream's literal does.
+import { Object, defineMethod } from "../host.lil";
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { Material } from "../materials/Material.lil";
+import { ShaderMaterial, RawShaderMaterial } from "../materials/ShaderMaterial.lil";
+import { LineBasicMaterial, LineDashedMaterial, PointsMaterial, SpriteMaterial, ShadowMaterial, MeshBasicMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshLambertMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshPhongMaterial, MeshToonMaterial, MeshStandardMaterial, MeshPhysicalMaterial } from "../materials/Materials.lil";
+import { error, warnOnce } from "../utils.lil";
+
+extern JsValue JSON;
+
+JsValue _customMaterials = JS.object();
+JsValue _materialLib = JS.object();
+_materialLib.ShadowMaterial = ShadowMaterial as JsValue;
+_materialLib.SpriteMaterial = SpriteMaterial as JsValue;
+_materialLib.RawShaderMaterial = RawShaderMaterial as JsValue;
+_materialLib.ShaderMaterial = ShaderMaterial as JsValue;
+_materialLib.PointsMaterial = PointsMaterial as JsValue;
+_materialLib.MeshPhysicalMaterial = MeshPhysicalMaterial as JsValue;
+_materialLib.MeshStandardMaterial = MeshStandardMaterial as JsValue;
+_materialLib.MeshPhongMaterial = MeshPhongMaterial as JsValue;
+_materialLib.MeshToonMaterial = MeshToonMaterial as JsValue;
+_materialLib.MeshNormalMaterial = MeshNormalMaterial as JsValue;
+_materialLib.MeshLambertMaterial = MeshLambertMaterial as JsValue;
+_materialLib.MeshDepthMaterial = MeshDepthMaterial as JsValue;
+_materialLib.MeshDistanceMaterial = MeshDistanceMaterial as JsValue;
+_materialLib.MeshBasicMaterial = MeshBasicMaterial as JsValue;
+_materialLib.MeshMatcapMaterial = MeshMatcapMaterial as JsValue;
+_materialLib.LineDashedMaterial = LineDashedMaterial as JsValue;
+_materialLib.LineBasicMaterial = LineBasicMaterial as JsValue;
+_materialLib.Material = Material as JsValue;
+
+export JsValue createMaterialFromType(JsValue type) {
+  JsValue MaterialType = _customMaterials[type];
+  if (MaterialType === undefined) MaterialType = _materialLib[type];
+  if (MaterialType === undefined) {
+    warnOnce("MaterialLoader: Unknown material type \"" + type + "\". Use .registerMaterial() before starting the deserialization process.");
+    return new Material() as JsValue;
+  }
+  return new MaterialType();
+}
+
+export void registerMaterial(JsValue type, JsValue materialClass) {
+  _customMaterials[type] = materialClass;
+}
+
+export class MaterialLoader extends Loader {
+  JsValue textures;
+
+  init(JsValue manager) {
+    super(manager);
+    this.textures = JS.object();
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setPath(this.path);
+    loader.setRequestHeader(this.requestHeader);
+    loader.setWithCredentials(this.withCredentials);
+    (loader as JsValue).load(url, (JsValue text) => {
+      try {
+        onLoad(scope.parse(JSON.parse(text)));
+      } catch (auto e) {
+        if (onError as bool) {
+          onError(e);
+        } else {
+          error(e);
+        }
+        scope.manager.itemError(url);
+      }
+      return undefined;
+    }, onProgress, onError);
+    return undefined;
+  }
+
+  JsValue parse(JsValue json) {
+    JsValue self = this as JsValue;
+    JsValue material = self.createMaterialFromType(json.type);
+    material.fromJSON(json, this.textures);
+    return material;
+  }
+
+  JsValue setTextures(JsValue value) {
+    this.textures = value;
+    return this as JsValue;
+  }
+
+  JsValue createMaterialFromType(JsValue type) {
+    return (MaterialLoader as JsValue).createMaterialFromType(type);
+  }
+}
+export constructor MaterialLoader;
+
+// Upstream's static methods, with their `name` (a class body would give it).
+void defineStatic(JsValue ctor, string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(ctor, key, fn);
+}
+JsValue _ctor = MaterialLoader as JsValue;
+defineStatic(_ctor, "createMaterialFromType", createMaterialFromType as JsValue);
+defineStatic(_ctor, "registerMaterial", registerMaterial as JsValue);

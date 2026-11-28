@@ -181,3 +181,33 @@ the loader's own code; it goes when L4 is fixed or the core lane stops declaring
 Size (prod effort 16, whole bundle vs main's dist at 14c6c4c): 364,977 / 90,123 / 74,598 -> 367,397 / 90,718 /
 75,047 raw/gzip/brotli (+2,420 / +595 / +449). Upstream's file alone minified by esbuild is 2,640 B; the
 emitted loader is about 2.4 KB, with comma-sequence arguments and IIFE helpers (compiler issue L5).
+
+## Round 5: MaterialLoader
+
+Over the materials lane's 18 classes. Upstream builds the type -> class table as an object literal on every
+`createMaterialFromType` call, with `..._customMaterials` spread last. Here the built-in table is one
+module-level object (the compiler folds the 18 assignments into a single literal) and the registered classes
+are looked up first: the same precedence (a registered name shadows a built-in), and since both are plain
+objects a prototype key (`constructor`, `toString`, `__proto__`) resolves exactly as upstream's literal does.
+`parse` and the instance `createMaterialFromType` stay override points; the instance method calls the static
+through the constructor (`MaterialLoader.createMaterialFromType`), so a patched static is seen, as upstream.
+Statics are published as the functions with their `name` (as LoaderUtils). `material.fromJSON` is dynamic
+(ShaderMaterial and user subclasses override it).
+
+Verification: `test/differential/loaders-material.diff.mjs`, 2,617 steps. 1,200 parses of random upstream
+materials (all 18 classes, random properties incl. textures, uniforms of every type, clipping planes, defines),
+serialized with upstream `toJSON`, with 85% of their textures injected via `setTextures` (missing ones warn in
+`fromJSON`); every 8th document malformed (`{}`, unknown and prototype-key types, null, bad uniforms). Result:
+constructor, base class, enumerable state, `toJSON`, warnings, thrown errors; round trips both ways compare to
+upstream's own trip. Then `createMaterialFromType` for every name, unknown twice (warnOnce), undefined, 7; an
+overridden instance method; a patched static; `registerMaterial` of a new class and of one shadowing
+`MeshBasicMaterial`; 150 `load` sessions through a mocked fetch. Coverage asserted.
+
+Benchmark `MaterialLoader.parse 2k` (six classes, half with a map): 6.48 -> 5.48 ms (0.85).
+
+Size (prod effort 16, whole bundle, same compiler, with vs without MaterialLoader): 412,624 / 98,181 / 81,062
+-> 412,509 / 98,516 / 81,184 raw/gzip/brotli (-115 / +335 / +122; raw went down with the class added, the size
+search landed elsewhere).
+After rebasing on main 20f6fed: 426,329 / 102,573 / 84,692 -> 427,113 / 102,978 / 85,044 (+784 / +405 / +352).
+On 418793c, with vs without: 439,235 / 106,288 / 87,764 -> 442,882 / 106,773 / 87,876 (+3,647 / +485 / +112),
+about 2.6 KB of it longer mangled names elsewhere in the bundle (compiler issue L6).
