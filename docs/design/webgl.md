@@ -351,6 +351,29 @@ normal is written straight to the array instead of through `toArray`. Programs.l
 `clipping.numPlanes` / `.numIntersection` by name from a JS object. It switches to `GLClipping` when the renderer
 is assembled.
 
+### Morph targets and uniform buffers (round 10, `Morphtargets.lil`, `UniformsGroups.lil`)
+
+`GLMorphtargets` is one typed record (`gl`, `capabilities`, `textures`, scratch `Vector4`) with a WeakMap from
+geometry to a typed `MorphEntry { int count; texture; Vector2 size }`. Geometries are user objects, so the WeakMap
+stays, as upstream's. The texture is upstream's `DataArrayTexture` (texture module and users see it), filled through
+a typed `Float32Array`. The build keeps upstream's per-entry dispose closure on purpose: when the target count
+changes, upstream disposes the old texture but leaves the old listener registered, and a later
+`geometry.dispose()` runs both listeners (the old texture gets a second `dispose` event). One shared listener
+would drop that event. `program.getUniforms()` is read once per update instead of four times (it caches, so the
+calls are the same); the four `setValue` calls stay dynamic until the renderer passes its `GLProgram`.
+
+`GLUniformsGroups` replaces upstream's two id-keyed objects (`buffers`, `updateList`) with one id-indexed JS array
+of typed `UBORecord { buffer; float frame; bool updated }`. Group ids are small sequential ints, and walking the
+array in index order gives `dispose()` the ascending-id order of upstream's `for…in`. The std140 size of a value
+comes back in two float fields of the record (`boundary`, `storage`) instead of a fresh object per value. The
+change cache is nested arrays (`__cache[i][j]`, plus one more level for array values) instead of `i + '_' + j`
+string keys, so a frame's update builds no strings and keeps array-indexed (not dictionary) objects. Layout
+offsets stay doubles: an unsupported value (a texture, a string) warns and gives a 0 boundary, so upstream's
+`offset % 0` is NaN from there on. The doubles keep that NaN layout exact (same `__offset`, `__size`, and
+`new Float32Array(NaN)` is empty). The typed-array constructor is called through a JsValue for the same reason:
+a fractional length throws as upstream. `__size`, `__offset` and `__data` stay on the user's objects with
+upstream's names; `__cache` stays too, holding the nested arrays.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -593,3 +616,35 @@ test entry's upstream-shaped wrapper object.
   0.72–1.25 for one build, so the numbers here are an in-process A/B instead: both sides alternate, min of 200
   batches of 5 ms or more. Material refresh 0.85–0.94, clipping frame 0.92–0.96.
 
+### Round 10: morph targets and uniform buffers
+
+- Differential `webgl-Morphtargets`: 600 cases, 7,528 steps, 14,283 setValue calls. Geometries cover every
+  position/normal/color combination, normalized Uint8 and interleaved targets, itemSize 3/4 colours, short lists
+  and count changes; `maxTextureSize` is 4/7/16/64/8192. Compared: texture image data, dims, type, version,
+  filters, dispose events, influences by identity, 728 identical throws. Mutants 11/11 caught; a no-op control passes.
+- Differential `webgl-UniformsGroups`: 600 cases, 10,554 steps, 9,003 `bufferSubData` calls. Every std140 kind is
+  covered (scalars, bools, vectors, Color, Matrix3/4, typed arrays with odd byte lengths, arrays of values and of
+  uniforms, int/uint, textures/strings with warnings). Compared: GL streams over the native State against
+  upstream's WebGLState, warnings, every `__offset`/`__data`/`__size`, 504 identical throws. Mutants 11/12 caught;
+  the miss (`slice()` of a typed array in the cache dropped) is equivalent, because typed arrays always upload.
+- Size: marginal bytes over the round-9 internal bundle (317,174 / 77,233 / 63,995), with both sides measured the
+  same way. Upstream is esbuild-minified WebGLMorphtargets + WebGLUniformsGroups, imports external, appended to
+  the bundle.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +4,936 | +1,923 | +1,653 |
+| threelil | +4,578 | +1,705 | +1,512 |
+| ratio | 0.93 | 0.89 | 0.91 |
+
+  Morphtargets alone: +2,490 / +661 / +561 vs upstream +1,696 / +678 / +572. Raw loses, because the bundle grows
+  by more than the module (the DataArrayTexture constructor and Vector4.fromBufferAttribute are reached for the
+  first time); gzip and brotli win.
+- The test project's `logical_work = 2e9` ran out once both modules were in, and the compiler then dropped
+  property mangling for the whole bundle (+5.6 KB raw / +700 B brotli). The test project now uses 8e9, the public
+  build's value. W9's round-9 diagnosis (an extern) was this budget effect; corrected in
+  `docs/compiler-issues/webgl.md` W9.
+- Bench (`benchmarks/webgl.workloads.mjs`, `run.mjs`, 9 runs, load 5–12): `morph frame 1k` 0.91 (steady state,
+  20 geometries × 4 position+normal targets). `ubo frame 200` 0.44 (six uniforms per group incl. a vec4[4] array,
+  two programs, a quarter of groups changing per frame); at load 30 it was 0.30. The win is the string keys and
+  dictionary-mode cache objects upstream builds per uniform per frame.

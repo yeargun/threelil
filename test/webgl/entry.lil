@@ -242,3 +242,26 @@ export JsValue clipNew() {
   o.state = (() => { JsValue r = []; r.push(c.numPlanes); r.push(c.numIntersection); return r; }) as JsValue;
   return o;
 }
+
+import { GLMorphtargets, morphUpdate } from "../../src/renderers/webgl/Morphtargets.lil";
+// Upstream's WebGLMorphtargets(gl, capabilities, textures) shape.
+export JsValue mtNew(JsValue gl, JsValue capabilities, JsValue textures) {
+  GLMorphtargets m = new GLMorphtargets(gl, capabilities, textures);
+  JsValue o = JS.object();
+  o.update = ((JsValue object, JsValue geometry, JsValue program) => { morphUpdate(m, object, geometry, program); }) as JsValue;
+  return o;
+}
+
+import { GLUniformsGroups, newUniformsGroups, uboBind, uboUpdate, uboDispose } from "../../src/renderers/webgl/UniformsGroups.lil";
+// Upstream's WebGLUniformsGroups(gl, info, capabilities, state) shape over a native state on `gl`;
+// `setFrame` stands in for the renderer's info.render.frame.
+export JsValue ugNew(JsValue gl, JsValue extensions) {
+  InfoRender r = new InfoRender();
+  GLUniformsGroups u = newUniformsGroups(gl, r, newState(gl, extensions));
+  JsValue o = JS.object();
+  o.bind = ((JsValue g, JsValue p) => { uboBind(u, g, p); }) as JsValue;
+  o.update = ((JsValue g, JsValue p) => { uboUpdate(u, g, p); }) as JsValue;
+  o.dispose = (() => { uboDispose(u); }) as JsValue;
+  o.setFrame = ((float f) => { r.frame = f; }) as JsValue;
+  return o;
+}

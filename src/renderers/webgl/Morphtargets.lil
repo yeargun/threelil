@@ -1,0 +1,134 @@
+// Native redesign of three r187's WebGLMorphtargets (docs/design/webgl.md §7, round 10).
+// One typed record instead of the factory closure. The per-geometry entry is a typed `MorphEntry` in a WeakMap
+// (geometries are user objects; upstream relies on GC semantics). The texture is upstream's DataArrayTexture
+// (users and the texture module see it), filled through a typed Float32Array with one hoisted branch per
+// attribute kind. Each entry keeps upstream's own dispose listener: when the count changes, upstream leaves the
+// old listener registered, and a later geometry dispose runs both, so the texture events stay the same.
+import { DataArrayTexture } from "../../textures/DataTexture.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector4 } from "../../math/Vector4.lil";
+
+extern JsValue WeakMap;
+
+const int FloatType = 1015;
+
+export class MorphEntry {
+  int count;
+  JsValue texture;
+  Vector2 size;
+  init(int count, JsValue texture, Vector2 size) {
+    this.count = count;
+    this.texture = texture;
+    this.size = size;
+  }
+}
+
+export class GLMorphtargets {
+  JsValue gl;
+  JsValue capabilities;
+  JsValue textures;
+  JsValue entries = new WeakMap();
+  Vector4 morph = new Vector4();
+  init(JsValue gl, JsValue capabilities, JsValue textures) {
+    this.gl = gl;
+    this.capabilities = capabilities;
+    this.textures = textures;
+  }
+}
+
+MorphEntry buildEntry(GLMorphtargets m, JsValue geometry, int count) {
+  JsValue morphAttributes = geometry.morphAttributes;
+  JsValue positions = morphAttributes.position;
+  JsValue normals = morphAttributes.normal;
+  JsValue colors = morphAttributes.color;
+  bool hasPosition = positions !== undefined;
+  bool hasNormal = normals !== undefined;
+  bool hasColor = colors !== undefined;
+  JsValue morphTargets = positions || [];
+  JsValue morphNormals = normals || [];
+  JsValue morphColors = colors || [];
+  int vertexDataCount = if (hasColor) { 3 } else { if (hasNormal) { 2 } else { if (hasPosition) { 1 } else { 0 } } };
+  float width = (geometry.attributes.position.count as float) * float(vertexDataCount);
+  float height = 1.0;
+  float maxTextureSize = m.capabilities.maxTextureSize as float;
+  if (width > maxTextureSize) {
+    height = (width / maxTextureSize).ceil();
+    width = maxTextureSize;
+  }
+  float layer = width * height * 4.0;
+  Float32Array buffer = new Float32Array((layer * float(count)).toInt());
+  JsValue texture = new DataArrayTexture(buffer as JsValue, width, height, count) as JsValue;
+  texture.type = FloatType;
+  texture.needsUpdate = true;
+  int stride = vertexDataCount * 4;
+  Vector4 v = m.morph;
+  for (int i = 0; i < count; i++) {
+    JsValue morphTarget = morphTargets[i];
+    JsValue morphNormal = morphNormals[i];
+    JsValue morphColor = morphColors[i];
+    int offset = layer.toInt() * i;
+    int n = morphTarget.count as int;
+    for (int j = 0; j < n; j++) {
+      int o = offset + j * stride;
+      if (hasPosition) {
+        v.fromBufferAttribute(morphTarget, j);
+        buffer[o] = v.x;
+        buffer[o + 1] = v.y;
+        buffer[o + 2] = v.z;
+        buffer[o + 3] = 0.0;
+      }
+      if (hasNormal) {
+        v.fromBufferAttribute(morphNormal, j);
+        buffer[o + 4] = v.x;
+        buffer[o + 5] = v.y;
+        buffer[o + 6] = v.z;
+        buffer[o + 7] = 0.0;
+      }
+      if (hasColor) {
+        v.fromBufferAttribute(morphColor, j);
+        buffer[o + 8] = v.x;
+        buffer[o + 9] = v.y;
+        buffer[o + 10] = v.z;
+        buffer[o + 11] = if (morphColor.itemSize === 4) { v.w } else { 1.0 };
+      }
+    }
+  }
+  MorphEntry entry = new MorphEntry(count, texture, new Vector2(width, height));
+  JsValue entries = m.entries;
+  entries.set(geometry, entry);
+  JsValue onDispose = null;
+  onDispose = ((JsValue event) => {
+    texture.dispose();
+    entries.delete(geometry);
+    geometry.removeEventListener("dispose", onDispose);
+  }) as JsValue;
+  geometry.addEventListener("dispose", onDispose);
+  return entry;
+}
+
+export void morphUpdate(GLMorphtargets m, JsValue object, JsValue geometry, JsValue program) {
+  JsValue objectInfluences = object.morphTargetInfluences;
+  // the morph targets as an array texture, one layer per target
+  JsValue morphAttributes = geometry.morphAttributes;
+  JsValue morphAttribute = morphAttributes.position || morphAttributes.normal || morphAttributes.color;
+  int count = if (morphAttribute !== undefined) { morphAttribute.length.toInt() } else { 0 };
+  JsValue e = m.entries.get(geometry);
+  MorphEntry? old = if (e === undefined) { null } else { e as MorphEntry };
+  if (old != null && old.count != count) old.texture.dispose();
+  MorphEntry entry = if (old != null && old.count == count) { old } else { buildEntry(m, geometry, count) };
+  JsValue gl = m.gl;
+  JsValue textures = m.textures;
+  JsValue uniforms = program.getUniforms();
+  if (object.isInstancedMesh === true && object.morphTexture !== null) {
+    uniforms.setValue(gl, "morphTexture", object.morphTexture, textures);
+  } else {
+    float sum = 0.0;
+    int n = objectInfluences.length.toInt();
+    for (int i = 0; i < n; i++) sum += objectInfluences[i] as float;
+    float base = if (geometry.morphTargetsRelative.truthy()) { 1.0 } else { 1.0 - sum };
+    uniforms.setValue(gl, "morphTargetBaseInfluence", base);
+    uniforms.setValue(gl, "morphTargetInfluences", objectInfluences);
+  }
+  uniforms.setValue(gl, "morphTargetsTexture", entry.texture, textures);
+  uniforms.setValue(gl, "morphTargetsTextureSize", entry.size as JsValue);
+}

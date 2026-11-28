@@ -98,7 +98,7 @@ the owner).
 - `constructor(...)` in a class body is "expected class member name"; internal classes use `init(...)` (as
   Buffers.lil), which W7 already notes dissolve without prototype methods.
 
-## W9. `extern JsValue Float32Array;` turns off property mangling for the whole bundle (round 9)
+## W9. Property mangling silently dropped when the work budget runs out (round 9, corrected in round 10)
 
 Measured on the internal build `test/webgl` (effort 16, brotli objective). The first version of
 `src/renderers/webgl/Clipping.lil` declared `extern JsValue Float32Array;` and allocated with `new Float32Array(n)`
@@ -112,3 +112,25 @@ release builds. Repro: any entry that has mangled internal classes, plus one mod
 `extern JsValue Float32Array;` and `JsValue a = new Float32Array(4);`. Expected: the extern binding is a host
 global read; it should not change the mangling of unrelated classes. A diagnostic would help too: an `extern`
 declaration that shadows a builtin type (the W8 `Map` case is the same family).
+
+**Round 10 correction: W9 is a work-budget effect, not the extern.** Round 10 saw the same switch (internal records
+keep `colorLocked`, `numGlobalPlanes`, ... unmangled) with no `Float32Array` extern anywhere. Measured on
+`test/webgl` (compiler 62a4d082 binary of 28 Nov 19:04, effort 16, brotli objective, `logical_work = 2e9`):
+
+| entry | mangled | raw / gzip / brotli |
+| --- | --- | ---: |
+| round 9 entry | yes | 317,174 / 77,233 / 63,995 |
+| + Morphtargets.lil | yes | 319,664 / 77,894 / 64,556 |
+| + UniformsGroups.lil (with `extern JsValue ArrayBuffer;`) | **no** | 325,700 / 79,100 / 65,747 |
+| + UniformsGroups.lil (ArrayBuffer derived from a typed array) | yes | 320,866 / 78,399 / 64,999 |
+| + both (derived ArrayBuffer) | **no** | 327,360 / 79,720 / 66,199 |
+| + both (derived ArrayBuffer), `logical_work = 8e9` | yes | 321,872 / 78,958 / 65,502 |
+| + both (`extern JsValue ArrayBuffer;`), `logical_work = 8e9` | yes | 321,752 / 78,938 / 65,507 |
+
+Mangling is dropped once the bundle's search exceeds the `logical_work` budget, which an extern can tip but does
+not cause. At 8e9 (the public `lilscript.toml`'s value) every variant mangles, the extern included; the build
+takes 70 s instead of 9 s. `test/webgl/lilscript.toml` now uses 8e9 and UniformsGroups.lil keeps the plain extern.
+Asks: (1) a budget overrun should report itself (a warning or a manifest field such as `mangling: skipped
+(budget)`), never change the output silently; (2) mangling is cheap and worth ~5 KB raw / 700 B brotli here, so it
+should be the last phase the budget drops, after search refinement (W5 is the same family: the budget changes
+what the build is).

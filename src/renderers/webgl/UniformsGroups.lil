@@ -1,0 +1,287 @@
+// Native redesign of three r187's WebGLUniformsGroups (docs/design/webgl.md §7, round 10).
+// One typed record instead of the factory closure. Upstream's two id-keyed objects (`buffers`, `updateList`)
+// become one id-indexed array of typed `UBORecord`s (ids are small sequential ints; dispose walks them in
+// ascending id order, as upstream's `for…in` over integer keys does). The std140 size of a value comes back in
+// two int fields of the record instead of a fresh `{ boundary, storage }` object per value. The change cache is
+// nested arrays indexed by uniform index and array index instead of `index + '_' + j` string keys, so a frame's
+// update allocates no strings. Offsets stay doubles: an unsupported value gives a 0 boundary and upstream's NaN
+// offsets, which the typed version keeps.
+import { warn } from "../../utils.lil";
+import { GL_UNIFORM_BUFFER } from "./GL.lil";
+import { InfoRender } from "./Context.lil";
+import { GLState, uniformBlockBinding, updateUBOMapping } from "./State.lil";
+
+extern JsValue ArrayBuffer;
+
+export class UBORecord {
+  JsValue buffer;
+  float frame = -1.0;
+  bool updated = false;
+  init(JsValue buffer) {
+    this.buffer = buffer;
+  }
+}
+
+export class GLUniformsGroups {
+  JsValue gl;
+  InfoRender render;
+  GLState state;
+  JsValue records = [];
+  JsValue onDispose = null;
+  float boundary = 0.0;
+  float storage = 0.0;
+  init(JsValue gl, InfoRender render, GLState state) {
+    this.gl = gl;
+    this.render = render;
+    this.state = state;
+  }
+}
+
+export GLUniformsGroups newUniformsGroups(JsValue gl, InfoRender render, GLState state) {
+  GLUniformsGroups u = new GLUniformsGroups(gl, render, state);
+  u.onDispose = ((JsValue event) => {
+    JsValue group = event.target;
+    group.removeEventListener("dispose", u.onDispose);
+    JsValue id = group.id;
+    JsValue r = u.records[id];
+    u.gl.deleteBuffer(if (r !== undefined) { (r as UBORecord).buffer } else { undefined });
+    delete u.records[id];
+  }) as JsValue;
+  return u;
+}
+
+export void uboBind(GLUniformsGroups u, JsValue group, JsValue program) {
+  JsValue r = u.records[group.id];
+  uniformBlockBinding(u.state, group, program.program, if (r !== undefined) { (r as UBORecord).buffer } else { undefined });
+}
+
+export void uboUpdate(GLUniformsGroups u, JsValue group, JsValue program) {
+  JsValue id = group.id;
+  JsValue r = u.records[id];
+  if (r === undefined) {
+    prepare(u, group);
+    JsValue gl = u.gl;
+    JsValue buffer = gl.createBuffer();
+    gl.bindBuffer(GL_UNIFORM_BUFFER, buffer);
+    gl.bufferData(GL_UNIFORM_BUFFER, group.__size, group.usage);
+    gl.bindBuffer(GL_UNIFORM_BUFFER, null);
+    r = new UBORecord(buffer) as JsValue;
+    u.records[id] = r;
+    group.addEventListener("dispose", u.onDispose);
+  }
+  // the binding points / block indices of this program
+  updateUBOMapping(u.state, group, program.program);
+  // the buffer data once per frame
+  UBORecord rec = r as UBORecord;
+  float frame = u.render.frame;
+  if (!rec.updated || rec.frame != frame) {
+    updateBufferData(u, group, rec.buffer);
+    rec.frame = frame;
+    rec.updated = true;
+  }
+}
+
+void updateBufferData(GLUniformsGroups u, JsValue group, JsValue buffer) {
+  JsValue gl = u.gl;
+  JsValue uniforms = group.uniforms;
+  JsValue cache = group.__cache;
+  gl.bindBuffer(GL_UNIFORM_BUFFER, buffer);
+  int n = uniforms.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue item = uniforms[i];
+    JsValue row = cache[i];
+    if (row === undefined) {
+      row = [];
+      cache[i] = row;
+    }
+    if (item.isArray()) {
+      int m = item.length.toInt();
+      for (int j = 0; j < m; j++) updateUniform(u, item[j], row, j);
+    } else {
+      updateUniform(u, item, row, 0);
+    }
+  }
+  gl.bindBuffer(GL_UNIFORM_BUFFER, null);
+}
+
+void updateUniform(GLUniformsGroups u, JsValue uniform, JsValue row, int j) {
+  if (uniformChanged(uniform, row, j)) {
+    JsValue value = uniform.value;
+    JsValue data = uniform.__data;
+    if (value.isArray()) {
+      float arrayOffset = 0.0;
+      int n = value.length.toInt();
+      for (int k = 0; k < n; k++) {
+        JsValue v = value[k];
+        uniformSize(u, v, true);
+        writeValue(v, data, arrayOffset);
+        arrayOffset += u.storage / 4.0;
+      }
+    } else {
+      writeValue(value, data, 0.0);
+    }
+    u.gl.bufferSubData(GL_UNIFORM_BUFFER, uniform.__offset, data);
+  }
+}
+
+bool isScalar(JsValue v) {
+  return typeof v === "number" || typeof v === "boolean";
+}
+
+void writeValue(JsValue value, JsValue data, float offset) {
+  // integer vectors and structs are not supported upstream either
+  if (isScalar(value)) {
+    data[offset] = value;
+  } else if (value.isMatrix3.truthy()) {
+    // std140 stores a 3x3 matrix as 3x4
+    JsValue e = value.elements;
+    data[offset] = e[0];
+    data[offset + 1.0] = e[1];
+    data[offset + 2.0] = e[2];
+    data[offset + 3.0] = 0;
+    data[offset + 4.0] = e[3];
+    data[offset + 5.0] = e[4];
+    data[offset + 6.0] = e[5];
+    data[offset + 7.0] = 0;
+    data[offset + 8.0] = e[6];
+    data[offset + 9.0] = e[7];
+    data[offset + 10.0] = e[8];
+    data[offset + 11.0] = 0;
+  } else if (ArrayBuffer.isView(value) as bool) {
+    data.set(value.subarray(0, data.length - offset), offset);
+  } else {
+    value.toArray(data, offset);
+  }
+}
+
+// The cache row holds, per array index, the copied value, or for an array-valued uniform an array of copies.
+bool uniformChanged(JsValue uniform, JsValue row, int j) {
+  JsValue value = uniform.value;
+  if (value.isArray()) {
+    JsValue cached = row[j];
+    if (cached === undefined) {
+      cached = [];
+      row[j] = cached;
+    }
+    bool changed = false;
+    int n = value.length.toInt();
+    for (int k = 0; k < n; k++) {
+      if (valueChanged(value[k], cached, k)) changed = true;
+    }
+    return changed;
+  }
+  return valueChanged(value, row, j);
+}
+
+bool valueChanged(JsValue value, JsValue cache, int key) {
+  JsValue cached = cache[key];
+  if (cached === undefined) {
+    cache[key] = if (isScalar(value)) { value } else { if (ArrayBuffer.isView(value) as bool) { value.slice() } else { value.clone() } };
+    return true;
+  }
+  if (isScalar(value)) {
+    if (cached !== value) {
+      cache[key] = value;
+      return true;
+    }
+    return false;
+  }
+  // typed arrays are always uploaded
+  if (ArrayBuffer.isView(value) as bool) return true;
+  if (cached.equals(value) === false) {
+    cached.copy(value);
+    return true;
+  }
+  return false;
+}
+
+// std140 layout: every uniform's byte offset and its upload array (`__offset`, `__data`), the group's `__size`.
+void prepare(GLUniformsGroups u, JsValue group) {
+  JsValue uniforms = group.uniforms;
+  float offset = 0.0;
+  int n = uniforms.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue item = uniforms[i];
+    bool itemIsArray = item.isArray();
+    int m = if (itemIsArray) { item.length.toInt() } else { 1 };
+    for (int j = 0; j < m; j++) {
+      JsValue uniform = if (itemIsArray) { item[j] } else { item };
+      JsValue value = uniform.value;
+      bool valueIsArray = value.isArray();
+      // arrays of uniforms and uniforms with array values both are GLSL arrays
+      bool isArray = itemIsArray || valueIsArray;
+      float start = offset;
+      int kl = if (valueIsArray) { value.length.toInt() } else { 1 };
+      for (int k = 0; k < kl; k++) {
+        uniformSize(u, if (valueIsArray) { value[k] } else { value }, isArray);
+        float chunkOffset = offset % 16.0;
+        float chunkPadding = chunkOffset % u.boundary;
+        float chunkStart = chunkOffset + chunkPadding;
+        offset += chunkPadding;
+        // a value that overflows the chunk starts the next one
+        if (chunkStart != 0.0 && 16.0 - chunkStart < u.storage) offset += 16.0 - chunkStart;
+        if (k == 0) start = offset;
+        offset += u.storage;
+      }
+      JsValue type = uniform.type;
+      float length = (offset - start) / 4.0;
+      // a JsValue constructor: a fractional length throws and NaN gives an empty array, as upstream
+      JsValue ctor = (if (type === "int") { new Int32Array(0) as JsValue } else { if (type === "uint") { new Uint32Array(0) as JsValue } else { new Float32Array(0) as JsValue } }).constructor;
+      uniform.__data = new ctor(length);
+      uniform.__offset = start;
+    }
+  }
+  float tail = offset % 16.0;
+  if (tail > 0.0) offset += 16.0 - tail;
+  group.__size = offset;
+  group.__cache = [];
+}
+
+void uniformSize(GLUniformsGroups u, JsValue value, bool isArrayElement) {
+  float boundary = 0.0;
+  float storage = 0.0;
+  if (isScalar(value)) {
+    boundary = 4.0;
+    storage = 4.0;
+  } else if (value.isVector2.truthy()) {
+    boundary = 8.0;
+    storage = 8.0;
+  } else if (value.isVector3.truthy() || value.isColor.truthy()) {
+    // vec3 starts on a 16-byte boundary but takes 12 bytes
+    boundary = 16.0;
+    storage = 12.0;
+  } else if (value.isVector4.truthy()) {
+    boundary = 16.0;
+    storage = 16.0;
+  } else if (value.isMatrix3.truthy()) {
+    boundary = 16.0;
+    storage = 48.0;
+  } else if (value.isMatrix4.truthy()) {
+    boundary = 16.0;
+    storage = 64.0;
+  } else if (value.isTexture.truthy()) {
+    warn("WebGLRenderer: Texture samplers can not be part of an uniforms group.");
+  } else if (ArrayBuffer.isView(value) as bool) {
+    boundary = 16.0;
+    storage = value.byteLength as float;
+  } else {
+    warn("WebGLRenderer: Unsupported uniform value type.", value);
+  }
+  if (isArrayElement) {
+    // array elements are aligned and strided to a vec4
+    boundary = 16.0;
+    storage = (storage / 16.0).ceil() * 16.0;
+  }
+  u.boundary = boundary;
+  u.storage = storage;
+}
+
+export void uboDispose(GLUniformsGroups u) {
+  JsValue records = u.records;
+  int n = records.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue r = records[i];
+    if (r !== undefined) u.gl.deleteBuffer((r as UBORecord).buffer);
+  }
+  u.records = [];
+}

@@ -40,6 +40,10 @@ import { MeshStandardMaterial, MeshPhysicalMaterial, MeshPhongMaterial, MeshBasi
 import { Texture } from '../vendor/three/src/textures/Texture.js';
 import { Fog } from '../vendor/three/src/scenes/Fog.js';
 import { Plane } from '../vendor/three/src/math/Plane.js';
+import { WebGLMorphtargets } from '../vendor/three/src/renderers/webgl/WebGLMorphtargets.js';
+import { WebGLUniformsGroups } from '../vendor/three/src/renderers/webgl/WebGLUniformsGroups.js';
+import { UniformsGroup } from '../vendor/three/src/core/UniformsGroup.js';
+import { Uniform } from '../vendor/three/src/core/Uniform.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -319,7 +323,56 @@ const clippingFrame = (T, n) => {
   const c = T.clipNew ? T.clipNew() : new WebGLClipping(new WebGLProperties());
   return () => { let s = 0; if (c.init(global, true)) c.setGlobalState(global, camera); for (let i = 0; i < n; i++) { c.setState(mats[i], camera, i % 2 === 1); s += c.uniform.value.length; } return s; };
 };
+// Morph targets per frame: n morphed meshes over 20 geometries (500 vertices, 4 position + normal targets),
+// steady state (textures built in the first batch), influences sum and the four setValue calls.
+const morphFrame = (T, n) => {
+  const geos = [];
+  for (let g = 0; g < 20; g++) {
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(1500), 3));
+    const t = (k) => { const a = new Float32Array(1500); for (let i = 0; i < a.length; i++) a[i] = Math.sin(i + k + g); return new BufferAttribute(a, 3); };
+    geo.morphAttributes.position = [t(0), t(1), t(2), t(3)];
+    geo.morphAttributes.normal = [t(4), t(5), t(6), t(7)];
+    geos.push(geo);
+  }
+  const objs = []; for (let i = 0; i < n; i++) objs.push([{ morphTargetInfluences: [0.1, 0.2, 0.3, (i % 10) / 10] }, geos[i % 20]]);
+  let sink = 0;
+  const uniforms = { setValue: (gl, name, v) => { sink++; } };
+  const program = { getUniforms: () => uniforms };
+  const m = T.mtNew ? T.mtNew({}, { maxTextureSize: 4096 }, {}) : WebGLMorphtargets({}, { maxTextureSize: 4096 }, {});
+  return () => { for (let i = 0; i < n; i++) m.update(objs[i][0], objs[i][1], program); return n; };
+};
+// Uniform buffer objects per frame: n groups (float, vec3, color, vec4, mat4, vec4[4]) updated for 2 programs and
+// bound, a quarter of them with one changed value per frame.
+const uboFrame = (T, n) => {
+  const gl = noopGL(); gl.createBuffer = () => ({}); gl.bindBuffer = gl.bufferData = gl.bufferSubData = gl.bindBufferBase = gl.uniformBlockBinding = () => {}; gl.getUniformBlockIndex = (p, name) => name.length % 7;
+  const ext = { get: () => null };
+  let frame = 0;
+  let u, info;
+  if (T.ugNew) u = T.ugNew(gl, ext);
+  else { info = { render: { frame: 0 } }; u = WebGLUniformsGroups(gl, info, {}, WebGLState(gl, ext)); }
+  const groups = [];
+  for (let i = 0; i < n; i++) {
+    const g = new UniformsGroup(); g.setName('Block' + 'x'.repeat(i % 5));
+    g.add(new Uniform(1)); g.add(new Uniform(new Vector3(1, 2, 3))); g.add(new Uniform(new Color(0xff0000))); g.add(new Uniform(new Vector4(1, 2, 3, 4)));
+    g.add(new Uniform(new Matrix4())); g.add(new Uniform([new Vector4(), new Vector4(), new Vector4(), new Vector4()]));
+    groups.push(g);
+  }
+  const programs = [{ program: {} }, { program: {} }];
+  return () => {
+    frame++;
+    if (info) info.render.frame = frame; else u.setFrame(frame);
+    for (let i = 0; i < n; i++) {
+      const g = groups[i];
+      if (i % 4 === frame % 4) { g.uniforms[0].value = frame; g.uniforms[3].value.x = frame; }
+      for (const p of programs) { u.update(g, p); u.bind(g, p); }
+    }
+    return n;
+  };
+};
 export const workloads = {
+  'morph frame 1k': (T) => morphFrame(T, 1000),
+  'ubo frame 200': (T) => uboFrame(T, 200),
   'material refresh 1k': (T) => materialRefresh(T, 1000),
   'clipping frame 1k': (T) => clippingFrame(T, 1000),
   'lights frame 8': (T) => lightsFrame(T, 8),

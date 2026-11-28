@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 196 | 653,706 |
-| converted | 153 | 1,165,628 |
-| todo | 38 | 407,876 |
+| converted | 155 | 1,179,464 |
+| todo | 36 | 394,040 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -363,7 +363,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLInfo.js` | 1,052 | converted | native `src/renderers/webgl/Context.lil` (`InfoRender`/`InfoMemory` typed classes as `info.render`/`info.memory`); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLLights.js` | 15,540 | converted | native `src/renderers/webgl/Lights.lil` (`GLLights` record: uniform lists indexed by `const int`, `Int32Array` hash/counts compared in one loop, id-keyed uniform caches, stable four-bucket light order with cached keys); `test/differential/webgl-Lights` (500 random worlds of every light kind with odd intensities, shadow maps, sun cascades, LTC with/without float-linear: 10,436 steps over 500 worlds, every render state identical; 8/9 mutations caught, the miss is equivalent); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLMaterials.js` | 14,600 | converted | native `src/renderers/webgl/Materials.lil` (two module functions, typed math writes into the uniform values, upstream's `is*` order and field reads); `test/differential/webgl-Materials` (2,000 random worlds over 19 material kinds, 6,855 refresh/fog/edit steps: every uniform value with -0/NaN, uniformsNeedUpdate, updateMatrix log, throws identical; 12/13 mutations caught, the miss is equivalent); internal until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLMorphtargets.js` | 4,569 | todo |  |
+| `src/renderers/webgl/WebGLMorphtargets.js` | 4,569 | converted | native `src/renderers/webgl/Morphtargets.lil` (`GLMorphtargets` record, typed `MorphEntry` in a WeakMap, Float32Array fill with upstream's per-entry dispose listener); `test/differential/webgl-Morphtargets` (600 cases, 7,528 steps, 14,283 setValue calls, texture data/events identical; mutants 11/11); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLObjects.js` | 1,650 | converted | native `src/renderers/webgl/Buffers.lil` (`GLObjects`: geometry frame check on the record, WeakMap for instanced meshes and skeletons); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLOutput.js` | 8,907 | todo |  |
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | converted | native `src/renderers/webgl/Program.lil` (`newProgram`: define tables + one accumulator, upstream regexes as `Regex`, closure-field program object); `test/differential/webgl-Program` (GL call streams incl. every shaderSource text, console, public fields, diagnostics, attributes, 1,000 random parameter sets with ShaderLib and custom shaders, scripted link/compile logs) on the internal build `test/webgl`; internal until WebGLRenderer lands |
@@ -377,7 +377,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLState.js` | 27,216 | converted | native `src/renderers/webgl/State.lil` (typed fields + known-bitmask, typed texture units, GL enum constants `GL.lil`); `test/differential/webgl-State` (GL call streams on the recording fake context `test/webgl/fake-gl.mjs`, 400 scripts, 120,656 calls) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |
 | `src/renderers/webgl/WebGLUniforms.js` | 22,126 | converted | native `src/renderers/webgl/Uniforms.lil` (one `GLUniform` kind-int node, typed caches, hand name scan); `test/differential/webgl-Uniforms` (500 programs, 80,073 location states) on the internal build `test/webgl`; bench 0.59-0.64; gzip +24 B / brotli +66 B open; not in dist until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | todo |  |
+| `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | converted | native `src/renderers/webgl/UniformsGroups.lil` (`GLUniformsGroups` record, id-indexed typed `UBORecord`s, nested-array change cache, std140 sizes in record fields); `test/differential/webgl-UniformsGroups` (600 cases, 10,554 steps, 9,003 bufferSubData calls, GL streams/warnings/layout identical; mutants 11/12, miss equivalent); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLUtils.js` | 10,058 | converted | native `src/renderers/webgl/Context.lil` (`convertFormat`: `match` over three constants, compressed families by range, ASTC names from one block table), public `WebGLUtils` in dist; `test/differential/webgl-Context` (every numeric three constant + odd inputs × 4 colour spaces × 4 extension sets), `exports` |
 | `src/renderers/webxr/WebXRController.js` | 9,209 | todo |  |
 | `src/renderers/webxr/WebXRDepthSensing.js` | 2,901 | todo |  |
