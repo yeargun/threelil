@@ -634,3 +634,37 @@ Attribution:
   position follows module initialisation order, and ShaderChunk has to initialise before ShaderLib reads it.
 - Next: run the checker and both measure scripts at round start. When `~/lilscript` has e07d89fd, rebuild the
   dist, run the breakdown and `npm test`, and close issue 1. Issue 7 waits on the compiler lane.
+
+## Round 23: closed-world apps re-measured after core's pure-leaf split
+
+No `src` or dist change. Compiler binaries are the same as round 22 (`~/lilscript` 62a4d082, 19:04; compiler lane
+23:57), and `check-shaders-issues.mjs` gives the same results: `~/lilscript` 1/3/4/6 open; compiler lane 1 fixed,
+3/4/6 open. The slice and placement numbers of round 22 therefore stand.
+
+What did change is core: b4b2293 (pure-leaf ABI split, `utils.lil` without Matrix4) and a guard in `utils.lil`'s
+`warn`/`error`, `raw.isArray() ? raw : [raw]`. The guard keeps compiler issue 4 from throwing in inlined calls. New
+script `scripts/gen/measure-shaders-closed.mjs` builds three closed-world apps with `test/shaders/closed/lilscript.toml`
+(effort 16, Brotli). It measures them against JS twins on upstream `src` (glsl() transform, esbuild bundle with tree
+shaking, then each minifier). The apps return the strings and objects themselves, so no minifier can fold them.
+Raw / gzip / brotli:
+
+| App | LilScript | Oxc | esbuild | Terser |
+| --- | --- | --- | --- | --- |
+| a: `cloneUniforms` + `mergeUniforms` + `setConsoleFunction` | 1,134 / 574 / 521 | 4,443 / 1,827 / 1,567 | 4,545 / 1,939 / 1,650 | 1,141 / 601 / 538 |
+| b: `ShaderChunk.common` | 2,713 / 1,029 / 936 | 150,690 / 26,865 / 22,483 | 151,933 / 27,392 / 23,015 | 2,699 / 1,025 / 934 |
+| c: `ShaderLib.basic` (uniforms + both shaders) | 91,742 / 20,108 / 16,224 | 187,954 / 37,429 / 31,557 | 189,601 / 38,227 / 32,231 | 71,878 / 14,857 / 12,333 |
+
+- **a wins every lane and codec.** It was 30,372 / 9,823 / 8,028 in round 12, when `utils.lil` still anchored
+  Matrix4. The app is `test/shaders/closed`. `UniformsUtils-closed.diff.mjs` passes on it: 3000 sequences equal
+  (1072 warned, 1406 threw), and the render-target warn path is equal. The inlined warn is correct now because of
+  core's guard (`t=Array.isArray(l)?l:[l]`), not because the compiler fixed issue 4.
+- **b loses to Terser by 14 / 4 / 2.** That is the template-literal gap (compiler issue 1, fixed on the compiler
+  lane, not yet on `~/lilscript`), plus `let common=function(){return …}` against Terser's arrow (exported
+  functions print as `function`, see round 20). Oxc and esbuild keep the whole 150 KB table: they cannot drop
+  unread properties of the `ShaderChunk` object literal.
+- **c loses to Terser by 19,864 / 5,251 / 3,891.** That is compiler issue 3. All 18 `ShaderLib` entries stay,
+  with their 36 shader strings (40,550 B of literals) and the other entries' uniforms. The app reads only `basic`.
+  Terser drops the unread properties of upstream's object literal. Against Oxc, Rolldown and esbuild, c is −51%
+  raw and −49% Brotli.
+- Next: the same waits as round 22 (e07d89fd on `~/lilscript`; issues 3, 4 and 7 on the compiler lane). Once issue 3
+  lands, re-run `measure-shaders-closed.mjs`; c should then come in below Terser.

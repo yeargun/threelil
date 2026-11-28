@@ -88,6 +88,12 @@ Cost: `ShaderLib` (18 `ShaderLibEntry` shapes in a `ShaderLibKeys` shape, round 
 GLSL kept); the same ShaderLib.lil pasted into the entry module is 54,234 B (2 strings kept): −39,109 B raw. Of the
 54 KB left, ~40 KB are the math classes anchored at module level (Matrix4/Quaternion/Euler/Color, core lane).
 
+
+Round 23 (29 Nov), `scripts/gen/measure-shaders-closed.mjs` app c (reads `ShaderLib.basic` only): LilScript
+91,742 / 20,108 / 16,224, Terser 71,878 / 14,857 / 12,333, Oxc 187,954 / 37,429 / 31,557. All 18 entries and 36
+shader strings (40,550 B of literals) stay. That is the whole loss to Terser (+19,864 / +5,251 / +3,891), because
+Terser drops the unread properties of upstream's object literal.
+
 ## 4. Miscompile: an inlined call to an imported variadic binds the rest parameter to the bare argument
 
 Compiler d985d6ff (main's `LILSCRIPT_REVISION` 3cbdfd53 too), the repo's `lilscript.toml` options, effort 16. Wrong
@@ -127,6 +133,14 @@ Regression guard (shaders round 12): `test/differential/UniformsUtils-closed.dif
 `test/shaders/closed` (cloneUniforms/mergeUniforms called from LilScript) and compares it with upstream, render-target
 textures included. On main it passes. With round 11's `utils.lil` counterfactual applied, it fails (the app emits
 `let i="THREE."+a.shift()`), so the compiler fix can be checked by running it on that counterfactual.
+
+
+Round 23 (29 Nov): core's b4b2293 guards `warn`/`error` in `src/utils.lil` with `raw.isArray() ? raw : [raw]`.
+Inlined calls therefore no longer throw: `test/shaders/closed` emits `t=Array.isArray(l)?l:[l]` and its
+differential passes. The guard is a workaround (≈25 B per inlined call site). It is also wrong for an inlined call
+that passes one array argument. No LilScript caller does that today, and JS callers go through the exported,
+non-inlined `warn`. The minimal repro above still fails on both binaries (`check-shaders-issues.mjs`). When the
+compiler fixes it, the guard can go.
 
 ## 5. A shared 9-argument factory gets inlined at every call site after an unrelated edit (size, closed world)
 
