@@ -264,3 +264,27 @@ app per use; JS twins import upstream's glsl()-transformed `src` and are bundled
   and `ColorManagement.lil` alone 40,564 B, even when nothing from them is used, because Matrix4, Quaternion,
   Euler and Color keep `export constructor` plus top-level `defineMethod`/`defineAccessor` in their leaf modules
   (the brief's "pure leaf modules" rule). The slice's own merge/clone code is 735 B.
+
+## Round 8: shared-fragment pooling of the chunk table, measured and dropped
+
+The one source shape round 1 did not try: factor repeated GLSL into shared strings that are concatenated at startup
+(`var f0="#include <common>\n…"; T={x_vert:f0+"…"+f3,…}`). `scripts/gen/measure-chunk-pooling.mjs` simulates it in
+JS on the shipped strings: greedy choice of the repeated line runs with the largest raw saving, each pooled run at
+least `min` chars, output checked `===` against the build's chunks. Raw / gzip -9 / brotli q11, the table alone:
+
+| Shape | double-quoted (current compiler) | template literals (issue 1) |
+| --- | --- | --- |
+| no pooling (today) | 158,849 / 27,162 / 22,651 | 150,655 / 26,845 / 22,453 |
+| 4 fragments (min 500) | 154,281 / 27,557 / 22,762 | 146,329 / 27,174 / 22,531 |
+| 15 fragments (min 250) | 149,544 / 27,608 / 22,885 | 141,902 / 27,272 / 22,686 |
+| 42 fragments (min 120) | 142,903 / 27,904 / 23,129 | 135,619 / 27,612 / 22,920 |
+| 91 fragments (min 60) | 138,374 / 28,270 / 23,508 | 131,316 / 27,958 / 23,328 |
+| 198 fragments (min 30) | 135,179 / 28,908 / 24,197 | 128,442 / 28,561 / 24,018 |
+
+Pooling buys raw bytes (up to −23,670) and costs gzip and brotli at every level (+395 / +111 for only 4
+fragments, +1,746 / +1,546 at 198): the compressors already find these repeats, and the splits cut their long
+matches. The slice must win all three codecs, and today it loses to Oxc by +7,775 raw / +631 gzip / +172 brotli
+(round 6), so pooling would trade the raw loss for larger gzip and brotli losses. It would also add a startup
+concatenation and make one chunk read keep its fragments in closed-world apps. Dropped; the table stays one
+literal of whole strings, and the fix for raw stays compiler issue 1 (template literals: −8,194 raw, −314 gzip,
+−193 brotli, a win on all three).
