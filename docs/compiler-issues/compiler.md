@@ -37,3 +37,27 @@ not the cost of `~`. On mobxlil the same change is −196 B Brotli. Monaco and P
   which is still open.
   Measured: threelil at 0cdfabd7 builds byte-identical with the old and new compiler (Brotli 104,001 B). The new
   syntax changes no existing output.
+
+## Round 4, lilscript `82a6b587`
+
+- **P0: published-class methods are no longer hoisted behind forwarding stubs.** A published class's method whose
+  body other LilScript code also calls used to be a top-level function with a stub in the class,
+  `dot(a){return Xy(this,a)}`, and every internal call was `Xy(v,w)`. Now the body is the prototype method itself,
+  with `this`, and each internal call is a member call on its receiver, `v.dot(w)`. The compiler does this when
+  every class that extends the owner is a published LilScript class, none overrides the method, and no `super.m(...)`
+  reaches it. A body that a descendant overrides (for example `Object3D.updateWorldMatrix`) or that a `super` call
+  reaches stays shared behind its stub, so the override and `super` keep their meaning. Inside such bodies, calls to
+  de-hoisted methods are member calls too (`b.copy(c)` instead of `we(b,c)`).
+  - Contract change (`docs/language-v0.1.md`): whether a LilScript call of a published method sees a JavaScript
+    subclass override or a prototype patch is now **unspecified**. Inlined and static calls do not see it; member
+    calls do. Code that needs the override must use `JS.invoke`, and the issue-3 workaround sites stay as they are.
+  - Measured on threelil at 48f2a32 (Brotli objective, effort 16), same source:
+    - Brotli 113,415 → 111,069 B (−2,346, −2.07%).
+    - Gzip 137,943 → 135,368 B.
+    - Raw 546,403 → 549,971 B (+3,568, because member calls spell out method names).
+    - `npm test` (upstream tests and all differentials) is green.
+    - Math benchmarks moved toward upstream. Vector3 add/scale/dot went from 1.135× to 0.993×; applyMatrix4/normalize
+      from 1.496× to 1.222×; Box3 from 1.088× to 0.934×; Ray from 1.072× to 0.977×.
+    - object3d timings were too noisy on a loaded machine to call.
+    - The other ports: mobxlil is byte-identical, and playcanvaslil is −637 B Brotli.
+  - Issue 4's var/let half (top-level `let` instead of `var`/`function`) is still open.
