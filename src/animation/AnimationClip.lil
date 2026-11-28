@@ -115,14 +115,8 @@ JsValue parseKeyframeTrack(JsValue json) {
     json.times = times;
     json.values = values;
   }
-  JsValue track = undefined;
-  // derived classes can define a static parse method
-  if (trackType.parse !== undefined) {
-    track = trackType.parse(json);
-  } else {
-    // by default, we assume a constructor compatible with the base
-    track = new trackType(json.name, json.times, json.values, json.interpolation);
-  }
+  // derived classes can define a static parse method; by default, we assume a constructor compatible with the base
+  JsValue track = trackType.parse !== undefined ? trackType.parse(json) : new trackType(json.name, json.times, json.values, json.interpolation);
   if (hasTangents(json.settings)) {
     track.settings = JS.object(
       "inTangents", convertArray(json.settings.inTangents, _Float32Array),

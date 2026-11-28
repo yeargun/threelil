@@ -12,7 +12,7 @@ it through `this as JsValue` (`KeyframeTrack.createInterpolant`).
 
 ## A2. Small syntax gaps
 
-- No conditional expression `a ? b : c` ("expected `)`"); written as a block.
+- ~~No conditional expression `a ? b : c`~~: available since compiler d985d6ff; the slice uses it (animation round 8).
 - A regex literal is not an expression; `extern JsValue RegExp; new RegExp("...")` instead.
 - `JsValue x; x.isArray(v)` is refused ("function expects 0 to 0 arguments, found 1"): a method name that is a
   builtin of some typed receiver seems to be resolved on `JsValue` too; `x["isArray"](v)` works.

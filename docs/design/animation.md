@@ -279,3 +279,28 @@ change, same binary; raw / gzip -9 / brotli 11.
 The emitted static bodies are identical; the open-world deltas are the brotli-objective search placing the same code
 differently (full dist brotli −51, slice +30). Slice own code vs Oxc: 1.032 / 1.095 / 1.084 (was 1.031 / 1.093 / 1.081).
 Tests: upstream 1334, same pass/fail list; differentials 21,000 / 28,800 / 24,000 equal.
+
+## Round 8: `?:` instead of the A2 block workarounds
+
+Compiler binary 02035fd0 (has `?:`, d985d6ff), effort 16. Baselines are round 7's numbers: same binary, same tree
+(origin/main was the round 7 rebuild). The compiler does not turn `if (c) { x = a; } else { x = b; }` into a
+conditional itself, so each block costs `if(...)x=a;else x=b` vs `x=c?a:b`.
+
+Rewritten (all exact equivalents, same evaluation order): `setEffectiveWeight`, `setEffectiveTimeScale`, `_setEndings`
+(nested conditionals), the `finished` event direction in `_updateTime`, `clipAction`/`existingAction` clip lookup and
+uuid, `clipAction` default blend mode, `parseKeyframeTrack` (parse vs constructor), `makeClipAdditive`'s default
+reference clip. Blocks with more than one statement per branch stay as they are.
+
+| Build | before | after | delta |
+| --- | --- | --- | --- |
+| closed app (`test/animation/closed`) | 72,906 / 22,572 / 18,942 | 72,338 / 22,553 / 18,934 | −568 / −19 / −8 |
+| public `dist/three.module.js` | 545,745 / 138,967 / 113,420 | 545,101 / 138,966 / 113,411 | −644 / −1 / −9 |
+| slice entry (`test/animation/size`) | 71,774 / 22,286 / 18,657 | 71,616 / 22,293 / 18,652 | −158 / +7 / −5 |
+
+After rebasing on materials round 5 + webgl round 7 (2c9593d), strict A/B of the public dist against a fresh build of
+origin/main in a scratch worktree: 545,301 / 138,999 / 113,394 → 545,767 / 138,938 / 113,339 (+466 / −61 / −55).
+The raw sign flips between the two trees while gzip and brotli shrink both times: the effort-16 search places the
+same, shorter code differently; the emitted conditionals themselves are strictly shorter.
+
+Slice own code vs Oxc: 1.027 / 1.096 / 1.084. Tests: upstream 1334, same pass/fail list; differentials 21,000 /
+28,800 / 24,000 equal.

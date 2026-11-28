@@ -141,11 +141,7 @@ export class AnimationAction {
   AnimationAction setEffectiveWeight(float weight) {
     this.weight = weight;
     // note: same logic as when updated at runtime
-    if (this.enabled) {
-      this._effectiveWeight = weight;
-    } else {
-      this._effectiveWeight = 0.0;
-    }
+    this._effectiveWeight = this.enabled ? weight : 0.0;
     return this.stopFading();
   }
 
@@ -192,11 +188,7 @@ export class AnimationAction {
 
   AnimationAction setEffectiveTimeScale(float timeScale) {
     this.timeScale = timeScale;
-    if (this.paused) {
-      this._effectiveTimeScale = 0.0;
-    } else {
-      this._effectiveTimeScale = timeScale;
-    }
+    this._effectiveTimeScale = this.paused ? 0.0 : timeScale;
     return this.stopWarping();
   }
 
@@ -384,8 +376,7 @@ export class AnimationAction {
         this.enabled = false;
       }
       this.time = time;
-      int direction = 1;
-      if (deltaTime < 0.0) direction = -1;
+      int direction = deltaTime < 0.0 ? -1 : 1;
       (this._mixer as JsValue).dispatchEvent(JS.object("type", "finished", "action", this, "direction", direction));
     } else {
       // repetitive Repeat or PingPong
@@ -455,24 +446,8 @@ export class AnimationAction {
       settings.endingEnd = ZeroSlopeEnding;
     } else {
       // assuming for LoopOnce atStart == atEnd == true
-      if (atStart) {
-        if (this.zeroSlopeAtStart) {
-          settings.endingStart = ZeroSlopeEnding;
-        } else {
-          settings.endingStart = ZeroCurvatureEnding;
-        }
-      } else {
-        settings.endingStart = WrapAroundEnding;
-      }
-      if (atEnd) {
-        if (this.zeroSlopeAtEnd) {
-          settings.endingEnd = ZeroSlopeEnding;
-        } else {
-          settings.endingEnd = ZeroCurvatureEnding;
-        }
-      } else {
-        settings.endingEnd = WrapAroundEnding;
-      }
+      settings.endingStart = atStart ? (this.zeroSlopeAtStart ? ZeroSlopeEnding : ZeroCurvatureEnding) : WrapAroundEnding;
+      settings.endingEnd = atEnd ? (this.zeroSlopeAtEnd ? ZeroSlopeEnding : ZeroCurvatureEnding) : WrapAroundEnding;
     }
   }
 
@@ -823,18 +798,12 @@ export class AnimationMixer extends EventDispatcher {
   AnimationAction? clipAction(JsValue clip, JsValue optionalRoot, JsValue blendMode) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
-    JsValue clipObject = clip;
-    if (typeof clip === "string") clipObject = _AnimationClip.findByName(root, clip);
-    JsValue clipUuid = clip;
-    if (clipObject !== null) clipUuid = clipObject.uuid;
+    JsValue clipObject = typeof clip === "string" ? _AnimationClip.findByName(root, clip) : clip;
+    JsValue clipUuid = clipObject !== null ? clipObject.uuid : clip;
     JsValue actionsForClip = this._actionsByClip[clipUuid];
     JsValue prototypeAction = null;
     if (blendMode === undefined) {
-      if (clipObject !== null) {
-        blendMode = clipObject.blendMode;
-      } else {
-        blendMode = NormalAnimationBlendMode;
-      }
+      blendMode = clipObject !== null ? clipObject.blendMode : NormalAnimationBlendMode;
     }
     if (actionsForClip !== undefined) {
       JsValue existingAction = actionsForClip.actionByRoot[rootUuid];
@@ -860,10 +829,8 @@ export class AnimationMixer extends EventDispatcher {
   AnimationAction? existingAction(JsValue clip, JsValue optionalRoot) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
-    JsValue clipObject = clip;
-    if (typeof clip === "string") clipObject = _AnimationClip.findByName(root, clip);
-    JsValue clipUuid = clip;
-    if (clipObject as bool) clipUuid = clipObject.uuid;
+    JsValue clipObject = typeof clip === "string" ? _AnimationClip.findByName(root, clip) : clip;
+    JsValue clipUuid = clipObject as bool ? clipObject.uuid : clip;
     JsValue actionsForClip = this._actionsByClip[clipUuid];
     if (actionsForClip !== undefined) {
       return (actionsForClip.actionByRoot[rootUuid] || null) as AnimationAction?;
