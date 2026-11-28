@@ -576,3 +576,32 @@ No `src` or dist change. Both compiler binaries are unchanged since round 19 (`~
   regression and nothing to file.
 - Next unchanged: when `~/lilscript` main has e07d89fd, rebuild, size-breakdown, npm test, close issue 1. Issue 4
   blocks UniformsUtils-closed; DFGLUTData waits on WebGLRenderer.
+
+## Round 21: slice re-measured on the newer compiler-lane binary (23:37)
+
+No `src` or dist change. `~/lilscript` is still 62a4d082 (no e07d89fd), so the committed dist keeps the
+double-quoted ShaderChunk table. The compiler-lane binary was rebuilt at 23:37 (e07d89fd + more uncommitted src).
+`check-shaders-issues.mjs`: `~/lilscript` 1/3/4/6 open; compiler lane 1 fixed, 3/4/6 open (same evidence as
+round 19: 142 B kept, `b.shift is not a function`, 3× `!!`).
+
+`measure-shaders-slice.mjs` (slice = slice+deps minus deps, all three codecs), same tree (c74e325):
+
+| Build | slice (raw / gz / br) |
+| --- | --- |
+| Oxc | 159,098 / 28,638 / 24,044 |
+| Terser | 167,303 / 28,956 / 24,221 |
+| esbuild | 160,471 / 29,152 / 24,611 |
+| lilscript, ~/lilscript binary | 170,087 / 29,391 / 24,291 |
+| same + template-literal rewrite (tl) | 161,893 / 29,023 / 24,133 |
+| lilscript, compiler-lane 23:37 binary | **159,203 / 28,893 / 23,958** |
+
+- Compiler-lane binary vs round 18's e07d89fd measurement (161,591/28,899/23,991): −2,388 raw, −6 gz, −33 br,
+  so most of the +2,942 B code overhead noted in round 18 is gone in the lane's uncommitted work. Against Oxc it is
+  +105 raw, +255 gzip, **−86 Brotli** (the objective). The `tl` column equals the plain one on that binary
+  (template literals already emitted).
+- On the `~/lilscript` binary the slice is +2,737 raw over round 18 (plain ShaderChunk keys, round 20, plus other
+  lanes' code in the slice's deps); the `tl` counterfactual still shows issue 1 as −8,194/−368/−158.
+- Remaining gzip gap (+255) is in compiler output outside the GLSL table; Brotli already wins, so nothing to file
+  until the binary lands on `~/lilscript` and the full-dist breakdown can attribute it.
+- Next: when `~/lilscript` main has e07d89fd (and the lane's follow-ups), rebuild dist, size-breakdown, npm test,
+  close issue 1.
