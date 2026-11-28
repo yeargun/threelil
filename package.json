@@ -27,6 +27,7 @@
     "bench": "node benchmarks/all.mjs",
     "bench:browser": "node benchmarks/browser/run.mjs",
     "bench:gpu": "node benchmarks/browser/run-gpu.mjs",
+    "bench:headless": "node benchmarks/browser/run-gpu.mjs --headless",
     "build:examples": "node scripts/infra/build-examples.mjs",
     "test:examples": "node test/examples/run.mjs"
   },

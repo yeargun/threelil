@@ -421,3 +421,33 @@ The full run was started twice during this round. Each time the visible window w
 runs; the brief, updated during the round, explains why: the window took focus on the owner's screen. The runner
 now refuses to start without a TTY unless `THREELIL_GPU_RUN=1` is set, so unattended lane rounds cannot start it.
 It runs only when the owner asks. No `reports/bench-gpu.json` is committed until then.
+
+## Re-measured on 2d399e4, headless app timing (round 12)
+
+At origin/main 2d399e4 (421 of 443 exports), compiler base 3cbdfd53, effort 16, raw / gzip / Brotli. All 8 artifacts
+pass 1331/1334 upstream tests.
+
+| Build | raw | gzip | Brotli |
+| --- | --- | --- | --- |
+| best original (Oxc for all three) | 533,955 | 127,318 | 103,949 |
+| Vite (Rolldown + Oxc) | 534,743 | 127,618 | 103,978 |
+| threelil drop-in, per-codec compile | 553,116 (+3.6%) | 143,191 (+12.5%) | 117,568 (+13.1%) |
+| threelil native, same boundary | 543,723 (+1.8%) | 140,239 (+10.1%) | 115,281 (+10.9%) |
+
+Round 10 (418 exports): drop-in +3.8 / +12.5 / +13.3%, native +2.0 / +10.0 / +11.0%. So the ratios barely moved.
+
+Size breakdown (Brotli threelil / upstream, ratio raw / gz / br): core 46,818 / 39,723 (1.179 br, +7,095 B, the
+largest absolute loss), geometry 19,069 / 15,057 (1.266; 53 files, r10 1.246), loaders 10,447 / 9,072 (1.152),
+animation 9,411 / 8,652 (1.088), materials 8,572 / 8,003 (1.071, r10 1.092), shaders 24,202 / 24,068 (1.006),
+webgl 728 / 804. A new unattributed row, "(method shells)", is 11,638 raw / 2,511 br: 133 compiler-emitted
+pieces without a source origin. They are counted apart from the lanes because the compiler gives them no origin.
+
+Rendering suite: 43/43 equal, 0 px in all 43; programs equal 42, frames 41 (the two DRACO examples, as before).
+
+`npm run bench:headless` (`run-gpu.mjs --headless`) runs the bench:gpu rows and probe in headless Chrome for
+Testing, with no window, so any lane can start it. It writes `reports/bench-headless.json` (`published: false`),
+and that report is never shown on the site. On this Mac, new-headless Chrome still renders through ANGLE Metal on
+the M3 Pro, not SwiftShader, so a lane can time the closed-world apps (Vite twin vs LilScript build) on the real
+GPU path. Smoke run, 1 run per side, load ~8: meshes:1000 CPU 0.97 vs 0.99 ms; rotating-cube and lit-shadows
+0.10 vs 0.10 ms CPU, GPU-inclusive 1.30 / 1.20 and 1.60 / 1.60 ms. Also fixed: the report's `gpu` field was being
+overwritten by the frame-count config (`...cfg`). The config now goes under `frames`.
