@@ -33,7 +33,7 @@ export class AnimationAction {
   JsValue blendMode;
   JsValue _interpolantSettings;
   JsValue _interpolants;
-  JsValue _propertyBindings;
+  PropertyMixer[] _propertyBindings;
   JsValue _cacheIndex;
   JsValue _byClipCacheIndex;
   JsValue _timeScaleInterpolant;
@@ -72,9 +72,7 @@ export class AnimationAction {
     this._interpolantSettings = interpolantSettings;
     this._interpolants = interpolants; // bound by the mixer
     // inside: PropertyMixer (managed by the mixer)
-    JsValue propertyBindings = JS.array();
-    propertyBindings.length = nTracks;
-    this._propertyBindings = propertyBindings;
+    this._propertyBindings = []; // filled in track order by the mixer's _bindAction
     this._cacheIndex = null; // for the memory manager
     this._byClipCacheIndex = null; // for the memory manager
     this._timeScaleInterpolant = null;
@@ -278,19 +276,17 @@ export class AnimationAction {
     float weight = this._updateWeight(time);
     if (weight > 0.0) {
       JsValue interpolants = this._interpolants;
-      JsValue propertyMixers = this._propertyBindings;
+      PropertyMixer[] propertyMixers = this._propertyBindings;
       int m = JS.assume(interpolants.length);
       if (this.blendMode === AdditiveAnimationBlendMode) {
         for (int j = 0; j != m; j++) {
           interpolants[j].evaluate(clipTime);
-          PropertyMixer pm = JS.assume(propertyMixers[j]);
-          pm.accumulateAdditive(weight);
+          propertyMixers[j].accumulateAdditive(weight);
         }
       } else {
         for (int j = 0; j != m; j++) {
           interpolants[j].evaluate(clipTime);
-          PropertyMixer pm = JS.assume(propertyMixers[j]);
-          pm.accumulate(accuIndex, weight);
+          propertyMixers[j].accumulate(accuIndex, weight);
         }
       }
     }
@@ -479,7 +475,7 @@ export class AnimationMixer extends EventDispatcher {
   JsValue _actions;
   int _nActiveActions;
   JsValue _actionsByClip;
-  JsValue _bindings;
+  PropertyMixer[] _bindings;
   int _nActiveBindings;
   JsValue _bindingsByRootAndName;
   JsValue _controlInterpolants;
@@ -507,7 +503,7 @@ export class AnimationMixer extends EventDispatcher {
     JsValue root = action._localRoot || this._root;
     JsValue tracks = action._clip.tracks;
     int nTracks = JS.assume(tracks.length);
-    JsValue bindings = action._propertyBindings;
+    PropertyMixer[] bindings = action._propertyBindings;
     JsValue interpolants = action._interpolants;
     JsValue rootUuid = root.uuid;
     JsValue bindingsByRoot = this._bindingsByRootAndName;
@@ -516,28 +512,33 @@ export class AnimationMixer extends EventDispatcher {
       bindingsByName = JS.object();
       bindingsByRoot[rootUuid] = bindingsByName;
     }
+    // `bindings` grows in track order, so upstream's `bindings[ i ] !== undefined` is `i < bindings.length`
     for (int i = 0; i != nTracks; i++) {
       JsValue track = tracks[i];
       JsValue trackName = track.name;
-      JsValue binding = bindingsByName[trackName];
-      if (binding !== undefined) {
+      JsValue known = bindingsByName[trackName];
+      PropertyMixer binding;
+      if (known !== undefined) {
+        binding = JS.assume(known);
         binding.referenceCount = binding.referenceCount + 1;
-        bindings[i] = binding;
-      } else {
-        binding = bindings[i];
-        if (binding !== undefined) {
-          // existing binding, make sure the cache knows
-          if (binding._cacheIndex === null) {
-            binding.referenceCount = binding.referenceCount + 1;
-            this._addInactiveBinding(binding, rootUuid, trackName);
-          }
-          continue;
+        if (i < bindings.length) {
+          bindings[i] = binding;
+        } else {
+          bindings.push(binding);
         }
-        JsValue path = prototypeAction && prototypeAction._propertyBindings[i].binding.parsedPath;
-        binding = new PropertyMixer(_PropertyBinding.create(root, trackName, path), track.ValueTypeName, track.getValueSize()) as JsValue;
+      } else {
+        // existing binding: upstream re-adds it when `_cacheIndex === null`, which never holds for a
+        // PropertyMixer (the memory manager only ever writes indices into it), so it is skipped as upstream does
+        if (i < bindings.length) continue;
+        JsValue path = null;
+        if (prototypeAction != null) {
+          AnimationAction proto = JS.assume(prototypeAction);
+          path = proto._propertyBindings[i].binding.parsedPath;
+        }
+        binding = new PropertyMixer(_PropertyBinding.create(root, trackName, path), track.ValueTypeName, track.getValueSize());
         binding.referenceCount = binding.referenceCount + 1;
         this._addInactiveBinding(binding, rootUuid, trackName);
-        bindings[i] = binding;
+        bindings.push(binding);
       }
       interpolants[i].resultBuffer = binding.buffer;
     }
@@ -554,15 +555,15 @@ export class AnimationMixer extends EventDispatcher {
         this._bindAction(action, actionsForClip && actionsForClip.knownActions[0]);
         this._addInactiveAction(action, clipUuid, rootUuid);
       }
-      JsValue bindings = action._propertyBindings;
+      PropertyMixer[] bindings = action._propertyBindings;
       // increment reference counts / sort out state
-      int n = JS.assume(bindings.length);
+      int n = bindings.length;
       for (int i = 0; i != n; i++) {
-        PropertyMixer binding = JS.assume(bindings[i]);
+        PropertyMixer binding = bindings[i];
         int useCount = binding.useCount;
         binding.useCount = useCount + 1;
         if (useCount == 0) {
-          this._lendBinding(binding as JsValue);
+          this._lendBinding(binding);
           binding.saveOriginalState();
         }
       }
@@ -572,15 +573,15 @@ export class AnimationMixer extends EventDispatcher {
 
   void _deactivateAction(AnimationAction action) {
     if (this._isActiveAction(action)) {
-      JsValue bindings = action._propertyBindings;
+      PropertyMixer[] bindings = action._propertyBindings;
       // decrement reference counts / sort out state
-      int n = JS.assume(bindings.length);
+      int n = bindings.length;
       for (int i = 0; i != n; i++) {
-        PropertyMixer binding = JS.assume(bindings[i]);
+        PropertyMixer binding = bindings[i];
         binding.useCount = binding.useCount - 1;
         if (binding.useCount == 0) {
           binding.restoreOriginalState();
-          this._takeBackBinding(binding as JsValue);
+          this._takeBackBinding(binding);
         }
       }
       this._takeBackAction(action);
@@ -594,7 +595,7 @@ export class AnimationMixer extends EventDispatcher {
     this._nActiveActions = 0;
     // inside: { knownActions: Array< AnimationAction > - used as prototypes, actionByRoot: AnimationAction - lookup }
     this._actionsByClip = JS.object();
-    this._bindings = JS.array(); // 'nActiveBindings' followed by inactive ones
+    this._bindings = []; // 'nActiveBindings' followed by inactive ones
     this._nActiveBindings = 0;
     this._bindingsByRootAndName = JS.object(); // inside: Map< name, PropertyMixer >
     this._controlInterpolants = JS.array(); // same game as above
@@ -665,12 +666,12 @@ export class AnimationMixer extends EventDispatcher {
   }
 
   void _removeInactiveBindingsForAction(AnimationAction action) {
-    JsValue bindings = action._propertyBindings;
-    int n = JS.assume(bindings.length);
+    PropertyMixer[] bindings = action._propertyBindings;
+    int n = bindings.length;
     for (int i = 0; i != n; i++) {
-      JsValue binding = bindings[i];
+      PropertyMixer binding = bindings[i];
       binding.referenceCount = binding.referenceCount - 1;
-      if (binding.referenceCount === 0) {
+      if (binding.referenceCount == 0) {
         this._removeInactiveBinding(binding);
       }
     }
@@ -712,28 +713,28 @@ export class AnimationMixer extends EventDispatcher {
 
   // Memory management for PropertyMixer objects (`_cacheIndex` is the mixer's expando on them, as upstream)
 
-  void _addInactiveBinding(JsValue binding, JsValue rootUuid, JsValue trackName) {
+  void _addInactiveBinding(PropertyMixer binding, JsValue rootUuid, JsValue trackName) {
     JsValue bindingsByRoot = this._bindingsByRootAndName;
-    JsValue bindings = this._bindings;
+    PropertyMixer[] bindings = this._bindings;
     JsValue bindingByName = bindingsByRoot[rootUuid];
     if (bindingByName === undefined) {
       bindingByName = JS.object();
       bindingsByRoot[rootUuid] = bindingByName;
     }
-    bindingByName[trackName] = binding;
+    bindingByName[trackName] = binding as JsValue;
     binding._cacheIndex = bindings.length;
     bindings.push(binding);
   }
 
-  void _removeInactiveBinding(JsValue binding) {
-    JsValue bindings = this._bindings;
+  void _removeInactiveBinding(PropertyMixer binding) {
+    PropertyMixer[] bindings = this._bindings;
     JsValue propBinding = binding.binding;
     JsValue rootUuid = propBinding.rootNode.uuid;
     JsValue trackName = propBinding.path;
     JsValue bindingsByRoot = this._bindingsByRootAndName;
     JsValue bindingByName = bindingsByRoot[rootUuid];
-    JsValue lastInactiveBinding = bindings[bindings.length - 1];
-    JsValue cacheIndex = binding._cacheIndex;
+    PropertyMixer lastInactiveBinding = bindings[bindings.length - 1];
+    int cacheIndex = binding._cacheIndex;
     lastInactiveBinding._cacheIndex = cacheIndex;
     bindings[cacheIndex] = lastInactiveBinding;
     bindings.pop();
@@ -743,24 +744,24 @@ export class AnimationMixer extends EventDispatcher {
     }
   }
 
-  void _lendBinding(JsValue binding) {
-    JsValue bindings = this._bindings;
-    JsValue prevIndex = binding._cacheIndex;
+  void _lendBinding(PropertyMixer binding) {
+    PropertyMixer[] bindings = this._bindings;
+    int prevIndex = binding._cacheIndex;
     int lastActiveIndex = this._nActiveBindings;
     this._nActiveBindings = lastActiveIndex + 1;
-    JsValue firstInactiveBinding = bindings[lastActiveIndex];
+    PropertyMixer firstInactiveBinding = bindings[lastActiveIndex];
     binding._cacheIndex = lastActiveIndex;
     bindings[lastActiveIndex] = binding;
     firstInactiveBinding._cacheIndex = prevIndex;
     bindings[prevIndex] = firstInactiveBinding;
   }
 
-  void _takeBackBinding(JsValue binding) {
-    JsValue bindings = this._bindings;
-    JsValue prevIndex = binding._cacheIndex;
+  void _takeBackBinding(PropertyMixer binding) {
+    PropertyMixer[] bindings = this._bindings;
+    int prevIndex = binding._cacheIndex;
     int firstInactiveIndex = this._nActiveBindings - 1;
     this._nActiveBindings = firstInactiveIndex;
-    JsValue lastActiveBinding = bindings[firstInactiveIndex];
+    PropertyMixer lastActiveBinding = bindings[firstInactiveIndex];
     binding._cacheIndex = firstInactiveIndex;
     bindings[firstInactiveIndex] = binding;
     lastActiveBinding._cacheIndex = prevIndex;
@@ -861,12 +862,9 @@ export class AnimationMixer extends EventDispatcher {
       action._update(time, deltaTime, timeDirection, accuIndex);
     }
     // update scene graph
-    JsValue bindings = this._bindings;
+    PropertyMixer[] bindings = this._bindings;
     int nBindings = this._nActiveBindings;
-    for (int i = 0; i != nBindings; i++) {
-      PropertyMixer binding = JS.assume(bindings[i]);
-      binding.apply(accuIndex);
-    }
+    for (int i = 0; i != nBindings; i++) bindings[i].apply(accuIndex);
     return this;
   }
 
@@ -925,7 +923,7 @@ export class AnimationMixer extends EventDispatcher {
     JsValue bindingByName = bindingsByRoot[rootUuid];
     if (bindingByName !== undefined) {
       for (string trackName in bindingByName) {
-        JsValue binding = bindingByName[trackName];
+        PropertyMixer binding = JS.assume(bindingByName[trackName]);
         binding.restoreOriginalState();
         this._removeInactiveBinding(binding);
       }

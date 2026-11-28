@@ -555,3 +555,29 @@ stands: the constructor's devtools `observe` event (`JS.object("detail", this)`)
 hand the whole mixer to JS, both upstream behaviour. PropertyMixer stays whole because bindings are held in
 `JsValue` variables and arrays; typing `_bindings`/`_propertyBindings` as `PropertyMixer[]` is the source step that
 lets the narrow keep shrink it once the compiler lands it.
+
+## Round 18: the mixer's binding arrays typed as `PropertyMixer[]`
+
+`AnimationMixer._bindings` and `AnimationAction._propertyBindings` were `JsValue` arrays read back through
+`JS.assume`; both are now `PropertyMixer[]`, and the memory manager's `_addInactiveBinding` / `_removeInactiveBinding` /
+`_lendBinding` / `_takeBackBinding` take a `PropertyMixer` with an `int _cacheIndex` declared on PropertyMixer (upstream's
+expando from the mixer). The action's array no longer starts as `nTracks` holes: `_bindAction` fills it in track order,
+so upstream's `bindings[ i ] !== undefined` is `i < bindings.length` (the first bind always reaches index `i` with
+length `i`; a rebind finds it full). Upstream's re-add branch (`binding._cacheIndex === null`) never fires for a
+PropertyMixer (the mixer only writes indices into it), so it is the plain `continue` upstream takes. The prototype
+action is read through a typed `AnimationAction`, so no JsValue access names `_propertyBindings`. This is the source
+step the compiler lane's narrow keep needs to shrink PropertyMixer in closed builds; on today's binaries:
+
+| build (raw / gzip -9 / brotli 11) | before | after |
+| --- | --- | --- |
+| slice, compiler-lane 5040088a | 47,164 / 13,859 / 12,276 | 47,177 / 13,858 / 12,274 |
+| slice, installed 02035fd0 | 46,872 / 14,271 / 12,651 | 47,018 / 14,251 / 12,644 |
+| closed app, 5040088a | 77,632 / 22,055 / 18,991 | 77,090 / 22,069 / 18,997 (output unchanged) |
+
+Size-neutral within noise compressed (the constructor gains `this._cacheIndex=0`, the `JS.assume` reads go). Oxc
+slice row stays 46,953 / 13,829 / 11,956.
+
+Public dist (installed 02035fd0): 557,681 / 142,363 / 117,644 committed → 557,549 / 142,386 / 117,596. `npm test` green
+(upstream 1331 passed / 2 failed, same list; mixer differential 28,800 steps equal). Bench at load 9–13 (7 runs):
+mixer setup (clipAction + play + uncacheRoot) 0.943 (round 15: 0.99), mixer.update 1k 0.911, mixer core 0.979,
+binding 0.946, subclip 0.778; parse 1.012 / additive 1.013 are untouched paths at noise level.

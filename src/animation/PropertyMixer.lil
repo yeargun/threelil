@@ -22,6 +22,7 @@ export class PropertyMixer {
   float cumulativeWeightAdditive;
   int useCount;
   int referenceCount;
+  int _cacheIndex; // the mixer's memory-manager slot (an expando upstream)
   int _kind;
 
   init(JsValue binding, JsValue typeName, JsValue valueSize) {
