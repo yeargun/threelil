@@ -23,7 +23,9 @@
     "build:site": "node scripts/infra/build-site.mjs",
     "test:site": "node --test --test-concurrency=1 test/site/site.test.mjs",
     "build:package": "node scripts/infra/package-build.mjs",
-    "test:render": "node test/render/run.mjs"
+    "test:render": "node test/render/run.mjs",
+    "bench": "node benchmarks/all.mjs",
+    "bench:browser": "node benchmarks/browser/run.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

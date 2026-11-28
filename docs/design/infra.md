@@ -128,3 +128,31 @@ upstream too). ~6 min for the full run. Report: `reports/render.json` (also on t
 Data refresh at 3955cb4: converted boundary 217 files, 314 shared exports; raw 333,455 vs Oxc 313,191 (+6.5%), gzip
 80,859 vs Oxc 73,342 (+10.2%), brotli 66,951 vs Oxc 60,780 (+10.2%); validation 1331/1334 for all three LilScript
 artifacts and now also for all five original lanes (the Color harness gap is gone).
+
+## Benchmarks (round 5)
+
+One command: `npm run bench` (`benchmarks/all.mjs`) runs every Node suite (`benchmarks/*.workloads.mjs`) and the
+browser renderer suite, and writes `reports/bench.json` (site section "Runtime speed"). `--only <suite>[,browser]`,
+`--no-browser`, `--browser-only` write `test-output/bench-partial.json` instead, so a lane can measure its slice
+without touching the published report.
+
+- **Node** (`benchmarks/run.mjs`, existing runner from the lanes): one fresh process per workload and side, sides
+  alternate, 300 ms warm-up, 25 samples of at least 5 ms, median; median over runs; both sides must return the
+  same checksum. New: a suite exporting `mixed = true` runs both sides on upstream *source*
+  (`vendor/three/src/Three.js`), the threelil side with `test/register-loader.mjs` (converted modules served from
+  the build). Comparing mixed threelil against the shipped single-file build would mix module-boundary effects into
+  the number; with source on both sides the only difference is the converted code.
+- **`scene` suite** (mixed): frustum culling 10k meshes, raycast of a 1,002,528-triangle PlaneGeometry and of a 10k
+  mesh scene, computeVertexNormals on a 33k-vertex TorusKnot, AnimationMixer with 1k 12-bone characters,
+  ObjectLoader.parse of a 1k-object scene, Box3.setFromObject over 10k meshes, Scene.toJSON. Scenes are built
+  with an LCG, never Math.random.
+- **Browser** (`benchmarks/browser/scene.html` + `run.mjs`): served by the rendering-suite server under
+  `/upstream/bench/` and `/threelil/bench/`, so the scene code is identical and only `three` differs. Same Chrome,
+  SwiftShader. Scenes: 1k/10k/50k meshes (3 geometries, 8 MeshStandardMaterials), InstancedMesh 50k with 1k
+  matrices rewritten per frame, 100 SkinnedMesh characters with their own mixers, 1k meshes with directional +
+  spot PCF-soft shadows. 30 warm frames then 120 measured; per frame `update + renderer.render` timed,
+  `gl.finish()` between frames outside the timing. First try without isolation gave 100 us `performance.now`
+  steps (frames are 0.4–0.8 ms at 1k meshes, so ratios came out 1.0/1.25/1.2 from quantisation); the bench
+  pages are now served with COOP/COEP (`crossOriginIsolated`, 5 us resolution), and the report checks it.
+  `sameWork` = equal draw calls, triangles and program count on both sides.
+- Closed world is not measured yet: it needs the LilScript apps in `examples/` (next infra step).

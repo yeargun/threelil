@@ -1,0 +1,890 @@
+{
+ "generatedAt": "2026-11-28T15:48:42.687Z",
+ "commit": "14c6c4c9df7329d99d7889832dc543d2cf827734",
+ "distSha256": "501491b45129a13114589ec8c1ee254ed44bc005e7a56ec42b5f1e6983c7624a",
+ "node": "v26.13.0",
+ "machine": "Apple M3 Pro, 12 cores",
+ "world": "open (threelil public build used from JavaScript); closed world joins with the examples/ apps",
+ "summary": {
+  "nodeWorkloads": 91,
+  "nodeWins": 51,
+  "nodeGeomeanRatio": 0.948,
+  "checksumsEqual": true,
+  "browserScenes": 6,
+  "browserWins": 3,
+  "browserGeomeanFrameRatio": 0.999
+ },
+ "suites": [
+  {
+   "suite": "animation",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "AnimationClip.parse (200 tracks)",
+     "upstreamMs": 0.187,
+     "threelilMs": 0.1858,
+     "ratio": 0.993,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationClip.toJSON (200 tracks)",
+     "upstreamMs": 3.009,
+     "threelilMs": 3.1112,
+     "ratio": 1.034,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationClip.clone",
+     "upstreamMs": 0.0976,
+     "threelilMs": 0.1058,
+     "ratio": 1.084,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationUtils.subclip",
+     "upstreamMs": 0.4299,
+     "threelilMs": 0.4147,
+     "ratio": 0.965,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationUtils.makeClipAdditive",
+     "upstreamMs": 0.3066,
+     "threelilMs": 0.3126,
+     "ratio": 1.02,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationClip.optimize",
+     "upstreamMs": 0.3568,
+     "threelilMs": 0.3251,
+     "ratio": 0.911,
+     "sameChecksum": true
+    },
+    {
+     "workload": "mixer core: 1k PropertyMixers x 10 frames",
+     "upstreamMs": 1.2914,
+     "threelilMs": 1.0909,
+     "ratio": 0.845,
+     "sameChecksum": true
+    },
+    {
+     "workload": "PropertyBinding create + bind (1k)",
+     "upstreamMs": 0.3583,
+     "threelilMs": 0.3324,
+     "ratio": 0.928,
+     "sameChecksum": true
+    },
+    {
+     "workload": "tracks construct + validate",
+     "upstreamMs": 1.0616,
+     "threelilMs": 1.1834,
+     "ratio": 1.115,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "bufferattribute",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "BA getX/getY/getZ",
+     "upstreamMs": 0.0831,
+     "threelilMs": 0.0874,
+     "ratio": 1.053,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BA setXYZ",
+     "upstreamMs": 0.0888,
+     "threelilMs": 0.0951,
+     "ratio": 1.07,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BA applyMatrix4",
+     "upstreamMs": 0.0208,
+     "threelilMs": 0.0207,
+     "ratio": 0.992,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BA applyNormalMatrix",
+     "upstreamMs": 0.0262,
+     "threelilMs": 0.0198,
+     "ratio": 0.754,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BA normalized Int16 get/set",
+     "upstreamMs": 0.1483,
+     "threelilMs": 0.2286,
+     "ratio": 1.542,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Float16 get/set",
+     "upstreamMs": 0.2515,
+     "threelilMs": 0.3671,
+     "ratio": 1.46,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Float16 applyMatrix4",
+     "upstreamMs": 0.0818,
+     "threelilMs": 0.1338,
+     "ratio": 1.635,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Vector3 fromBufferAttribute",
+     "upstreamMs": 0.0997,
+     "threelilMs": 0.1156,
+     "ratio": 1.16,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataUtils toHalf/fromHalf",
+     "upstreamMs": 0.08,
+     "threelilMs": 0.0735,
+     "ratio": 0.918,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BA construct+clone",
+     "upstreamMs": 0.1678,
+     "threelilMs": 0.3617,
+     "ratio": 2.156,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "buffergeometry",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "computeVertexNormals indexed",
+     "upstreamMs": 5.3754,
+     "threelilMs": 1.1316,
+     "ratio": 0.211,
+     "sameChecksum": true
+    },
+    {
+     "workload": "computeVertexNormals non-indexed",
+     "upstreamMs": 3.5421,
+     "threelilMs": 1.4683,
+     "ratio": 0.415,
+     "sameChecksum": true
+    },
+    {
+     "workload": "computeBoundingSphere",
+     "upstreamMs": 1.7899,
+     "threelilMs": 0.6917,
+     "ratio": 0.386,
+     "sameChecksum": true
+    },
+    {
+     "workload": "computeBoundingBox",
+     "upstreamMs": 1.0334,
+     "threelilMs": 0.3398,
+     "ratio": 0.329,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "geometry",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "triangulate 40-gon x100",
+     "upstreamMs": 0.3188,
+     "threelilMs": 0.2425,
+     "ratio": 0.761,
+     "sameChecksum": true
+    },
+    {
+     "workload": "triangulate 2000-pt star (hashed)",
+     "upstreamMs": 1.0785,
+     "threelilMs": 0.9951,
+     "ratio": 0.923,
+     "sameChecksum": true
+    },
+    {
+     "workload": "triangulate 600 pts + 24 holes",
+     "upstreamMs": 1.2772,
+     "threelilMs": 1.1545,
+     "ratio": 0.904,
+     "sameChecksum": true
+    },
+    {
+     "workload": "ShapeUtils.area/isClockWise 1000 pts x50",
+     "upstreamMs": 0.1296,
+     "threelilMs": 0.1296,
+     "ratio": 1,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataUtils.toHalfFloat x10k",
+     "upstreamMs": 0.0337,
+     "threelilMs": 0.032,
+     "ratio": 0.949,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataUtils.fromHalfFloat x10k",
+     "upstreamMs": 0.009,
+     "threelilMs": 0.0078,
+     "ratio": 0.87,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "interleaved",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "IBA getX/getY/getZ",
+     "upstreamMs": 0.0733,
+     "threelilMs": 0.0763,
+     "ratio": 1.04,
+     "sameChecksum": true
+    },
+    {
+     "workload": "IBA setXYZ",
+     "upstreamMs": 0.0786,
+     "threelilMs": 0.077,
+     "ratio": 0.979,
+     "sameChecksum": true
+    },
+    {
+     "workload": "IBA getX/setXYZ normalized Int16",
+     "upstreamMs": 0.0771,
+     "threelilMs": 0.069,
+     "ratio": 0.895,
+     "sameChecksum": true
+    },
+    {
+     "workload": "IBA applyMatrix4",
+     "upstreamMs": 0.043,
+     "threelilMs": 0.0438,
+     "ratio": 1.02,
+     "sameChecksum": true
+    },
+    {
+     "workload": "IBA transformDirection/normal",
+     "upstreamMs": 0.0522,
+     "threelilMs": 0.0433,
+     "ratio": 0.83,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "loaders",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "LoaderUtils.resolveURL",
+     "upstreamMs": 0.6848,
+     "threelilMs": 0.6756,
+     "ratio": 0.987,
+     "sameChecksum": true
+    },
+    {
+     "workload": "LoaderUtils.extractUrlBase",
+     "upstreamMs": 0.3749,
+     "threelilMs": 0.408,
+     "ratio": 1.088,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Cache add/get/remove",
+     "upstreamMs": 16.4087,
+     "threelilMs": 15.3196,
+     "ratio": 0.934,
+     "sameChecksum": true
+    },
+    {
+     "workload": "LoadingManager items",
+     "upstreamMs": 0.2822,
+     "threelilMs": 0.2769,
+     "ratio": 0.981,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Loader construct + setters",
+     "upstreamMs": 0.0458,
+     "threelilMs": 0.0576,
+     "ratio": 1.258,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataTextureLoader.createDataTexture",
+     "upstreamMs": 1.4096,
+     "threelilMs": 1.5895,
+     "ratio": 1.128,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "math",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "Vector3 add/scale/dot",
+     "upstreamMs": 0.0718,
+     "threelilMs": 0.0754,
+     "ratio": 1.05,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Vector3 applyMatrix4/normalize",
+     "upstreamMs": 0.163,
+     "threelilMs": 0.2063,
+     "ratio": 1.266,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Vector3 applyQuaternion",
+     "upstreamMs": 0.0604,
+     "threelilMs": 0.0626,
+     "ratio": 1.036,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Matrix4 multiply",
+     "upstreamMs": 0.3161,
+     "threelilMs": 0.3225,
+     "ratio": 1.02,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Matrix4 compose/decompose",
+     "upstreamMs": 0.3905,
+     "threelilMs": 0.3958,
+     "ratio": 1.013,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Matrix4 invert/determinant",
+     "upstreamMs": 0.3769,
+     "threelilMs": 0.3838,
+     "ratio": 1.018,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Matrix4 lookAt/makePerspective",
+     "upstreamMs": 0.2295,
+     "threelilMs": 0.1927,
+     "ratio": 0.839,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Quaternion slerp/multiply",
+     "upstreamMs": 0.6125,
+     "threelilMs": 0.6057,
+     "ratio": 0.989,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Euler <-> Quaternion/Matrix4",
+     "upstreamMs": 0.9214,
+     "threelilMs": 0.9427,
+     "ratio": 1.023,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Matrix3 getNormalMatrix",
+     "upstreamMs": 0.1369,
+     "threelilMs": 0.1243,
+     "ratio": 0.908,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Box3 expandByPoint/applyMatrix4",
+     "upstreamMs": 0.0354,
+     "threelilMs": 0.0352,
+     "ratio": 0.994,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Frustum setFromProjection/intersects",
+     "upstreamMs": 0.1161,
+     "threelilMs": 0.0945,
+     "ratio": 0.814,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Ray intersectTriangle/Sphere/Box",
+     "upstreamMs": 0.1637,
+     "threelilMs": 0.1556,
+     "ratio": 0.95,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Triangle getBarycoord/containsPoint",
+     "upstreamMs": 0.1531,
+     "threelilMs": 0.1038,
+     "ratio": 0.678,
+     "sameChecksum": true
+    },
+    {
+     "workload": "LinearInterpolant evaluate",
+     "upstreamMs": 0.3026,
+     "threelilMs": 0.3206,
+     "ratio": 1.059,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Color setHex/getHSL/lerp",
+     "upstreamMs": 0.6296,
+     "threelilMs": 0.5845,
+     "ratio": 0.928,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "object3d",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "updateMatrixWorld 10k",
+     "upstreamMs": 1.6174,
+     "threelilMs": 1.5714,
+     "ratio": 0.972,
+     "sameChecksum": true
+    },
+    {
+     "workload": "updateMatrixWorld 100k",
+     "upstreamMs": 19.2534,
+     "threelilMs": 24.4241,
+     "ratio": 1.269,
+     "sameChecksum": true
+    },
+    {
+     "workload": "updateWorldMatrix(false,true) 10k",
+     "upstreamMs": 2.2551,
+     "threelilMs": 2.0909,
+     "ratio": 0.927,
+     "sameChecksum": true
+    },
+    {
+     "workload": "traverse 100k",
+     "upstreamMs": 1.5184,
+     "threelilMs": 4.1914,
+     "ratio": 2.76,
+     "sameChecksum": true
+    },
+    {
+     "workload": "add/remove churn",
+     "upstreamMs": 0.131,
+     "threelilMs": 0.1291,
+     "ratio": 0.986,
+     "sameChecksum": true
+    },
+    {
+     "workload": "lookAt + getWorldPosition",
+     "upstreamMs": 0.9991,
+     "threelilMs": 0.9702,
+     "ratio": 0.971,
+     "sameChecksum": true
+    },
+    {
+     "workload": "construct 10k",
+     "upstreamMs": 10.6898,
+     "threelilMs": 10.5791,
+     "ratio": 0.99,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "scene",
+   "mode": "mixed",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "Frustum cull 10k meshes",
+     "upstreamMs": 0.3344,
+     "threelilMs": 0.4015,
+     "ratio": 1.201,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Raycast 1M-triangle mesh",
+     "upstreamMs": 28.0603,
+     "threelilMs": 33.6369,
+     "ratio": 1.199,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Raycast 10k-mesh scene",
+     "upstreamMs": 0.4025,
+     "threelilMs": 0.502,
+     "ratio": 1.247,
+     "sameChecksum": true
+    },
+    {
+     "workload": "computeVertexNormals TorusKnot 33k",
+     "upstreamMs": 3.1669,
+     "threelilMs": 0.6957,
+     "ratio": 0.22,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AnimationMixer 1k skinned characters",
+     "upstreamMs": 2.0462,
+     "threelilMs": 1.957,
+     "ratio": 0.956,
+     "sameChecksum": true
+    },
+    {
+     "workload": "ObjectLoader.parse 1k-object scene",
+     "upstreamMs": 1.4691,
+     "threelilMs": 1.7835,
+     "ratio": 1.214,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Box3.setFromObject 10k meshes",
+     "upstreamMs": 1.4436,
+     "threelilMs": 0.6883,
+     "ratio": 0.477,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Scene.toJSON 1k objects",
+     "upstreamMs": 0.0942,
+     "threelilMs": 0.0825,
+     "ratio": 0.876,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "textures",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "Texture construct",
+     "upstreamMs": 1.1548,
+     "threelilMs": 1.2291,
+     "ratio": 1.064,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataTexture construct",
+     "upstreamMs": 1.1794,
+     "threelilMs": 1.2557,
+     "ratio": 1.065,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Texture clone",
+     "upstreamMs": 0.7045,
+     "threelilMs": 0.7506,
+     "ratio": 1.065,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Texture updateMatrix",
+     "upstreamMs": 0.2673,
+     "threelilMs": 0.2934,
+     "ratio": 1.098,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Texture transformUv",
+     "upstreamMs": 0.2095,
+     "threelilMs": 0.1435,
+     "ratio": 0.685,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Texture needsUpdate/width",
+     "upstreamMs": 0.2075,
+     "threelilMs": 0.2192,
+     "ratio": 1.056,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Texture toJSON",
+     "upstreamMs": 0.3195,
+     "threelilMs": 0.3231,
+     "ratio": 1.011,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "uniforms",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "clone physical uniforms x100",
+     "upstreamMs": 1.4416,
+     "threelilMs": 1.3176,
+     "ratio": 0.914,
+     "sameChecksum": true
+    },
+    {
+     "workload": "clone basic uniforms x1000",
+     "upstreamMs": 3.0619,
+     "threelilMs": 2.7604,
+     "ratio": 0.902,
+     "sameChecksum": true
+    },
+    {
+     "workload": "merge 4 groups x300",
+     "upstreamMs": 4.7002,
+     "threelilMs": 4.2283,
+     "ratio": 0.9,
+     "sameChecksum": true
+    },
+    {
+     "workload": "clone own ShaderLib.physical x100",
+     "upstreamMs": 1.4422,
+     "threelilMs": 1.3238,
+     "ratio": 0.918,
+     "sameChecksum": true
+    },
+    {
+     "workload": "clone own ShaderLib.lambert x100",
+     "upstreamMs": 0.8309,
+     "threelilMs": 0.7595,
+     "ratio": 0.914,
+     "sameChecksum": true
+    }
+   ]
+  },
+  {
+   "suite": "webgl",
+   "mode": "build",
+   "runs": 5,
+   "node": "v26.13.0",
+   "rows": [
+    {
+     "workload": "state 1k draws",
+     "upstreamMs": 0.2474,
+     "threelilMs": 0.2464,
+     "ratio": 0.996,
+     "sameChecksum": true
+    },
+    {
+     "workload": "state 10k draws",
+     "upstreamMs": 2.4076,
+     "threelilMs": 2.4221,
+     "ratio": 1.006,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 1k opaque",
+     "upstreamMs": 0.1303,
+     "threelilMs": 0.1276,
+     "ratio": 0.979,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 10k opaque",
+     "upstreamMs": 2.1711,
+     "threelilMs": 2.1451,
+     "ratio": 0.988,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 50k opaque",
+     "upstreamMs": 12.978,
+     "threelilMs": 12.8845,
+     "ratio": 0.993,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 10k 30% transparent",
+     "upstreamMs": 2.0083,
+     "threelilMs": 2.0636,
+     "ratio": 1.028,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 10k 4 renderOrders",
+     "upstreamMs": 1.9996,
+     "threelilMs": 2.056,
+     "ratio": 1.028,
+     "sameChecksum": true
+    },
+    {
+     "workload": "renderList frame 50k 4 renderOrders",
+     "upstreamMs": 13.0657,
+     "threelilMs": 12.3905,
+     "ratio": 0.948,
+     "sameChecksum": true
+    }
+   ]
+  }
+ ],
+ "browser": {
+  "chrome": "HeadlessChrome/151.0.7922.47",
+  "renderer": "SwiftShader (ANGLE)",
+  "viewport": "320x200",
+  "runs": 5,
+  "frames": 120,
+  "warmFrames": 30,
+  "redirectedModules": 92,
+  "retries": [],
+  "rows": [
+   {
+    "scene": "meshes",
+    "n": 1000,
+    "upstream": {
+     "renderMs": 0.8100000023841858,
+     "updateMs": 0.030000001192092896,
+     "frameMs": 0.8449999988079071
+    },
+    "threelil": {
+     "renderMs": 0.8199999928474426,
+     "updateMs": 0.030000001192092896,
+     "frameMs": 0.8500000238418579
+    },
+    "isolated": true,
+    "drawCalls": 927,
+    "triangles": 68604,
+    "programs": 1,
+    "sameWork": true,
+    "frameRatio": 1.006,
+    "renderRatio": 1.012
+   },
+   {
+    "scene": "meshes",
+    "n": 10000,
+    "upstream": {
+     "renderMs": 13.174999982118607,
+     "updateMs": 1.0900000035762787,
+     "frameMs": 14.254999995231628
+    },
+    "threelil": {
+     "renderMs": 12.935000002384186,
+     "updateMs": 1.0649999976158142,
+     "frameMs": 13.965000003576279
+    },
+    "isolated": true,
+    "drawCalls": 9406,
+    "triangles": 689708,
+    "programs": 1,
+    "sameWork": true,
+    "frameRatio": 0.98,
+    "renderRatio": 0.982
+   },
+   {
+    "scene": "meshes",
+    "n": 50000,
+    "upstream": {
+     "renderMs": 65.24500000476837,
+     "updateMs": 4.819999992847443,
+     "frameMs": 70.23500001430511
+    },
+    "threelil": {
+     "renderMs": 63.62999999523163,
+     "updateMs": 4.71000000834465,
+     "frameMs": 68.6749999821186
+    },
+    "isolated": true,
+    "drawCalls": 47117,
+    "triangles": 3450880,
+    "programs": 1,
+    "sameWork": true,
+    "frameRatio": 0.978,
+    "renderRatio": 0.975
+   },
+   {
+    "scene": "instancing",
+    "n": 10000,
+    "upstream": {
+     "renderMs": 0.06000000238418579,
+     "updateMs": 0.06499999761581421,
+     "frameMs": 0.125
+    },
+    "threelil": {
+     "renderMs": 0.06000000238418579,
+     "updateMs": 0.06499999761581421,
+     "frameMs": 0.12999999523162842
+    },
+    "isolated": true,
+    "drawCalls": 1,
+    "triangles": 120000,
+    "programs": 1,
+    "sameWork": true,
+    "frameRatio": 1.04,
+    "renderRatio": 1
+   },
+   {
+    "scene": "skinning",
+    "n": 100,
+    "upstream": {
+     "renderMs": 0.3499999940395355,
+     "updateMs": 0.09000000357627869,
+     "frameMs": 0.4449999928474426
+    },
+    "threelil": {
+     "renderMs": 0.3499999940395355,
+     "updateMs": 0.09000000357627869,
+     "frameMs": 0.4399999976158142
+    },
+    "isolated": true,
+    "drawCalls": 100,
+    "triangles": 60000,
+    "programs": 1,
+    "sameWork": true,
+    "frameRatio": 0.989,
+    "renderRatio": 1
+   },
+   {
+    "scene": "shadows",
+    "n": 300,
+    "upstream": {
+     "renderMs": 0.5149999856948853,
+     "updateMs": 0.009999990463256836,
+     "frameMs": 0.5200000107288361
+    },
+    "threelil": {
+     "renderMs": 0.5149999856948853,
+     "updateMs": 0.005000025033950806,
+     "frameMs": 0.5200000107288361
+    },
+    "isolated": true,
+    "drawCalls": 719,
+    "triangles": 52370,
+    "programs": 2,
+    "sameWork": true,
+    "frameRatio": 1,
+    "renderRatio": 1
+   }
+  ]
+ }
+}

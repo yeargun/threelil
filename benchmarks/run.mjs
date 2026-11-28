@@ -1,6 +1,10 @@
 // Runs benchmark workloads against upstream `three` (vendor/three/build/three.module.js, the shipped build)
 // and threelil (dist/three.module.js), each workload in a fresh process per side, alternating sides, and
-// reports the median time per batch. Usage: node benchmarks/run.mjs [suite=math] [--runs N] [--only text]
+// reports the median time per batch. Usage: node benchmarks/run.mjs [suite=math] [--runs N] [--only text] [--json path]
+// A suite that exports `mixed = true` needs classes threelil has not converted yet: both sides then import upstream
+// source (vendor/three/src/Three.js), and the threelil side runs with test/register-loader.mjs, which serves every
+// converted module from threelil's build (same mixed mode as the upstream tests). Module boundaries are the same on
+// both sides, so the difference is the converted code.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -11,7 +15,11 @@ const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i
 const suite = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1]?.startsWith('--') !== true) ?? 'math';
 const runs = Number(opt('runs', 7));
 const only = opt('only');
-const sides = { upstream: resolve(root, 'vendor/three/build/three.module.js'), threelil: resolve(root, process.env.THREELIL_ARTIFACT ?? 'dist/three.module.js') };
+const jsonOut = opt('json');
+const suiteModule = await import(`./${suite}.workloads.mjs`);
+const mixed = suiteModule.mixed === true;
+const upstreamSrc = resolve(root, 'vendor/three/src/Three.js');
+const sides = mixed ? { upstream: upstreamSrc, threelil: upstreamSrc } : { upstream: resolve(root, 'vendor/three/build/three.module.js'), threelil: resolve(root, process.env.THREELIL_ARTIFACT ?? 'dist/three.module.js') };
 
 if (process.env.BENCH_CHILD) {
   const { workloads } = await import(`./${suite}.workloads.mjs`);
@@ -30,14 +38,15 @@ if (process.env.BENCH_CHILD) {
   process.exit(0);
 }
 
-const { workloads } = await import(`./${suite}.workloads.mjs`);
+const { workloads } = suiteModule;
+const sideArgs = { upstream: [], threelil: mixed ? ['--no-warnings', '--import', resolve(root, 'test/register-loader.mjs')] : [] };
 const rows = [];
 for (const name of Object.keys(workloads)) {
   if (only && !name.includes(only)) continue;
   const res = { upstream: [], threelil: [] }; const checks = {};
   for (let r = 0; r < runs; r++) {
     for (const side of r % 2 ? ['threelil', 'upstream'] : ['upstream', 'threelil']) {
-      const out = JSON.parse(execFileSync(process.execPath, [new URL(import.meta.url).pathname, suite],
+      const out = JSON.parse(execFileSync(process.execPath, [...sideArgs[side], new URL(import.meta.url).pathname, suite],
         { env: { ...process.env, BENCH_CHILD: name, BENCH_MODULE: sides[side] }, encoding: 'utf8' }));
       res[side].push(out.ms); checks[side] = out.check;
     }
@@ -49,4 +58,5 @@ for (const name of Object.keys(workloads)) {
   console.log(`${name.padEnd(34)} upstream ${u.toFixed(4)} ms  threelil ${l.toFixed(4)} ms  ratio ${row.ratio}${row.sameChecksum ? '' : '  CHECKSUM DIFFERS'}`);
 }
 mkdirSync(resolve(root, 'test-output'), { recursive: true });
-writeFileSync(resolve(root, `test-output/bench-${suite}.json`), JSON.stringify({ suite, runs, node: process.version, rows }, null, 1));
+const report = { suite, mode: mixed ? 'mixed' : 'build', runs, node: process.version, rows };
+writeFileSync(resolve(root, jsonOut ?? `test-output/bench-${suite}.json`), JSON.stringify(report, null, 1));

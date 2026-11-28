@@ -63,6 +63,15 @@ export async function startServer({ artifact = join(root, 'dist/three.module.js'
     const m = /^\/(upstream|threelil)\/(.*)$/.exec(path);
     if (!m) return send(res, 404, 'text/plain', 'not found');
     const [, view, rest] = m;
+    // Benchmark pages (benchmarks/browser/) under both views: their `../build/three.module.js` resolves per view.
+    if (rest.startsWith('bench/')) {
+      const benchDir = join(root, 'benchmarks/browser'); const f = resolve(benchDir, rest.slice('bench/'.length));
+      if (!f.startsWith(benchDir) || !existsSync(f)) return send(res, 404, 'text/plain', 'not found');
+      // Cross-origin isolated so performance.now() has 5 us resolution instead of 100 us.
+      res.writeHead(200, { 'content-type': types[extname(f).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store',
+        'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' });
+      return res.end(readFileSync(f));
+    }
     if (view === 'threelil') {
       if (rest === '__artifact/three.module.js') { stats.artifact++; return send(res, 200, types['.js'], artifactSource); }
       if (rest === 'build/three.module.js') return send(res, 200, types['.js'], `${inject}\nexport * from '../src/Three.js';`);
