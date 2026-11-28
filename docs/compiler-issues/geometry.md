@@ -54,6 +54,11 @@
     their value has no side effects (`new Float64Array(0)`, `0`, `null`, `void 0`). Same family as materials
     issue 1 / geometry issue 6, but here it can be removed after lowering. Passing every field as a constructor
     parameter instead made it worse (+250 raw: the pre-fill stays and the call sites grow).
+    **Runtime cost too (round 12):** V8 evaluates the dead entries, so the literal allocates five extra typed
+    arrays. Plain-JS probe of the emitted Outline literal (`node`, 200k constructions): with the pre-fill
+    237-292 ns, without it 122-149 ns, about 2x per construction. Round 12 moved ShapeGeometry to one reused
+    Outline (a single `new Outline` site), which recovers this for ShapeGeometry. ExtrudeGeometry still pays it
+    once per shape.
 12. **Consecutive `match` arms with the same result aren't merged, and the prod build lowers `==` on `int`
     parameters to JS `==` (round 10).** `int t = match (type) { 1009 => 9, 1010 => 9, 1012 => 17, ... }` emits
     `d==1009?9:d==1010?9:d==1012?17:...`, one comparison and one result per arm. `d==1009||d==1010?9:...` is

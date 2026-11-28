@@ -31,11 +31,11 @@ class Outline {
   Int32Array tlen; // lengths after triangulation's duplicate end point removal
   int count;
 
-  init(Float64Array x, Float64Array y, Int32Array start, Int32Array len, int count) {
-    this.x = x;
-    this.y = y;
-    this.start = start;
-    this.len = len;
+  init(int total, int count) {
+    this.x = new Float64Array(total);
+    this.y = new Float64Array(total);
+    this.start = new Int32Array(count);
+    this.len = new Int32Array(count);
     this.tlen = new Int32Array(count);
     this.count = count;
   }
@@ -67,19 +67,33 @@ void reverse(Float64Array x, Float64Array y, int st, int n) {
   }
 }
 
-// `shape.extractPoints(curveSegments)` read into an Outline. The outer contour is made clockwise; holes are made
+// ShapeGeometry's outline, reused shape after shape: it is read completely before any user-overridable call
+// (addGroup) or the next extractPoints. Extrude runs user code (UVGenerator, extrudePath) while its outline is
+// alive, so it gets a fresh one.
+Outline _shared = newOutline(0, 0);
+Outline newOutline(int total, int count) {
+  return new Outline(total, count);
+}
+
+// `shape.extractPoints(curveSegments)` read into an Outline (`_shared` for ShapeGeometry). The outer contour is made clockwise; holes are made
 // counter-clockwise always (ShapeGeometry) or only when the contour was reversed (ExtrudeGeometry).
 Outline outline(JsValue shape, JsValue curveSegments, bool holesAlways) {
   JsValue points = shape.extractPoints(curveSegments);
   JsValue contour = points.shape;
   JsValue holes = points.holes;
   int count = holes.length.toInt() + 1;
-  Int32Array start = new Int32Array(count);
-  Int32Array len = new Int32Array(count);
   int total = contour.length.toInt();
   for (int h = 1; h < count; h += 1) total += holes[h - 1].length.toInt();
-  Float64Array x = new Float64Array(total);
-  Float64Array y = new Float64Array(total);
+  Outline o = _shared;
+  if (!holesAlways || o.x.length < total || o.start.length < count) {
+    o = newOutline(total, count);
+    if (holesAlways) _shared = o;
+  }
+  o.count = count;
+  Float64Array x = o.x;
+  Float64Array y = o.y;
+  Int32Array start = o.start;
+  Int32Array len = o.len;
   int k = 0;
   for (int c = 0; c < count; c += 1) {
     JsValue pts = if (c == 0) { contour } else { holes[c - 1] };
@@ -100,7 +114,7 @@ Outline outline(JsValue shape, JsValue curveSegments, bool holesAlways) {
       if (area(x, y, start[c], len[c]) < 0.0) reverse(x, y, start[c], len[c]);
     }
   }
-  return new Outline(x, y, start, len, count);
+  return o;
 }
 
 // ShapeUtils.triangulateShape of the outlines moved by `bs` along (mx, my) (`moved`), else of the outlines
@@ -138,6 +152,11 @@ int triangulate(Outline o, bool moved, Float64Array mx, Float64Array my, float b
   return earcut(k, o.count - 1);
 }
 
+// Shared starting buffers for fit()/fit64(): read only (fit allocates on the first growth, trim copies a
+// zero-length result), so no geometry ends up holding them; saves four allocations per small shape.
+Float32Array _none32 = new Float32Array(0);
+Float64Array _none64 = new Float64Array(0);
+
 Float32Array fit(Float32Array a, int need) {
   if (need <= a.length) return a;
   Float32Array b = new Float32Array(if (need > a.length * 2) { need } else { a.length * 2 });
@@ -153,7 +172,7 @@ Float64Array fit64(Float64Array a, int need) {
 }
 
 Float32Array trim(Float32Array a, int n) {
-  if (n == a.length) return a;
+  if (n == a.length && n > 0) return a;
   return a.slice(0, n);
 }
 
@@ -177,10 +196,10 @@ export class ShapeGeometry extends BufferGeometry {
     JsValue self = this as JsValue;
     self.parameters = object{ shapes: shapes, curveSegments: curveSegments };
 
-    Float64Array indices = new Float64Array(0);
-    Float32Array vertices = new Float32Array(0);
-    Float32Array normals = new Float32Array(0);
-    Float32Array uvs = new Float32Array(0);
+    Float64Array indices = _none64;
+    Float32Array vertices = _none32;
+    Float32Array normals = _none32;
+    Float32Array uvs = _none32;
     int nv = 0;
     int ni = 0;
 
@@ -389,12 +408,12 @@ class Extruder {
 
   init(JsValue geo) {
     this.geo = geo;
-    this.pos = new Float32Array(0);
-    this.uv = new Float32Array(0);
+    this.pos = _none32;
+    this.uv = _none32;
     this.nv = 0;
     this.verts = undefined;
     this.uvgen = undefined;
-    this.ph = new Float64Array(0);
+    this.ph = _none64;
     this.phn = 0;
   }
 

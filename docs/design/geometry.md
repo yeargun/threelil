@@ -2,6 +2,31 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Rendering evidence (round 12)
+
+`scripts/geometry/render-geometry.mjs` (headless Chrome, SwiftShader, 160x100): each view (/upstream = r187,
+/threelil = mixed mode from `test/render/server.mjs`) builds the same seeded cases with its own `three` and renders
+them with its own WebGLRenderer, so the generators and helpers under test are the view's. Upstream renders twice and
+a render counts only when both runs agree. Cases: 22 geometry kinds x 4 seeded parameter sets (all 21 classes of
+the Geometries.js barrel, plus Extrude along a CatmullRom path, ShapePath.toShapes in both windings and a
+Float16BufferAttribute built through DataUtils), each drawn four ways (MeshNormalMaterial; checker texture with one
+material per group; lit Standard, random flat shading; Wireframe+Edges line segments of it); the 2D and 3D curves
+and a mixed Path through getPoints/getSpacedPoints as Line/LineLoop+Points; all 13 helpers in 3 seeded scenes x 2
+camera views (BoxHelper.update/setFromObject, Arrow setDirection/setLength/setColor near +-y, Camera
+ortho/perspective with setColors/update, light helpers with moved targets and own/light colours, Skeleton on a
+random bone tree); TextureUtils.cover/contain/fill at three aspects and ImageUtils.sRGBToLinear on textured planes.
+Result: **488 renders, 488 equal, 0 unstable, 0 trivial** (every render has 2+ colours). A mutant artifact (ArrowHelper
+default head length `0.2 * length` -> `0.25`) gives 6 DIFF renders, so the threelil view really runs threelil's
+classes.
+
+Rendering suite (`test/render/run.mjs`) on the same dist: 17 upstream examples that use the slice, all equal
+(programs, setup and frame GL calls, pixels): webgl_helpers, webgl_geometry_shapes, _extrude_shapes,
+_extrude_splines, _text, _text_shapes, _convex (AxesHelper), webgl_shadowmesh (ArrowHelper),
+webgl_clipping_intersection and _stencil (PlaneHelper), misc_animation_keys, webgl_lights_hemisphere,
+webgl_camera, webgl_lights_spotlight, webgl_shadowmap_viewer, webgl_animation_skinning_blending, webgl_geometries.
+(_text_shapes and _clipping_intersection stop at the first frame on both sides.) Six of them run OrbitControls, an
+unmodified addon subclass of threelil's Controls. With this every file of the slice is `verified`.
+
 ## Shape, Extrude (round 8)
 
 **Outlines** (`src/geometries/Shapes.lil`): upstream keeps each outline as Vector2 arrays (reversed, spliced by
