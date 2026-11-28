@@ -1,0 +1,88 @@
+// Port of src/loaders/CompressedTextureLoader.js (three r187).
+// Abstract base of the compressed-format loaders (DDSLoader, KTXLoader, ... in addons): they supply
+// `parse(buffer, loadMipmaps)`. Six face files, or one file holding a whole cubemap, fill a
+// CompressedTexture; face descriptions keep upstream's key order.
+import { Object } from "../host.lil";
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { CompressedTexture } from "../textures/CompressedTexture.lil";
+import { LinearFilter } from "../constants.lil";
+
+// `Array` as a value: a second `extern Array` conflicts (compiler issue 5), so it is read off `[]`.
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+
+export class CompressedTextureLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    JsValue images = [];
+    CompressedTexture tex = new CompressedTexture();
+    JsValue texture = tex as JsValue;
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setPath(this.path);
+    loader.setResponseType("arraybuffer");
+    loader.setRequestHeader(this.requestHeader);
+    loader.setWithCredentials(this.withCredentials);
+    JsValue dyn = loader as JsValue;
+
+    if (_Array["isArray"](url) as bool) {
+      int loaded = 0;
+      JsValue loadTexture = (JsValue i) => {
+        dyn.load(url[i], (JsValue buffer) => {
+          JsValue texDatas = scope.parse(buffer, true);
+          images[i] = JS.object("width", texDatas.width, "height", texDatas.height, "format", texDatas.format,
+            "mipmaps", texDatas.mipmaps);
+          loaded += 1;
+          if (loaded == 6) {
+            if (texDatas.mipmapCount === 1) tex.minFilter = LinearFilter;
+            texture.image = images;
+            tex.format = texDatas.format as int;
+            texture.needsUpdate = true;
+            if (onLoad as bool) onLoad(texture);
+          }
+          return undefined;
+        }, onProgress, onError);
+        return undefined;
+      };
+      JsValue il = url.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        loadTexture(i);
+      }
+    } else {
+      // compressed cubemap texture stored in a single DDS file
+      dyn.load(url, (JsValue buffer) => {
+        JsValue texDatas = scope.parse(buffer, true);
+        if (texDatas.isCubemap as bool) {
+          JsValue faces = texDatas.mipmaps.length / texDatas.mipmapCount;
+          for (float f = 0.0; f < faces; f += 1.0) {
+            images[f] = JS.object("mipmaps", []);
+            for (float i = 0.0; i < texDatas.mipmapCount; i += 1.0) {
+              JsValue face = images[f];
+              face.mipmaps.push(texDatas.mipmaps[f * texDatas.mipmapCount + i]);
+              face.format = texDatas.format;
+              face.width = texDatas.width;
+              face.height = texDatas.height;
+            }
+          }
+          texture.image = images;
+        } else {
+          texture.image.width = texDatas.width;
+          texture.image.height = texDatas.height;
+          tex.mipmaps = texDatas.mipmaps;
+        }
+        if (texDatas.mipmapCount === 1) tex.minFilter = LinearFilter;
+        tex.format = texDatas.format as int;
+        texture.needsUpdate = true;
+        if (onLoad as bool) onLoad(texture);
+        return undefined;
+      }, onProgress, onError);
+    }
+    return texture;
+  }
+}
+export constructor CompressedTextureLoader;

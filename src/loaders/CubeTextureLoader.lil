@@ -1,0 +1,43 @@
+// Port of src/loaders/CubeTextureLoader.js (three r187).
+// Six ImageLoader loads into one CubeTexture (sRGB); the texture is marked for upload when the sixth image
+// arrives, in arrival order, as upstream.
+import { Loader } from "./Loader.lil";
+import { ImageLoader } from "./ImageLoader.lil";
+import { CubeTexture } from "../textures/CubeTexture.lil";
+import { SRGBColorSpace } from "../constants.lil";
+
+export class CubeTextureLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue urls, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    CubeTexture cube = new CubeTexture();
+    cube.colorSpace = SRGBColorSpace;
+    JsValue texture = cube as JsValue;
+    ImageLoader loader = new ImageLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setCrossOrigin(this.crossOrigin);
+    loader.setPath(this.path);
+    JsValue dyn = loader as JsValue;
+    int loaded = 0;
+    JsValue loadTexture = (JsValue i) => {
+      dyn.load(urls[i], (JsValue image) => {
+        texture.images[i] = image;
+        loaded += 1;
+        if (loaded == 6) {
+          texture.needsUpdate = true;
+          if (onLoad as bool) onLoad(texture);
+        }
+        return undefined;
+      }, undefined, onError);
+      return undefined;
+    };
+    for (float i = 0.0; i < urls.length; i += 1.0) {
+      loadTexture(i);
+    }
+    return texture;
+  }
+}
+export constructor CubeTextureLoader;

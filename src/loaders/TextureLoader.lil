@@ -1,0 +1,29 @@
+// Port of src/loaders/TextureLoader.js (three r187).
+// An ImageLoader fills a fresh Texture's image; the texture is returned at once, as upstream. The inner
+// `load` stays dynamic so a patched `ImageLoader.prototype.load` is seen.
+import { Loader } from "./Loader.lil";
+import { ImageLoader } from "./ImageLoader.lil";
+import { Texture } from "../textures/Texture.lil";
+
+export class TextureLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue texture = new Texture() as JsValue;
+    ImageLoader loader = new ImageLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setCrossOrigin(this.crossOrigin);
+    loader.setPath(this.path);
+    (loader as JsValue).load(url, (JsValue image) => {
+      texture.image = image;
+      texture.needsUpdate = true;
+      if (onLoad !== undefined) onLoad(texture);
+      return undefined;
+    }, onProgress, onError);
+    return texture;
+  }
+}
+export constructor TextureLoader;

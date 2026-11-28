@@ -1,0 +1,104 @@
+// Port of src/loaders/DataTextureLoader.js (three r187).
+// Abstract base of the binary texture loaders (RGBELoader, EXRLoader, ... in addons): they supply `parse`,
+// this class fetches the bytes and applies the parsed description to a DataTexture. `parse` is reached
+// through the object (subclasses define it); `_applyTexData` is called directly.
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { Texture } from "../textures/Texture.lil";
+import { DataTexture } from "../textures/DataTexture.lil";
+import { LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping } from "../constants.lil";
+import { error } from "../utils.lil";
+
+export class DataTextureLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    DataTextureLoader self = this;
+    JsValue scope = this as JsValue;
+    DataTexture texture = new DataTexture();
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setResponseType("arraybuffer");
+    loader.setRequestHeader(this.requestHeader);
+    loader.setPath(this.path);
+    loader.setWithCredentials(this.withCredentials);
+    (loader as JsValue).load(url, (JsValue buffer) => {
+      JsValue texData = undefined;
+      bool failed = false;
+      try {
+        texData = scope.parse(buffer);
+      } catch (auto e) {
+        if (onError !== undefined) {
+          onError(e);
+        } else {
+          error(e);
+        }
+        failed = true;
+      }
+      if (!failed) {
+        self._applyTexData(texture, texData);
+        if (onLoad as bool) onLoad(texture as JsValue, texData);
+      }
+      return undefined;
+    }, onProgress, onError);
+    return texture as JsValue;
+  }
+
+  JsValue createDataTexture(JsValue buffer) {
+    DataTexture texture = new DataTexture();
+    this._applyTexData(texture, (this as JsValue).parse(buffer));
+    return texture as JsValue;
+  }
+
+  // `?:` is not in the language yet (compiler issue: conditional expression), so if/else.
+  void _applyTexData(Texture texture, JsValue texData) {
+    JsValue t = texture as JsValue;
+    if (texData.image !== undefined) {
+      t.image = texData.image;
+    } else if (texData.data !== undefined) {
+      t.image.width = texData.width;
+      t.image.height = texData.height;
+      t.image.data = texData.data;
+    }
+    if (texData.wrapS !== undefined) {
+      texture.wrapS = texData.wrapS as int;
+    } else {
+      texture.wrapS = ClampToEdgeWrapping;
+    }
+    if (texData.wrapT !== undefined) {
+      texture.wrapT = texData.wrapT as int;
+    } else {
+      texture.wrapT = ClampToEdgeWrapping;
+    }
+    if (texData.magFilter !== undefined) {
+      texture.magFilter = texData.magFilter as int;
+    } else {
+      texture.magFilter = LinearFilter;
+    }
+    if (texData.minFilter !== undefined) {
+      texture.minFilter = texData.minFilter as int;
+    } else {
+      texture.minFilter = LinearFilter;
+    }
+    if (texData.anisotropy !== undefined) {
+      texture.anisotropy = texData.anisotropy as float;
+    } else {
+      texture.anisotropy = 1.0;
+    }
+    if (texData.colorSpace !== undefined) texture.colorSpace = texData.colorSpace as string;
+    if (texData.flipY !== undefined) texture.flipY = texData.flipY as bool;
+    if (texData.format !== undefined) texture.format = texData.format as int;
+    if (texData.type !== undefined) texture.type = texData.type as int;
+    if (texData.mipmaps !== undefined) {
+      texture.mipmaps = texData.mipmaps;
+      texture.minFilter = LinearMipmapLinearFilter; // presumably...
+    }
+    if (texData.mipmapCount === 1) texture.minFilter = LinearFilter;
+    if (texData.generateMipmaps !== undefined) texture.generateMipmaps = texData.generateMipmaps as bool;
+    t.needsUpdate = true;
+  }
+}
+export constructor DataTextureLoader;

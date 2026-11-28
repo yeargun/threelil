@@ -105,3 +105,36 @@ Size: the whole prod bundle after rebasing on main (ShaderChunk, animation data 
 296,746 / 69,368 / 57,590 B raw/gzip/brotli (main's committed dist: 301,619 / 70,555 / 58,139). The three
 loaders in isolation, measured before the rebase: 123,958 / 38,399 / 31,471 -> 126,433 / 38,910 / 32,026 for
 AudioLoader + ImageBitmapLoader + the probe/static fixes (+2,475 / +511 / +555; 8,316 B of upstream source).
+
+## Round 3: the texture loaders
+
+Texture and all texture classes landed on `main` (materials lane), so the four loaders over them went in:
+
+- **TextureLoader / CubeTextureLoader**: an ImageLoader per call, its `load` reached through the object (a
+  patched `ImageLoader.prototype.load` is seen). `image`, `images`, `needsUpdate` are prototype accessors on
+  the converted textures, so they are set through the object; `colorSpace` is a typed field set directly.
+  The six-face counter is a captured `int` (no holder object).
+- **DataTextureLoader**: `parse` is the subclass hook (RGBELoader, EXRLoader, ... in addons) and is called
+  through the object; `_applyTexData` is called directly and writes the typed Texture fields
+  (`wrapS/T`, filters, `format`, `type` as `int`, `anisotropy` as `float`, `flipY`/`generateMipmaps` as
+  `bool`, the same typing Texture.copy uses). `?:` is not in the language yet, so the defaults are if/else.
+- **CompressedTextureLoader**: `parse(buffer, true)` through the object; face descriptions are object literals
+  in upstream's key order (width, height, format, mipmaps; `{ mipmaps }` then format/width/height for a
+  single-file cubemap). `Array.isArray` is read off `[]`'s constructor (a second `extern Array` conflicts,
+  compiler issue 5, same as BufferAttribute.lil).
+
+Verification: upstream unit tests same pass list (1334/1331, 2 DOM-only failures as upstream), all 13
+converted loader modules redirected to dist. `test/differential/loaders-texture.diff.mjs`: class shapes; 200
+TextureLoader/CubeTextureLoader sessions against a mocked `document` (5/6/7 faces, failing images, random
+arrival order, Cache on/off) comparing the event log and the public state of every returned texture; 300
+DataTextureLoader/CompressedTextureLoader sessions through mocked `fetch` with JS subclasses supplying `parse`
+(every texData field present or absent, parse throw with and without onError, 404, `createDataTexture`, six
+face files, single-file cubemap and 2D, mipmapCount 1), coverage asserted. 500 steps equal.
+
+Size (prod, effort 16, whole bundle): 317,209 / 74,193 / 61,706 -> 320,204 / 74,922 / 62,355 raw/gzip/brotli
+(+2,995 / +729 / +649 for 15,198 B of upstream source).
+
+Benchmark (`DataTextureLoader.createDataTexture`, 2k, JS subclass): ratio 1.11-1.18 over three runs on a
+loaded machine. `_applyTexData` alone is at or below upstream (0.6x in two of three runs); the time is the
+`new DataTexture()` construction (Texture constructor, materials lane), whose own ratio swung 0.8-2.3x run to
+run here. Left to the materials lane's Texture construction work; re-measure on a quiet machine.

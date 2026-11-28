@@ -19,4 +19,11 @@ export const workloads = {
     for (let i = 0; i < 3000; i++) { const l = new T.FileLoader(); l.setPath('a/').setResponseType('json').setWithCredentials(true).setRequestHeader({ a: 1 }); s += l.path.length; }
     return s;
   },
+  // A DataTextureLoader subclass (as RGBELoader/EXRLoader): parse result applied to a fresh DataTexture.
+  'DataTextureLoader.createDataTexture': (T) => {
+    const td = { data: new Float32Array(16), width: 2, height: 2, format: 1023, type: 1015, flipY: true, colorSpace: 'srgb-linear', mipmapCount: 1, generateMipmaps: false };
+    class L extends T.DataTextureLoader { parse() { return td; } }
+    const l = new L(); const buf = new ArrayBuffer(8);
+    return () => { let s = 0; for (let i = 0; i < 2000; i++) s += l.createDataTexture(buf).minFilter; return s; };
+  },
 };
