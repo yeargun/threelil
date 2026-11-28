@@ -581,3 +581,26 @@ Public dist (installed 02035fd0): 557,681 / 142,363 / 117,644 committed → 557,
 (upstream 1331 passed / 2 failed, same list; mixer differential 28,800 steps equal). Bench at load 9–13 (7 runs):
 mixer setup (clipAction + play + uncacheRoot) 0.943 (round 15: 0.99), mixer.update 1k 0.911, mixer core 0.979,
 binding 0.946, subclip 0.778; parse 1.012 / additive 1.013 are untouched paths at noise level.
+
+## Round 19: typing `_actions` and the uuid maps, measured and dropped
+
+Two variants of AnimationMixer, same tree (main e1d85a7), effort 16, raw / gzip -9 / brotli 11:
+
+| build | HEAD (JsValue `_actions`, maps) | A: `AnimationAction[]`, `int?` cache indices, `ClipActions` class, `Record<…>` maps | B: `AnimationAction[]` + `int?` only, maps stay objects |
+| --- | --- | --- | --- |
+| slice, installed 02035fd0 | 47,018 / 14,251 / 12,644 | 47,272 / 14,320 / 12,701 | 47,336 / 14,302 / 12,669 |
+| closed app, 5040088a | 77,090 / 22,069 / 18,997 | 76,925 / 22,157 / 19,101 | 77,549 / 22,096 / 19,034 |
+
+Neither variant wins on any compressed row. Both closed apps print the same output (29.99999999999996
+0.7070999741554254). Per binding, where the bytes go:
+- A: each record read lowers to `r[k]??null`, 16 sites, even where the value only feeds `!= null`. Empty records
+  are `{__proto__:null}`. `delete` on a record has to go through `(r as JsValue)[k]` (compiler issue A12).
+- B: the typed array element call `actions[i]._update(...)` spills a comma temp in the hot loop (+17 B, A13).
+- Both: the effort-16 search inlines the 154 B `defineGetter` helper into `_initMemoryManager` (+336) and the
+  AnimationObjectGroup constructor (+168), and changes Object3D/Matrix4 inlining in the closed app. That swing (A14)
+  is larger than the typed code's own ±70 B.
+
+Source reverted; the diffs are described here and in A12/A13. The typing is the right shape once A12/A13 land and
+A14 stops making the whole-build number move by itself: retry it then. The differential test already reads `_cacheIndex`
+as `null`/int, so `int?` keeps it green without test changes. `reports/animation-size.json` refreshed:
+47,018 / 14,251 / 12,644 vs Oxc 46,953 / 13,829 / 11,956 (+65 / +422 / +688).

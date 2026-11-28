@@ -230,3 +230,53 @@ build that does not call `setConsoleFunction` carries `if(null)null("warn",i,...
 and `log` (~25 B raw each; 2 sites in test/animation/size). The public dist is unaffected (the setter is exported).
 Ask: fold a condition whose value is a known constant after substitution (`null`, `undefined`, `0`, `""` falsy;
 literals truthy) and drop the dead arm.
+
+## A12. `Record<T>`: no `delete`, and every read keeps `?? null` even when only compared with `null` (size)
+
+```lil
+class Entry { int n; init() { this.n = 0; } }
+Record<Entry> byKey = record {};
+void drop(string k) { delete byKey[k]; }            // error: `delete` takes a `JsValue`'s property, found `Record<Entry>`
+bool has(string k) { Entry? e = byKey[k]; return e != null; }
+// effort 16 (02035fd0), from test/animation/size with the mixer's uuid maps as records:
+//   r=n[t]??null;if(r!=null){...}       let r=(i[e]??null).actionByRoot[t]??null;if(r!=null)
+```
+
+Seen 29 Nov while typing AnimationMixer's `_actionsByClip` / `_bindingsByRootAndName` as `Record<ClipActions>` /
+`Record<Record<PropertyMixer>>` (upstream's plain uuid-keyed objects, same key order as a null-prototype record).
+1. `delete record[key]` is refused; the only spelling is `delete (record as JsValue)[key]`, which hands the record to
+   JS. Upstream deletes entries in `_removeInactiveAction`, `_removeInactiveBinding` and `uncacheClip` (5 sites).
+2. A record read lowers to `r[k]??null` at all 16 sites, including the ones whose value only feeds `!= null` (where
+   `undefined != null` already gives the same answer) and the `for (k in r)` loop body (the key is present).
+   ~7 B per read.
+3. An empty record literal is `{__proto__:null}` (15 B), where upstream has `{}`. Only uuid/track-name keys go in
+   here, never `__proto__`, but the compiler cannot know that.
+Cost: the typed version was +254 / +69 / +57 on the slice (47,272 / 14,320 / 12,701 vs 47,018 / 14,251 / 12,644)
+and +88 gzip / +104 brotli on the closed app (5040088a), so the maps stay `JsValue` objects. Ask: `delete` on a
+record entry; drop `?? null` where the read only reaches `== null` / `!= null` or the key is known present.
+
+## A13. A method call on a typed array element keeps a comma temporary for its arguments (size)
+
+```lil
+// AnimationMixer.update with `_actions` typed as AnimationAction[] (was JsValue + JS.assume):
+for (int i = 0; i != nActions; i++) actions[i]._update(time, deltaTime, timeDirection, accuIndex);
+// closed app, 5040088a effort 16:
+//   for(let g=0;g!=d;g=g+1|0){let h,d=c[g];(h=a,d)._update(e,h,b,f)}
+// with `AnimationAction action = JS.assume(actions[i]); action._update(...)` it was:
+//   for(let g=0;g!=d;g=g+1|0)c[g]._update(e,a,b,f)
+```
+
+The receiver and the first argument are spilled into a block with a comma expression that does nothing (`h=a`
+then `h` is passed; `d=c[g]` then `(…,d)`). +17 B in the hot loop, and the block shadows the loop bound `d`. Ask:
+don't spill a pure receiver or argument read when nothing between the read and the call can change them.
+
+## A14. Effort-16 search flips whether a small shared helper is inlined, for unrelated source edits (size)
+
+Same tree, same binary, one edit inside AnimationMixer (variant B, round 19: `_actions` typed). The slice changes
+by +318 / +51 / +25, but the typed code itself moves only ±70 B. The rest comes from the search inlining `defineGetter`
+(`(t,k,g)=>Object.defineProperty(t,k,{get:g,enumerable:!0,configurable:!0})`, 154 B, 9 calls) into
+`_initMemoryManager` (+336) and the AnimationObjectGroup constructor (+168). It does the same thing in the closed app
+(`_initMemoryManager` +330, also `Object3D.constructor` +345, `Matrix4.clone` +115, outside the edit). Ask: score
+the inline candidate against the codec objective (brotli is worse here, 12,669 vs 12,644), or offer a
+`noinline` pin for module helpers. Until then a small source change can't be judged by its own bytes: the
+whole-build number moves by a few hundred bytes from the search alone.
