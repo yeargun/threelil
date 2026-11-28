@@ -36,7 +36,7 @@ JsValue devtools() {
   }
 }
 
-export class Loader {
+export sealed class Loader {
   JsValue manager;
   JsValue crossOrigin;
   JsValue withCredentials;
@@ -65,7 +65,7 @@ export class Loader {
     }
   }
 
-  JsValue loadAsync(JsValue url, JsValue onProgress) {
+  virtual JsValue loadAsync(JsValue url, JsValue onProgress) {
     JsValue scope = this as JsValue;
     return new Promise((JsValue resolve, JsValue reject) => {
       scope.load(url, resolve, onProgress, reject);

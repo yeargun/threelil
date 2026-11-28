@@ -72,3 +72,10 @@ is other bindings getting longer names. On the previous base (20f6fed) the same 
 swings by kilobytes on unrelated additions; wanted: name assignment by use frequency that stays stable when a
 low-use module is added (the new module's 20 or so bindings take the long names).
 Repro: `src/three.lil` with and without the two `MaterialLoader` lines in the loaders block, `node scripts/build.mjs`.
+
+## L7. Leaf modules must `export constructor X` before the entry can re-export it
+
+`src/three.lil` re-exporting `ObjectLoader` fails with "constructor re-export requires an imported constructor
+value" unless `src/loaders/ObjectLoader.lil` itself has `export constructor ObjectLoader;`. A leaf therefore
+cannot stay free of public-ABI lines (the pure-leaf rule). Static installs go in an `initObjectLoaderABI()`
+that the entry calls. Repro: delete that line from the leaf, then `node scripts/build.mjs`.

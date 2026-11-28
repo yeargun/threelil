@@ -1,0 +1,789 @@
+// Port of src/loaders/ObjectLoader.js (three r187).
+// Every parse* / bind* method stays an override point: `parse` and `parseAsync` reach them through the object,
+// as upstream, so a JS subclass (or a prototype patch) that replaces `parseObject` or `parseTextures` is seen.
+// The JSON is host data, read once per field; the objects are built through their published constructors (JS
+// argument semantics: an absent field is `undefined` and takes the constructor's default, as upstream).
+// Upstream's `async` methods are Promises settled in the same microtask as upstream's: the synchronous prefix
+// runs in the executor (a throw rejects, as in an async body) and each `await` is one `then` (one tick).
+// No top-level statements: the `registerGeometry` static is installed by `initObjectLoaderABI` (src/three.lil).
+import { Math, Object, Error, defineMethod } from "../host.lil";
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { ImageLoader } from "./ImageLoader.lil";
+import { LoadingManager } from "./LoadingManager.lil";
+import { LoaderUtils } from "./LoaderUtils.lil";
+import { MaterialLoader } from "./MaterialLoader.lil";
+import { BufferGeometryLoader } from "./BufferGeometryLoader.lil";
+import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
+import { Object3D } from "../core/Object3D.lil";
+import { Color } from "../math/Color.lil";
+import { Vector3 } from "../math/Vector3.lil";
+import { Box3 } from "../math/Box3.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { SphericalHarmonics3 } from "../math/SphericalHarmonics3.lil";
+import { Group } from "../objects/Group.lil";
+import { InstancedMesh } from "../objects/InstancedMesh.lil";
+import { BatchedMesh } from "../objects/BatchedMesh.lil";
+import { Sprite } from "../objects/Sprite.lil";
+import { Points } from "../objects/Points.lil";
+import { Line } from "../objects/Line.lil";
+import { LineLoop } from "../objects/LineLoop.lil";
+import { LineSegments } from "../objects/LineSegments.lil";
+import { LOD } from "../objects/LOD.lil";
+import { Mesh } from "../objects/Mesh.lil";
+import { SkinnedMesh } from "../objects/SkinnedMesh.lil";
+import { Bone } from "../objects/Bone.lil";
+import { Skeleton } from "../objects/Skeleton.lil";
+import { Shape } from "../extras/core/Paths.lil";
+import { PlaneGeometry, BoxGeometry, SphereGeometry } from "../geometries/Primitives.lil";
+import { Fog } from "../scenes/Fog.lil";
+import { FogExp2 } from "../scenes/FogExp2.lil";
+import { Scene } from "../scenes/Scene.lil";
+import { HemisphereLight } from "../lights/HemisphereLight.lil";
+import { SpotLight } from "../lights/SpotLight.lil";
+import { PointLight } from "../lights/PointLight.lil";
+import { DirectionalLight } from "../lights/DirectionalLight.lil";
+import { AmbientLight } from "../lights/AmbientLight.lil";
+import { RectAreaLight } from "../lights/RectAreaLight.lil";
+import { LightProbe } from "../lights/LightProbe.lil";
+import { OrthographicCamera } from "../cameras/OrthographicCamera.lil";
+import { PerspectiveCamera } from "../cameras/PerspectiveCamera.lil";
+import { CubeTexture } from "../textures/CubeTexture.lil";
+import { Texture } from "../textures/Texture.lil";
+import { TextureSource } from "../textures/TextureSource.lil";
+import { DataTexture } from "../textures/DataTexture.lil";
+import { AnimationClip } from "../animation/AnimationClip.lil";
+import { getTypedArray, error, warn } from "../utils.lil";
+
+extern JsValue JSON;
+extern JsValue Promise;
+// %Array% read off a literal: a second `extern Array` contract conflicts (compiler issue 5).
+JsValue _Array = ([] as JsValue).constructor;
+extern JsValue Reflect;
+// Read where upstream reads it (absent in Node: the same ReferenceError, at the same point).
+extern JsValue HTMLImageElement;
+
+// Geometry classes by type. Upstream checks `type in Geometries` (the geometries module namespace, no prototype
+// keys) first, then the registered classes (a plain object, so `in` sees prototype keys as upstream's `{}` does).
+// The built-in table holds the geometry lane's converted classes; add each one as it lands.
+JsValue builtinGeometry(JsValue type) {
+  if (type === "BoxGeometry") return BoxGeometry as JsValue;
+  if (type === "PlaneGeometry") return PlaneGeometry as JsValue;
+  if (type === "SphereGeometry") return SphereGeometry as JsValue;
+  return undefined;
+}
+JsValue _customGeometries = JS.object();
+
+export void registerGeometry(JsValue type, JsValue geometryClass) {
+  _customGeometries[type] = geometryClass;
+}
+
+// `/^(\/\/)|([a-z]+:(\/\/)?)/i.test(url)`: starts with "//", or an ASCII letter followed by ":" anywhere
+// (the second alternative is unanchored; without the `u` flag `i` folds no non-ASCII letter to ASCII).
+bool isAbsoluteURL(string url) {
+  int n = url.length;
+  if (n >= 2 && url.charCodeAt(0) == 47 && url.charCodeAt(1) == 47) return true;
+  for (int k = 1; k < n; k++) {
+    if (url.charCodeAt(k) == 58) {
+      int c = url.charCodeAt(k - 1) | 32;
+      if (c >= 97 && c <= 122) return true;
+    }
+  }
+  return false;
+}
+
+// `Number.isInteger` for a number (a second `extern Number` contract conflicts with MathUtils', issue 5).
+bool isInteger(float v) {
+  return v - v == 0.0 && Math.trunc(v) == v;
+}
+
+JsValue imageData(JsValue image) {
+  if (image.data as bool) {
+    return JS.object("data", getTypedArray(image.type, image.data), "width", image.width, "height", image.height);
+  }
+  return null;
+}
+
+JsValue imagePath(JsValue scope, JsValue url) {
+  if (isAbsoluteURL(url as string)) return url;
+  return scope.resourcePath + url;
+}
+
+// Upstream's TEXTURE_MAPPING / TEXTURE_WRAPPING / TEXTURE_FILTER lookups, on the (rare, warned) string path only.
+JsValue parseConstant(JsValue value, int kind) {
+  if (typeof value === "number") return value;
+  warn("ObjectLoader.parseTexture: Constant should be in numeric form.", value);
+  JsValue table;
+  if (kind == 0) {
+    table = JS.object("UVMapping", 300, "CubeReflectionMapping", 301, "CubeRefractionMapping", 302,
+      "EquirectangularReflectionMapping", 303, "EquirectangularRefractionMapping", 304);
+  } else if (kind == 1) {
+    table = JS.object("RepeatWrapping", 1000, "ClampToEdgeWrapping", 1001, "MirroredRepeatWrapping", 1002);
+  } else {
+    table = JS.object("NearestFilter", 1003, "NearestMipmapNearestFilter", 1004, "NearestMipmapLinearFilter", 1005,
+      "LinearFilter", 1006, "LinearMipmapNearestFilter", 1007, "LinearMipmapLinearFilter", 1008);
+  }
+  return table[value];
+}
+
+JsValue lookup(JsValue table, JsValue key, string what) {
+  JsValue v = table[key];
+  if (v === undefined) warn("ObjectLoader: Undefined " + what, key);
+  return v;
+}
+
+JsValue getMaterial(JsValue materials, JsValue name) {
+  if (name === undefined) return undefined;
+  if ((_Array["isArray"](name) as bool)) {
+    JsValue array = [] as JsValue;
+    float l = name.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      array.push(lookup(materials, name[i], "material"));
+    }
+    return array;
+  }
+  return lookup(materials, name, "material");
+}
+
+// `await value` in an async body: one tick, then `next`, or the body's rejection.
+void awaitThen(JsValue value, JsValue next, JsValue reject) {
+  Promise.resolve(value).then(next, reject);
+}
+
+// Upstream's async `deserializeImage`: its task (rejected, not thrown, when the synchronous part throws),
+// settled one tick after `loadAsync`'s for a url, already settled for data.
+JsValue deserializeImageAsync(JsValue scope, JsValue loader, JsValue image) {
+  try {
+    if (typeof image === "string") {
+      return Promise.resolve(loader.loadAsync(imagePath(scope, image))).then((JsValue v) => v);
+    }
+    return Promise.resolve(imageData(image));
+  } catch (auto e) {
+    return Promise.reject(e);
+  }
+}
+
+JsValue cubeImage(JsValue deserialized) {
+  if (deserialized instanceof HTMLImageElement) return deserialized;
+  // special case: handle array of data textures for cube textures
+  return new (DataTexture as JsValue)(deserialized.data, deserialized.width, deserialized.height);
+}
+
+// Upstream's image loop in `parseImagesAsync`, one await at a time: image `i`, face `j` of a cube image.
+void imagesAsyncStep(JsValue st, float i, float j, JsValue imageArray) {
+  if (i >= (st.il as float)) {
+    st.resolve(st.images);
+    return;
+  }
+  JsValue image = st.json[i];
+  JsValue url = image.url;
+  JsValue reject = st.reject;
+  if ((_Array["isArray"](url) as bool)) {
+    // load array of images e.g CubeTexture
+    JsValue faces = if (j == 0.0) { [] as JsValue } else { imageArray };
+    if (j < url.length) {
+      awaitThen(deserializeImageAsync(st.scope, st.loader, url[j]), (JsValue deserialized) => {
+        try {
+          if (deserialized !== null) faces.push(cubeImage(deserialized));
+          imagesAsyncStep(st, i, j + 1.0, faces);
+        } catch (auto e) {
+          reject(e);
+        }
+        return undefined;
+      }, reject);
+      return;
+    }
+    st.images[image.uuid] = new TextureSource(faces) as JsValue;
+    imagesAsyncStep(st, i + 1.0, 0.0, undefined);
+    return;
+  }
+  // load single image
+  awaitThen(deserializeImageAsync(st.scope, st.loader, image.url), (JsValue deserialized) => {
+    try {
+      st.images[image.uuid] = new TextureSource(deserialized) as JsValue;
+      imagesAsyncStep(st, i + 1.0, 0.0, undefined);
+    } catch (auto e) {
+      reject(e);
+    }
+    return undefined;
+  }, reject);
+}
+
+JsValue parseJSONText(JsValue url, JsValue text) {
+  try {
+    return JSON.parse(text);
+  } catch (auto e) {
+    JsValue message = (e as JsValue)["message"];
+    JsValue text = ("THREE.ObjectLoader: Can't parse " as JsValue) + url + ". " + message;
+    throw new Error(text);
+  }
+}
+
+bool isGeometryDocument(JsValue metadata) {
+  return metadata === undefined || metadata.type === undefined || metadata.type.toLowerCase() === "geometry";
+}
+
+export class ObjectLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    JsValue path = if (this.path === "") { (LoaderUtils as JsValue).extractUrlBase(url) } else { this.path };
+    if (!(this.resourcePath as bool)) this.resourcePath = path;
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setPath(this.path);
+    loader.setRequestHeader(this.requestHeader);
+    loader.setWithCredentials(this.withCredentials);
+    (loader as JsValue).load(url, (JsValue text) => {
+      JsValue json = null;
+      try {
+        json = JSON.parse(text);
+      } catch (auto e) {
+        if (onError !== undefined) onError(e);
+        error("ObjectLoader: Can't parse " + url + ".", (e as JsValue).message);
+        return undefined;
+      }
+      if (isGeometryDocument(json.metadata)) {
+        if (onError !== undefined) onError(new Error("THREE.ObjectLoader: Can't load " + url));
+        error("ObjectLoader: Can't load " + url);
+        return undefined;
+      }
+      scope.parse(json, onLoad);
+      return undefined;
+    }, onProgress, onError);
+    return undefined;
+  }
+
+  override JsValue loadAsync(JsValue url, JsValue onProgress) {
+    JsValue scope = this as JsValue;
+    return new Promise((JsValue resolve, JsValue reject) => {
+      JsValue path = if (scope.path === "") { (LoaderUtils as JsValue).extractUrlBase(url) } else { scope.path };
+      if (!(scope.resourcePath as bool)) scope.resourcePath = path;
+      FileLoader loader = new FileLoader(scope.manager);
+      loader.setPriority(scope.priority);
+      loader.setCache(scope.cache);
+      loader.setPath(scope.path);
+      loader.setRequestHeader(scope.requestHeader);
+      loader.setWithCredentials(scope.withCredentials);
+      awaitThen((loader as JsValue).loadAsync(url, onProgress), (JsValue text) => {
+        try {
+          JsValue json = parseJSONText(url, text);
+          if (isGeometryDocument(json.metadata)) throw new Error("THREE.ObjectLoader: Can't load " + url);
+          awaitThen(scope.parseAsync(json), resolve, reject);
+        } catch (auto e) {
+          reject(e);
+        }
+        return undefined;
+      }, reject);
+    });
+  }
+
+  JsValue parse(JsValue json, JsValue onLoad) {
+    JsValue self = this as JsValue;
+    JsValue object = undefined;
+    JsValue animations = self.parseAnimations(json.animations);
+    JsValue shapes = self.parseShapes(json.shapes);
+    JsValue geometries = self.parseGeometries(json.geometries, shapes);
+    JsValue images = self.parseImages(json.images, () => {
+      if (onLoad !== undefined) onLoad(object);
+      return undefined;
+    });
+    JsValue textures = self.parseTextures(json.textures, images);
+    JsValue materials = self.parseMaterials(json.materials, textures);
+    object = self.parseObject(json.object, geometries, materials, textures, animations);
+    JsValue skeletons = self.parseSkeletons(json.skeletons, object);
+    self.bindSkeletons(object, skeletons);
+    self.bindLightTargets(object);
+    if (onLoad !== undefined) {
+      bool hasImages = false;
+      JsValue keys = Object.keys(images);
+      float n = keys.length;
+      for (float i = 0.0; i < n; i += 1.0) {
+        if (images[keys[i]].data instanceof HTMLImageElement) {
+          hasImages = true;
+          break;
+        }
+      }
+      if (!hasImages) onLoad(object);
+    }
+    return object;
+  }
+
+  JsValue parseAsync(JsValue json) {
+    JsValue self = this as JsValue;
+    return new Promise((JsValue resolve, JsValue reject) => {
+      JsValue animations = self.parseAnimations(json.animations);
+      JsValue shapes = self.parseShapes(json.shapes);
+      JsValue geometries = self.parseGeometries(json.geometries, shapes);
+      awaitThen(self.parseImagesAsync(json.images), (JsValue images) => {
+        try {
+          JsValue textures = self.parseTextures(json.textures, images);
+          JsValue materials = self.parseMaterials(json.materials, textures);
+          JsValue object = self.parseObject(json.object, geometries, materials, textures, animations);
+          JsValue skeletons = self.parseSkeletons(json.skeletons, object);
+          self.bindSkeletons(object, skeletons);
+          self.bindLightTargets(object);
+          resolve(object);
+        } catch (auto e) {
+          reject(e);
+        }
+        return undefined;
+      }, reject);
+    });
+  }
+
+  // internals
+
+  JsValue parseShapes(JsValue json) {
+    JsValue shapes = JS.object();
+    if (json !== undefined) {
+      float l = json.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue shape = (new Shape(undefined) as JsValue).fromJSON(json[i]);
+        shapes[shape.uuid] = shape;
+      }
+    }
+    return shapes;
+  }
+
+  JsValue parseSkeletons(JsValue json, JsValue object) {
+    JsValue skeletons = JS.object();
+    JsValue bones = JS.object();
+    // generate bone lookup table
+    object.traverse((JsValue child) => {
+      if (child.isBone as bool) bones[child.uuid] = child;
+      return undefined;
+    });
+    // create skeletons
+    if (json !== undefined) {
+      float l = json.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue skeleton = (new Skeleton() as JsValue).fromJSON(json[i], bones);
+        skeletons[skeleton.uuid] = skeleton;
+      }
+    }
+    return skeletons;
+  }
+
+  JsValue parseGeometries(JsValue json, JsValue shapes) {
+    JsValue geometries = JS.object();
+    if (json !== undefined) {
+      JsValue bufferGeometryLoader = new BufferGeometryLoader(undefined) as JsValue;
+      float l = json.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue geometry = undefined;
+        JsValue data = json[i];
+        JsValue type = data.type;
+        if (type === "BufferGeometry" || type === "InstancedBufferGeometry") {
+          geometry = bufferGeometryLoader.parse(data);
+        } else if (builtinGeometry(type) !== undefined) {
+          geometry = builtinGeometry(type).fromJSON(data, shapes);
+        } else if (Reflect.has(_customGeometries, type) as bool) {
+          geometry = _customGeometries[type].fromJSON(data, shapes);
+        } else {
+          warn("ObjectLoader: Unknown geometry type \"" + type + "\". Use .registerGeometry() before starting the deserialization process.");
+        }
+        geometry.uuid = data.uuid;
+        if (data.name !== undefined) geometry.name = data.name;
+        if (data.userData !== undefined) geometry.userData = data.userData;
+        geometries[data.uuid] = geometry;
+      }
+    }
+    return geometries;
+  }
+
+  JsValue parseMaterials(JsValue json, JsValue textures) {
+    JsValue cache = JS.object(); // MultiMaterial
+    JsValue materials = JS.object();
+    if (json !== undefined) {
+      JsValue loader = new MaterialLoader(undefined) as JsValue;
+      loader.setTextures(textures);
+      float l = json.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue data = json[i];
+        JsValue uuid = data.uuid;
+        if (cache[uuid] === undefined) cache[uuid] = loader.parse(data);
+        materials[uuid] = cache[uuid];
+      }
+    }
+    return materials;
+  }
+
+  JsValue parseAnimations(JsValue json) {
+    JsValue animations = JS.object();
+    if (json !== undefined) {
+      JsValue clipClass = AnimationClip as JsValue;
+      for (float i = 0.0; i < json.length; i += 1.0) {
+        JsValue clip = clipClass.parse(json[i]);
+        animations[clip.uuid] = clip;
+      }
+    }
+    return animations;
+  }
+
+  JsValue parseImages(JsValue json, JsValue onLoad) {
+    JsValue scope = this as JsValue;
+    JsValue images = JS.object();
+    if (json !== undefined && json.length > 0.0) {
+      JsValue loader = new ImageLoader(new LoadingManager(onLoad, undefined, undefined) as JsValue) as JsValue;
+      loader.setPriority(this.priority);
+      loader.setCache(this.cache);
+      loader.setCrossOrigin(this.crossOrigin);
+      JsValue manager = scope.manager;
+      // upstream's loadImage / deserializeImage
+      JsValue deserialize = (JsValue image) => {
+        if (typeof image === "string") {
+          JsValue url = manager.resolveURL(imagePath(scope, image));
+          manager.itemStart(url);
+          return loader.load(url, () => {
+            manager.itemEnd(url);
+            return undefined;
+          }, undefined, () => {
+            manager.itemError(url);
+            manager.itemEnd(url);
+            return undefined;
+          });
+        }
+        return imageData(image);
+      };
+      float il = json.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue image = json[i];
+        JsValue url = image.url;
+        if ((_Array["isArray"](url) as bool)) {
+          // load array of images e.g CubeTexture
+          JsValue imageArray = [] as JsValue;
+          float jl = url.length;
+          for (float j = 0.0; j < jl; j += 1.0) {
+            JsValue deserialized = deserialize(url[j]);
+            if (deserialized !== null) imageArray.push(cubeImage(deserialized));
+          }
+          images[image.uuid] = new TextureSource(imageArray) as JsValue;
+        } else {
+          // load single image
+          images[image.uuid] = new TextureSource(deserialize(image.url)) as JsValue;
+        }
+      }
+    }
+    return images;
+  }
+
+  JsValue parseImagesAsync(JsValue json) {
+    JsValue scope = this as JsValue;
+    return new Promise((JsValue resolve, JsValue reject) => {
+      JsValue images = JS.object();
+      if (json !== undefined && json.length > 0.0) {
+        JsValue loader = new ImageLoader(scope.manager) as JsValue;
+        loader.setPriority(scope.priority);
+        loader.setCache(scope.cache);
+        loader.setCrossOrigin(scope.crossOrigin);
+        imagesAsyncStep(JS.object("scope", scope, "loader", loader, "json", json, "il", json.length, "images", images,
+          "resolve", resolve, "reject", reject), 0.0, 0.0, undefined);
+      } else {
+        resolve(images);
+      }
+    });
+  }
+
+  JsValue parseTextures(JsValue json, JsValue images) {
+    JsValue textures = JS.object();
+    if (json !== undefined) {
+      float l = json.length;
+      for (float i = 0.0; i < l; i += 1.0) {
+        JsValue data = json[i];
+        if (data.image === undefined) warn("ObjectLoader: No \"image\" specified for", data.uuid);
+        if (images[data.image] === undefined) warn("ObjectLoader: Undefined image", data.image);
+        JsValue source = images[data.image];
+        JsValue image = source.data;
+        JsValue texture;
+        if ((_Array["isArray"](image) as bool)) {
+          texture = new CubeTexture() as JsValue;
+          if (image.length == 6.0) texture.needsUpdate = true;
+        } else {
+          if ((image as bool) && (image.data as bool)) {
+            texture = new DataTexture() as JsValue;
+          } else {
+            texture = new Texture() as JsValue;
+          }
+          if (image as bool) texture.needsUpdate = true; // textures can have undefined image data
+        }
+        texture.source = source;
+        texture.uuid = data.uuid;
+        if (data.name !== undefined) texture.name = data.name;
+        if (data.mapping !== undefined) texture.mapping = parseConstant(data.mapping, 0);
+        if (data.channel !== undefined) texture.channel = data.channel;
+        if (data.offset !== undefined) texture.offset.fromArray(data.offset);
+        if (data.repeat !== undefined) texture.repeat.fromArray(data.repeat);
+        if (data.center !== undefined) texture.center.fromArray(data.center);
+        if (data.rotation !== undefined) texture.rotation = data.rotation;
+        JsValue wrap = data.wrap;
+        if (wrap !== undefined) {
+          texture.wrapS = parseConstant(wrap[0], 1);
+          texture.wrapT = parseConstant(wrap[1], 1);
+        }
+        if (data.format !== undefined) texture.format = data.format;
+        if (data.internalFormat !== undefined) texture.internalFormat = data.internalFormat;
+        if (data.type !== undefined) texture.type = data.type;
+        if (data.colorSpace !== undefined) texture.colorSpace = data.colorSpace;
+        if (data.minFilter !== undefined) texture.minFilter = parseConstant(data.minFilter, 2);
+        if (data.magFilter !== undefined) texture.magFilter = parseConstant(data.magFilter, 2);
+        if (data.anisotropy !== undefined) texture.anisotropy = data.anisotropy;
+        if (data.flipY !== undefined) texture.flipY = data.flipY;
+        if (data.generateMipmaps !== undefined) texture.generateMipmaps = data.generateMipmaps;
+        if (data.mipmapsAutoUpdate !== undefined) texture.mipmapsAutoUpdate = data.mipmapsAutoUpdate;
+        if (data.premultiplyAlpha !== undefined) texture.premultiplyAlpha = data.premultiplyAlpha;
+        if (data.unpackAlignment !== undefined) texture.unpackAlignment = data.unpackAlignment;
+        if (data.compareFunction !== undefined) texture.compareFunction = data.compareFunction;
+        if (data.normalized !== undefined) texture.normalized = data.normalized;
+        if (data.userData !== undefined) texture.userData = data.userData;
+        textures[data.uuid] = texture;
+      }
+    }
+    return textures;
+  }
+
+  JsValue parseObject(JsValue data, JsValue geometries, JsValue materials, JsValue textures, JsValue animations) {
+    JsValue self = this as JsValue;
+    JsValue object;
+    JsValue type = data.type;
+    if (type === "Scene") {
+      object = new Scene() as JsValue;
+      JsValue background = data.background;
+      if (background !== undefined) {
+        if (typeof background === "number" && isInteger(background as float)) {
+          object.background = new (Color as JsValue)(background);
+        } else {
+          object.background = lookup(textures, background, "texture");
+        }
+      }
+      if (data.environment !== undefined) object.environment = lookup(textures, data.environment, "texture");
+      JsValue fog = data.fog;
+      if (fog !== undefined) {
+        if (fog.type === "Fog") {
+          object.fog = new (Fog as JsValue)(fog.color, fog.near, fog.far);
+        } else if (fog.type === "FogExp2") {
+          object.fog = new (FogExp2 as JsValue)(fog.color, fog.density);
+        }
+        if (fog.name !== "") object.fog.name = fog.name;
+      }
+      if (data.backgroundBlurriness !== undefined) object.backgroundBlurriness = data.backgroundBlurriness;
+      if (data.backgroundIntensity !== undefined) object.backgroundIntensity = data.backgroundIntensity;
+      if (data.backgroundRotation !== undefined) object.backgroundRotation.fromArray(data.backgroundRotation);
+      if (data.environmentIntensity !== undefined) object.environmentIntensity = data.environmentIntensity;
+      if (data.environmentRotation !== undefined) object.environmentRotation.fromArray(data.environmentRotation);
+    } else if (type === "PerspectiveCamera") {
+      object = new (PerspectiveCamera as JsValue)(data.fov, data.aspect, data.near, data.far);
+      if (data.focus !== undefined) object.focus = data.focus;
+      if (data.zoom !== undefined) object.zoom = data.zoom;
+      if (data.filmGauge !== undefined) object.filmGauge = data.filmGauge;
+      if (data.filmOffset !== undefined) object.filmOffset = data.filmOffset;
+      if (data.view !== undefined) object.view = Object.assign(JS.object(), data.view);
+    } else if (type === "OrthographicCamera") {
+      object = new (OrthographicCamera as JsValue)(data.left, data.right, data.top, data.bottom, data.near, data.far);
+      if (data.zoom !== undefined) object.zoom = data.zoom;
+      if (data.view !== undefined) object.view = Object.assign(JS.object(), data.view);
+    } else if (type === "AmbientLight") {
+      object = new (AmbientLight as JsValue)(data.color, data.intensity);
+    } else if (type === "DirectionalLight") {
+      object = new (DirectionalLight as JsValue)(data.color, data.intensity);
+      JsValue target = data.target;
+      object.target = if (target as bool) { target } else { "" as JsValue };
+    } else if (type === "PointLight") {
+      object = new (PointLight as JsValue)(data.color, data.intensity, data.distance, data.decay);
+    } else if (type === "RectAreaLight") {
+      object = new (RectAreaLight as JsValue)(data.color, data.intensity, data.width, data.height);
+    } else if (type === "SpotLight") {
+      object = new (SpotLight as JsValue)(data.color, data.intensity, data.distance, data.angle, data.penumbra, data.decay);
+      JsValue target = data.target;
+      object.target = if (target as bool) { target } else { "" as JsValue };
+      if (data.map !== undefined) object.map = lookup(textures, data.map, "texture");
+    } else if (type === "HemisphereLight") {
+      object = new (HemisphereLight as JsValue)(data.color, data.groundColor, data.intensity);
+    } else if (type === "LightProbe") {
+      JsValue sh = (new SphericalHarmonics3() as JsValue).fromArray(data.sh);
+      object = new (LightProbe as JsValue)(sh, data.intensity);
+    } else if (type === "SkinnedMesh") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      JsValue material = getMaterial(materials, data.material);
+      object = new (SkinnedMesh as JsValue)(geometry, material);
+      if (data.bindMode !== undefined) object.bindMode = data.bindMode;
+      if (data.bindMatrix !== undefined) object.bindMatrix.fromArray(data.bindMatrix);
+      if (data.skeleton !== undefined) object.skeleton = data.skeleton;
+    } else if (type === "Mesh") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      object = new (Mesh as JsValue)(geometry, getMaterial(materials, data.material));
+    } else if (type === "InstancedMesh") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      JsValue material = getMaterial(materials, data.material);
+      JsValue instanceMatrix = data.instanceMatrix;
+      JsValue instanceColor = data.instanceColor;
+      object = new (InstancedMesh as JsValue)(geometry, material, data.count);
+      object.instanceMatrix = new (InstancedBufferAttribute as JsValue)(getTypedArray("Float32Array", instanceMatrix.array), 16);
+      if (instanceColor !== undefined) {
+        object.instanceColor = new (InstancedBufferAttribute as JsValue)(getTypedArray("Float32Array", instanceColor.array), instanceColor.itemSize);
+      }
+    } else if (type === "BatchedMesh") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      JsValue material = getMaterial(materials, data.material);
+      object = new (BatchedMesh as JsValue)(data.maxInstanceCount, data.maxVertexCount, data.maxIndexCount, material);
+      object.geometry = geometry;
+      object.perObjectFrustumCulled = data.perObjectFrustumCulled;
+      object.sortObjects = data.sortObjects;
+      object._drawRanges = data.drawRanges;
+      object._reservedRanges = data.reservedRanges;
+      object._geometryInfo = data.geometryInfo.map((JsValue info) => {
+        JsValue box = null;
+        JsValue sphere = null;
+        if (info.boundingBox !== undefined) box = (new Box3() as JsValue).fromJSON(info.boundingBox);
+        if (info.boundingSphere !== undefined) sphere = (new Sphere() as JsValue).fromJSON(info.boundingSphere);
+        JsValue entry = Object.assign(JS.object(), info);
+        entry.boundingBox = box;
+        entry.boundingSphere = sphere;
+        return entry;
+      });
+      object._instanceInfo = data.instanceInfo;
+      object._availableInstanceIds = data.availableInstanceIds;
+      object._availableGeometryIds = data.availableGeometryIds;
+      object._nextIndexStart = data.nextIndexStart;
+      object._nextVertexStart = data.nextVertexStart;
+      object._geometryCount = data.geometryCount;
+      object._maxInstanceCount = data.maxInstanceCount;
+      object._maxVertexCount = data.maxVertexCount;
+      object._maxIndexCount = data.maxIndexCount;
+      object._geometryInitialized = data.geometryInitialized;
+      object._matricesTexture = lookup(textures, data.matricesTexture.uuid, "texture");
+      object._indirectTexture = lookup(textures, data.indirectTexture.uuid, "texture");
+      if (data.colorsTexture !== undefined) object._colorsTexture = lookup(textures, data.colorsTexture.uuid, "texture");
+      if (data.boundingSphere !== undefined) object.boundingSphere = (new Sphere() as JsValue).fromJSON(data.boundingSphere);
+      if (data.boundingBox !== undefined) object.boundingBox = (new Box3() as JsValue).fromJSON(data.boundingBox);
+    } else if (type === "LOD") {
+      object = new LOD() as JsValue;
+    } else if (type === "Line") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      object = new (Line as JsValue)(geometry, getMaterial(materials, data.material));
+    } else if (type === "LineLoop") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      object = new (LineLoop as JsValue)(geometry, getMaterial(materials, data.material));
+    } else if (type === "LineSegments") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      object = new (LineSegments as JsValue)(geometry, getMaterial(materials, data.material));
+    } else if (type === "PointCloud" || type === "Points") {
+      JsValue geometry = lookup(geometries, data.geometry, "geometry");
+      object = new (Points as JsValue)(geometry, getMaterial(materials, data.material));
+    } else if (type === "Sprite") {
+      object = new (Sprite as JsValue)(getMaterial(materials, data.material));
+      if (data.center !== undefined) object.center.fromArray(data.center);
+    } else if (type === "Group") {
+      object = new Group() as JsValue;
+    } else if (type === "Bone") {
+      object = new Bone() as JsValue;
+    } else {
+      object = new Object3D() as JsValue;
+    }
+
+    object.uuid = data.uuid;
+    if (data.name !== undefined) object.name = data.name;
+    if (data.pivot !== undefined) object.pivot = (new Vector3() as JsValue).fromArray(data.pivot);
+    JsValue matrix = data.matrix;
+    if (matrix !== undefined) {
+      object.matrix.fromArray(matrix);
+      if (data.matrixAutoUpdate !== undefined) object.matrixAutoUpdate = data.matrixAutoUpdate;
+      if (object.matrixAutoUpdate as bool) {
+        object.matrix.decompose(object.position, object.quaternion, object.scale);
+        if (object.pivot !== null) object.position.copy(object.pivot).applyMatrix4(object.matrix).sub(object.pivot);
+      }
+    } else {
+      if (data.position !== undefined) object.position.fromArray(data.position);
+      if (data.rotation !== undefined) object.rotation.fromArray(data.rotation);
+      if (data.quaternion !== undefined) object.quaternion.fromArray(data.quaternion);
+      if (data.scale !== undefined) object.scale.fromArray(data.scale);
+    }
+    if (data.up !== undefined) object.up.fromArray(data.up);
+    if (data.morphTargetDictionary !== undefined) object.morphTargetDictionary = Object.assign(JS.object(), data.morphTargetDictionary);
+    if (data.morphTargetInfluences !== undefined) object.morphTargetInfluences = data.morphTargetInfluences.slice();
+    if (data.castShadow !== undefined) object.castShadow = data.castShadow;
+    if (data.receiveShadow !== undefined) object.receiveShadow = data.receiveShadow;
+    JsValue shadow = data.shadow;
+    if (shadow as bool) {
+      JsValue s = object.shadow;
+      if (shadow.intensity !== undefined) s.intensity = shadow.intensity;
+      if (shadow.bias !== undefined) s.bias = shadow.bias;
+      if (shadow.normalBias !== undefined) s.normalBias = shadow.normalBias;
+      if (shadow.radius !== undefined) s.radius = shadow.radius;
+      if (shadow.blurSamples !== undefined) s.blurSamples = shadow.blurSamples;
+      if (shadow.focus !== undefined) s.focus = shadow.focus;
+      if (shadow.aspect !== undefined) s.aspect = shadow.aspect;
+      if (shadow.mapSize !== undefined) s.mapSize.fromArray(shadow.mapSize);
+      if (shadow.mapType !== undefined) s.mapType = shadow.mapType;
+      if (shadow.camera !== undefined) s.camera = self.parseObject(shadow.camera);
+    }
+    if (data.visible !== undefined) object.visible = data.visible;
+    if (data.frustumCulled !== undefined) object.frustumCulled = data.frustumCulled;
+    if (data.renderOrder !== undefined) object.renderOrder = data.renderOrder;
+    if (data.static !== undefined) object.static = data.static;
+    if (data.userData !== undefined) object.userData = data.userData;
+    if (data.layers !== undefined) object.layers.mask = data.layers;
+    JsValue children = data.children;
+    if (children !== undefined) {
+      for (float i = 0.0; i < children.length; i += 1.0) {
+        object.add(self.parseObject(children[i], geometries, materials, textures, animations));
+      }
+    }
+    JsValue objectAnimations = data.animations;
+    if (objectAnimations !== undefined) {
+      for (float i = 0.0; i < objectAnimations.length; i += 1.0) {
+        object.animations.push(animations[objectAnimations[i]]);
+      }
+    }
+    if (type === "LOD") {
+      if (data.autoUpdate !== undefined) object.autoUpdate = data.autoUpdate;
+      JsValue levels = data.levels;
+      for (float l = 0.0; l < levels.length; l += 1.0) {
+        JsValue level = levels[l];
+        JsValue child = object.getObjectByProperty("uuid", level.object);
+        if (child !== undefined) object.addLevel(child, level.distance, level.hysteresis);
+      }
+    }
+    return object;
+  }
+
+  JsValue bindSkeletons(JsValue object, JsValue skeletons) {
+    if (Object.keys(skeletons).length == 0.0) return undefined;
+    object.traverse((JsValue child) => {
+      if (child.isSkinnedMesh === true && child.skeleton !== undefined) {
+        JsValue skeleton = skeletons[child.skeleton];
+        if (skeleton === undefined) {
+          warn("ObjectLoader: No skeleton found with UUID:", child.skeleton);
+        } else {
+          child.bind(skeleton, child.bindMatrix);
+        }
+      }
+      return undefined;
+    });
+    return undefined;
+  }
+
+  JsValue bindLightTargets(JsValue object) {
+    object.traverse((JsValue child) => {
+      if ((child.isDirectionalLight as bool) || (child.isSpotLight as bool)) {
+        JsValue target = object.getObjectByProperty("uuid", child.target);
+        child.target = if (target !== undefined) { target } else { new Object3D() as JsValue };
+      }
+      return undefined;
+    });
+    return undefined;
+  }
+}
+
+export constructor ObjectLoader;
+
+// Upstream's static method, with its `name` (a class body would give it).
+export void initObjectLoaderABI() {
+  JsValue fn = registerGeometry as JsValue;
+  Object.defineProperty(fn, "name", JS.object("value", "registerGeometry", "configurable", true));
+  defineMethod(ObjectLoader as JsValue, "registerGeometry", fn);
+}

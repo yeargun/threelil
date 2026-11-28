@@ -21,9 +21,19 @@ for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
 const namespaces = { 'src/math/MathUtils.js': 'MathUtils', 'src/extras/DataUtils.js': 'DataUtils', 'src/animation/AnimationUtils.js': 'AnimationUtils' };
 const threePublic = new Set(Object.keys(await import(pathToFileURL(resolvePath(root, 'vendor/three/build/three.module.js')).href)));
 const redirected = new Map();
+const providesAll = (file) => (upstreamExports[file] ?? []).filter((n) => threePublic.has(n)).every((n) => provided.has(n));
+// `import * as Geometries from '../geometries/Geometries.js'` (ObjectLoader) makes the barrel's whole membership
+// behaviour: such a module stays upstream until threelil provides every public name of each barrel it imports.
+const barrelsProvided = (file) => {
+  const text = readFileSync(resolvePath(root, 'vendor/three', file), 'utf8');
+  for (const m of text.matchAll(/import\s*\*\s*as\s+\w+\s+from\s*['"]([^'"]+)['"]/g)) {
+    if (!providesAll(relative(resolvePath(root, 'vendor/three'), resolvePath(root, 'vendor/three', file, '..', m[1])))) return false;
+  }
+  return true;
+};
 for (const [file, names] of Object.entries(upstreamExports)) {
   const pub = names.filter((n) => threePublic.has(n));
-  if (pub.length && pub.every((n) => provided.has(n)) && !/^src\/Three(\.Core)?\.js$/.test(file) && !(file in namespaces)) {
+  if (pub.length && pub.every((n) => provided.has(n)) && !/^src\/Three(\.Core)?\.js$/.test(file) && !(file in namespaces) && barrelsProvided(file)) {
     redirected.set(pathToFileURL(resolvePath(root, 'vendor/three', file)).href, { pub, own: names.filter((n) => !threePublic.has(n)) });
   }
 }

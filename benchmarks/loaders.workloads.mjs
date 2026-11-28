@@ -1,5 +1,5 @@
 // Loader micro-benchmarks (loaders lane): URL helpers, Cache, LoadingManager item bookkeeping, loader
-// construction and setters. ObjectLoader/BufferGeometryLoader.parse on large scenes join when converted.
+// construction and setters, BufferGeometryLoader/MaterialLoader/ObjectLoader.parse on large documents.
 // Geometry JSON as upstream toJSON writes it, built in plain JS so both sides parse identical input.
 const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 function bigGeometryJSON(verts) {
@@ -25,6 +25,32 @@ function smallGeometryJSON(i) {
   };
   if (i % 3 === 0) data.morphAttributes = { position: [{ itemSize: 3, type: 'Float32Array', array: seq(24, (k) => -k), normalized: false }] };
   return { uuid: 's' + i, type: 'BufferGeometry', name: 'g' + i, data };
+}
+// A scene document as upstream toJSON writes it (Object3D fields, matrices, shared geometries and materials):
+// `n` nodes, groups of meshes four deep, a few lights and cameras, in plain JS so both sides parse identical input.
+function sceneJSON(n) {
+  const geometries = seq(8, (i) => ({ uuid: 'geo' + i, type: 'BufferGeometry', data: { attributes: { position: { itemSize: 3, type: 'Float32Array', array: seq(9, (k) => k + i), normalized: false } } } }));
+  const materials = seq(8, (i) => ({ uuid: 'mat' + i, type: i & 1 ? 'MeshStandardMaterial' : 'MeshBasicMaterial', color: i * 999, depthFunc: 3, depthTest: true, depthWrite: true }));
+  let id = 0;
+  const node = (type, extra) => {
+    const k = id++;
+    return { uuid: 'o' + k, type, layers: 1, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k % 17, k % 5, -(k % 11), 1], up: [0, 1, 0], ...extra };
+  };
+  const kinds = ['Mesh', 'Mesh', 'Mesh', 'Group', 'Object3D', 'Points', 'Line', 'PointLight', 'Sprite', 'PerspectiveCamera'];
+  const make = (depth) => {
+    if (id >= n) return null;
+    const type = depth < 3 ? 'Group' : kinds[id % kinds.length];
+    const extra = type === 'Mesh' || type === 'Points' || type === 'Line' ? { geometry: 'geo' + (id & 7), material: 'mat' + (id & 7), castShadow: id % 3 === 0 }
+      : type === 'Sprite' ? { material: 'mat0', center: [0.5, 0.5] }
+      : type === 'PointLight' ? { color: 0xffffff, intensity: 2, distance: 10, decay: 2 }
+      : type === 'PerspectiveCamera' ? { fov: 50, zoom: 1, near: 0.1, far: 2000, focus: 10, aspect: 1.5, filmGauge: 35, filmOffset: 0 } : {};
+    const o = node(type, extra);
+    if (depth < 4) { const children = []; for (let i = 0; i < 6 && id < n; i++) { const c = make(depth + 1); if (c) children.push(c); } o.children = children; }
+    return o;
+  };
+  const object = node('Scene', { background: 0x202020, fog: { type: 'Fog', name: '', color: 0xffffff, near: 1, far: 100 }, children: [] });
+  while (id < n) object.children.push(make(1));
+  return { metadata: { version: 4.7, type: 'Object', generator: 'Object3D.toJSON' }, geometries, materials, object };
 }
 const urls = Array.from({ length: 64 }, (_, i) => (i % 4 === 0 ? `data:x${i}` : i % 4 === 1 ? `//cdn.test/a${i}/b.png` : i % 4 === 2 ? `https://h.test/m/${i}.bin` : `tex/${i}.jpg`));
 // A minimal WebAudio context for the audio rows: nodes with no-op methods, AudioParams counting ramps.
@@ -79,6 +105,15 @@ export const workloads = {
     const jsons = seq(2000, (i) => { const m = new T[kinds[i % 6]](); m.color.setHex(i * 77); m.opacity = (i % 10) / 10; m.transparent = i % 3 === 0; if (i % 2) m.map = tex; m.name = 'm' + i; const j = m.toJSON(); delete j.textures; delete j.images; return j; });
     const l = new T.MaterialLoader().setTextures({ [tex.uuid]: tex });
     return () => { let s = 0; for (const j of jsons) { const m = l.parse(j); s += m.opacity + (m.map ? 1 : 0); } return s; };
+  },
+  // Scene documents (setup not timed): parse builds every object, geometry and material, then binds light targets.
+  'ObjectLoader.parse 10k nodes': (T) => {
+    const json = sceneJSON(10000); const l = new T.ObjectLoader();
+    return () => { const o = l.parse(json); let s = 0; o.traverse((c) => { s += c.position.x; }); return s + o.children.length; };
+  },
+  'ObjectLoader.parse 100k nodes': (T) => {
+    const json = sceneJSON(100000); const l = new T.ObjectLoader();
+    return () => { const o = l.parse(json); let s = 0; o.traverse((c) => { s += c.position.x; }); return s + o.children.length; };
   },
   // Per-frame audio: a listener and 200 playing PositionalAudio under one root, updateMatrixWorld (mock WebAudio).
   'Audio: listener + 200 PositionalAudio updateMatrixWorld': (T) => {

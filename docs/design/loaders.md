@@ -260,3 +260,50 @@ After rebasing on main 0cdfabd (core's Mesh/Line/Points/Sprite/...): 511,014 / 1
 128,477 / 105,687 (+8,071 / +2,161 / +1,686). That build first failed with `WorkExhausted(Baseline)` at
 `logical_work = 4e9`; raised to 8e9 in `lilscript.toml` (compile work only; the webgl lane raised it from 2e9 the
 same way). On main 807d3bb: 511,970 / 126,356 / 104,044 -> 520,221 / 128,505 / 105,676 (+8,251 / +2,149 / +1,632).
+
+## Round 7: ObjectLoader
+
+`src/loaders/ObjectLoader.lil`, a full port (parse, parseAsync, load, loadAsync, every parse* method, bindSkeletons,
+bindLightTargets, static registerGeometry).
+
+- **Native parse, dynamic construction where upstream relies on it.** parseObject is one if/else chain over the
+  types. Constructors that upstream calls with arguments from the document go through
+  `new (Ctor as JsValue)(args)`, so missing fields take JS default arguments exactly as upstream (a typed `new X()`
+  must pass every declared parameter). Internal calls go through `JsValue self`, so a JS subclass that overrides
+  parseObject/parseMaterials/... is seen, as upstream's `this.parseX` is.
+- **Built-in geometries.** `builtinGeometry(type)` covers the geometry classes the build provides (Box, Plane,
+  Sphere today; it grows as the geometry lane lands). It is checked before the registered table, as upstream's
+  `type in Geometries` is. The registered table is a plain object tested with `Reflect.has`, so prototype keys
+  (`"toString"`) behave as upstream.
+- **Tick-exact async.** A Promise resolved with another promise costs two extra microtask ticks, while upstream's
+  `await` costs one. Each `await` is `Promise.resolve(v).then(next, reject)`, and the outer `new Promise` is
+  resolved only with plain values. loadAsync's rejection was first two ticks late, and the differential caught it.
+- **Loader** is now `sealed` with `virtual loadAsync`, so ObjectLoader overrides it.
+- **Extern contracts** (one per global per program, compiler issue 5): `Array.isArray` is read as
+  `([] as JsValue).constructor["isArray"]`, `Number.isInteger` as `typeof === "number"` plus a `Math.trunc` check,
+  and `new Float32Array(json)` as `getTypedArray("Float32Array", ...)`.
+- **Mixed mode.** Upstream ObjectLoader does `import * as Geometries from '../geometries/Geometries.js'`, so the
+  barrel's whole membership is behaviour. 13 upstream geometry tests (Capsule ... TorusKnot) round-trip through
+  ObjectLoader with geometry classes the build does not have yet. `test/redirect-loader.mjs` now keeps a module on
+  upstream while a barrel it namespace-imports is not fully provided, so ObjectLoader is redirected once the
+  geometry lane provides Geometries.js. With the redirect forced, upstream's ObjectLoader tests and the
+  Directional/Spot/PointLightShadow tests pass against the build. The differential tests ours directly.
+
+Verification: `test/differential/loaders-object.diff.mjs`, 1,409 steps. It covers random upstream scenes of every
+object, geometry and material type, and url/cube/data/empty images. It also covers string constants, 13 malformed
+documents, sync/onLoad/async parse with a mocked image DOM, textures and round trips both ways. Then
+registerGeometry (custom class, prototype key, built-in name with a bogus class), a JS subclass overriding
+parseObject/parseMaterials, and load/loadAsync through a mocked fetch (bad JSON, no metadata, geometry document,
+404, nested resource paths). Upstream: 1331 passed / 2 failed (baseline list).
+
+Benchmarks (prod effort 16, load average about 8 on 12 cores, 15 runs): `ObjectLoader.parse 10k nodes` 24.90 ->
+25.08 ms (1.007), `100k nodes` 269.9 -> 271.6 ms (1.006). This is parity, not a win. In the profile, Object3D's
+constructor is about 38% on both sides and GC about 23%. Core's generateUUID is 5.6% here against 4.7% upstream.
+ObjectLoader's own parseObject self time is lower: 8.1% against 9.4%, about 2.2 against 2.6 ms. The rest is in
+core's constructors (core lane: Object3D construction and generateUUID). Same run, other rows: MaterialLoader 2k
+0.89, BGL 100k 0.99, BGL 2k small 1.64 (L4), Loader construct 1.17, createDataTexture 1.06.
+
+Size (prod effort 16, whole bundle vs main's dist at afef994): 515,784 / 129,305 / 106,639 -> 531,059 / 133,882 /
+109,693 raw/gzip/brotli (+15,275 / +4,577 / +3,054). Upstream ObjectLoader.js minified alone with esbuild is
+17,126 B.
+On main 131f4fd: 518,283 / 129,680 / 106,743 -> 532,591 / 134,118 / 109,762 (+14,308 / +4,438 / +3,019).

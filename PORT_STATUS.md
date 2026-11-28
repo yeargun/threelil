@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 171 | 536,343 |
-| converted | 153 | 1,090,416 |
-| todo | 63 | 600,451 |
+| converted | 154 | 1,122,748 |
+| todo | 62 | 568,119 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -149,7 +149,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/loaders/LoaderUtils.js` | 1,286 | converted | upstream LoaderUtils.tests; loaders-base.diff (20k random URLs) |
 | `src/loaders/LoadingManager.js` | 7,519 | converted | upstream LoadingManager.tests; loaders-base.diff (item sequences, handlers, URL modifier, abort) |
 | `src/loaders/MaterialLoader.js` | 4,560 | converted | upstream MaterialLoader.tests; loaders-material.diff (2,617 steps: random upstream toJSON of all 18 classes, textures present/missing, unknown and prototype-key types, registered and shadowing classes, patched static, overridden instance method, round trips both ways, load via mocked fetch) |
-| `src/loaders/ObjectLoader.js` | 32,332 | todo |  |
+| `src/loaders/ObjectLoader.js` | 32,332 | converted | upstream ObjectLoader.tests and Light shadow tests against the build (mixed mode keeps upstream ObjectLoader until Geometries.js is provided); loaders-object.diff (1,409 steps: random upstream scenes of every object/geometry/material type, url/cube/data/empty images, string constants, 13 malformed documents, sync/onLoad/async parse, textures, round trips both ways, registerGeometry custom and built-in precedence, JS subclass overrides, load/loadAsync via mocked fetch) |
 | `src/loaders/TextureLoader.js` | 2,138 | converted | upstream TextureLoader.tests; loaders-texture.diff (mocked document: texture state on load/error, Cache, path/crossOrigin) |
 | `src/materials/LineBasicMaterial.js` | 2,583 | verified | `src/materials/Materials.lil`; LineBasicMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order; subclass-setters.diff.mjs (setter calls of JS subclass accessors equal); rendering suite (materials r3, dist c47a5bcb): constructed in the examples that render equal (instrumented artifact), 32/43 pixels equal, program sets 43/43; the 11 that differ differ identically with every material/texture export served from upstream (core BufferGeometry randoms) |
 | `src/materials/LineDashedMaterial.js` | 1,595 | verified | `src/materials/Materials.lil`; LineDashedMaterial.tests.js green; materials.diff.mjs 21,000 steps + class shape + own-key order; subclass-setters.diff.mjs (setter calls of JS subclass accessors equal); rendering suite (materials r3, dist c47a5bcb): constructed in the examples that render equal (instrumented artifact), 32/43 pixels equal, program sets 43/43; the 11 that differ differ identically with every material/texture export served from upstream (core BufferGeometry randoms) |
