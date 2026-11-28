@@ -38,3 +38,36 @@ export void rlsDispose(JsValue ls) { listsDispose(ls as RenderLists); }
 import { newState, publicState } from "../../src/renderers/webgl/State.lil";
 // renderer.state for a context: the public object over the native state.
 export JsValue stateNew(JsValue gl, JsValue extensions) { return publicState(newState(gl, extensions)); }
+
+import { GLExtensions, publicExtensions, newCapabilities, WebGLUtils, InfoRender, newInfo, GLDraw, drawSetIndex, drawRender, drawInstances, drawMulti, GLProperties, publicProperties, GLAnimation, newAnimation, animStart, animStop } from "../../src/renderers/webgl/Context.lil";
+// Upstream's per-context helpers as the renderer builds them, shaped like upstream's objects for the test.
+export JsValue ctxNew(JsValue gl, JsValue parameters) {
+  GLExtensions e = new GLExtensions(gl);
+  JsValue o = JS.object();
+  JsValue extensions = publicExtensions(e);
+  o.extensions = extensions;
+  o.utils = WebGLUtils(gl, extensions);
+  o.capabilities = newCapabilities(gl, e, parameters);
+  InfoRender r = new InfoRender();
+  o.info = newInfo(r);
+  o.bufferRenderer = drawObject(new GLDraw(gl, e, r), false);
+  o.indexedBufferRenderer = drawObject(new GLDraw(gl, e, r), true);
+  o.properties = publicProperties(new GLProperties());
+  GLAnimation a = newAnimation();
+  JsValue anim = JS.object();
+  anim.start = (() => { animStart(a); }) as JsValue;
+  anim.stop = (() => { animStop(a); }) as JsValue;
+  anim.setAnimationLoop = ((JsValue cb) => { a.animationLoop = cb; }) as JsValue;
+  anim.setContext = ((JsValue c) => { a.context = c; }) as JsValue;
+  o.animation = anim;
+  return o;
+}
+JsValue drawObject(GLDraw d, bool indexed) {
+  JsValue o = JS.object();
+  o.setMode = ((JsValue m) => { d.mode = m; }) as JsValue;
+  o.setIndex = ((JsValue v) => { drawSetIndex(d, v); }) as JsValue;
+  o.render = ((float s, float c) => { drawRender(d, indexed, s, c); }) as JsValue;
+  o.renderInstances = ((float s, float c, float p) => { drawInstances(d, indexed, s, c, p); }) as JsValue;
+  o.renderMultiDraw = ((JsValue s, JsValue c, int n) => { drawMulti(d, indexed, s, c, n); }) as JsValue;
+  return o;
+}

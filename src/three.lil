@@ -258,3 +258,7 @@ import { ShapeUtils } from "./extras/ShapeUtils.lil";
 export { ShapeUtils };
 export constructor ShapeUtils;
 // --- end lane geometry ---
+// --- lane webgl ---
+import { WebGLUtils } from "./renderers/webgl/Context.lil";
+export { WebGLUtils };
+// --- end lane webgl ---

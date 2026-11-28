@@ -23,8 +23,8 @@ unit from the outside, and its internals are free. What *is* observable, and mus
 | `renderer.shadowMap` | `enabled`, `autoUpdate`, `needsUpdate`, `type`, `render()` | same |
 | Custom sort comparators | `setOpaqueSort(fn)`/`setTransparentSort(fn)` receive render items `{id, object, geometry, material, materialVariant, groupOrder, renderOrder, z, group}` | materialized only when a custom sort is set (§4) |
 | Callbacks | `onBeforeRender(renderer, scene, camera, geometry, material, group)`, `onAfterRender`, `onBeforeShadow`, `onAfterShadow`, `onBeforeCompile(shader, renderer)`, `customProgramCacheKey()`, `scene.onBeforeRender/onAfterRender` | same arguments, same order, same count per frame; dynamic calls through the object (JS overrides) |
-| GL call stream | the sequence of `gl.*` calls for a frame | identical to upstream's (state cache decisions identical) |
-| GLSL sources | `gl.shaderSource` text | byte-identical |
+| GL call stream | the sequence of `gl.*` calls for a frame | *not fixed* (brief, 28 Nov): a diagnostic. The modules so far still match upstream call for call because that is the cheapest proof; a later module may diverge where that is faster, judged by pixels |
+| GLSL sources | `gl.shaderSource` text | *not fixed*: identical pixels; `ShaderChunk`/`ShaderLib` and the `onBeforeCompile` input stay exact |
 | Warnings/errors | `warn`/`error`/`warnOnce` text | identical |
 
 Upstream unit tests touching the slice: `test/unit/src/renderers/WebGL*RenderTarget.tests.js` (public classes)
@@ -189,6 +189,19 @@ from `gl.getActiveUniform`), with setters chosen once per uniform type. Changes:
   even for odd inputs (`stencilWriteMask = 0xffffffff`, `null` alpha factors, undefined depth funcs under
   reversed depth). One knowing difference: `depth.setReversed` calls the native `setClear`, not
   `this.setClear`, so a user who replaces `state.buffers.depth.setClear` on the object does not see that call.
+- **Per-context helpers** (round 3, `src/renderers/webgl/Context.lil`): upstream's eight small factories.
+  `GLExtensions` keeps upstream's plain-object cache keyed by name (`null` = unsupported, cached; a `Map` would
+  change the odd keys such as `"toString"` that resolve through `Object.prototype` upstream).
+  `newCapabilities` builds `renderer.capabilities` once and that object is the store (upstream's renderer reads
+  it by key, so a user who edits `capabilities.precision` sees the same effect); GL enums are constants.
+  `convertFormat` (`WebGLUtils.convert`) is a `match` over three's type/format constants, then compressed families
+  by numeric range, the constant name chosen by `match` and read from the extension object as upstream; the 14
+  ASTC names come from one block-size table. `WebGLUtils(gl, extensions)` stays a public export of `three` and
+  works with `new` and any upstream-shaped extensions object. `renderer.info.render` / `.memory` are instances of
+  the typed classes `InfoRender` / `InfoMemory` (own data fields with upstream's names and order; the renderer
+  bumps typed floats). The buffer renderer and the indexed buffer renderer are one `GLDraw` (mode, index type,
+  bytes per element) and three functions with an `indexed` flag: the renderer always calls `setMode`/`setIndex`
+  right before drawing, so one mode field serves both. `GLAnimation` allocates its frame callback once.
 - `WebGLProperties`: textures, render targets, geometries keep a `WeakMap` of plain objects (addons read them:
   `renderer.properties.get(texture).__webglTexture`). Materials' render properties (program, version, packed
   state of §5, uniforms list) live in a typed `MaterialRenderState` object stored in the same WeakMap entry
@@ -271,3 +284,23 @@ compiler-made IIFEs and helper shapes (W4). Folding the ten try/catch upload wra
 it worse (gz +93: the compiler then emits the object as assignments, not a literal), so they stay
 separate. Not in dist yet; the size pass happens when WebGLRenderer assembles the pieces (the public object
 may become a class with upstream method names on its prototype if the compiler can keep those names).
+
+### Round 3: per-context helpers
+
+`test/differential/webgl-Context.diff.mjs`: 300 random scripts (15,279 public calls: convert, extensions
+has/get/init, textureFormat/TypeReadable, getMaxPrecision/getMaxAnisotropy, info update/reset over every draw
+mode incl. invalid ones, buffer/indexed renderers render/renderInstances/renderMultiDraw, properties
+has/get/remove/update/dispose, animation start/stop/loop/context with a fake rAF) over 3 context variants × 4
+extension/precision variants × 7 renderer parameter sets: 26,563 GL calls, console output, returns and public
+object keys identical; plus 2,464 `convert` inputs (every numeric three constant, odd numbers, strings,
+`undefined`/`null`, × 4 colour spaces × 4 extension sets) identical. Mutation checks on the built output (sRGB
+ETC2 constant, the `isAnimating` guard, an `init()` extension name, an error text, the capabilities key): 5 of 5
+caught.
+
+`benchmarks/webgl.workloads.mjs` `draw 10k` (setIndex/setMode/render or renderInstances through the public
+objects on a no-op GL, info counters; median of 7 alternating processes): upstream 0.430 ms, threelil 0.365 ms,
+ratio 0.85. The renderer will call the native functions directly, without the test's forwarding closures.
+
+Size: `WebGLUtils` in dist adds raw 3,323 / gz 752 / br 592 B (whole-bundle delta at effort 16, brotli objective; a first build without the default parameter measured 2,455 / 705 / 656); upstream's module costs raw
+4,828 / gz 1,136 / br 1,002 (esbuild, bundle with ColorManagement minus ColorManagement alone). The other seven
+modules are not in dist until WebGLRenderer lands.

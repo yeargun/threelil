@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 245 | 1,162,575 |
-| todo | 142 | 1,064,635 |
+| converted | 253 | 1,182,589 |
+| todo | 134 | 1,044,621 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -349,18 +349,18 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/shaders/ShaderLib/vsm.glsl.js` | 1,152 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/UniformsLib.js` | 5,011 | converted | UniformsLib.lil; differential ShaderLib (full object graph vs build: 1442 lines, keys, numbers, math values, shared/distinct identity); upstream tests same list (1331/1334) |
 | `src/renderers/shaders/UniformsUtils.js` | 2,980 | converted | differential UniformsUtils (3000 random sets, clone/merge); UniformsUtils-internal (4000 cases, cloneUniformsGroups + getUnlitUniformColorSpace via test/shaders); upstream UniformsUtils tests; benchmarks/uniforms |
-| `src/renderers/webgl/WebGLAnimation.js` | 826 | todo |  |
+| `src/renderers/webgl/WebGLAnimation.js` | 826 | converted | native `src/renderers/webgl/Context.lil` (`GLAnimation`, one frame closure); `test/differential/webgl-Context` (rAF/cancel sequences on a fake context); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLAttributes.js` | 5,087 | todo |  |
 | `src/renderers/webgl/WebGLBackground.js` | 7,570 | todo |  |
 | `src/renderers/webgl/WebGLBindingStates.js` | 14,037 | todo |  |
-| `src/renderers/webgl/WebGLBufferRenderer.js` | 978 | todo |  |
-| `src/renderers/webgl/WebGLCapabilities.js` | 4,265 | todo |  |
+| `src/renderers/webgl/WebGLBufferRenderer.js` | 978 | converted | native `src/renderers/webgl/Context.lil` (`GLDraw` + `drawRender/drawInstances/drawMulti`, shared with the indexed renderer); `test/differential/webgl-Context` (draw call streams + info counters); internal until WebGLRenderer lands |
+| `src/renderers/webgl/WebGLCapabilities.js` | 4,265 | converted | native `src/renderers/webgl/Context.lil` (`newCapabilities`, GL enum constants, the public object is the store); `test/differential/webgl-Context` (keys, values, warnings over 7 parameter sets × context variants); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLClipping.js` | 3,372 | todo |  |
 | `src/renderers/webgl/WebGLEnvironments.js` | 4,777 | todo |  |
-| `src/renderers/webgl/WebGLExtensions.js` | 987 | todo |  |
+| `src/renderers/webgl/WebGLExtensions.js` | 987 | converted | native `src/renderers/webgl/Context.lil` (`GLExtensions`, plain-object cache as upstream); `test/differential/webgl-Context` (GL call streams, warnings, returns on the fake context); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLGeometries.js` | 4,260 | todo |  |
-| `src/renderers/webgl/WebGLIndexedBufferRenderer.js` | 1,209 | todo |  |
-| `src/renderers/webgl/WebGLInfo.js` | 1,052 | todo |  |
+| `src/renderers/webgl/WebGLIndexedBufferRenderer.js` | 1,209 | converted | native `src/renderers/webgl/Context.lil` (`GLDraw` with `indexed`); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
+| `src/renderers/webgl/WebGLInfo.js` | 1,052 | converted | native `src/renderers/webgl/Context.lil` (`InfoRender`/`InfoMemory` typed classes as `info.render`/`info.memory`); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLLights.js` | 15,540 | todo |  |
 | `src/renderers/webgl/WebGLMaterials.js` | 14,600 | todo |  |
 | `src/renderers/webgl/WebGLMorphtargets.js` | 4,569 | todo |  |
@@ -368,7 +368,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLOutput.js` | 8,907 | todo |  |
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | todo |  |
 | `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
-| `src/renderers/webgl/WebGLProperties.js` | 639 | todo |  |
+| `src/renderers/webgl/WebGLProperties.js` | 639 | converted | native `src/renderers/webgl/Context.lil` (`GLProperties`, WeakMap of plain records); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | todo |  |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |
 | `src/renderers/webgl/WebGLShader.js` | 196 | todo |  |
@@ -378,7 +378,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLTextures.js` | 72,201 | todo |  |
 | `src/renderers/webgl/WebGLUniforms.js` | 22,126 | todo |  |
 | `src/renderers/webgl/WebGLUniformsGroups.js` | 9,267 | todo |  |
-| `src/renderers/webgl/WebGLUtils.js` | 10,058 | todo |  |
+| `src/renderers/webgl/WebGLUtils.js` | 10,058 | converted | native `src/renderers/webgl/Context.lil` (`convertFormat`: `match` over three constants, compressed families by range, ASTC names from one block table), public `WebGLUtils` in dist; `test/differential/webgl-Context` (every numeric three constant + odd inputs × 4 colour spaces × 4 extension sets), `exports` |
 | `src/renderers/webxr/WebXRController.js` | 9,209 | todo |  |
 | `src/renderers/webxr/WebXRDepthSensing.js` | 2,901 | todo |  |
 | `src/renderers/webxr/WebXRManager.js` | 26,279 | todo |  |

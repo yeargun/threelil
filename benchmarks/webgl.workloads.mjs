@@ -4,6 +4,10 @@ import { WebGLRenderLists } from '../vendor/three/src/renderers/webgl/WebGLRende
 import { WebGLState } from '../vendor/three/src/renderers/webgl/WebGLState.js';
 import { Color } from '../vendor/three/src/math/Color.js';
 import { Vector4 } from '../vendor/three/src/math/Vector4.js';
+import { WebGLExtensions } from '../vendor/three/src/renderers/webgl/WebGLExtensions.js';
+import { WebGLInfo } from '../vendor/three/src/renderers/webgl/WebGLInfo.js';
+import { WebGLBufferRenderer } from '../vendor/three/src/renderers/webgl/WebGLBufferRenderer.js';
+import { WebGLIndexedBufferRenderer } from '../vendor/three/src/renderers/webgl/WebGLIndexedBufferRenderer.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -53,7 +57,30 @@ const stateFrame = (T, draws) => {
     return list.length;
   };
 };
+// Draw dispatch as renderBufferDirect does it: pick the (indexed) buffer renderer, setMode, setIndex, render or
+// renderInstances, info counters; no-op GL. 70% indexed, 10% instanced, modes mostly TRIANGLES.
+const drawFrame = (T, draws) => {
+  const gl = noopGL(); for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) gl[m] = () => {}; gl.getShaderPrecisionFormat = () => ({ precision: 23 }); gl.getExtension = () => null;
+  let x;
+  if (T.ctxNew) x = T.ctxNew(gl, {});
+  else { const extensions = new WebGLExtensions(gl), info = new WebGLInfo(gl); x = { info, bufferRenderer: new WebGLBufferRenderer(gl, extensions, info), indexedBufferRenderer: new WebGLIndexedBufferRenderer(gl, extensions, info) }; }
+  let seed = 99; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const index = { type: GL.UNSIGNED_SHORT, bytesPerElement: 2 };
+  const list = []; for (let i = 0; i < draws; i++) list.push([rnd() < 0.7, rnd() < 0.9 ? GL.TRIANGLES : GL.LINES, Math.floor(rnd() * 100) * 3, 3 + Math.floor(rnd() * 1000) * 3, rnd() < 0.1 ? 16 : 0]);
+  return () => {
+    x.info.reset();
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      const r = d[0] ? x.indexedBufferRenderer : x.bufferRenderer;
+      if (d[0]) r.setIndex(index);
+      r.setMode(d[1]);
+      if (d[4] > 0) r.renderInstances(d[2], d[3], d[4]); else r.render(d[2], d[3]);
+    }
+    return x.info.render.calls;
+  };
+};
 export const workloads = {
+  'draw 10k': (T) => drawFrame(T, 10000),
   'state 1k draws': (T) => stateFrame(T, 1000),
   'state 10k draws': (T) => stateFrame(T, 10000),
   'renderList frame 1k opaque': (T) => frame(T, scene(1000, 0)),

@@ -1,0 +1,449 @@
+// Native redesign of the small per-context modules of three r187's renderer: WebGLExtensions,
+// WebGLCapabilities, WebGLUtils, WebGLInfo, WebGLProperties, WebGLBufferRenderer + WebGLIndexedBufferRenderer
+// (one `GLDraw`), WebGLAnimation. See docs/design/webgl.md §7.
+// Renderer code calls the module functions on the typed objects; `public*` builds the objects users and addons
+// see (`renderer.extensions`, `renderer.capabilities`, `renderer.info`, `renderer.properties`), upstream's keys
+// in upstream's order. `WebGLUtils` is a public export of `three` and keeps upstream's shape.
+import { warn, warnOnce, error } from "../../utils.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import {
+  GL_UNSIGNED_BYTE, GL_UNSIGNED_SHORT_4_4_4_4, GL_UNSIGNED_SHORT_5_5_5_1, GL_UNSIGNED_INT_5_9_9_9_REV,
+  GL_UNSIGNED_INT_10F_11F_11F_REV, GL_BYTE, GL_SHORT, GL_UNSIGNED_SHORT, GL_INT, GL_UNSIGNED_INT, GL_FLOAT,
+  GL_HALF_FLOAT, GL_ALPHA, GL_RGB, GL_RGBA, GL_DEPTH_COMPONENT, GL_DEPTH_STENCIL, GL_RED, GL_RED_INTEGER, GL_RG,
+  GL_RG_INTEGER, GL_RGBA_INTEGER, GL_UNSIGNED_INT_24_8, GL_TRIANGLES, GL_LINES, GL_LINE_STRIP, GL_LINE_LOOP,
+  GL_POINTS, GL_VERTEX_SHADER, GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, GL_MEDIUM_FLOAT,
+  GL_IMPLEMENTATION_COLOR_READ_FORMAT, GL_IMPLEMENTATION_COLOR_READ_TYPE, GL_MAX_TEXTURE_IMAGE_UNITS,
+  GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS, GL_MAX_TEXTURE_SIZE, GL_MAX_CUBE_MAP_TEXTURE_SIZE, GL_MAX_VERTEX_ATTRIBS,
+  GL_MAX_VERTEX_UNIFORM_VECTORS, GL_MAX_VARYING_VECTORS, GL_MAX_FRAGMENT_UNIFORM_VECTORS, GL_MAX_SAMPLES,
+  GL_SAMPLES
+} from "./GL.lil";
+
+extern JsValue WeakMap;
+
+// --- extensions: upstream caches in a plain object keyed by name (null = unsupported, cached too)
+
+export class GLExtensions {
+  JsValue gl;
+  JsValue cache;
+  JsValue publicObject;
+  init(JsValue gl) {
+    this.gl = gl;
+    this.cache = JS.object();
+    this.publicObject = null;
+  }
+}
+
+export JsValue extGet(GLExtensions e, JsValue name) {
+  JsValue c = e.cache;
+  JsValue x = c[name];
+  if (x !== undefined) return x;
+  x = e.gl.getExtension(name);
+  c[name] = x;
+  return x;
+}
+
+export bool extHas(GLExtensions e, JsValue name) {
+  return extGet(e, name) !== null;
+}
+
+// `extensions.get(name)`: warns once when the extension is missing.
+export JsValue extRequire(GLExtensions e, JsValue name) {
+  JsValue x = extGet(e, name);
+  if (x === null) warnOnce("WebGLRenderer: " + name + " extension not supported.");
+  return x;
+}
+
+export void extInit(GLExtensions e) {
+  extGet(e, "EXT_color_buffer_float");
+  extGet(e, "WEBGL_clip_cull_distance");
+  extGet(e, "OES_texture_float_linear");
+  extGet(e, "EXT_color_buffer_half_float");
+  extGet(e, "WEBGL_multisampled_render_to_texture");
+  extGet(e, "WEBGL_render_shared_exponent");
+}
+
+export JsValue publicExtensions(GLExtensions e) {
+  JsValue o = e.publicObject;
+  if (o !== null) return o;
+  o = JS.object();
+  o.has = ((JsValue name) => extHas(e, name)) as JsValue;
+  o.init = (() => { extInit(e); }) as JsValue;
+  o.get = ((JsValue name) => extRequire(e, name)) as JsValue;
+  e.publicObject = o;
+  return o;
+}
+
+// --- WebGLUtils.convert: three format/type constants to GL enums
+
+// ASTC block sizes of RGBA_ASTC_4x4_Format (37808) .. RGBA_ASTC_12x12_Format (37821), in constant order.
+JsValue _astcBlocks = ["4x4", "5x4", "5x5", "6x5", "6x6", "8x5", "8x6", "8x8", "10x5", "10x6", "10x8", "10x10", "12x10", "12x12"];
+
+// Upstream returns `extension.<name>` for compressed formats, `null` when the extension is missing.
+JsValue extConst(JsValue extensions, JsValue extName, JsValue constName) {
+  JsValue x = extensions.get(extName);
+  if (x === null) return null;
+  return x[constName];
+}
+
+// `extensions` is anything with upstream's `get(name)` (the renderer passes its public extensions object).
+export JsValue convertFormat(JsValue gl, JsValue extensions, JsValue p, JsValue colorSpace) {
+  bool srgb = ColorManagement.getTransfer(colorSpace) === "srgb";
+  if (typeof p === "number") {
+    int i = p as int;
+    int simple = match (i) {
+      1009 => GL_UNSIGNED_BYTE,
+      1017 => GL_UNSIGNED_SHORT_4_4_4_4,
+      1018 => GL_UNSIGNED_SHORT_5_5_5_1,
+      35902 => GL_UNSIGNED_INT_5_9_9_9_REV,
+      35899 => GL_UNSIGNED_INT_10F_11F_11F_REV,
+      1010 => GL_BYTE,
+      1011 => GL_SHORT,
+      1012 => GL_UNSIGNED_SHORT,
+      1013 => GL_INT,
+      1014 => GL_UNSIGNED_INT,
+      1015 => GL_FLOAT,
+      1016 => GL_HALF_FLOAT,
+      1021 => GL_ALPHA,
+      1022 => GL_RGB,
+      1023 => GL_RGBA,
+      1026 => GL_DEPTH_COMPONENT,
+      1027 => GL_DEPTH_STENCIL,
+      1028 => GL_RED,
+      1029 => GL_RED_INTEGER,
+      1030 => GL_RG,
+      1031 => GL_RG_INTEGER,
+      1033 => GL_RGBA_INTEGER,
+      1020 => GL_UNSIGNED_INT_24_8,
+      _ => 0
+    };
+    if (simple != 0) return simple;
+    // S3TC: RGB_S3TC_DXT1, RGBA_S3TC_DXT1, RGBA_S3TC_DXT3, RGBA_S3TC_DXT5
+    if (i >= 33776 && i <= 33779) {
+      if (srgb) {
+        return extConst(extensions, "WEBGL_compressed_texture_s3tc_srgb", match (i) {
+          33776 => "COMPRESSED_SRGB_S3TC_DXT1_EXT", 33777 => "COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT",
+          33778 => "COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT", _ => "COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT"
+        });
+      }
+      return extConst(extensions, "WEBGL_compressed_texture_s3tc", match (i) {
+        33776 => "COMPRESSED_RGB_S3TC_DXT1_EXT", 33777 => "COMPRESSED_RGBA_S3TC_DXT1_EXT",
+        33778 => "COMPRESSED_RGBA_S3TC_DXT3_EXT", _ => "COMPRESSED_RGBA_S3TC_DXT5_EXT"
+      });
+    }
+    // PVRTC: RGB 4BPP, RGB 2BPP, RGBA 4BPP, RGBA 2BPP
+    if (i >= 35840 && i <= 35843) {
+      return extConst(extensions, "WEBGL_compressed_texture_pvrtc", match (i) {
+        35840 => "COMPRESSED_RGB_PVRTC_4BPPV1_IMG", 35841 => "COMPRESSED_RGB_PVRTC_2BPPV1_IMG",
+        35842 => "COMPRESSED_RGBA_PVRTC_4BPPV1_IMG", _ => "COMPRESSED_RGBA_PVRTC_2BPPV1_IMG"
+      });
+    }
+    // ETC: ETC1, ETC2, ETC2_EAC, R11, SIGNED_R11, RG11, SIGNED_RG11
+    if (i == 36196 || i == 37492 || i == 37496 || (i >= 37488 && i <= 37491)) {
+      return extConst(extensions, "WEBGL_compressed_texture_etc", match (i) {
+        37496 => if (srgb) { "COMPRESSED_SRGB8_ALPHA8_ETC2_EAC" } else { "COMPRESSED_RGBA8_ETC2_EAC" },
+        37488 => "COMPRESSED_R11_EAC", 37489 => "COMPRESSED_SIGNED_R11_EAC",
+        37490 => "COMPRESSED_RG11_EAC", 37491 => "COMPRESSED_SIGNED_RG11_EAC",
+        _ => if (srgb) { "COMPRESSED_SRGB8_ETC2" } else { "COMPRESSED_RGB8_ETC2" }
+      });
+    }
+    if (i >= 37808 && i <= 37821) {
+      JsValue block = _astcBlocks[i - 37808];
+      return extConst(extensions, "WEBGL_compressed_texture_astc",
+        if (srgb) { "COMPRESSED_SRGB8_ALPHA8_ASTC_" + block + "_KHR" } else { "COMPRESSED_RGBA_ASTC_" + block + "_KHR" });
+    }
+    // BPTC: RGBA, RGB signed, RGB unsigned
+    if (i == 36492 || i == 36494 || i == 36495) {
+      return extConst(extensions, "EXT_texture_compression_bptc", match (i) {
+        36494 => "COMPRESSED_RGB_BPTC_SIGNED_FLOAT_EXT", 36495 => "COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_EXT",
+        _ => if (srgb) { "COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT" } else { "COMPRESSED_RGBA_BPTC_UNORM_EXT" }
+      });
+    }
+    // RGTC: RED, SIGNED_RED, RED_GREEN, SIGNED_RED_GREEN
+    if (i >= 36283 && i <= 36286) {
+      return extConst(extensions, "EXT_texture_compression_rgtc", match (i) {
+        36283 => "COMPRESSED_RED_RGTC1_EXT", 36284 => "COMPRESSED_SIGNED_RED_RGTC1_EXT",
+        36285 => "COMPRESSED_RED_GREEN_RGTC2_EXT", _ => "COMPRESSED_SIGNED_RED_GREEN_RGTC2_EXT"
+      });
+    }
+  }
+  // An unknown `p` may name a GL constant (upstream's fallback for packed RGB formats).
+  JsValue v = gl[p];
+  if (v !== undefined) return v;
+  return null;
+}
+
+// `new WebGLUtils(gl, extensions)` of three: `{ convert }` over any upstream-shaped extensions object.
+export JsValue WebGLUtils(JsValue gl, JsValue extensions) {
+  JsValue o = JS.object();
+  o.convert = ((JsValue p, JsValue colorSpace = "") => convertFormat(gl, extensions, p, colorSpace)) as JsValue;
+  return o;
+}
+
+// --- capabilities: built once per context; the public object is the store (upstream's renderer reads it by key)
+
+JsValue maxPrecision(JsValue gl, JsValue precision0) {
+  JsValue precision = precision0;
+  if (precision === "highp") {
+    if ((gl.getShaderPrecisionFormat(GL_VERTEX_SHADER, GL_HIGH_FLOAT).precision > 0) &&
+        (gl.getShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT).precision > 0)) {
+      return "highp";
+    }
+    precision = "mediump";
+  }
+  if (precision === "mediump") {
+    if ((gl.getShaderPrecisionFormat(GL_VERTEX_SHADER, GL_MEDIUM_FLOAT).precision > 0) &&
+        (gl.getShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_MEDIUM_FLOAT).precision > 0)) {
+      return "mediump";
+    }
+  }
+  return "lowp";
+}
+
+// `extensions` is the public extensions object (has/get), `e` its native state.
+export JsValue newCapabilities(JsValue gl, GLExtensions e, JsValue parameters) {
+  JsValue extensions = publicExtensions(e);
+  JsValue maxAnisotropy = undefined;
+  JsValue getMaxAnisotropy = (() => {
+    if (maxAnisotropy !== undefined) return maxAnisotropy;
+    if (extHas(e, "EXT_texture_filter_anisotropic")) {
+      JsValue x = extRequire(e, "EXT_texture_filter_anisotropic");
+      maxAnisotropy = gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    } else {
+      maxAnisotropy = 0;
+    }
+    return maxAnisotropy;
+  }) as JsValue;
+  JsValue requested = parameters.precision;
+  JsValue precision = if (requested !== undefined) { requested } else { "highp" };
+  JsValue best = maxPrecision(gl, precision);
+  if (best !== precision) {
+    warn("WebGLRenderer:", precision, "not supported, using", best, "instead.");
+    precision = best;
+  }
+  bool wantReversed = parameters.reversedDepthBuffer === true;
+  bool reversed = wantReversed && extHas(e, "EXT_clip_control");
+  bool logarithmic = parameters.logarithmicDepthBuffer === true && !reversed;
+  if (wantReversed && !reversed) {
+    warn("WebGLRenderer: Unable to use reversed depth buffer due to missing EXT_clip_control extension. Fallback to default depth buffer.");
+  }
+  if (parameters.logarithmicDepthBuffer === true && reversed) {
+    warn("WebGLRenderer: Logarithmic depth buffer is ignored when reversed depth buffer is enabled.");
+  }
+  JsValue o = JS.object();
+  o.isWebGL2 = true;
+  o.getMaxAnisotropy = getMaxAnisotropy;
+  o.getMaxPrecision = ((JsValue p) => maxPrecision(gl, p)) as JsValue;
+  o.textureFormatReadable = ((JsValue f) =>
+    f === 1023 || convertFormat(gl, extensions, f, "") === gl.getParameter(GL_IMPLEMENTATION_COLOR_READ_FORMAT)) as JsValue;
+  o.textureTypeReadable = ((JsValue t) => {
+    bool halfFloatByExt = t === 1016 && (extHas(e, "EXT_color_buffer_half_float") || extHas(e, "EXT_color_buffer_float"));
+    if (t !== 1009 && t !== 1015 && !halfFloatByExt &&
+        convertFormat(gl, extensions, t, "") !== gl.getParameter(GL_IMPLEMENTATION_COLOR_READ_TYPE)) {
+      return false;
+    }
+    return true;
+  }) as JsValue;
+  o.precision = precision;
+  o.logarithmicDepthBuffer = logarithmic;
+  o.reversedDepthBuffer = reversed;
+  o.maxTextures = gl.getParameter(GL_MAX_TEXTURE_IMAGE_UNITS);
+  o.maxVertexTextures = gl.getParameter(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS);
+  o.maxTextureSize = gl.getParameter(GL_MAX_TEXTURE_SIZE);
+  o.maxCubemapSize = gl.getParameter(GL_MAX_CUBE_MAP_TEXTURE_SIZE);
+  o.maxAttributes = gl.getParameter(GL_MAX_VERTEX_ATTRIBS);
+  o.maxVertexUniforms = gl.getParameter(GL_MAX_VERTEX_UNIFORM_VECTORS);
+  o.maxVaryings = gl.getParameter(GL_MAX_VARYING_VECTORS);
+  o.maxFragmentUniforms = gl.getParameter(GL_MAX_FRAGMENT_UNIFORM_VECTORS);
+  o.maxSamples = gl.getParameter(GL_MAX_SAMPLES);
+  o.samples = gl.getParameter(GL_SAMPLES);
+  return o;
+}
+
+// --- info: `renderer.info.memory` / `.render` are these objects (own data fields, upstream's names and order)
+
+export class InfoMemory {
+  float geometries;
+  float textures;
+  init() {
+    this.geometries = 0.0;
+    this.textures = 0.0;
+  }
+}
+
+export class InfoRender {
+  float frame;
+  float calls;
+  float triangles;
+  float points;
+  float lines;
+  init() {
+    this.frame = 0.0;
+    this.calls = 0.0;
+    this.triangles = 0.0;
+    this.points = 0.0;
+    this.lines = 0.0;
+  }
+}
+
+export void infoUpdate(InfoRender r, float count, JsValue mode, float instanceCount) {
+  r.calls = r.calls + 1.0;
+  if (mode === GL_TRIANGLES) {
+    r.triangles = r.triangles + instanceCount * (count / 3.0);
+  } else if (mode === GL_LINES) {
+    r.lines = r.lines + instanceCount * (count / 2.0);
+  } else if (mode === GL_LINE_STRIP) {
+    r.lines = r.lines + instanceCount * (count - 1.0);
+  } else if (mode === GL_LINE_LOOP) {
+    r.lines = r.lines + instanceCount * count;
+  } else if (mode === GL_POINTS) {
+    r.points = r.points + instanceCount * count;
+  } else {
+    error("WebGLInfo: Unknown draw mode:", mode);
+  }
+}
+
+export void infoReset(InfoRender r) {
+  r.calls = 0.0;
+  r.triangles = 0.0;
+  r.points = 0.0;
+  r.lines = 0.0;
+}
+
+// `renderer.info`: { memory, render, programs, autoReset, reset, update }.
+export JsValue newInfo(InfoRender r) {
+  JsValue o = JS.object();
+  o.memory = new InfoMemory() as JsValue;
+  o.render = r as JsValue;
+  o.programs = null;
+  o.autoReset = true;
+  o.reset = (() => { infoReset(r); }) as JsValue;
+  o.update = ((float c, JsValue m, float n) => { infoUpdate(r, c, m, n); }) as JsValue;
+  return o;
+}
+
+// --- draw calls (upstream's WebGLBufferRenderer and WebGLIndexedBufferRenderer, which the renderer always
+// configures with setMode/setIndex right before drawing, so one mode field serves both)
+
+export class GLDraw {
+  JsValue gl;
+  GLExtensions extensions;
+  InfoRender info;
+  JsValue mode;
+  JsValue type;
+  float bytesPerElement;
+  init(JsValue gl, GLExtensions extensions, InfoRender info) {
+    this.gl = gl;
+    this.extensions = extensions;
+    this.info = info;
+    this.mode = undefined;
+    this.type = undefined;
+    this.bytesPerElement = 0.0;
+  }
+}
+
+export void drawSetIndex(GLDraw d, JsValue attribute) {
+  d.type = attribute.type;
+  d.bytesPerElement = attribute.bytesPerElement as float;
+}
+
+export void drawRender(GLDraw d, bool indexed, float start, float count) {
+  if (indexed) {
+    d.gl.drawElements(d.mode, count, d.type, start * d.bytesPerElement);
+  } else {
+    d.gl.drawArrays(d.mode, start, count);
+  }
+  infoUpdate(d.info, count, d.mode, 1.0);
+}
+
+export void drawInstances(GLDraw d, bool indexed, float start, float count, float primcount) {
+  if (primcount == 0.0) return;
+  if (indexed) {
+    d.gl.drawElementsInstanced(d.mode, count, d.type, start * d.bytesPerElement, primcount);
+  } else {
+    d.gl.drawArraysInstanced(d.mode, start, count, primcount);
+  }
+  infoUpdate(d.info, count, d.mode, primcount);
+}
+
+export void drawMulti(GLDraw d, bool indexed, JsValue starts, JsValue counts, int drawCount) {
+  if (drawCount == 0) return;
+  JsValue x = extRequire(d.extensions, "WEBGL_multi_draw");
+  if (indexed) {
+    x.multiDrawElementsWEBGL(d.mode, counts, 0, d.type, starts, 0, drawCount);
+  } else {
+    x.multiDrawArraysWEBGL(d.mode, starts, 0, counts, 0, drawCount);
+  }
+  float elementCount = 0.0;
+  for (int i = 0; i < drawCount; i++) {
+    elementCount = elementCount + (counts[i] as float);
+  }
+  infoUpdate(d.info, elementCount, d.mode, 1.0);
+}
+
+// --- properties: per-object plain records in a WeakMap (addons read e.g. `__webglTexture` from them)
+
+export class GLProperties {
+  JsValue map;
+  init() {
+    this.map = new WeakMap();
+  }
+}
+
+export JsValue propsGet(GLProperties p, JsValue object) {
+  JsValue m = p.map.get(object);
+  if (m === undefined) {
+    m = JS.object();
+    p.map.set(object, m);
+  }
+  return m;
+}
+
+// `renderer.properties`: { has, get, remove, update, dispose }.
+export JsValue publicProperties(GLProperties p) {
+  JsValue o = JS.object();
+  o.has = ((JsValue object) => p.map.has(object)) as JsValue;
+  o.get = ((JsValue object) => propsGet(p, object)) as JsValue;
+  o.remove = ((JsValue object) => { p.map.delete(object); }) as JsValue;
+  o.update = ((JsValue object, JsValue key, JsValue value) => { p.map.get(object)[key] = value; }) as JsValue;
+  o.dispose = (() => { p.map = new WeakMap(); }) as JsValue;
+  return o;
+}
+
+// --- animation loop (renderer.setAnimationLoop and WebXRManager's session loop)
+
+export class GLAnimation {
+  JsValue context;
+  bool isAnimating;
+  JsValue animationLoop;
+  JsValue requestId;
+  JsValue onFrame;
+  init() {
+    this.context = null;
+    this.isAnimating = false;
+    this.animationLoop = null;
+    this.requestId = null;
+    this.onFrame = null;
+  }
+}
+
+export GLAnimation newAnimation() {
+  GLAnimation a = new GLAnimation();
+  a.onFrame = ((JsValue time, JsValue frame) => {
+    a.requestId = a.context.requestAnimationFrame(a.onFrame);
+    a.animationLoop(time, frame);
+  }) as JsValue;
+  return a;
+}
+
+export void animStart(GLAnimation a) {
+  if (a.isAnimating) return;
+  if (a.animationLoop === null) return;
+  if (a.context === null) return;
+  a.requestId = a.context.requestAnimationFrame(a.onFrame);
+  a.isAnimating = true;
+}
+
+export void animStop(GLAnimation a) {
+  if (a.context !== null) a.context.cancelAnimationFrame(a.requestId);
+  a.isAnimating = false;
+}
