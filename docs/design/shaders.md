@@ -2,6 +2,40 @@
 
 ShaderChunk, ShaderLib, UniformsLib, UniformsUtils, DFGLUTData. Decisions with their measurements, newest first.
 
+## DFGLUTData (round 3)
+
+`getDFGLUT()` is internal (not a `three` export; `WebGLRenderer` sets `dfgLUT` uniforms with it) and returns one
+shared `DataTexture` (16×16, `RGFormat`, `HalfFloatType`, linear filters, clamp, no mipmaps, `name` `DFG_LUT`,
+version 1), as upstream. The 512 half floats are the only real choice: the LUT is a smooth 2D function, so
+`scripts/gen/dfglut.mjs` stores it as a two-pass delta code (x-delta against the same channel of the texel to the
+left, then y-delta against the texel above, mod 2^16, written signed) in an `int[]`, decoded into a
+`Uint16Array(512)` on the first call (two loops; Uint16Array stores wrap, so it is exact). The generator checks
+the round trip.
+
+Encodings, JS simulation of the data + decoder, brotli q11 (same values):
+
+| Encoding | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| decimal list (esbuild's form) | 2,920 | 1,264 | 976 |
+| hex list (upstream source form) | 3,559 | 1,326 | 918 |
+| delta vs row above | 2,309 | 1,042 | 922 |
+| delta vs same channel left | 2,231 | 1,015 | 859 |
+| planar (R then G) raw | 2,973 | 1,289 | 1,009 |
+| 2D predictor (left + up − upleft) | 1,916 | 895 | 785 |
+| string of chars, direct / 2D delta | 1,597 / 1,745 | 1,221 / 1,025 | 993 / 887 |
+| base64 of the bytes | 1,473 | 1,156 | 1,147 |
+| **two-pass delta (x then y), in place** | 1,887 | 865 | **768** |
+
+Compiled (effort 16): decimal `int[]` 1,028 B brotli, two-pass delta 765 B. In the internal build the data array
+is 673 B brotli vs 967 B for esbuild's `new Uint16Array([…])`; the whole module (data, decoder, getDFGLUT) is
+882 B vs upstream's minified module 1,096 B (−214 B, −19.5%). The decode runs once per process (1,024 adds).
+
+Test: `test/differential/DFGLUTData.diff.mjs` through the shaders lane's internal build `test/shaders` (entry
+exports `dfgLUT()` and the DataTexture class; rebuilt by `test/shaders/load.mjs` when stale): the 512 words equal
+in a `Uint16Array`, the texture's own keys/order/values equal with `Math.random` seeded per side, version 1, same
+instance on every call, threelil's DataTexture. A changed delta made it fail (checked). For the webgl lane:
+`import { getDFGLUT } from "../shaders/DFGLUTData.lil"` (returns `DataTexture`).
+
 ## UniformsLib and ShaderLib (round 2)
 
 Both are public, mutable plain objects, so they stay `JsValue` `object{...}` data built at module start exactly as

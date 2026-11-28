@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 221 | 905,427 |
-| todo | 166 | 1,321,783 |
+| converted | 222 | 910,376 |
+| todo | 165 | 1,316,834 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -217,7 +217,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/WebGLCubeRenderTarget.js` | 4,932 | todo |  |
 | `src/renderers/WebGLRenderTarget.js` | 739 | todo |  |
 | `src/renderers/WebGLRenderer.js` | 113,072 | todo |  |
-| `src/renderers/shaders/DFGLUTData.js` | 4,949 | todo |  |
+| `src/renderers/shaders/DFGLUTData.js` | 4,949 | converted | generated `DFGLUTData.lil` (scripts/gen/dfglut.mjs, two-pass delta code); internal (WebGLRenderer only), tested through test/shaders build: DFGLUTData.diff.mjs 512 half floats equal, texture keys/values equal, version 1, shared instance |
 | `src/renderers/shaders/ShaderChunk.js` | 15,488 | converted | ShaderChunk.lil (generated: scripts/gen/shaders.mjs); differential ShaderChunk (141 keys, order, strings byte-equal to build); upstream ShaderChunk tests |
 | `src/renderers/shaders/ShaderChunk/alphahash_fragment.glsl.js` | 129 | converted | string in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/ShaderChunk/alphahash_pars_fragment.glsl.js` | 1,816 | converted | string in ShaderChunk.lil; differential ShaderChunk |

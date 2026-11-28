@@ -1,0 +1,7 @@
+// Test-only entry: publishes the shaders lane's internal modules (not part of `three`'s API) to the differential
+// tests. getDFGLUT is reached by WebGLRenderer only.
+import { getDFGLUT } from "../../src/renderers/shaders/DFGLUTData.lil";
+import { DataTexture } from "../../src/textures/DataTexture.lil";
+
+export JsValue dfgLUT() { return getDFGLUT() as JsValue; }
+export JsValue dataTextureClass() { return DataTexture as JsValue; }
