@@ -18,7 +18,10 @@
     "test:upstream": "node scripts/test-upstream.mjs",
     "test:upstream:baseline": "node scripts/test-upstream.mjs --baseline",
     "test:differential": "node scripts/test-differential.mjs",
-    "build:original": "node scripts/infra/build-original.mjs"
+    "build:original": "node scripts/infra/build-original.mjs",
+    "build:comparison": "node scripts/infra/build-comparison.mjs",
+    "build:site": "node scripts/infra/build-site.mjs",
+    "test:site": "node --test --test-concurrency=1 test/site/site.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

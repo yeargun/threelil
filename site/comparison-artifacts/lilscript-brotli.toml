@@ -1,0 +1,37 @@
+# threelil public package: same ABI as `three`.
+[policy]
+version = 3
+[policy.tactics]
+startup-reconstruction = "on"
+recurring-reconstruction = "off"
+[javascript]
+strip_debug = true
+priority = "size-first"
+assume_pristine_builtins = true
+assume_pure_property_reads = false
+assume_unconstructed_callbacks = true
+
+[effort]
+level = 16
+
+[objective]
+codecs = "brotli"
+[mangle]
+identifiers = true
+properties = true
+pool_strings = true
+
+[delivery]
+mode = "single"
+directory = "."
+host_modules = "embed"
+select = ["public"]
+entry_names = "three.module.js"
+[delivery.entries]
+public = "src/three.lil"
+
+[policy.resources]
+logical_work = 2000000000
+
+[execution]
+jobs = 1

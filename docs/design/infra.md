@@ -41,3 +41,31 @@ against the best original on the converted boundary. It also exports 282 names v
 export (`LinearToSRGB`, `SRGBToLinear`, `ReversedDepthFuncs`, `arrayMax`, `arrayMin`, `arrayNeedsUint32`,
 `createElementNS`, `getTypedArray`, `isTypedArray`, `probeAsync`, `toNormalizedProjectionMatrix`,
 `toReversedProjectionMatrix`, `yieldToMain`): an ABI difference for the core lane (entry `src/three.lil`).
+
+## Comparison data and site (round 2)
+
+`npm run build:comparison` (`scripts/infra/build-comparison.mjs`) writes `site/comparison.json` (schemaVersion 4, the
+schema of every `*lil` port, read by `~/lilscript/web/scripts/refresh-library-data.mjs`) and
+`site/comparison-builds.json` (commands, receipts, validation). Steps: original lanes on the converted boundary; one
+fresh compile per objective (`--objective raw|gzip|brotli --cache off --jobs 1`, `lilscript.toml` otherwise, effort
+16) under the shared compiler lock (`scripts/infra/compiler-lock.mjs`, same lock file as `scripts/build.mjs`); the
+upstream unit tests against every artifact (`THREELIL_ARTIFACT`), both sides. Artifacts and per-objective configs
+are committed under `site/comparison-artifacts/`, hash-checked by `--verify`, `build-site` and
+`test/site/site.test.mjs`. `npm run build:site` assembles `_site/` (+ `original-lanes.json`), deployed by
+`.github/workflows/pages.yml` (copied from playcanvaslil).
+
+Measured 28 Nov 2026, converted boundary (44 files, 269 shared exports, threelil 13 additional):
+
+| Objective | LilScript (build s) | best original | delta |
+| --- | --- | --- | --- |
+| raw | 113,289 (10.9) | Oxc 105,160 | +7.7% |
+| gzip-9 | 35,569 (7.6) | Oxc 30,306 | +17.4% |
+| brotli-11 | 29,212 (12.1) | Terser 24,421 | +19.6% |
+
+Validation: 1331/1334 passed for each objective, same list as upstream. Original artifacts: 1319/1334, 12 Color
+tests differ from a harness limit, not a build defect: a file is redirected only when the artifact exports all its
+names, and `ColorManagement.js` also exports `LinearToSRGB`/`SRGBToLinear`, which `three` does not, so upstream's
+`ColorManagement` (separate state) stays live next to the artifact's `Color`.
+
+Still missing for `refresh-library-data.mjs`: `site/package-build.json` with `validation.ok` (package snapshot,
+`npm pack` + tests) and the published Pages site.

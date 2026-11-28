@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three.js in LilScript · threelil comparison</title><meta name="description" content="threelil, Three.js r187 reimplemented in LilScript, compared with the minified original under raw, gzip and Brotli objectives."><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./objective-comparison.css"><script type="module" src="./app.js"></script></head><body><div class="progress"></div><header class="shell"><nav><a href="https://lilscript.eddocu.com/compare.html">LilScript libraries</a> · <a href="#compression-comparison">Size</a> · <a href="#original-lanes">Original builds</a> · <a href="#objective-build-times">Build time</a> · <a href="#verify">Live check</a> · <a href="https://github.com/yeargun/threelil">GitHub</a></nav></header><main><section class="hero shell"><div><p class="eyebrow">Current bundles · tested behavior</p><h1>Three.js,<br><em>compiled.</em></h1><p>Three.js r187 reimplemented in LilScript with the same public API as <code>three</code>. The port is in progress: sizes below cover the part converted so far, measured against upstream on exactly the same exports. This is not yet a measurement of the complete <code>three</code> entry.</p><p id="hero-bytes"></p><p>Repository bundles are refreshed independently of npm publication. See the repository for the checked build.</p></div></section><section class="shell" aria-label="Current compression comparison"><h2>Current versus original.</h2><div id="compression-comparison"></div></section><section class="shell" aria-label="Original build lanes"><h2>Original builds of the full entry.</h2><div id="original-lanes"></div></section><section class="shell" aria-label="Build times"><h2>Build wall time.</h2><div id="objective-build-times"></div></section><section class="verify" id="verify">
+        <div class="shell verify-grid">
+          <div>
+            <p class="kicker">Run the artifact</p>
+            <h2>Run the math.</h2>
+            <p class="verify-copy">
+              This composes and decomposes the same matrices with the checked-in LilScript artifact and the
+              minified original. Green means every float is bit-identical.
+            </p>
+          </div>
+          <form id="math-form" class="shader-console">
+            <label class="source-field">seed<textarea name="seed" rows="1">187</textarea></label>
+            <button type="submit">Compare artifacts</button>
+            <output id="math-output">Loading modules...</output>
+          </form>
+        </div>
+      </section><footer class="shell"><p><a href="./comparison.json">Machine-readable sizes</a> · <a href="./comparison-builds.json">Build receipts and validation</a> · <a href="./original-lanes.json">Original build lanes</a> · <a href="https://lilscript.eddocu.com/">LilScript</a></p></footer>
+</main></body></html>

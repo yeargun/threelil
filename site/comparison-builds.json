@@ -1,0 +1,356 @@
+{
+ "measuredAt": "2026-11-28T13:25:12.750Z",
+ "machine": {
+  "cpu": "Apple M3 Pro",
+  "logicalCpus": 12,
+  "memoryGiB": 18,
+  "os": "darwin-27.2.0-arm64",
+  "node": "v26.13.0"
+ },
+ "compiler": {
+  "baseRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
+  "binarySha256": "53867299fb54d3d46cfeea0889b202050dac90f85224ed821031d048285465a1",
+  "hasLocalSourceChanges": false
+ },
+ "lilscript": [
+  {
+   "objective": "raw",
+   "command": [
+    "lilscript",
+    "--target",
+    "js-module",
+    "--objective",
+    "raw",
+    "--cache",
+    "off",
+    "--jobs",
+    "1",
+    "--out-dir",
+    ".tmp/comparison/raw"
+   ],
+   "buildSeconds": 10.872192,
+   "config": "./comparison-artifacts/lilscript-raw.toml"
+  },
+  {
+   "objective": "gzip",
+   "command": [
+    "lilscript",
+    "--target",
+    "js-module",
+    "--objective",
+    "gzip",
+    "--cache",
+    "off",
+    "--jobs",
+    "1",
+    "--out-dir",
+    ".tmp/comparison/gzip"
+   ],
+   "buildSeconds": 7.607638458,
+   "config": "./comparison-artifacts/lilscript-gzip.toml"
+  },
+  {
+   "objective": "brotli",
+   "command": [
+    "lilscript",
+    "--target",
+    "js-module",
+    "--objective",
+    "brotli",
+    "--cache",
+    "off",
+    "--jobs",
+    "1",
+    "--out-dir",
+    ".tmp/comparison/brotli"
+   ],
+   "buildSeconds": 12.13292925,
+   "config": "./comparison-artifacts/lilscript-brotli.toml"
+  }
+ ],
+ "original": {
+  "command": [
+   "node",
+   "scripts/infra/build-original.mjs",
+   "--boundary",
+   "converted"
+  ],
+  "report": {
+   "entry": "converted-entry.js",
+   "files": [
+    "src/constants.js",
+    "src/core/BufferAttribute.js",
+    "src/core/Clock.js",
+    "src/core/EventDispatcher.js",
+    "src/core/GLBufferAttribute.js",
+    "src/core/InstancedBufferAttribute.js",
+    "src/core/InstancedInterleavedBuffer.js",
+    "src/core/InterleavedBuffer.js",
+    "src/core/InterleavedBufferAttribute.js",
+    "src/core/Layers.js",
+    "src/core/Timer.js",
+    "src/core/Uniform.js",
+    "src/core/UniformsGroup.js",
+    "src/extras/DataUtils.js",
+    "src/math/Box2.js",
+    "src/math/Box3.js",
+    "src/math/Color.js",
+    "src/math/ColorManagement.js",
+    "src/math/Cylindrical.js",
+    "src/math/Euler.js",
+    "src/math/Frustum.js",
+    "src/math/FrustumArray.js",
+    "src/math/Interpolant.js",
+    "src/math/Line3.js",
+    "src/math/MathUtils.js",
+    "src/math/Matrix2.js",
+    "src/math/Matrix3.js",
+    "src/math/Matrix4.js",
+    "src/math/Plane.js",
+    "src/math/Quaternion.js",
+    "src/math/Ray.js",
+    "src/math/Sphere.js",
+    "src/math/Spherical.js",
+    "src/math/SphericalHarmonics3.js",
+    "src/math/Triangle.js",
+    "src/math/Vector2.js",
+    "src/math/Vector3.js",
+    "src/math/Vector4.js",
+    "src/math/interpolants/BezierInterpolant.js",
+    "src/math/interpolants/CubicInterpolant.js",
+    "src/math/interpolants/DiscreteInterpolant.js",
+    "src/math/interpolants/LinearInterpolant.js",
+    "src/math/interpolants/QuaternionLinearInterpolant.js",
+    "src/utils.js"
+   ],
+   "expectedExports": 269,
+   "lanes": [
+    {
+     "lane": "vite",
+     "tool": "Vite (Rolldown + Oxc)",
+     "version": "vite 8.3.8 (rolldown 1.3.3)",
+     "artifacts": [
+      "comparison/original/converted/vite.mjs"
+     ],
+     "sizes": {
+      "raw": 105275,
+      "gzip9": 30420,
+      "brotli11": 24513
+     },
+     "sha256": "0a2e36dc6a846f29e5bce2c2053618d4cbf84d09346036ce86320709142e14d2",
+     "buildSeconds": 0.214,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "rolldown",
+     "tool": "Rolldown",
+     "version": "rolldown 1.3.3",
+     "artifacts": [
+      "comparison/original/converted/rolldown.mjs"
+     ],
+     "sizes": {
+      "raw": 106534,
+      "gzip9": 30440,
+      "brotli11": 24719
+     },
+     "sha256": "05fd8dd0dd1eee79270cc412615d2d91af69268081d1e617b950829e5021faee",
+     "buildSeconds": 0.081,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "esbuild",
+     "tool": "esbuild",
+     "version": "esbuild 0.28.2",
+     "artifacts": [
+      "comparison/original/converted/esbuild.mjs"
+     ],
+     "sizes": {
+      "raw": 106161,
+      "gzip9": 30650,
+      "brotli11": 24701
+     },
+     "sha256": "6673be00c8820da6dace71c71d86e24d3f139f3f48d632ddeff5fd47dd476161",
+     "buildSeconds": 0.213,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "terser",
+     "tool": "Terser",
+     "version": "esbuild 0.28.2 link + terser 5.51.4 (compress.passes 2)",
+     "artifacts": [
+      "comparison/original/converted/terser.mjs"
+     ],
+     "sizes": {
+      "raw": 106458,
+      "gzip9": 30474,
+      "brotli11": 24421
+     },
+     "sha256": "1e15679d5a43d80543dd8594614107173651ca4d4c685e0eb53036ca8c3eba94",
+     "buildSeconds": 0.616,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "oxc",
+     "tool": "Oxc",
+     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
+     "artifacts": [
+      "comparison/original/converted/oxc.mjs"
+     ],
+     "sizes": {
+      "raw": 105160,
+      "gzip9": 30306,
+      "brotli11": 24481
+     },
+     "sha256": "5ea28e3963e3542411824a15d690106b4b7d9be5dd016dd999630ba5907ce809",
+     "buildSeconds": 0.065,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    }
+   ],
+   "best": {
+    "raw": {
+     "lane": "oxc",
+     "bytes": 105160
+    },
+    "gzip9": {
+     "lane": "oxc",
+     "bytes": 30306
+    },
+    "brotli11": {
+     "lane": "terser",
+     "bytes": 24421
+    }
+   }
+  }
+ },
+ "validation": {
+  "checks": 4002,
+  "runs": [
+   {
+    "objective": "raw",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1331,
+    "failed": 2,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/lilscript-raw.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": true
+   },
+   {
+    "objective": "gzip",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1331,
+    "failed": 2,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/lilscript-gzip.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": true
+   },
+   {
+    "objective": "brotli",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1331,
+    "failed": 2,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/lilscript-brotli.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": true
+   }
+  ],
+  "ok": true,
+  "scope": "Upstream three r187 unit tests, unchanged, with converted upstream files redirected to each objective artifact; same pass/fail list as upstream required."
+ },
+ "originalValidation": {
+  "checks": 6670,
+  "runs": [
+   {
+    "minifier": "Vite (Rolldown + Oxc)",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1319,
+    "failed": 14,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/original-vite.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": false
+   },
+   {
+    "minifier": "Rolldown",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1319,
+    "failed": 14,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/original-rolldown.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": false
+   },
+   {
+    "minifier": "esbuild",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1319,
+    "failed": 14,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/original-esbuild.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": false
+   },
+   {
+    "minifier": "Terser",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1319,
+    "failed": 14,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/original-terser.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": false
+   },
+   {
+    "minifier": "Oxc",
+    "suite": "three r187 test/unit (redirected)",
+    "checks": 1334,
+    "passed": 1319,
+    "failed": 14,
+    "command": [
+     "THREELIL_ARTIFACT=site/comparison-artifacts/original-oxc.mjs",
+     "node",
+     "scripts/test-upstream.mjs"
+    ],
+    "ok": false
+   }
+  ]
+ }
+}
