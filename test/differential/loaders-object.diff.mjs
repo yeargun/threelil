@@ -61,6 +61,9 @@ function heart() {
   const h = new U.Path(); h.absarc(0, -0.5, 0.2, 0, Math.PI * 2); s.holes.push(h);
   return s;
 }
+// Edges/Wireframe make parse throw; under `load` that throw escapes the FileLoader callback on both sides
+// (uncaught), so loadRun builds without them.
+let noThrowingGeometry = false;
 function buildSource(r) {
   const geoms = [], mats = [], texs = [], objs = [];
   const geo = () => {
@@ -89,7 +92,7 @@ function buildSource(r) {
       const opts = { depth: 0.5 + r.next(), steps: 1 + r.int(3), bevelEnabled: r.next() < 0.5, bevelSegments: 1 + r.int(3), curveSegments: 2 + r.int(6) };
       if (r.next() < 0.3) opts.extrudePath = new U.CatmullRomCurve3([new U.Vector3(0, 0, 0), new U.Vector3(1, 1, 0), new U.Vector3(2, 0, 1)]);
       g = new U.ExtrudeGeometry(r.next() < 0.5 ? heart() : [heart(), heart()], opts);
-    } else if (k < 0.505) g = new (r.pick([U.EdgesGeometry, U.WireframeGeometry]))(new U.BoxGeometry());
+    } else if (k < 0.505 && !noThrowingGeometry) g = new (r.pick([U.EdgesGeometry, U.WireframeGeometry]))(new U.BoxGeometry());
     else {
       g = r.next() < 0.15 ? new U.InstancedBufferGeometry() : new U.BufferGeometry();
       const n = 3 + r.int(6);
@@ -443,7 +446,8 @@ async function loadRun(L, seed) {
   const log = [];
   Math.random = seeded(3e6 + seed);
   let payload;
-  try { payload = JSON.stringify(edit(r, buildSource(r), false)); } finally { Math.random = realRandom; }
+  noThrowingGeometry = true;
+  try { payload = JSON.stringify(edit(r, buildSource(r), false)); } finally { Math.random = realRandom; noThrowingGeometry = false; }
   globalThis.fetch = (req) => {
     const name = req.url.replace(/^.*\//, '');
     log.push(['fetch', req.url, req.credentials]);
