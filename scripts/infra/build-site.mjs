@@ -11,6 +11,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await cp(join(root, 'site'), output, { recursive: true });
 await copyFile(join(root, 'reports/original-lanes.json'), join(output, 'original-lanes.json'));
+await copyFile(join(root, 'reports/render.json'), join(output, 'render.json'));
 await rm(join(output, 'package-build.json'), { force: true });
 await writePackageDownload(root, output);
 await writeFile(join(output, '.nojekyll'), '');

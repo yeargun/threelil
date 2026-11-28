@@ -22,11 +22,13 @@
     "build:comparison": "node scripts/infra/build-comparison.mjs",
     "build:site": "node scripts/infra/build-site.mjs",
     "test:site": "node --test --test-concurrency=1 test/site/site.test.mjs",
-    "build:package": "node scripts/infra/package-build.mjs"
+    "build:package": "node scripts/infra/package-build.mjs",
+    "test:render": "node test/render/run.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
     "oxc-minify": "0.159.0",
+    "puppeteer-core": "25.18.1",
     "qunit": "2.25.0",
     "rolldown": "1.3.3",
     "terser": "5.51.4",

@@ -43,3 +43,10 @@ test('checked package snapshot is validated, hash-checked and packed into the si
   for (const c of facts.validation.checks) assert.ok(existsSync(join(root, '_site', c.log)), c.log);
   assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="package-build"/);
 });
+test('rendering suite report covers at least 25 upstream examples and is in the site', () => {
+  const report = JSON.parse(readFileSync(join(root, 'reports/render.json'), 'utf8'));
+  assert.equal(report.mode, 'upstream-vs-threelil'); assert.ok(report.totals.examples >= 25);
+  assert.ok(report.artifact.redirectedModules > 0);
+  for (const r of report.results) assert.ok(r.threelil.artifactLoads > 0, r.name);
+  assert.equal(readFileSync(join(root, '_site/render.json'), 'utf8'), readFileSync(join(root, 'reports/render.json'), 'utf8'));
+});
