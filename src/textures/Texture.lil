@@ -12,7 +12,7 @@ import { Matrix3, newMatrix3 } from "../math/Matrix3.lil";
 import { MirroredRepeatWrapping, ClampToEdgeWrapping, RepeatWrapping, UnsignedByteType, RGBAFormat, LinearMipmapLinearFilter, LinearFilter, UVMapping, NoColorSpace } from "../constants.lil";
 import { EventDispatcher } from "../core/EventDispatcher.lil";
 import { warn } from "../utils.lil";
-import { TextureSource } from "./TextureSource.lil";
+import { TextureSource, defineId } from "./TextureSource.lil";
 import { JSON } from "./dom.lil";
 
 float _textureId = 0.0;
@@ -108,7 +108,7 @@ export sealed class Texture {
     // Last, so no call escapes `this` before the fields are written (a mid-init call makes the compiler
     // pre-fill them). Deviation: `id` comes last in Reflect.ownKeys (upstream: second); it is non-enumerable,
     // so Object.keys, for-in, JSON and spread are unchanged.
-    Object.defineProperty(this as JsValue, "id", object{ value: id, writable: false, enumerable: false, configurable: false });
+    defineId(this as JsValue, id);
   }
 
   void updateMatrix() {

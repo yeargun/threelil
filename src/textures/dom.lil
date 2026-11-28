@@ -1,6 +1,6 @@
 // DOM edge shared by the texture classes (three r187 reads these globals with `typeof X !== 'undefined'`
-// at call time). An extern global that does not exist throws on read (compiler issue 9), so each test
-// catches that and reads it as "undefined", which is what upstream's `typeof` guard gives.
+// at call time). The compiler emits `typeof X` on the extern directly (compiler-issues.md 9 no longer
+// applies here), so no try/catch: it cost `Texture.width` ~10% (docs/design/materials.md §13).
 import { createElementNS } from "../utils.lil";
 
 extern JsValue HTMLVideoElement;
@@ -11,22 +11,22 @@ extern JsValue ImageBitmap;
 extern JsValue ImageData;
 
 export bool isVideoElement(JsValue v) {
-  try { return typeof HTMLVideoElement !== "undefined" && v instanceof HTMLVideoElement; } catch (auto e) { return false; }
+  return typeof HTMLVideoElement !== "undefined" && v instanceof HTMLVideoElement;
 }
 export bool isVideoFrame(JsValue v) {
-  try { return typeof VideoFrame !== "undefined" && v instanceof VideoFrame; } catch (auto e) { return false; }
+  return typeof VideoFrame !== "undefined" && v instanceof VideoFrame;
 }
 bool hasCanvasElement() {
-  try { return typeof HTMLCanvasElement !== "undefined"; } catch (auto e) { return false; }
+  return typeof HTMLCanvasElement !== "undefined";
 }
 bool isImageElement(JsValue v) {
-  try { return typeof HTMLImageElement !== "undefined" && v instanceof HTMLImageElement; } catch (auto e) { return false; }
+  return typeof HTMLImageElement !== "undefined" && v instanceof HTMLImageElement;
 }
 bool isCanvasElement(JsValue v) {
-  try { return typeof HTMLCanvasElement !== "undefined" && v instanceof HTMLCanvasElement; } catch (auto e) { return false; }
+  return typeof HTMLCanvasElement !== "undefined" && v instanceof HTMLCanvasElement;
 }
 bool isImageBitmap(JsValue v) {
-  try { return typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap; } catch (auto e) { return false; }
+  return typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap;
 }
 
 // Upstream's "default images" test in TextureSource.serializeImage / ImageUtils.sRGBToLinear.

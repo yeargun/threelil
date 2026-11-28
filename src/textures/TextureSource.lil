@@ -5,6 +5,11 @@ import { warn, warnOnce } from "../utils.lil";
 import { isVideoElement, isVideoFrame, isDefaultImage } from "./dom.lil";
 import { getDataURL } from "../extras/ImageUtils.lil";
 
+// Non-writable, non-enumerable, non-configurable `id`, upstream's `Object.defineProperty(this, 'id', { value })`.
+export void defineId(JsValue o, float id) {
+  Object.defineProperty(o, "id", object{ value: id });
+}
+
 JsValue _ArrayCtor = ([] as JsValue).constructor;
 float _sourceId = 0.0;
 
@@ -22,7 +27,7 @@ export class TextureSource {
     this.dataReady = true;
     this.version = 0.0;
     // Last, so the fields are not pre-filled (see Texture); `id` is non-enumerable, last in Reflect.ownKeys.
-    Object.defineProperty(this as JsValue, "id", object{ value: _sourceId, writable: false, enumerable: false, configurable: false });
+    defineId(this as JsValue, _sourceId);
     _sourceId += 1.0;
   }
 

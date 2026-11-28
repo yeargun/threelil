@@ -314,3 +314,39 @@ byte-identical in both builds; the size search outlined Box3's empty test and re
 
 Size, whole bundle (prod, effort 16; the baseline was rebuilt from unchanged sources and is byte-identical to the
 committed dist): 550,636 / 139,808 / 114,832 → 551,121 / 139,781 / 114,745 B (+485 raw, −27 gzip -9, −87 brotli -Z).
+
+## 13. Texture `id` descriptor and DOM checks without try/catch (round 9)
+
+Three causes of the texture ratios left after §12, each found by patching the built dist in place and measuring
+the patch in-process against the same-tree baseline (interleaved, 300 samples, load average 40–80):
+
+- **Long `id` descriptor.** TextureSource and Texture defined `id` with `{ value, writable: false, enumerable:
+  false, configurable: false }`; upstream (and our Material) pass `{ value }`, which has the same attributes. The
+  long literal costs `Object.defineProperty` ~8%: Source construct 1.08–1.10 with it, 1.00–1.01 with `{ value }`.
+  The position of `id` (last here, second upstream) does not matter (1.08 at second position with the long
+  form). Moving it to second would also make the compiler pre-fill every Texture field (issue 1), so it stays last.
+  Both classes now call one module function `defineId(o, id)` in TextureSource.lil. Written inline in each class
+  the same change landed at −475 / +87 / +199 B (the size search re-packed the key tables, issue 8); through the
+  helper it lands smaller on all three codecs.
+- **try/catch in the DOM checks.** `dom.lil` wrapped each `typeof HTMLVideoElement !== "undefined" && v instanceof
+  ...` in try/catch for compiler-issues.md 9. The compiler now emits `typeof X` on the extern directly, so the
+  try is gone and `getSize` inlines exactly upstream's tests. `Texture.width` alone: 1.24 → 1.06–1.09.
+
+| Workload (ratio to upstream, in-process) | before | after |
+| --- | --- | --- |
+| Texture construct | 1.07–1.09 | 0.99–1.00 |
+| DataTexture construct | 1.05 | 0.97–0.99 |
+| Texture clone | 1.03–1.05 | 0.98–0.99 |
+| Source construct | 1.06–1.10 | 1.00 |
+| Texture getSize | 1.00–1.13 | 0.99–1.08 |
+| Texture needsUpdate/width (repo runner, 9 runs, separate processes) | 1.01–1.14 | 1.03 |
+| Material suite (all rows) | unchanged | unchanged |
+
+Size, whole bundle (prod, effort 16, same-tree baseline byte-identical to the committed dist):
+555,696 / 141,522 / 116,912 → 555,173 / 141,455 / 116,881 B (−523 raw, −67 gzip -9, −31 brotli -Z).
+
+Still over 1.0 and not explained: `Texture.width` 1.06–1.09 in-process (getter and getSize emitted as upstream's;
+the getter is installed with `Object.defineProperty` on the prototype instead of a class `get`, and the scratch
+vector is a top-level `let` instead of `const`; patching either alone measured inside the noise of this load),
+`updateMatrix` 1.03–1.11 (0.69–0.72 in round 8 at lower load). Separate-process runs swing 1.0 → 1.65 between
+back-to-back runs at load 80, so these need a quiet machine before a compiler issue is filed.
