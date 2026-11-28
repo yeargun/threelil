@@ -1,0 +1,445 @@
+// Native redesign of three r187's WebGLShadowMap (docs/design/webgl.md §7 "Shadow maps", round 13).
+// One typed record instead of the factory closure. The public `renderer.shadowMap` is a plain object with
+// upstream's own keys (enabled, autoUpdate, needsUpdate, type, render), read at the same points as upstream.
+// The renderer itself is still upstream's JS (or a test double), so its methods are dynamic calls; state,
+// properties and objects are the native GLState / GLProperties / GLObjects.
+// Per traversal the light, cameras, frustum, layer mask and shadow type sit in record fields instead of six
+// recursion arguments. The depth-material variants are cached in one Map per base material (keyed by the user
+// material's uuid, as upstream's nested objects), so no dictionary-mode objects are built.
+import { GLObjects, objUpdate } from "./Buffers.lil";
+import { GLState, setBlending, colorSetClear, depthSetTest, setScissorTest, viewport } from "./State.lil";
+import { GLProperties, propsGet } from "./Context.lil";
+import { WebGLRenderTarget, WebGLCubeRenderTarget } from "../WebGLRenderTarget.lil";
+import { MeshDepthMaterial, MeshDistanceMaterial } from "../../materials/Materials.lil";
+import { ShaderMaterial } from "../../materials/ShaderMaterial.lil";
+import { BufferAttribute } from "../../core/BufferAttribute.lil";
+import { BufferGeometry } from "../../core/BufferGeometry.lil";
+import { Mesh } from "../../objects/Mesh.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Color } from "../../math/Color.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Vector4 } from "../../math/Vector4.lil";
+import { Matrix4, newMatrix4 } from "../../math/Matrix4.lil";
+import { DepthTexture, CubeDepthTexture } from "../../textures/DepthTexture.lil";
+import { warn } from "../../utils.lil";
+import { PCFShadowMap, PCFSoftShadowMap, VSMShadowMap, NoBlending, LinearFilter, NearestFilter, RGFormat, HalfFloatType, FloatType, UnsignedIntType, DepthFormat, LessEqualCompare, GreaterEqualCompare } from "../../constants.lil";
+
+// upstream's `shadowSide` lookup: { FrontSide: BackSide, BackSide: FrontSide, DoubleSide: DoubleSide }
+JsValue SHADOW_SIDE = [1, 0, 2];
+// upstream's _cubeDirections / _cubeUps, one row of six per face
+JsValue CUBE = [1, 0, 0, 0, -1, 0, -1, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0, -1, 0];
+
+Matrix4 _projScreenMatrix = newMatrix4();
+Vector3 _lightPositionWorld = new Vector3();
+Vector3 _lookTarget = new Vector3();
+Vector4 _viewport = new Vector4();
+
+export class GLShadowMap {
+  JsValue renderer;
+  GLObjects objects;
+  GLState state;
+  GLProperties properties;
+  float maxTextureSize;
+  JsValue depthMaterial;
+  JsValue distanceMaterial;
+  JsValue vertical;
+  JsValue horizontal;
+  JsValue fullScreenMesh;
+  // one Map (user material uuid -> variant) per base material; `distanceFirst` keeps upstream's for…in order
+  // (the cache made first is searched first on dispose)
+  Map<string, JsValue> depthCache = new Map<string, JsValue>();
+  Map<string, JsValue> distanceCache = new Map<string, JsValue>();
+  int cachesUsed = 0;
+  bool distanceFirst = false;
+  JsValue onDispose = null;
+  JsValue pub = null;
+  JsValue previousType;
+  // the shadow map's size and the per-light viewport size (upstream's _shadowMapSize / _viewportSize)
+  float mapX = 0.0;
+  float mapY = 0.0;
+  float viewX = 0.0;
+  float viewY = 0.0;
+  // the traversal in progress
+  JsValue camera = null;
+  JsValue shadowCamera = null;
+  JsValue light = null;
+  JsValue frustum = null;
+  int layersMask = 0;
+  bool vsm = false;
+  bool pointLight = false;
+  init(JsValue renderer, GLObjects objects, JsValue capabilities, GLState state, GLProperties properties) {
+    this.renderer = renderer;
+    this.objects = objects;
+    this.state = state;
+    this.properties = properties;
+    // creation order is upstream's: material / object ids and uuids come out the same
+    this.depthMaterial = new MeshDepthMaterial(undefined) as JsValue;
+    this.distanceMaterial = new MeshDistanceMaterial(undefined) as JsValue;
+    this.maxTextureSize = capabilities.maxTextureSize as float;
+    // upstream's vsm.glsl.js with indentation and blank lines dropped (same program)
+    JsValue vertical = new ShaderMaterial(object {
+      defines: object { VSM_SAMPLES: 8 },
+      uniforms: object {
+        shadow_pass: object { value: null },
+        resolution: object { value: new Vector2() },
+        radius: object { value: 4.0 }
+      },
+      vertexShader: "\nvoid main() {\ngl_Position = vec4( position, 1.0 );\n}\n",
+      fragmentShader: "\nuniform sampler2D shadow_pass;\nuniform vec2 resolution;\nuniform float radius;\nvoid main() {\nconst float samples = float( VSM_SAMPLES );\nfloat mean = 0.0;\nfloat squared_mean = 0.0;\nfloat uvStride = samples <= 1.0 ? 0.0 : 2.0 / ( samples - 1.0 );\nfloat uvStart = samples <= 1.0 ? 0.0 : - 1.0;\nfor ( float i = 0.0; i < samples; i ++ ) {\nfloat uvOffset = uvStart + i * uvStride;\n#ifdef HORIZONTAL_PASS\nvec2 distribution = texture2D( shadow_pass, ( gl_FragCoord.xy + vec2( uvOffset, 0.0 ) * radius ) / resolution ).rg;\nmean += distribution.x;\nsquared_mean += distribution.y * distribution.y + distribution.x * distribution.x;\n#else\nfloat depth = texture2D( shadow_pass, ( gl_FragCoord.xy + vec2( 0.0, uvOffset ) * radius ) / resolution ).r;\nmean += depth;\nsquared_mean += depth * depth;\n#endif\n}\nmean = mean / samples;\nsquared_mean = squared_mean / samples;\nfloat std_dev = sqrt( max( 0.0, squared_mean - mean * mean ) );\ngl_FragColor = vec4( mean, std_dev, 0.0, 1.0 );\n}\n"
+    }) as JsValue;
+    this.vertical = vertical;
+    JsValue horizontal = vertical.clone();
+    horizontal.defines.HORIZONTAL_PASS = 1;
+    this.horizontal = horizontal;
+    JsValue tri = new BufferGeometry() as JsValue;
+    Float32Array v = new Float32Array(9);
+    v[0] = -1.0; v[1] = -1.0; v[2] = 0.5; v[3] = 3.0; v[4] = -1.0; v[5] = 0.5; v[6] = -1.0; v[7] = 3.0; v[8] = 0.5;
+    tri.setAttribute("position", new BufferAttribute(v as JsValue, 3) as JsValue);
+    this.fullScreenMesh = new Mesh(tri, vertical) as JsValue;
+    this.previousType = PCFShadowMap;
+  }
+}
+
+export GLShadowMap newShadowMap(JsValue renderer, GLObjects objects, JsValue capabilities, GLState state, GLProperties properties) {
+  GLShadowMap sm = new GLShadowMap(renderer, objects, capabilities, state, properties);
+  sm.onDispose = ((JsValue event) => { onMaterialDispose(sm, event); }) as JsValue;
+  JsValue pub = object {
+    enabled: false,
+    autoUpdate: true,
+    needsUpdate: false,
+    type: PCFShadowMap
+  };
+  pub.render = ((JsValue lights, JsValue scene, JsValue camera) => { shadowRender(sm, lights, scene, camera); }) as JsValue;
+  sm.pub = pub;
+  return sm;
+}
+
+// renderer.shadowMap
+export JsValue publicShadowMap(GLShadowMap sm) { return sm.pub; }
+
+export void shadowRender(GLShadowMap sm, JsValue lights, JsValue scene, JsValue camera) {
+  JsValue pub = sm.pub;
+  if (pub.enabled === false) return;
+  if (pub.autoUpdate === false && pub.needsUpdate === false) return;
+  if (lights.length === 0) return;
+  if (pub.type === PCFSoftShadowMap) {
+    warn("WebGLShadowMap: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.");
+    pub.type = PCFShadowMap;
+  }
+  JsValue renderer = sm.renderer;
+  JsValue currentRenderTarget = renderer.getRenderTarget();
+  JsValue activeCubeFace = renderer.getActiveCubeFace();
+  JsValue activeMipmapLevel = renderer.getActiveMipmapLevel();
+  GLState st = sm.state;
+  // Set GL state for depth map.
+  setBlending(st, NoBlending, 0, 0, 0, 0, 0, 0, (null as JsValue) as Color, 0.0, false);
+  if (st.depthReversed) colorSetClear(st, 0.0, 0.0, 0.0, 0.0, false);
+  else colorSetClear(st, 1.0, 1.0, 1.0, 1.0, false);
+  depthSetTest(st, true);
+  setScissorTest(st, false);
+  // When the type changes, materials need recompilation because sampler types change.
+  bool typeChanged = sm.previousType !== pub.type;
+  if (typeChanged) scene.traverse(((JsValue o) => { markMaterials(o); }) as JsValue);
+  float maxTextureSize = sm.maxTextureSize;
+  int il = lights.length.toInt();
+  for (int i = 0; i < il; i++) {
+    JsValue light = lights[i];
+    JsValue shadow = light.shadow;
+    if (shadow === undefined) {
+      warn("WebGLShadowMap:", light, "has no shadow.");
+      continue;
+    }
+    if (shadow.autoUpdate === false && shadow.needsUpdate === false) continue;
+    JsValue mapSize = shadow.mapSize;
+    JsValue extents = shadow.getFrameExtents();
+    float ex = extents.x as float;
+    float ey = extents.y as float;
+    float mapX = (mapSize.x as float) * ex;
+    float mapY = (mapSize.y as float) * ey;
+    float viewX = mapSize.x as float;
+    float viewY = mapSize.y as float;
+    if (mapX > maxTextureSize) {
+      viewX = (maxTextureSize / ex).floor();
+      mapX = viewX * ex;
+      mapSize.x = viewX;
+    }
+    if (mapY > maxTextureSize) {
+      viewY = (maxTextureSize / ey).floor();
+      mapY = viewY * ey;
+      mapSize.y = viewY;
+    }
+    sm.mapX = mapX;
+    sm.mapY = mapY;
+    bool reversed = st.depthReversed;
+    JsValue shadowCam = shadow.camera;
+    shadowCam._reversedDepth = reversed;
+    JsValue isPoint = light.isPointLight;
+    if (shadow.map === null || typeChanged) {
+      JsValue old = shadow.map;
+      if (old !== null) {
+        if (old.depthTexture !== null) {
+          old.depthTexture.dispose();
+          old.depthTexture = null;
+        }
+        old.dispose();
+      }
+      JsValue type = pub.type;
+      if (type === VSMShadowMap) {
+        if (isPoint.truthy()) {
+          warn("WebGLShadowMap: VSM shadow maps are not supported for PointLights. Use PCF or BasicShadowMap instead.");
+          continue;
+        }
+        JsValue vm = new WebGLRenderTarget(mapX, mapY, object {
+          format: RGFormat,
+          type: HalfFloatType,
+          minFilter: LinearFilter,
+          magFilter: LinearFilter,
+          generateMipmaps: false
+        }) as JsValue;
+        shadow.map = vm;
+        vm.texture.name = light.name + ".shadowMap";
+        // Native depth texture for VSM: depth is captured here, then blurred into the colour texture.
+        JsValue depth = new DepthTexture(mapX, mapY, FloatType) as JsValue;
+        vm.depthTexture = depth;
+        depth.name = light.name + ".shadowMapDepth";
+        depth.format = DepthFormat;
+        depth.compareFunction = null;
+        depth.minFilter = NearestFilter;
+        depth.magFilter = NearestFilter;
+      } else {
+        JsValue nm = null;
+        if (isPoint.truthy()) {
+          nm = new WebGLCubeRenderTarget(mapX) as JsValue;
+          shadow.map = nm;
+          nm.depthTexture = new CubeDepthTexture(mapX, UnsignedIntType) as JsValue;
+        } else {
+          nm = new WebGLRenderTarget(mapX, mapY) as JsValue;
+          shadow.map = nm;
+          nm.depthTexture = new DepthTexture(mapX, mapY, UnsignedIntType) as JsValue;
+        }
+        JsValue depth = nm.depthTexture;
+        depth.name = light.name + ".shadowMap";
+        depth.format = DepthFormat;
+        bool pcf = type === PCFShadowMap;
+        depth.compareFunction = if (pcf) { if (reversed) { GreaterEqualCompare as JsValue } else { LessEqualCompare as JsValue } } else { null };
+        depth.minFilter = if (pcf) { LinearFilter } else { NearestFilter };
+        depth.magFilter = if (pcf) { LinearFilter } else { NearestFilter };
+      }
+      shadowCam.updateProjectionMatrix();
+    }
+    JsValue map = shadow.map;
+    bool cube = map.isWebGLCubeRenderTarget === true;
+    if (!cube && (map.width !== mapX || map.height !== mapY)) map.setSize(mapX, mapY);
+    // Cube targets (point lights) render all six faces; sun lights one atlas viewport per cascade.
+    int faceCount = if (map.isWebGLCubeRenderTarget.truthy()) { 6 } else { shadow.getViewportCount() as int };
+    if (isPoint !== true) shadow.updateMatrices(light, camera);
+    JsValue layers = if (((shadowCam.layers.mask as int) & -2) != 0) { shadowCam.layers } else { camera.layers };
+    sm.camera = camera;
+    sm.light = light;
+    sm.pointLight = isPoint === true;
+    for (int face = 0; face < faceCount; face++) {
+      JsValue shadowCamera = shadow.getCamera(face);
+      if (isPoint.truthy()) {
+        JsValue pc = shadow.camera;
+        JsValue far = light.distance || pc.far;
+        if (far !== pc.far) {
+          pc.far = far;
+          pc.updateProjectionMatrix();
+        }
+        _lightPositionWorld.setFromMatrixPosition(light.matrixWorld as Matrix4);
+        float lx = _lightPositionWorld.x;
+        float ly = _lightPositionWorld.y;
+        float lz = _lightPositionWorld.z;
+        pc.position.copy(_lightPositionWorld);
+        // upstream's _cubeDirections / _cubeUps tables
+        JsValue position = pc.position;
+        float px = position.x as float;
+        float py = position.y as float;
+        float pz = position.z as float;
+        // `+ 0.0` on the other axes is upstream's Vector3.add of a 0 component (turns -0 into +0)
+        int o = face * 6;
+        _lookTarget.set(px + (CUBE[o] as float), py + (CUBE[o + 1] as float), pz + (CUBE[o + 2] as float));
+        pc.up.set(CUBE[o + 3], CUBE[o + 4], CUBE[o + 5]);
+        pc.lookAt(_lookTarget);
+        pc.updateMatrixWorld();
+        shadow.matrix.makeTranslation(-lx, -ly, -lz);
+        _projScreenMatrix.multiplyMatrices(pc.projectionMatrix as Matrix4, pc.matrixWorldInverse as Matrix4);
+        shadow._frustum.setFromProjectionMatrix(_projScreenMatrix, pc.coordinateSystem, pc.reversedDepth);
+      }
+      if (map.isWebGLCubeRenderTarget.truthy()) {
+        renderer.setRenderTarget(map, face);
+        renderer.clear();
+      } else {
+        if (face == 0) {
+          renderer.setRenderTarget(map);
+          renderer.clear();
+        }
+        JsValue vp = shadow.getViewport(face);
+        _viewport.set(viewX * (vp.x as float), viewY * (vp.y as float), viewX * (vp.z as float), viewY * (vp.w as float));
+        viewport(st, _viewport);
+      }
+      sm.frustum = shadow.getFrustum(face);
+      sm.shadowCamera = shadowCamera;
+      sm.layersMask = layers.mask as int;
+      sm.vsm = pub.type === VSMShadowMap;
+      renderObject(sm, scene);
+    }
+    // blur pass for VSM
+    if (shadow.isPointLightShadow !== true && pub.type === VSMShadowMap) vsmPass(sm, shadow, camera);
+    shadow.needsUpdate = false;
+  }
+  sm.previousType = pub.type;
+  pub.needsUpdate = false;
+  sm.camera = null;
+  sm.shadowCamera = null;
+  sm.light = null;
+  sm.frustum = null;
+  renderer.setRenderTarget(currentRenderTarget, activeCubeFace, activeMipmapLevel);
+}
+
+void markMaterials(JsValue object) {
+  JsValue material = object.material;
+  if (material.truthy()) {
+    if (material.isArray()) {
+      int n = material.length.toInt();
+      for (int i = 0; i < n; i++) material[i].needsUpdate = true;
+    } else {
+      material.needsUpdate = true;
+    }
+  }
+}
+
+void vsmPass(GLShadowMap sm, JsValue shadow, JsValue camera) {
+  JsValue renderer = sm.renderer;
+  JsValue mesh = sm.fullScreenMesh;
+  JsValue vertical = sm.vertical;
+  JsValue horizontal = sm.horizontal;
+  JsValue geometry = objUpdate(sm.objects, mesh);
+  if (vertical.defines.VSM_SAMPLES !== shadow.blurSamples) {
+    vertical.defines.VSM_SAMPLES = shadow.blurSamples;
+    horizontal.defines.VSM_SAMPLES = shadow.blurSamples;
+    vertical.needsUpdate = true;
+    horizontal.needsUpdate = true;
+  }
+  JsValue map = shadow.map;
+  if (shadow.mapPass === null) {
+    shadow.mapPass = new WebGLRenderTarget(sm.mapX, sm.mapY, object { format: RGFormat, type: HalfFloatType }) as JsValue;
+  } else if (shadow.mapPass.width !== map.width || shadow.mapPass.height !== map.height) {
+    shadow.mapPass.setSize(map.width, map.height);
+  }
+  // vertical pass reads the native depth texture, horizontal pass reads mapPass
+  for (int p = 0; p < 2; p++) {
+    JsValue pass = if (p == 0) { vertical } else { horizontal };
+    JsValue u = pass.uniforms;
+    u.shadow_pass.value = if (p == 0) { map.depthTexture } else { shadow.mapPass.texture };
+    u.resolution.value.set(map.width, map.height);
+    u.radius.value = shadow.radius;
+    renderer.setRenderTarget(if (p == 0) { shadow.mapPass } else { map });
+    renderer.clear();
+    renderer.renderBufferDirect(camera, null, geometry, pass, mesh, null);
+  }
+}
+
+JsValue getDepthMaterial(GLShadowMap sm, JsValue object, JsValue material) {
+  bool point = sm.pointLight;
+  JsValue result = if (point) { object.customDistanceMaterial } else { object.customDepthMaterial };
+  if (result === undefined) {
+    result = if (point) { sm.distanceMaterial } else { sm.depthMaterial };
+    if ((sm.renderer.localClippingEnabled.truthy() && material.clipShadows === true && material.clippingPlanes.isArray() && material.clippingPlanes.length !== 0) ||
+        (material.displacementMap.truthy() && material.displacementScale !== 0) ||
+        (material.alphaMap.truthy() && (material.alphaTest as float) > 0.0) ||
+        (material.map.truthy() && (material.alphaTest as float) > 0.0) ||
+        material.alphaToCoverage === true) {
+      // a unique material instance reflecting the appropriate state
+      Map<string, JsValue> cache = if (point) { sm.distanceCache } else { sm.depthCache };
+      if (sm.cachesUsed == 0) sm.distanceFirst = point;
+      sm.cachesUsed = sm.cachesUsed | (if (point) { 2 } else { 1 });
+      string key = material.uuid as string;
+      JsValue? hit = cache.get(key);
+      if (hit != null) {
+        result = hit;
+      } else {
+        JsValue cached = result.clone();
+        cache.set(key, cached);
+        material.addEventListener("dispose", sm.onDispose);
+        result = cached;
+      }
+    }
+  }
+  result.visible = material.visible;
+  result.wireframe = material.wireframe;
+  JsValue shadowSide = material.shadowSide;
+  result.side = if (shadowSide !== null) { shadowSide } else { if (sm.vsm) { material.side } else { SHADOW_SIDE[material.side] } };
+  result.alphaMap = material.alphaMap;
+  result.alphaTest = if (material.alphaToCoverage === true) { 0.5 as JsValue } else { material.alphaTest };
+  result.map = material.map;
+  result.clipShadows = material.clipShadows;
+  result.clippingPlanes = material.clippingPlanes;
+  result.clipIntersection = material.clipIntersection;
+  result.displacementMap = material.displacementMap;
+  result.displacementScale = material.displacementScale;
+  result.displacementBias = material.displacementBias;
+  result.wireframeLinewidth = material.wireframeLinewidth;
+  result.linewidth = material.linewidth;
+  if (point && result.isMeshDistanceMaterial === true) propsGet(sm.properties, result).light = sm.light;
+  return result;
+}
+
+void renderObject(GLShadowMap sm, JsValue object) {
+  if (object.visible === false) return;
+  if (((object.layers.mask as int) & sm.layersMask) != 0 && (object.isMesh.truthy() || object.isLine.truthy() || object.isPoints.truthy())) {
+    if ((object.castShadow.truthy() || (object.receiveShadow.truthy() && sm.vsm)) && (!object.frustumCulled.truthy() || object.intersectsFrustum(sm.frustum).truthy())) {
+      JsValue shadowCamera = sm.shadowCamera;
+      object.modelViewMatrix.multiplyMatrices(shadowCamera.matrixWorldInverse, object.matrixWorld);
+      JsValue geometry = objUpdate(sm.objects, object);
+      JsValue material = object.material;
+      if (material.isArray()) {
+        JsValue groups = geometry.groups;
+        int kl = groups.length.toInt();
+        for (int k = 0; k < kl; k++) {
+          JsValue group = groups[k];
+          JsValue groupMaterial = material[group.materialIndex];
+          if (groupMaterial.truthy() && groupMaterial.visible.truthy()) {
+            drawShadow(sm, object, geometry, groupMaterial, group);
+          }
+        }
+      } else if (material.visible.truthy()) {
+        drawShadow(sm, object, geometry, material, null);
+      }
+    }
+  }
+  JsValue children = object.children;
+  int l = children.length.toInt();
+  for (int i = 0; i < l; i++) renderObject(sm, children[i]);
+}
+
+void drawShadow(GLShadowMap sm, JsValue object, JsValue geometry, JsValue material, JsValue group) {
+  JsValue renderer = sm.renderer;
+  JsValue shadowCamera = sm.shadowCamera;
+  JsValue depthMaterial = getDepthMaterial(sm, object, material);
+  object.onBeforeShadow(renderer, object, sm.camera, shadowCamera, geometry, depthMaterial, group);
+  renderer.renderBufferDirect(shadowCamera, null, geometry, depthMaterial, object, group);
+  object.onAfterShadow(renderer, object, sm.camera, shadowCamera, geometry, depthMaterial, group);
+}
+
+void onMaterialDispose(GLShadowMap sm, JsValue event) {
+  JsValue material = event.target;
+  material.removeEventListener("dispose", sm.onDispose);
+  // remove the unique depth/distance materials used for shadow map rendering
+  if (sm.distanceFirst) {
+    dropVariant(sm.distanceCache, event);
+    dropVariant(sm.depthCache, event);
+  } else {
+    dropVariant(sm.depthCache, event);
+    dropVariant(sm.distanceCache, event);
+  }
+}
+
+void dropVariant(Map<string, JsValue> cache, JsValue event) {
+  string uuid = event.target.uuid as string;
+  JsValue? variant = cache.get(uuid);
+  if (variant != null) {
+    variant.dispose();
+    cache.delete(uuid);
+  }
+}

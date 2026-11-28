@@ -49,6 +49,10 @@ import { WebGLMorphtargets } from '../vendor/three/src/renderers/webgl/WebGLMorp
 import { WebGLUniformsGroups } from '../vendor/three/src/renderers/webgl/WebGLUniformsGroups.js';
 import { UniformsGroup } from '../vendor/three/src/core/UniformsGroup.js';
 import { Uniform } from '../vendor/three/src/core/Uniform.js';
+import { WebGLShadowMap } from '../vendor/three/src/renderers/webgl/WebGLShadowMap.js';
+import { Scene } from '../vendor/three/src/scenes/Scene.js';
+import { Mesh } from '../vendor/three/src/objects/Mesh.js';
+import * as threelilPublic from '../dist/three.module.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -403,7 +407,48 @@ const textureFrame = (T, n) => {
     return n;
   };
 };
+// Shadow pass per frame: n meshes (half with an alpha-tested map, so they use a depth-material variant) under
+// one directional and one point light (1 + 6 traversals), shadowMap.needsUpdate each frame. The renderer double's
+// renderBufferDirect only counts; GL methods do nothing. Each side's world is made of its own classes (threelil:
+// dist/three.module.js; upstream: vendor/three/src), as an app using the package would have.
+const shadowFrame = (T, n) => {
+  const { Scene, Mesh, BufferGeometry, BufferAttribute, MeshStandardMaterial, Texture, DirectionalLight, PointLight, PerspectiveCamera } = T.smNew ? threelilPublic
+    : { Scene: UScene, Mesh: UMesh, BufferGeometry: UBufferGeometry, BufferAttribute: UBufferAttribute, MeshStandardMaterial: UMeshStandardMaterial, Texture: UTexture, DirectionalLight: UDirectionalLight, PointLight: UPointLight, PerspectiveCamera: UPerspectiveCamera };
+  const gl = createFakeGL().gl;
+  for (const k in gl) if (typeof gl[k] === 'function' && k !== 'getParameter' && k !== 'getExtension') gl[k] = k.startsWith('create') ? () => ({}) : () => {};
+  const ext = { get: (name) => gl.getExtension(name), has: () => false };
+  let draws = 0;
+  let rt = null;
+  const renderer = { localClippingEnabled: false, getRenderTarget: () => rt, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+    setRenderTarget: (t) => { rt = t; }, clear: () => {}, renderBufferDirect: () => { draws++; } };
+  let sm, frame;
+  if (T.smNew) { const o = T.smNew(gl, ext, renderer, { maxTextureSize: 4096 }); sm = o.shadowMap; frame = o.frame; }
+  else {
+    const info = new WebGLInfo(gl); const attributes = new WebGLAttributes(gl); const bindingStates = new WebGLBindingStates(gl, attributes);
+    const objects = new WebGLObjects(gl, new WebGLGeometries(gl, attributes, info, bindingStates), attributes, bindingStates, info);
+    renderer.state = new WebGLState(gl, ext); renderer.properties = new WebGLProperties();
+    sm = new WebGLShadowMap(renderer, objects, { maxTextureSize: 4096 }); frame = (f) => { info.render.frame = f; };
+  }
+  sm.enabled = true;
+  const scene = new Scene();
+  const geos = []; for (let g = 0; g < 10; g++) { const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(9), 3)); geos.push(geo); }
+  const map = new Texture();
+  for (let i = 0; i < n; i++) {
+    const m = new MeshStandardMaterial(); if (i % 2) { m.map = map; m.alphaTest = 0.5; }
+    const mesh = new Mesh(geos[i % 10], m); mesh.position.set((i % 30) - 15, ((i / 30) | 0) % 30 - 15, -(i % 7)); mesh.castShadow = true; mesh.frustumCulled = false;
+    scene.add(mesh);
+  }
+  const d = new DirectionalLight(); d.castShadow = true; d.position.set(5, 10, 5); scene.add(d);
+  const p = new PointLight(); p.castShadow = true; p.position.set(0, 3, 0); scene.add(p);
+  const camera = new PerspectiveCamera(50, 1, 0.1, 100); camera.position.z = 30;
+  scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+  const lights = [d, p];
+  let f = 0;
+  return () => { frame(++f); sm.needsUpdate = true; draws = 0; sm.render(lights, scene, camera); return draws; };
+};
+const UScene = Scene, UMesh = Mesh, UBufferGeometry = BufferGeometry, UBufferAttribute = BufferAttribute, UMeshStandardMaterial = MeshStandardMaterial, UTexture = Texture, UDirectionalLight = DirectionalLight, UPointLight = PointLight, UPerspectiveCamera = PerspectiveCamera;
 export const workloads = {
+  'shadow frame 1k': (T) => shadowFrame(T, 1000),
   'texture frame 1k': (T) => textureFrame(T, 1000),
   'morph frame 1k': (T) => morphFrame(T, 1000),
   'ubo frame 200': (T) => uboFrame(T, 200),

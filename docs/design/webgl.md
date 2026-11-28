@@ -408,6 +408,22 @@ program differs only in whitespace; the brief does not fix the assembled program
 `virtual`: the compiler accepts `virtual` only on a sealed class, and subclass overrides from JS still work
 because calls go through the prototype.
 
+### Shadow maps (round 13, `src/renderers/webgl/ShadowMap.lil`)
+
+`GLShadowMap` is a record in place of the factory closure. `renderer.shadowMap` is the plain object
+`publicShadowMap` returns, with upstream's own keys in order (`enabled`, `autoUpdate`, `needsUpdate`, `type`,
+`render`); every place upstream reads `this.type` reads that object again, so user writes between lights are seen.
+State, properties and objects are the native `GLState`/`GLProperties`/`GLObjects`; the renderer stays a JsValue.
+The traversal context (camera, shadow camera, light, frustum, layers mask, VSM flag, point-light flag) lives in
+record fields, not recursion arguments, and `Layers.test` is inlined as a mask `&`. Construction order matches
+upstream (depth material, distance material, the VSM ShaderMaterial and its clone, the full-screen
+BufferGeometry/BufferAttribute/Mesh), so ids and uuids are the same. The variant caches are two typed
+`Map<string, JsValue>`s keyed by material uuid, and `distanceFirst` keeps upstream's for…in order on dispose.
+Cube faces read a 36-entry direction/up table and add each component (`+ 0` turns -0 into +0 as upstream's
+`Vector3.add` does). The VSM GLSL is upstream's string byte for byte: a whitespace-compacted copy was 123 B
+smaller raw, but `material.fragmentShader` is user-visible and the differential flagged it, so it was dropped.
+A compare-before-store pass over the variant material's fields gave no gain (ratio 1.00) and was reverted.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -733,3 +749,29 @@ test entry's upstream-shaped wrapper object.
 
 - Constructor speed (Node, min of 40 runs × 2,000 constructions, load 7.6): 0.95 / 1.00 / 1.00 / 1.00
   (2D / array / 3D / cube). The time is in core's `RenderTarget` and `Texture` constructors, which another lane owns.
+
+### Round 13: shadow maps
+
+- Differential `webgl-ShadowMap`: 400 cases, 6,256 steps over a seeded world built from upstream classes on both
+  sides (render, shadow-map type/flags, light/object moves, material edits and dispose, reversed depth, local
+  clipping, render target, per-shadow flags, point-light distance, map resizes beyond maxTextureSize). Compared
+  per step: GL call stream, console, throws, every light shadow (map/mapPass/depth texture shape), the recorded
+  renderer calls (render target, clear, each renderBufferDirect with a material snapshot), modelViewMatrix,
+  material versions, disposed objects. 10,494 shadow draws, 4,425 GL calls, 175 warnings, 45 throws.
+  Mutants 25/25 caught via `UPSTREAM_MODULE`; the no-op control passes.
+- Size: marginal over the same tree whose entry already constructs every class the shadow map reaches
+  (depth/distance/shader materials, BufferGeometry, BufferAttribute, Mesh, the 2D and cube render targets,
+  depth textures) (420,777 / 107,860 / 88,218), effort 16. Upstream is WebGLShadowMap.js plus vsm.glsl,
+  esbuild-minified with the other imports external, appended to that bundle.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +9,163 | +3,139 | +2,693 |
+| threelil | +8,161 | +2,845 | +2,330 |
+| ratio | 0.89 | 0.91 | 0.87 |
+
+- Speed, `shadow frame 1k` (Node, noop GL, 1k meshes, half alpha-tested, directional + point light,
+  needsUpdate every frame): 0.938 at load 7–10 with each side's own world classes (threelil from dist); 1.00–1.015
+  when both worlds use upstream classes, so the shadow map itself is at parity and the gain is in core classes.
+  At load 40–50 the paired in-process A/B swings 0.99–1.08. The shared drawShadow helper and the cube table
+  against the pre-refactor build: 0.91–0.99 (not slower).

@@ -291,3 +291,26 @@ export JsValue texNew(JsValue gl, JsValue parameters, JsValue getByteLength) {
   o.frame = ((float f) => { r.frame = f; }) as JsValue;
   return o;
 }
+
+import { GLShadowMap, newShadowMap, publicShadowMap } from "../../src/renderers/webgl/ShadowMap.lil";
+import { GLObjects as SMObjects, newObjects as smNewObjects, newGeometries as smNewGeometries, GLAttributes as SMAttributes, GLBindings as SMBindings } from "../../src/renderers/webgl/Buffers.lil";
+// Upstream's WebGLShadowMap(renderer, objects, capabilities) over native state / properties / objects on `gl`:
+// { shadowMap, state, properties, frame(f) }. `renderer` is the test's recording double; the test hands it
+// `state` and `properties` so its own reads see the same native objects.
+export JsValue smNew(JsValue gl, JsValue extensions, JsValue renderer, JsValue capabilities) {
+  InfoRender r = new InfoRender();
+  InfoMemory m = new InfoMemory();
+  SMAttributes at = new SMAttributes(gl);
+  SMBindings b = new SMBindings(gl, at);
+  SMObjects ob = smNewObjects(smNewGeometries(gl, at, m, b), at, b, r);
+  TexState st = newState(gl, extensions);
+  TexProps p = new TexProps();
+  JsValue o = JS.object();
+  o.state = publicState(st);
+  o.properties = texPublicProperties(p);
+  renderer.state = o.state;
+  renderer.properties = o.properties;
+  o.shadowMap = publicShadowMap(newShadowMap(renderer, ob, capabilities, st, p));
+  o.frame = ((float f) => { r.frame = f; }) as JsValue;
+  return o;
+}
