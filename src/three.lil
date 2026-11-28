@@ -132,11 +132,11 @@ export constructor InstancedInterleavedBuffer;
 // --- lane loaders ---
 import { Cache } from "./loaders/Cache.lil";
 import { LoadingManager, DefaultLoadingManager } from "./loaders/LoadingManager.lil";
-import { Loader } from "./loaders/Loader.lil";
-import { LoaderUtils } from "./loaders/LoaderUtils.lil";
+import { Loader, initLoaderABI } from "./loaders/Loader.lil";
+import { LoaderUtils, initLoaderUtilsABI } from "./loaders/LoaderUtils.lil";
 import { FileLoader } from "./loaders/FileLoader.lil";
 import { ImageLoader } from "./loaders/ImageLoader.lil";
-import { AudioContext } from "./audio/AudioContext.lil";
+import { AudioContext, initAudioContextABI } from "./audio/AudioContext.lil";
 import { AudioLoader } from "./loaders/AudioLoader.lil";
 import { ImageBitmapLoader } from "./loaders/ImageBitmapLoader.lil";
 import { AnimationLoader } from "./loaders/AnimationLoader.lil";
@@ -171,8 +171,11 @@ export constructor FileLoader;
 export constructor ImageLoader;
 export constructor LoadingManager;
 export constructor Loader;
+initLoaderABI();
 export constructor LoaderUtils;
+initLoaderUtilsABI();
 export constructor AudioContext;
+initAudioContextABI();
 // --- end lane loaders ---
 // --- lane shaders ---
 import { ShaderChunk } from "./renderers/shaders/ShaderChunk.lil";

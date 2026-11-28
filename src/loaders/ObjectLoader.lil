@@ -11,7 +11,7 @@ import { Loader } from "./Loader.lil";
 import { FileLoader } from "./FileLoader.lil";
 import { ImageLoader } from "./ImageLoader.lil";
 import { LoadingManager } from "./LoadingManager.lil";
-import { LoaderUtils } from "./LoaderUtils.lil";
+import { extractUrlBase } from "./LoaderUtils.lil";
 import { MaterialLoader } from "./MaterialLoader.lil";
 import { BufferGeometryLoader } from "./BufferGeometryLoader.lil";
 import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
@@ -254,7 +254,7 @@ export class ObjectLoader extends Loader {
 
   JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
     JsValue scope = this as JsValue;
-    JsValue path = if (this.path === "") { (LoaderUtils as JsValue).extractUrlBase(url) } else { this.path };
+    JsValue path = if (this.path === "") { extractUrlBase(url) } else { this.path };
     if (!(this.resourcePath as bool)) this.resourcePath = path;
     FileLoader loader = new FileLoader(this.manager);
     loader.setPriority(this.priority);
@@ -285,7 +285,7 @@ export class ObjectLoader extends Loader {
   override JsValue loadAsync(JsValue url, JsValue onProgress) {
     JsValue scope = this as JsValue;
     return new Promise((JsValue resolve, JsValue reject) => {
-      JsValue path = if (scope.path === "") { (LoaderUtils as JsValue).extractUrlBase(url) } else { scope.path };
+      JsValue path = if (scope.path === "") { extractUrlBase(url) } else { scope.path };
       if (!(scope.resourcePath as bool)) scope.resourcePath = path;
       FileLoader loader = new FileLoader(scope.manager);
       loader.setPriority(scope.priority);

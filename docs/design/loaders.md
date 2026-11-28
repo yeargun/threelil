@@ -464,3 +464,39 @@ BGL 2k small 0.922, MaterialLoader 2k 0.819. The remaining losing rows are not i
   its own (21 medians). A plain 201-node Object3D tree is 1.03/1.00. That makes it noise.
 - `Audio: construct + play/pause/stop` 1.028: the emitted constructor is upstream's field list as written, after
   `Object3D`'s super call.
+
+## Round 14: pure-ABI statics into `init*ABI()`, first closed-world loaders app
+
+L7 is still open on this binary (3cbdfd53): the leaf `export constructor X;` lines stay. The materials lane
+measured them as free in a closed app. So the pure-leaf rule comes down to the leaf's top-level installs. This
+round moves the three that are public ABI only:
+- `Loader.DEFAULT_MATERIAL_NAME` → `initLoaderABI()`. Nothing in `src` reads it; GLTFLoader reads it in an open app.
+- `LoaderUtils.extractUrlBase/resolveURL` → `initLoaderUtilsABI()`. ObjectLoader's two `LoaderUtils.extractUrlBase(url)`
+  calls now go to the module function directly (a static call instead of a property lookup on the class).
+- `AudioContext.getContext/setContext` → `initAudioContextABI()`. AudioListener calls the module `getContext()`, as
+  AudioLoader already did.
+
+`src/three.lil` calls each init right after its `export constructor`, so the classes' own-key order is unchanged.
+Kept on purpose, because they are behaviour in a closed app too: Loader's `load`/`parse`/`abort` prototype stubs
+(`loadAsync` and subclasses dispatch through them), `MaterialLoader.createMaterialFromType`/`registerMaterial` (the
+instance method dispatches through the static, as upstream), `Audio.prototype.copy`, the `abortController`
+accessor (FileLoader/ImageBitmapLoader read it), and `DefaultLoadingManager`.
+
+Public build, same binary, base = a fresh build of 6739590 (equal to main's committed dist this time),
+raw / gzip -9 / brotli 11: 557,681/143,240/117,644 → 557,601/143,240/117,568 (−80/0/−76).
+
+**Closed-world app** `test/loaders/closed/app.lil` parses a small upstream-toJSON scene (`scene.mjs`: Scene with
+fog, a BoxGeometry/MeshStandardMaterial mesh, a PointLight with its shadow camera) and prints five reads. The JS twin
+`app.mjs` does the same against `three`; `scripts/loaders/twin-size.mjs` bundles it with Vite (Rolldown + Oxc, es2022).
+- Twin: 297,962/77,240/63,712, prints `2 4 3 0.5 100`.
+- LilScript app: 290,084/84,596/69,812 before this change → 289,953/84,444/69,617 after (−131/−152/−195).
+  The `DEFAULT_MATERIAL_NAME`, `extractUrlBase` and `AudioContext` statics are gone from the app. That makes it
+  2.7% smaller raw than the twin, but 9.3% larger in gzip and 9.3% larger in brotli: a loss.
+- **The app does not run**: `TypeError: BoxGeometry.fromJSON is not a function`. The geometry lane moved every
+  geometry `fromJSON` static into `init<File>ABI()` (Primitives, Radial, Polyhedra, Profiles, Shapes, Derived).
+  ObjectLoader dispatches through those statics, as upstream's `Geometries[type].fromJSON(data, shapes)` does, so in
+  a closed app no built-in geometry parses. Calling `initPrimitivesABI()` from the app makes it print
+  `2 4 3 0.5 100`, the same as upstream, at 290,224/84,499/69,669. The geometry lane owns the fix. Either the
+  `fromJSON` statics go back to being top-level installs (behaviour, like `AnimationClip.parse` in the animation
+  lane), or the geometry files export their fromJSON functions so ObjectLoader can call them directly (the
+  `registerGeometry` path still dispatches through the class).

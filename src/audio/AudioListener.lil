@@ -4,7 +4,7 @@ import { Quaternion } from "../math/Quaternion.lil";
 import { Matrix4 } from "../math/Matrix4.lil";
 import { Timer } from "../core/Timer.lil";
 import { Object3D, object3DUpdateMatrixWorld } from "../core/Object3D.lil";
-import { AudioContext } from "./AudioContext.lil";
+import { getContext } from "./AudioContext.lil";
 
 Vector3 _position = new Vector3();
 Quaternion _quaternion = new Quaternion();
@@ -17,7 +17,7 @@ export class AudioListener extends Object3D {
     super();
     JsValue self = this as JsValue;
     self.type = "AudioListener";
-    JsValue context = (AudioContext as JsValue).getContext();
+    JsValue context = getContext();
     self.context = context;
     JsValue gain = context.createGain();
     self.gain = gain;

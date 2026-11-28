@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 117644,
-          "raw_row": 557681
+          "row": 117568,
+          "raw_row": 557601
         }
       ],
       "files": [
@@ -184,16 +184,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 557681,
-          "codec_bytes": 117644,
-          "sha256": "cae4eadf8c5f599dbd32482900d4994598715290489d68e0bb042c8ca9412b31"
+          "bytes": 557601,
+          "codec_bytes": 117568,
+          "sha256": "888f4d9a0ed43b5a62331145ead4e862e216cc9cf88f4e856c0acea71279c3c4"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 117644,
-      "rows_total": 117644,
+      "codec_total": 117568,
+      "rows_total": 117568,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -244,7 +244,7 @@
       ]
     }
   ],
-  "source_sha256": "9d7c35dfa7157187ec2b01f712d92f8560584b318f2fad6e3d9a5dd4992c59de",
+  "source_sha256": "24c2166923d7f69ca6204afdb7e3253374614206765af7d812b532774b6caa01",
   "inputs": {
     "root": 0,
     "entries": [
@@ -256,8 +256,8 @@
     "modules": [
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/three.lil",
-        "bytes": 30370,
-        "sha256": "30858375969454862a472a200ef1083930dbfd551e2c8786ff67b6862984735c",
+        "bytes": 30488,
+        "sha256": "720b2a1092a6a230b4c79870255384d8a34ba485d399e4ba92006f765f5e0320",
         "dependencies": [
           1,
           5,
@@ -916,8 +916,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/Loader.lil",
-        "bytes": 2964,
-        "sha256": "7c3d2ca49d09557f4311e2f595a5db9533c5ed4f96575fe94a6a81fd93a5dcd7",
+        "bytes": 3114,
+        "sha256": "3143d5712161ee76ba0c58b8eea6fbd47868c9b5ba281edcffd71c07668b0f21",
         "dependencies": [
           2,
           49
@@ -926,8 +926,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/LoaderUtils.lil",
-        "bytes": 1654,
-        "sha256": "ffb1f3ff86ccf78635cd4224885cdccb8ffcb54fb0768aa6517497c7317a39aa",
+        "bytes": 1788,
+        "sha256": "1c45d68bfd385b0e20bd6ed62089725bf49a163f84ae467534507bc2e18507f0",
         "dependencies": [
           2
         ],
@@ -957,8 +957,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/audio/AudioContext.lil",
-        "bytes": 932,
-        "sha256": "c0abbdf0bf33f044874ad386a7349c03f6488fa9fe1603bd56219cb4cb76a4e4",
+        "bytes": 1078,
+        "sha256": "32f38ed0d143ad0bd131c2f9eba2a1e2d7da379bb70183e5cbe9da2a41cd1d79",
         "dependencies": [
           2
         ],
@@ -1364,8 +1364,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/ObjectLoader.lil",
-        "bytes": 38388,
-        "sha256": "197c109c8fc1ec32f83b33830c9dd33ee82677aa9e8f1118d9bd20a29829573d",
+        "bytes": 38341,
+        "sha256": "3275b103ec30d77139e3dea97a1ffc0db50f4e8cd3be31710fe4925760cb4f46",
         "dependencies": [
           2,
           50,
@@ -2012,8 +2012,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/audio/AudioListener.lil",
-        "bytes": 3759,
-        "sha256": "a46fd153df5664a976ff7f620f9ac79e0ae1c4d82f144273b5894a6c0e77faf3",
+        "bytes": 3731,
+        "sha256": "1653531f7aa3d18582b7a18cd6456f6954dfcd26c435d037ac4ff0d98ce3c8b9",
         "dependencies": [
           5,
           6,

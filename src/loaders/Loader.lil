@@ -87,4 +87,8 @@ defineMethod(_proto, "load", ((this JsValue self) => undefined) as JsValue);
 defineMethod(_proto, "parse", ((this JsValue self) => undefined) as JsValue);
 // Overridden by FileLoader and others (a declared method could not be shadowed by a LilScript subclass).
 defineMethod(_proto, "abort", ((this JsValue self) => self) as JsValue);
-(Loader as JsValue).DEFAULT_MATERIAL_NAME = "__DEFAULT";
+
+// Public ABI only (no internal reader): installed by src/three.lil, so a closed app that never reads it drops it.
+export void initLoaderABI() {
+  (Loader as JsValue).DEFAULT_MATERIAL_NAME = "__DEFAULT";
+}

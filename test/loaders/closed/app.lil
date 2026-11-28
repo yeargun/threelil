@@ -1,0 +1,9 @@
+// Closed-world loaders app: ObjectLoader.parse of a small upstream-toJSON scene (scene.mjs), five reads.
+// Its JS twin (app.mjs) is the same program against `three`, bundled for the comparison.
+import { ObjectLoader } from "../../../src/loaders/ObjectLoader.lil";
+extern JsValue console;
+extern JsValue JSON;
+
+JsValue scene = new ObjectLoader(undefined).parse(JSON.parse("{\"metadata\":{\"version\":4.7,\"type\":\"Object\",\"generator\":\"Object3D.toJSON\"},\"geometries\":[{\"uuid\":\"g1\",\"type\":\"BoxGeometry\",\"width\":1,\"height\":2,\"depth\":3,\"widthSegments\":1,\"heightSegments\":1,\"depthSegments\":1}],\"materials\":[{\"uuid\":\"m1\",\"type\":\"MeshStandardMaterial\",\"color\":16711680,\"roughness\":0.5,\"metalness\":0.25,\"emissive\":0,\"envMapRotation\":[0,0,0,\"XYZ\"],\"envMapIntensity\":1,\"blendColor\":0}],\"object\":{\"uuid\":\"s1\",\"type\":\"Scene\",\"layers\":1,\"matrix\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],\"up\":[0,1,0],\"fog\":{\"type\":\"Fog\",\"name\":\"\",\"color\":16777215,\"near\":1,\"far\":100},\"backgroundRotation\":[0,0,0,\"XYZ\"],\"environmentRotation\":[0,0,0,\"XYZ\"],\"children\":[{\"uuid\":\"o1\",\"type\":\"Mesh\",\"name\":\"box\",\"layers\":1,\"matrix\":[1,0,0,0,0,1,0,0,0,0,1,0,2,3,4,1],\"up\":[0,1,0],\"geometry\":\"g1\",\"material\":\"m1\"},{\"uuid\":\"l1\",\"type\":\"PointLight\",\"layers\":1,\"matrix\":[1,0,0,0,0,1,0,0,0,0,1,0,0,5,0,1],\"up\":[0,1,0],\"color\":16777215,\"intensity\":2,\"distance\":0,\"decay\":2,\"shadow\":{\"camera\":{\"uuid\":\"c1\",\"type\":\"PerspectiveCamera\",\"layers\":1,\"fov\":90,\"zoom\":1,\"near\":0.5,\"far\":500,\"focus\":10,\"aspect\":1,\"filmGauge\":35,\"filmOffset\":0}}}]}}"), undefined);
+JsValue box = scene.getObjectByName("box");
+console.log(scene.children.length, box.position.z, box.geometry.parameters.depth, box.material.roughness, scene.fog.far);
