@@ -64,3 +64,20 @@ empty `json` and 10,474 ns with a full one, against 27 / 424 ns for upstream's 1
 this.k = json.k;` statements (V8 megamorphic keyed ICs). The table was 3.6 KB raw smaller. The port uses the named
 form (Material.fromJSON). A compiler that unrolled a loop over a constant string table into named accesses (or a
 `static for` construct) would give both.
+
+## 1 (cont.). Pre-fill is observable: JS subclass accessors see the default writes (round 3)
+
+```js
+class LineLike extends ShaderMaterial {           // examples/jsm/lines/LineMaterial.js does this
+  get linewidth() { return this.uniforms.linewidth.value; }
+  set linewidth(v) { if (!this.uniforms.linewidth) return; this.uniforms.linewidth.value = v; }
+}
+new LineLike();   // upstream: fine. threelil with declared fields: TypeError (uniforms pre-filled as null)
+```
+
+The pre-fill writes `this.uniforms = null` and `this.linewidth = 0` before the real statements, so the setter runs on
+`null`. More generally every prototype accessor of a JS subclass is called once more, with the default, for every
+declared field. So this is a correctness issue, not only bytes: when a published class can be subclassed from JS,
+derived-class `init` must write each field exactly once, in source order. The port now declares no fields in derived
+classes (docs/design/materials.md §7, `// compiler-issue: 1` in Materials.lil, ShaderMaterial.lil and the texture
+subclasses), which costs the typed subclass fields until this is fixed. Test: test/differential/subclass-setters.diff.mjs.

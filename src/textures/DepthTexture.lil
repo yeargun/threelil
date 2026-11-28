@@ -1,4 +1,5 @@
 // Ports of DepthTexture and CubeDepthTexture (three r187).
+// compiler-issue: 1. Derived texture classes declare no fields (pre-fill is observable, docs/design/materials.md §7).
 import { Object, defineAccessor } from "../host.lil";
 import { Texture } from "./Texture.lil";
 import { TextureSource } from "./TextureSource.lil";
@@ -13,54 +14,52 @@ JsValue depthImage(JsValue width, JsValue height, JsValue format, JsValue depth)
   if (format !== DepthFormat && format !== DepthStencilFormat) {
     throw new Error("THREE.DepthTexture: format must be either THREE.DepthFormat or THREE.DepthStencilFormat");
   }
-  return JS.object("width", width, "height", height, "depth", depth);
+  return object{ width: width, height: height, depth: depth };
 }
 
 export class DepthTexture extends Texture {
-  bool isDepthTexture;
-  JsValue compareFunction;
-
   init(JsValue width, JsValue height, JsValue type = UnsignedIntType, JsValue mapping = undefined, JsValue wrapS = undefined,
        JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
        JsValue anisotropy = undefined, JsValue format = DepthFormat, JsValue depth = 1) {
     super(depthImage(width, height, format, depth), mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    this.isDepthTexture = true;
+    JsValue self = this as JsValue;
+    self.isDepthTexture = true;
     this.flipY = false;
     this.generateMipmaps = false;
-    this.compareFunction = null;
+    self.compareFunction = null;
   }
 
   override Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
     _texBase.copy.call(this, source);
-    this.source = new TextureSource(Object.assign(JS.object(), source.image)); // see #30540
-    this.compareFunction = source.compareFunction;
+    this.source = new TextureSource(Object.assign(object{}, source.image)); // see #30540
+    self.compareFunction = source.compareFunction;
     return this;
   }
 
   override JsValue toJSON(JsValue meta) {
+    JsValue self = this as JsValue;
     JsValue data = _texBase.toJSON.call(this, meta);
-    data.compareFunction = this.compareFunction;
+    data.compareFunction = self.compareFunction;
     return data;
   }
 }
 export constructor DepthTexture;
 
 JsValue cubeImages(JsValue size) {
-  JsValue image = JS.object("width", size, "height", size, "depth", 1);
+  JsValue image = object{ width: size, height: size, depth: 1 };
   return [image, image, image, image, image, image] as JsValue;
 }
 
 export class CubeDepthTexture extends DepthTexture {
-  bool isCubeDepthTexture;
-  bool isCubeTexture;
-
   init(JsValue size, JsValue type = UnsignedIntType, JsValue mapping = CubeReflectionMapping, JsValue wrapS = undefined,
        JsValue wrapT = undefined, JsValue magFilter = NearestFilter, JsValue minFilter = NearestFilter,
        JsValue anisotropy = undefined, JsValue format = DepthFormat) {
     super(size, size, type, mapping, wrapS, wrapT, magFilter, minFilter, anisotropy, format);
-    (this as JsValue).image = cubeImages(size);
-    this.isCubeDepthTexture = true;
-    this.isCubeTexture = true;
+    JsValue self = this as JsValue;
+    self.image = cubeImages(size);
+    self.isCubeDepthTexture = true;
+    self.isCubeTexture = true;
   }
 }
 export constructor CubeDepthTexture;

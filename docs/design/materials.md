@@ -73,7 +73,8 @@ Size (prod, effort 16, whole bundle): 116,007 / 35,297 / 29,213 B (raw/gzip -9/b
   functions are shared module values instead of per-instance closures: not observable through the API).
   **Deviation**: it comes last in `Reflect.ownKeys` (upstream: after `ior`), because the derived-class pre-fill
   (compiler-issues/materials.md 1) creates every declared field before the `defineProperty` runs. Non-enumerable,
-  so `Object.keys`, for-in, JSON and spread are unchanged; goes away with issue 1.
+  so `Object.keys`, for-in, JSON and spread are unchanged; goes away with issue 1. *(Gone since round 3: derived
+  classes declare no fields, §7.)*
 - `toJSON`: the 43 always-written keys are one object literal (`metadata` first, as upstream); the ~120
   conditional ones walk a key table (spec string split once at module start into char-code kinds and keys), in
   upstream's statement order, so the output key order is upstream's. Reads each property once instead of up to
@@ -82,7 +83,7 @@ Size (prod, effort 16, whole bundle): 116,007 / 35,297 / 29,213 B (raw/gzip -9/b
 - `fromJSON`: named statements as upstream. A key table was 3.6 KB raw smaller but 25x slower (2,074 / 10,474 ns
   per call for empty / full json vs upstream 27 / 424 ns; now 26 / 395 ns): keyed access misses V8's inline
   caches (compiler-issues/materials.md 6). ObjectLoader.parse is a published benchmark, so speed wins.
-- Subclasses (15 in `Materials.lil`, ShaderMaterial + RawShaderMaterial in `ShaderMaterial.lil`) declare their
+- *(Superseded by §7: subclasses no longer declare fields.)* Subclasses (15 in `Materials.lil`, ShaderMaterial + RawShaderMaterial in `ShaderMaterial.lil`) declare their
   fields typed (`Color`, `Vector2`, `Euler`, `float`, `int` for `combine`/`normalMapType`/`depthPacking`, maps
   `JsValue`), end construction with `setValues(parameters)` through the value, and call the parent's `copy` as
   `Parent.prototype.copy.call(this, source)` (= upstream `super.copy`, looked up at call time). They still pay the
@@ -112,3 +113,44 @@ guards at call time as upstream (an undeclared extern global throws on read, com
 catches and reads that as "undefined"). `getDataURL` is a private copy of `ImageUtils.getDataURL` until the
 geometry lane converts `src/extras/ImageUtils.js`; then TextureSource calls that one. `JSON` is an extern here
 until `src/host.lil` (core lane) grows one.
+
+## 6. R12 object literals, descriptor defaults (round 3)
+
+All 54 `JS.object(...)` calls in the slice are now R12 literals (`object{ k: v }`); dist is byte-identical. The
+brief's "omit false defaults in `Object.defineProperty` descriptors" was measured on Texture's and Source's `id`
+(`{value, writable:false, enumerable:false, configurable:false}` → `{value}`, same property): raw -84, gzip +21,
+brotli +162 B, because five other sites in the bundle spell the full descriptor and the two copies compress for
+free. Kept the full descriptor there. The reverse (Material's `{value}` spelled out in full) is +42 / +1 / +159 B,
+so Material keeps `{value}`. Whole bundle unchanged: 406,400 / 96,514 / 79,975 B.
+
+## 7. Derived classes declare no fields (round 3): pre-fill was a behaviour bug
+
+The render suite found it: `webgl_lines_fat` threw "Cannot read properties of null (reading 'linewidth')".
+examples/jsm/lines/LineMaterial.js extends ShaderMaterial with prototype accessors (`linewidth`, `opacity`, ...);
+its `linewidth` setter reads `this.uniforms.linewidth`. The derived-class pre-fill (compiler-issues/materials.md 1)
+wrote `this.uniforms = null; ...; this.linewidth = 0` right after `super()`, before upstream's `uniforms = {}`, so the
+setter threw. Any JS subclass with an accessor on a construction field sees the same extra calls with defaults
+(`isX = false`, `color = null`, ...): measured on all 32 classes with a logging subclass, 23 differed.
+
+Shape adopted (marked `// compiler-issue: 1`): every *derived* class of the slice (15 materials, ShaderMaterial,
+RawShaderMaterial, 13 textures) declares no fields; `init` binds `JsValue self = this as JsValue` after `super(...)` and
+writes upstream's statements in upstream's order through it; `copy` assigns the source values as upstream does (no
+casts). Base classes (Material, Texture, TextureSource) keep their typed fields: a base class has no pre-fill. The
+renderer-facing per-draw fields (webgl.md §2: blending, side, depth*, stencil*, version, flags) are Material's and
+stay typed; the subclass fields (`color`, maps, scalars of refreshUniforms*) are read through a material value whose
+class the renderer cannot know statically anyway. Restore typed declarations when issue 1 is fixed.
+
+Effects, all measured:
+- New test `test/differential/subclass-setters.diff.mjs`: 32 classes construct with upstream's setter calls, plus a
+  LineMaterial-like ShaderMaterial subclass (fails on the previous dist).
+- Own-key order: MeshPhysicalMaterial's `reflectivity` is now where upstream has it (the §4 deviation is gone; the
+  materials differential no longer exempts it). `id` last remains (§3).
+- Size, whole bundle (prod, effort 16, gzip -9, brotli -Z): 406,400 / 96,506 / 79,975 → 398,801 / 95,986 / 79,796 B
+  (raw -7,599, gzip -520, brotli -179); the pre-fill writes are gone.
+- Speed (`benchmarks/run.mjs materials --runs 5`, A/B against the previous dist twice, load avg 18 on 12 cores):
+  within noise. Basic construct 0.88–0.95, Standard construct+params 0.97–1.04, Physical construct 0.23–0.30, clone
+  0.97–1.11, setValues 1.00–1.06 (both builds in the same ranges).
+- Render suite: `webgl_lines_fat` now equal (0 px). The 11 examples that still differ on main (camera,
+  instancing_dynamic/performance, postprocessing, postprocessing_outline, points_sprites, points_billboards,
+  buffergeometry_points/lines, sprites, interactive_cubes) differ identically (same pixel counts) with every
+  material/texture export removed from the artifact, i.e. served from upstream: not this slice.

@@ -95,7 +95,7 @@ export sealed class Texture {
     this.flipY = true;
     this.unpackAlignment = 4; // valid values: 1, 2, 4, 8 (see http://www.khronos.org/opengles/sdk/docs/man/xhtml/glPixelStorei.xml)
     this.colorSpace = colorSpace as string;
-    this.userData = JS.object();
+    this.userData = object{};
     this.updateRanges = [] as JsValue;
     this.version = 0.0;
     this.onUpdate = null;
@@ -108,7 +108,7 @@ export sealed class Texture {
     // Last, so no call escapes `this` before the fields are written (a mid-init call makes the compiler
     // pre-fill them). Deviation: `id` comes last in Reflect.ownKeys (upstream: second); it is non-enumerable,
     // so Object.keys, for-in, JSON and spread are unchanged.
-    Object.defineProperty(this as JsValue, "id", JS.object("value", id, "writable", false, "enumerable", false, "configurable", false));
+    Object.defineProperty(this as JsValue, "id", object{ value: id, writable: false, enumerable: false, configurable: false });
   }
 
   void updateMatrix() {
@@ -117,7 +117,7 @@ export sealed class Texture {
   }
 
   void addUpdateRange(JsValue start, JsValue count) {
-    this.updateRanges.push(JS.object("start", start, "count", count));
+    this.updateRanges.push(object{ start: start, count: count });
   }
 
   void clearUpdateRanges() {
@@ -198,31 +198,31 @@ export sealed class Texture {
       return meta.textures[this.uuid];
     }
     JsValue self = this as JsValue;
-    JsValue output = JS.object(
-      "metadata", JS.object("version", 4.7, "type", "Texture", "generator", "Texture.toJSON"),
-      "uuid", self.uuid,
-      "name", self.name,
-      "image", self.source.toJSON(meta).uuid,
-      "mapping", self.mapping,
-      "channel", self.channel,
-      "repeat", [self.repeat.x, self.repeat.y],
-      "offset", [self.offset.x, self.offset.y],
-      "center", [self.center.x, self.center.y],
-      "rotation", self.rotation,
-      "wrap", [self.wrapS, self.wrapT],
-      "format", self.format,
-      "internalFormat", self.internalFormat,
-      "type", self.type,
-      "normalized", self.normalized,
-      "colorSpace", self.colorSpace,
-      "minFilter", self.minFilter,
-      "magFilter", self.magFilter,
-      "anisotropy", self.anisotropy,
-      "flipY", self.flipY,
-      "generateMipmaps", self.generateMipmaps,
-      "mipmapsAutoUpdate", self.mipmapsAutoUpdate,
-      "premultiplyAlpha", self.premultiplyAlpha,
-      "unpackAlignment", self.unpackAlignment);
+    JsValue output = object{
+      metadata: object{ version: 4.7, type: "Texture", generator: "Texture.toJSON" },
+      uuid: self.uuid,
+      name: self.name,
+      image: self.source.toJSON(meta).uuid,
+      mapping: self.mapping,
+      channel: self.channel,
+      repeat: [self.repeat.x, self.repeat.y],
+      offset: [self.offset.x, self.offset.y],
+      center: [self.center.x, self.center.y],
+      rotation: self.rotation,
+      wrap: [self.wrapS, self.wrapT],
+      format: self.format,
+      internalFormat: self.internalFormat,
+      type: self.type,
+      normalized: self.normalized,
+      colorSpace: self.colorSpace,
+      minFilter: self.minFilter,
+      magFilter: self.magFilter,
+      anisotropy: self.anisotropy,
+      flipY: self.flipY,
+      generateMipmaps: self.generateMipmaps,
+      mipmapsAutoUpdate: self.mipmapsAutoUpdate,
+      premultiplyAlpha: self.premultiplyAlpha,
+      unpackAlignment: self.unpackAlignment };
     if (Object.keys(self.userData).length > 0) output.userData = self.userData;
     if (!isRootObject) {
       meta.textures[this.uuid] = output;
@@ -231,7 +231,7 @@ export sealed class Texture {
   }
 
   virtual void dispose() {
-    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+    (this as JsValue).dispatchEvent(object{ type: "dispose" });
   }
 
   JsValue transformUv(JsValue uv) {

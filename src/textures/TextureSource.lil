@@ -21,7 +21,7 @@ export class TextureSource {
     this.dataReady = true;
     this.version = 0.0;
     // Last, so the fields are not pre-filled (see Texture); `id` is non-enumerable, last in Reflect.ownKeys.
-    Object.defineProperty(this as JsValue, "id", JS.object("value", _sourceId, "writable", false, "enumerable", false, "configurable", false));
+    Object.defineProperty(this as JsValue, "id", object{ value: _sourceId, writable: false, enumerable: false, configurable: false });
     _sourceId += 1.0;
   }
 
@@ -44,7 +44,7 @@ export class TextureSource {
     if (!isRootObject && meta.images[this.uuid] !== undefined) {
       return meta.images[this.uuid];
     }
-    JsValue output = JS.object("uuid", this.uuid, "url", "");
+    JsValue output = object{ uuid: this.uuid, url: "" };
     JsValue data = this.data;
     if (data !== null) {
       JsValue url = undefined;
@@ -80,11 +80,14 @@ JsValue serializeImage(JsValue image) {
   }
   if (image.data.truthy()) {
     // images of DataTexture
-    return JS.object("data", _ArrayCtor["from"](image.data), "width", image.width, "height", image.height,
-      "type", image.data.constructor.name);
+    return object{
+      data: _ArrayCtor["from"](image.data),
+      width: image.width,
+      height: image.height,
+      type: image.data.constructor.name };
   }
   warn("Texture: Unable to serialize Texture.");
-  return JS.object();
+  return object{};
 }
 
 defineAccessor((TextureSource as JsValue).prototype, "needsUpdate", undefined,

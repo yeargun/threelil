@@ -1,5 +1,6 @@
 // Ports of the compressed textures of three r187: CompressedTexture, CompressedArrayTexture,
 // CompressedCubeTexture.
+// compiler-issue: 1. Derived texture classes declare no fields (pre-fill is observable, docs/design/materials.md §7).
 import { Texture } from "./Texture.lil";
 import { ClampToEdgeWrapping, CubeReflectionMapping } from "../constants.lil";
 
@@ -7,14 +8,13 @@ JsValue _texBase = (Texture as JsValue).prototype;
 JsValue _SetCtor = (new Set<JsValue>() as JsValue).constructor;
 
 export class CompressedTexture extends Texture {
-  bool isCompressedTexture;
-
   init(JsValue mipmaps = [] as JsValue, JsValue width = undefined, JsValue height = undefined, JsValue format = undefined,
        JsValue type = undefined, JsValue mapping = undefined, JsValue wrapS = undefined, JsValue wrapT = undefined,
        JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
     super(null, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
-    this.isCompressedTexture = true;
-    (this as JsValue).image = JS.object("width", width, "height", height);
+    JsValue self = this as JsValue;
+    self.isCompressedTexture = true;
+    self.image = object{ width: width, height: height };
     this.mipmaps = mipmaps;
     this.flipY = false;
     this.generateMipmaps = false;
@@ -23,43 +23,41 @@ export class CompressedTexture extends Texture {
 export constructor CompressedTexture;
 
 export class CompressedArrayTexture extends CompressedTexture {
-  bool isCompressedArrayTexture;
-  int wrapR;
-  JsValue layerUpdates;
-
   init(JsValue mipmaps, JsValue width, JsValue height, JsValue depth, JsValue format, JsValue type) {
     super(mipmaps, width, height, format, type);
-    this.isCompressedArrayTexture = true;
-    (this as JsValue).image.depth = depth;
-    this.wrapR = ClampToEdgeWrapping;
-    this.layerUpdates = new _SetCtor();
+    JsValue self = this as JsValue;
+    self.isCompressedArrayTexture = true;
+    self.image.depth = depth;
+    self.wrapR = ClampToEdgeWrapping;
+    self.layerUpdates = new _SetCtor();
   }
 
   override Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
     _texBase.copy.call(this, source);
-    this.wrapR = source.wrapR as int;
+    self.wrapR = source.wrapR;
     return this;
   }
 
   void addLayerUpdate(JsValue layerIndex) {
-    this.layerUpdates.add(layerIndex);
+    JsValue self = this as JsValue;
+    self.layerUpdates.add(layerIndex);
   }
 
   void clearLayerUpdates() {
-    this.layerUpdates.clear();
+    JsValue self = this as JsValue;
+    self.layerUpdates.clear();
   }
 }
 export constructor CompressedArrayTexture;
 
 export class CompressedCubeTexture extends CompressedTexture {
-  bool isCompressedCubeTexture;
-  bool isCubeTexture;
-
   init(JsValue images, JsValue format, JsValue type) {
     super(undefined, images[0].width, images[0].height, format, type, CubeReflectionMapping);
-    this.isCompressedCubeTexture = true;
-    this.isCubeTexture = true;
-    (this as JsValue).image = images;
+    JsValue self = this as JsValue;
+    self.isCompressedCubeTexture = true;
+    self.isCubeTexture = true;
+    self.image = images;
   }
 }
 export constructor CompressedCubeTexture;

@@ -1,4 +1,5 @@
 // Ports of the data-backed textures of three r187: DataTexture, Data3DTexture, DataArrayTexture.
+// compiler-issue: 1. Derived texture classes declare no fields (pre-fill is observable, docs/design/materials.md §7).
 import { Texture } from "./Texture.lil";
 import { NearestFilter, ClampToEdgeWrapping } from "../constants.lil";
 
@@ -7,14 +8,13 @@ JsValue _texBase = (Texture as JsValue).prototype;
 JsValue _SetCtor = (new Set<JsValue>() as JsValue).constructor;
 
 export class DataTexture extends Texture {
-  bool isDataTexture;
-
   init(JsValue data = null, JsValue width = 1, JsValue height = 1, JsValue format = undefined, JsValue type = undefined,
        JsValue mapping = undefined, JsValue wrapS = undefined, JsValue wrapT = undefined, JsValue magFilter = NearestFilter,
        JsValue minFilter = NearestFilter, JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
     super(null, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
-    this.isDataTexture = true;
-    (this as JsValue).image = JS.object("data", data, "width", width, "height", height);
+    JsValue self = this as JsValue;
+    self.isDataTexture = true;
+    self.image = object{ data: data, width: width, height: height };
     this.generateMipmaps = false;
     this.flipY = false;
     this.unpackAlignment = 1;
@@ -23,59 +23,58 @@ export class DataTexture extends Texture {
 export constructor DataTexture;
 
 export class Data3DTexture extends Texture {
-  bool isData3DTexture;
-  int wrapR;
-
   init(JsValue data = null, JsValue width = 1, JsValue height = 1, JsValue depth = 1) {
     super(null);
-    this.isData3DTexture = true;
-    (this as JsValue).image = JS.object("data", data, "width", width, "height", height, "depth", depth);
+    JsValue self = this as JsValue;
+    self.isData3DTexture = true;
+    self.image = object{ data: data, width: width, height: height, depth: depth };
     this.magFilter = NearestFilter;
     this.minFilter = NearestFilter;
-    this.wrapR = ClampToEdgeWrapping;
+    self.wrapR = ClampToEdgeWrapping;
     this.generateMipmaps = false;
     this.flipY = false;
     this.unpackAlignment = 1;
   }
 
   override Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
     _texBase.copy.call(this, source);
-    this.wrapR = source.wrapR as int;
+    self.wrapR = source.wrapR;
     return this;
   }
 }
 export constructor Data3DTexture;
 
 export class DataArrayTexture extends Texture {
-  bool isDataArrayTexture;
-  int wrapR;
-  JsValue layerUpdates;
-
   init(JsValue data = null, JsValue width = 1, JsValue height = 1, JsValue depth = 1) {
     super(null);
-    this.isDataArrayTexture = true;
-    (this as JsValue).image = JS.object("data", data, "width", width, "height", height, "depth", depth);
+    JsValue self = this as JsValue;
+    self.isDataArrayTexture = true;
+    self.image = object{ data: data, width: width, height: height, depth: depth };
     this.magFilter = NearestFilter;
     this.minFilter = NearestFilter;
-    this.wrapR = ClampToEdgeWrapping;
+    self.wrapR = ClampToEdgeWrapping;
     this.generateMipmaps = false;
     this.flipY = false;
     this.unpackAlignment = 1;
-    this.layerUpdates = new _SetCtor();
+    self.layerUpdates = new _SetCtor();
   }
 
   override Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
     _texBase.copy.call(this, source);
-    this.wrapR = source.wrapR as int;
+    self.wrapR = source.wrapR;
     return this;
   }
 
   void addLayerUpdate(JsValue layerIndex) {
-    this.layerUpdates.add(layerIndex);
+    JsValue self = this as JsValue;
+    self.layerUpdates.add(layerIndex);
   }
 
   void clearLayerUpdates() {
-    this.layerUpdates.clear();
+    JsValue self = this as JsValue;
+    self.layerUpdates.clear();
   }
 }
 export constructor DataArrayTexture;

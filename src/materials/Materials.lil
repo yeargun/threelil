@@ -1,7 +1,9 @@
 // Ports of the material subclasses of three r187 (src/materials/*Material.js except Material and ShaderMaterial).
-// Each declares its fields typed (the renderer's refreshUniforms reads them) and its copy; construction ends in
-// `setValues(parameters)` through the value, as upstream (a JS subclass may override setValues). `super.copy()`
-// is the parent prototype's copy called on `this`, looked up at call time as upstream's `super.copy`.
+// compiler-issue: 1. The classes declare no fields: a derived class pre-fills every declared field right after
+// `super()`, which JS subclass accessors observe (docs/design/materials.md §7). Construction writes upstream's
+// statements in upstream's order through `self` and ends in `setValues(parameters)` through the value, as upstream
+// (a JS subclass may override setValues). `super.copy()` is the parent prototype's copy called on `this`, looked up
+// at call time as upstream's `super.copy`.
 import { Object, defineAccessor } from "../host.lil";
 import { clamp } from "../math/MathUtils.lil";
 import { Color } from "../math/Color.lil";
@@ -14,36 +16,29 @@ import { Material, defineThresholdAccessor } from "./Material.lil";
 JsValue _MaterialBase = (Material as JsValue).prototype;
 
 export class LineBasicMaterial extends Material {
-  bool isLineBasicMaterial;
-  Color color;
-  JsValue map;
-  float linewidth;
-  string linecap;
-  string linejoin;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isLineBasicMaterial = true;
+    JsValue self = this as JsValue;
+    self.isLineBasicMaterial = true;
     this.type = "LineBasicMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.linewidth = 1.0;
-    this.linecap = "round";
-    this.linejoin = "round";
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.linewidth = 1.0;
+    self.linecap = "round";
+    self.linejoin = "round";
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.linewidth = source.linewidth as float;
-    this.linecap = source.linecap as string;
-    this.linejoin = source.linejoin as string;
-    this.fog = source.fog as bool;
+    self.map = source.map;
+    self.linewidth = source.linewidth;
+    self.linecap = source.linecap;
+    self.linejoin = source.linejoin;
+    self.fog = source.fog;
     return this;
   }
 }
@@ -52,582 +47,431 @@ export constructor LineBasicMaterial;
 JsValue _LineBasicMaterialBase = (LineBasicMaterial as JsValue).prototype;
 
 export class LineDashedMaterial extends LineBasicMaterial {
-  bool isLineDashedMaterial;
-  float scale;
-  float dashSize;
-  float gapSize;
-
   init(JsValue parameters) {
     super(undefined);
-    this.isLineDashedMaterial = true;
+    JsValue self = this as JsValue;
+    self.isLineDashedMaterial = true;
     this.type = "LineDashedMaterial";
-    this.scale = 1.0;
-    this.dashSize = 3.0;
-    this.gapSize = 1.0;
-    (this as JsValue).setValues(parameters);
+    self.scale = 1.0;
+    self.dashSize = 3.0;
+    self.gapSize = 1.0;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _LineBasicMaterialBase.copy.call(this, source);
-    this.scale = source.scale as float;
-    this.dashSize = source.dashSize as float;
-    this.gapSize = source.gapSize as float;
+    self.scale = source.scale;
+    self.dashSize = source.dashSize;
+    self.gapSize = source.gapSize;
     return this;
   }
 }
 export constructor LineDashedMaterial;
 
 export class PointsMaterial extends Material {
-  bool isPointsMaterial;
-  Color color;
-  JsValue map;
-  JsValue alphaMap;
-  float size;
-  bool sizeAttenuation;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isPointsMaterial = true;
+    JsValue self = this as JsValue;
+    self.isPointsMaterial = true;
     this.type = "PointsMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.alphaMap = null;
-    this.size = 1.0;
-    this.sizeAttenuation = true;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.alphaMap = null;
+    self.size = 1.0;
+    self.sizeAttenuation = true;
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.alphaMap = source.alphaMap;
-    this.size = source.size as float;
-    this.sizeAttenuation = source.sizeAttenuation as bool;
-    this.fog = source.fog as bool;
+    self.map = source.map;
+    self.alphaMap = source.alphaMap;
+    self.size = source.size;
+    self.sizeAttenuation = source.sizeAttenuation;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor PointsMaterial;
 
 export class SpriteMaterial extends Material {
-  bool isSpriteMaterial;
-  Color color;
-  JsValue map;
-  JsValue alphaMap;
-  float rotation;
-  bool sizeAttenuation;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isSpriteMaterial = true;
+    JsValue self = this as JsValue;
+    self.isSpriteMaterial = true;
     this.type = "SpriteMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.alphaMap = null;
-    this.rotation = 0.0;
-    this.sizeAttenuation = true;
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.alphaMap = null;
+    self.rotation = 0.0;
+    self.sizeAttenuation = true;
     this.transparent = true;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.alphaMap = source.alphaMap;
-    this.rotation = source.rotation as float;
-    this.sizeAttenuation = source.sizeAttenuation as bool;
-    this.fog = source.fog as bool;
+    self.map = source.map;
+    self.alphaMap = source.alphaMap;
+    self.rotation = source.rotation;
+    self.sizeAttenuation = source.sizeAttenuation;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor SpriteMaterial;
 
 export class ShadowMaterial extends Material {
-  bool isShadowMaterial;
-  Color color;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isShadowMaterial = true;
+    JsValue self = this as JsValue;
+    self.isShadowMaterial = true;
     this.type = "ShadowMaterial";
-    this.color = new Color(0x000000, undefined, undefined);
+    self.color = new Color(0x000000, undefined, undefined);
     this.transparent = true;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.fog = source.fog as bool;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor ShadowMaterial;
 
 export class MeshBasicMaterial extends Material {
-  bool isMeshBasicMaterial;
-  Color color;
-  JsValue map;
-  JsValue lightMap;
-  float lightMapIntensity;
-  JsValue aoMap;
-  float aoMapIntensity;
-  JsValue specularMap;
-  JsValue alphaMap;
-  JsValue envMap;
-  Euler envMapRotation;
-  int combine;
-  float reflectivity;
-  float refractionRatio;
-  bool wireframe;
-  float wireframeLinewidth;
-  string wireframeLinecap;
-  string wireframeLinejoin;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshBasicMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshBasicMaterial = true;
     this.type = "MeshBasicMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1.0;
-    this.aoMap = null;
-    this.aoMapIntensity = 1.0;
-    this.specularMap = null;
-    this.alphaMap = null;
-    this.envMap = null;
-    this.envMapRotation = new Euler();
-    this.combine = MultiplyOperation;
-    this.reflectivity = 1.0;
-    this.refractionRatio = 0.98;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.lightMap = null;
+    self.lightMapIntensity = 1.0;
+    self.aoMap = null;
+    self.aoMapIntensity = 1.0;
+    self.specularMap = null;
+    self.alphaMap = null;
+    self.envMap = null;
+    self.envMapRotation = new Euler();
+    self.combine = MultiplyOperation;
+    self.reflectivity = 1.0;
+    self.refractionRatio = 0.98;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.wireframeLinecap = "round";
+    self.wireframeLinejoin = "round";
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity as float;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity as float;
-    this.specularMap = source.specularMap;
-    this.alphaMap = source.alphaMap;
-    this.envMap = source.envMap;
+    self.map = source.map;
+    self.lightMap = source.lightMap;
+    self.lightMapIntensity = source.lightMapIntensity;
+    self.aoMap = source.aoMap;
+    self.aoMapIntensity = source.aoMapIntensity;
+    self.specularMap = source.specularMap;
+    self.alphaMap = source.alphaMap;
+    self.envMap = source.envMap;
     self.envMapRotation.copy(source.envMapRotation);
-    this.combine = source.combine as int;
-    this.reflectivity = source.reflectivity as float;
-    this.refractionRatio = source.refractionRatio as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.wireframeLinecap = source.wireframeLinecap as string;
-    this.wireframeLinejoin = source.wireframeLinejoin as string;
-    this.fog = source.fog as bool;
+    self.combine = source.combine;
+    self.reflectivity = source.reflectivity;
+    self.refractionRatio = source.refractionRatio;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.wireframeLinecap = source.wireframeLinecap;
+    self.wireframeLinejoin = source.wireframeLinejoin;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshBasicMaterial;
 
 export class MeshDepthMaterial extends Material {
-  bool isMeshDepthMaterial;
-  int depthPacking;
-  JsValue map;
-  JsValue alphaMap;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  bool wireframe;
-  float wireframeLinewidth;
-
   init(JsValue parameters) {
     super();
-    this.isMeshDepthMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshDepthMaterial = true;
     this.type = "MeshDepthMaterial";
-    this.depthPacking = BasicDepthPacking;
-    this.map = null;
-    this.alphaMap = null;
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    (this as JsValue).setValues(parameters);
+    self.depthPacking = BasicDepthPacking;
+    self.map = null;
+    self.alphaMap = null;
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.depthPacking = source.depthPacking as int;
-    this.map = source.map;
-    this.alphaMap = source.alphaMap;
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
+    self.depthPacking = source.depthPacking;
+    self.map = source.map;
+    self.alphaMap = source.alphaMap;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
     return this;
   }
 }
 export constructor MeshDepthMaterial;
 
 export class MeshDistanceMaterial extends Material {
-  bool isMeshDistanceMaterial;
-  JsValue map;
-  JsValue alphaMap;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-
   init(JsValue parameters) {
     super();
-    this.isMeshDistanceMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshDistanceMaterial = true;
     this.type = "MeshDistanceMaterial";
-    this.map = null;
-    this.alphaMap = null;
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    (this as JsValue).setValues(parameters);
+    self.map = null;
+    self.alphaMap = null;
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.map = source.map;
-    this.alphaMap = source.alphaMap;
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
+    self.map = source.map;
+    self.alphaMap = source.alphaMap;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
     return this;
   }
 }
 export constructor MeshDistanceMaterial;
 
 export class MeshLambertMaterial extends Material {
-  bool isMeshLambertMaterial;
-  Color color;
-  JsValue map;
-  JsValue lightMap;
-  float lightMapIntensity;
-  JsValue aoMap;
-  float aoMapIntensity;
-  Color emissive;
-  float emissiveIntensity;
-  JsValue emissiveMap;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  JsValue specularMap;
-  JsValue alphaMap;
-  JsValue envMap;
-  Euler envMapRotation;
-  int combine;
-  float reflectivity;
-  float envMapIntensity;
-  float refractionRatio;
-  bool wireframe;
-  float wireframeLinewidth;
-  string wireframeLinecap;
-  string wireframeLinejoin;
-  bool flatShading;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshLambertMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshLambertMaterial = true;
     this.type = "MeshLambertMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1.0;
-    this.aoMap = null;
-    this.aoMapIntensity = 1.0;
-    this.emissive = new Color(0x000000, undefined, undefined);
-    this.emissiveIntensity = 1.0;
-    this.emissiveMap = null;
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.specularMap = null;
-    this.alphaMap = null;
-    this.envMap = null;
-    this.envMapRotation = new Euler();
-    this.combine = MultiplyOperation;
-    this.reflectivity = 1.0;
-    this.envMapIntensity = 1.0;
-    this.refractionRatio = 0.98;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.flatShading = false;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.lightMap = null;
+    self.lightMapIntensity = 1.0;
+    self.aoMap = null;
+    self.aoMapIntensity = 1.0;
+    self.emissive = new Color(0x000000, undefined, undefined);
+    self.emissiveIntensity = 1.0;
+    self.emissiveMap = null;
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.specularMap = null;
+    self.alphaMap = null;
+    self.envMap = null;
+    self.envMapRotation = new Euler();
+    self.combine = MultiplyOperation;
+    self.reflectivity = 1.0;
+    self.envMapIntensity = 1.0;
+    self.refractionRatio = 0.98;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.wireframeLinecap = "round";
+    self.wireframeLinejoin = "round";
+    self.flatShading = false;
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity as float;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity as float;
+    self.map = source.map;
+    self.lightMap = source.lightMap;
+    self.lightMapIntensity = source.lightMapIntensity;
+    self.aoMap = source.aoMap;
+    self.aoMapIntensity = source.aoMapIntensity;
     self.emissive.copy(source.emissive);
-    this.emissiveMap = source.emissiveMap;
-    this.emissiveIntensity = source.emissiveIntensity as float;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.emissiveMap = source.emissiveMap;
+    self.emissiveIntensity = source.emissiveIntensity;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.specularMap = source.specularMap;
-    this.alphaMap = source.alphaMap;
-    this.envMap = source.envMap;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.specularMap = source.specularMap;
+    self.alphaMap = source.alphaMap;
+    self.envMap = source.envMap;
     self.envMapRotation.copy(source.envMapRotation);
-    this.combine = source.combine as int;
-    this.reflectivity = source.reflectivity as float;
-    this.envMapIntensity = source.envMapIntensity as float;
-    this.refractionRatio = source.refractionRatio as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.wireframeLinecap = source.wireframeLinecap as string;
-    this.wireframeLinejoin = source.wireframeLinejoin as string;
-    this.flatShading = source.flatShading as bool;
-    this.fog = source.fog as bool;
+    self.combine = source.combine;
+    self.reflectivity = source.reflectivity;
+    self.envMapIntensity = source.envMapIntensity;
+    self.refractionRatio = source.refractionRatio;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.wireframeLinecap = source.wireframeLinecap;
+    self.wireframeLinejoin = source.wireframeLinejoin;
+    self.flatShading = source.flatShading;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshLambertMaterial;
 
 export class MeshMatcapMaterial extends Material {
-  bool isMeshMatcapMaterial;
-  JsValue defines;
-  Color color;
-  JsValue matcap;
-  JsValue map;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  JsValue alphaMap;
-  bool wireframe;
-  float wireframeLinewidth;
-  bool flatShading;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshMatcapMaterial = true;
-    this.defines = JS.object("MATCAP", "");
+    JsValue self = this as JsValue;
+    self.isMeshMatcapMaterial = true;
+    self.defines = object{ MATCAP: "" };
     this.type = "MeshMatcapMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.matcap = null;
-    this.map = null;
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.alphaMap = null;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.flatShading = false;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.matcap = null;
+    self.map = null;
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.alphaMap = null;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.flatShading = false;
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.defines = JS.object("MATCAP", "");
+    self.defines = object{ MATCAP: "" };
     self.color.copy(source.color);
-    this.matcap = source.matcap;
-    this.map = source.map;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.matcap = source.matcap;
+    self.map = source.map;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.alphaMap = source.alphaMap;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.flatShading = source.flatShading as bool;
-    this.fog = source.fog as bool;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.alphaMap = source.alphaMap;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.flatShading = source.flatShading;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshMatcapMaterial;
 
 export class MeshNormalMaterial extends Material {
-  bool isMeshNormalMaterial;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  bool wireframe;
-  float wireframeLinewidth;
-  bool flatShading;
-
   init(JsValue parameters) {
     super();
-    this.isMeshNormalMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshNormalMaterial = true;
     this.type = "MeshNormalMaterial";
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.flatShading = false;
-    (this as JsValue).setValues(parameters);
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.flatShading = false;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.flatShading = source.flatShading as bool;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.flatShading = source.flatShading;
     return this;
   }
 }
 export constructor MeshNormalMaterial;
 
 export class MeshPhongMaterial extends Material {
-  bool isMeshPhongMaterial;
-  Color color;
-  Color specular;
-  float shininess;
-  JsValue map;
-  JsValue lightMap;
-  float lightMapIntensity;
-  JsValue aoMap;
-  float aoMapIntensity;
-  Color emissive;
-  float emissiveIntensity;
-  JsValue emissiveMap;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  JsValue specularMap;
-  JsValue alphaMap;
-  JsValue envMap;
-  Euler envMapRotation;
-  int combine;
-  float reflectivity;
-  float envMapIntensity;
-  float refractionRatio;
-  bool wireframe;
-  float wireframeLinewidth;
-  string wireframeLinecap;
-  string wireframeLinejoin;
-  bool flatShading;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshPhongMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshPhongMaterial = true;
     this.type = "MeshPhongMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.specular = new Color(0x111111, undefined, undefined);
-    this.shininess = 30.0;
-    this.map = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1.0;
-    this.aoMap = null;
-    this.aoMapIntensity = 1.0;
-    this.emissive = new Color(0x000000, undefined, undefined);
-    this.emissiveIntensity = 1.0;
-    this.emissiveMap = null;
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.specularMap = null;
-    this.alphaMap = null;
-    this.envMap = null;
-    this.envMapRotation = new Euler();
-    this.combine = MultiplyOperation;
-    this.reflectivity = 1.0;
-    this.envMapIntensity = 1.0;
-    this.refractionRatio = 0.98;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.flatShading = false;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.specular = new Color(0x111111, undefined, undefined);
+    self.shininess = 30.0;
+    self.map = null;
+    self.lightMap = null;
+    self.lightMapIntensity = 1.0;
+    self.aoMap = null;
+    self.aoMapIntensity = 1.0;
+    self.emissive = new Color(0x000000, undefined, undefined);
+    self.emissiveIntensity = 1.0;
+    self.emissiveMap = null;
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.specularMap = null;
+    self.alphaMap = null;
+    self.envMap = null;
+    self.envMapRotation = new Euler();
+    self.combine = MultiplyOperation;
+    self.reflectivity = 1.0;
+    self.envMapIntensity = 1.0;
+    self.refractionRatio = 0.98;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.wireframeLinecap = "round";
+    self.wireframeLinejoin = "round";
+    self.flatShading = false;
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
@@ -635,377 +479,282 @@ export class MeshPhongMaterial extends Material {
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
     self.specular.copy(source.specular);
-    this.shininess = source.shininess as float;
-    this.map = source.map;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity as float;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity as float;
+    self.shininess = source.shininess;
+    self.map = source.map;
+    self.lightMap = source.lightMap;
+    self.lightMapIntensity = source.lightMapIntensity;
+    self.aoMap = source.aoMap;
+    self.aoMapIntensity = source.aoMapIntensity;
     self.emissive.copy(source.emissive);
-    this.emissiveMap = source.emissiveMap;
-    this.emissiveIntensity = source.emissiveIntensity as float;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.emissiveMap = source.emissiveMap;
+    self.emissiveIntensity = source.emissiveIntensity;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.specularMap = source.specularMap;
-    this.alphaMap = source.alphaMap;
-    this.envMap = source.envMap;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.specularMap = source.specularMap;
+    self.alphaMap = source.alphaMap;
+    self.envMap = source.envMap;
     self.envMapRotation.copy(source.envMapRotation);
-    this.combine = source.combine as int;
-    this.reflectivity = source.reflectivity as float;
-    this.envMapIntensity = source.envMapIntensity as float;
-    this.refractionRatio = source.refractionRatio as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.wireframeLinecap = source.wireframeLinecap as string;
-    this.wireframeLinejoin = source.wireframeLinejoin as string;
-    this.flatShading = source.flatShading as bool;
-    this.fog = source.fog as bool;
+    self.combine = source.combine;
+    self.reflectivity = source.reflectivity;
+    self.envMapIntensity = source.envMapIntensity;
+    self.refractionRatio = source.refractionRatio;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.wireframeLinecap = source.wireframeLinecap;
+    self.wireframeLinejoin = source.wireframeLinejoin;
+    self.flatShading = source.flatShading;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshPhongMaterial;
 
 export class MeshToonMaterial extends Material {
-  bool isMeshToonMaterial;
-  JsValue defines;
-  Color color;
-  JsValue map;
-  JsValue gradientMap;
-  JsValue lightMap;
-  float lightMapIntensity;
-  JsValue aoMap;
-  float aoMapIntensity;
-  Color emissive;
-  float emissiveIntensity;
-  JsValue emissiveMap;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  JsValue alphaMap;
-  bool wireframe;
-  float wireframeLinewidth;
-  string wireframeLinecap;
-  string wireframeLinejoin;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshToonMaterial = true;
-    this.defines = JS.object("TOON", "");
+    JsValue self = this as JsValue;
+    self.isMeshToonMaterial = true;
+    self.defines = object{ TOON: "" };
     this.type = "MeshToonMaterial";
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.map = null;
-    this.gradientMap = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1.0;
-    this.aoMap = null;
-    this.aoMapIntensity = 1.0;
-    this.emissive = new Color(0x000000, undefined, undefined);
-    this.emissiveIntensity = 1.0;
-    this.emissiveMap = null;
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.alphaMap = null;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.map = null;
+    self.gradientMap = null;
+    self.lightMap = null;
+    self.lightMapIntensity = 1.0;
+    self.aoMap = null;
+    self.aoMapIntensity = 1.0;
+    self.emissive = new Color(0x000000, undefined, undefined);
+    self.emissiveIntensity = 1.0;
+    self.emissiveMap = null;
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.alphaMap = null;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.wireframeLinecap = "round";
+    self.wireframeLinejoin = "round";
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
     self.color.copy(source.color);
-    this.map = source.map;
-    this.gradientMap = source.gradientMap;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity as float;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity as float;
+    self.map = source.map;
+    self.gradientMap = source.gradientMap;
+    self.lightMap = source.lightMap;
+    self.lightMapIntensity = source.lightMapIntensity;
+    self.aoMap = source.aoMap;
+    self.aoMapIntensity = source.aoMapIntensity;
     self.emissive.copy(source.emissive);
-    this.emissiveMap = source.emissiveMap;
-    this.emissiveIntensity = source.emissiveIntensity as float;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.emissiveMap = source.emissiveMap;
+    self.emissiveIntensity = source.emissiveIntensity;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.alphaMap = source.alphaMap;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.wireframeLinecap = source.wireframeLinecap as string;
-    this.wireframeLinejoin = source.wireframeLinejoin as string;
-    this.fog = source.fog as bool;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.alphaMap = source.alphaMap;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.wireframeLinecap = source.wireframeLinecap;
+    self.wireframeLinejoin = source.wireframeLinejoin;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshToonMaterial;
 
 export class MeshStandardMaterial extends Material {
-  bool isMeshStandardMaterial;
-  JsValue defines;
-  Color color;
-  float roughness;
-  float metalness;
-  JsValue map;
-  JsValue lightMap;
-  float lightMapIntensity;
-  JsValue aoMap;
-  float aoMapIntensity;
-  Color emissive;
-  float emissiveIntensity;
-  JsValue emissiveMap;
-  JsValue bumpMap;
-  float bumpScale;
-  JsValue normalMap;
-  int normalMapType;
-  Vector2 normalScale;
-  JsValue displacementMap;
-  float displacementScale;
-  float displacementBias;
-  JsValue roughnessMap;
-  JsValue metalnessMap;
-  JsValue alphaMap;
-  JsValue envMap;
-  Euler envMapRotation;
-  float envMapIntensity;
-  bool wireframe;
-  float wireframeLinewidth;
-  string wireframeLinecap;
-  string wireframeLinejoin;
-  bool flatShading;
-  bool fog;
-
   init(JsValue parameters) {
     super();
-    this.isMeshStandardMaterial = true;
+    JsValue self = this as JsValue;
+    self.isMeshStandardMaterial = true;
     this.type = "MeshStandardMaterial";
-    this.defines = JS.object("STANDARD", "");
-    this.color = new Color(0xffffff, undefined, undefined);
-    this.roughness = 1.0;
-    this.metalness = 0.0;
-    this.map = null;
-    this.lightMap = null;
-    this.lightMapIntensity = 1.0;
-    this.aoMap = null;
-    this.aoMapIntensity = 1.0;
-    this.emissive = new Color(0x000000, undefined, undefined);
-    this.emissiveIntensity = 1.0;
-    this.emissiveMap = null;
-    this.bumpMap = null;
-    this.bumpScale = 1.0;
-    this.normalMap = null;
-    this.normalMapType = TangentSpaceNormalMap;
-    this.normalScale = new Vector2(1.0, 1.0);
-    this.displacementMap = null;
-    this.displacementScale = 1.0;
-    this.displacementBias = 0.0;
-    this.roughnessMap = null;
-    this.metalnessMap = null;
-    this.alphaMap = null;
-    this.envMap = null;
-    this.envMapRotation = new Euler();
-    this.envMapIntensity = 1.0;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.wireframeLinecap = "round";
-    this.wireframeLinejoin = "round";
-    this.flatShading = false;
-    this.fog = true;
-    (this as JsValue).setValues(parameters);
+    self.defines = object{ STANDARD: "" };
+    self.color = new Color(0xffffff, undefined, undefined);
+    self.roughness = 1.0;
+    self.metalness = 0.0;
+    self.map = null;
+    self.lightMap = null;
+    self.lightMapIntensity = 1.0;
+    self.aoMap = null;
+    self.aoMapIntensity = 1.0;
+    self.emissive = new Color(0x000000, undefined, undefined);
+    self.emissiveIntensity = 1.0;
+    self.emissiveMap = null;
+    self.bumpMap = null;
+    self.bumpScale = 1.0;
+    self.normalMap = null;
+    self.normalMapType = TangentSpaceNormalMap;
+    self.normalScale = new Vector2(1.0, 1.0);
+    self.displacementMap = null;
+    self.displacementScale = 1.0;
+    self.displacementBias = 0.0;
+    self.roughnessMap = null;
+    self.metalnessMap = null;
+    self.alphaMap = null;
+    self.envMap = null;
+    self.envMapRotation = new Euler();
+    self.envMapIntensity = 1.0;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1.0;
+    self.wireframeLinecap = "round";
+    self.wireframeLinejoin = "round";
+    self.flatShading = false;
+    self.fog = true;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.defines = JS.object("STANDARD", "");
+    self.defines = object{ STANDARD: "" };
     self.color.copy(source.color);
-    this.roughness = source.roughness as float;
-    this.metalness = source.metalness as float;
-    this.map = source.map;
-    this.lightMap = source.lightMap;
-    this.lightMapIntensity = source.lightMapIntensity as float;
-    this.aoMap = source.aoMap;
-    this.aoMapIntensity = source.aoMapIntensity as float;
+    self.roughness = source.roughness;
+    self.metalness = source.metalness;
+    self.map = source.map;
+    self.lightMap = source.lightMap;
+    self.lightMapIntensity = source.lightMapIntensity;
+    self.aoMap = source.aoMap;
+    self.aoMapIntensity = source.aoMapIntensity;
     self.emissive.copy(source.emissive);
-    this.emissiveMap = source.emissiveMap;
-    this.emissiveIntensity = source.emissiveIntensity as float;
-    this.bumpMap = source.bumpMap;
-    this.bumpScale = source.bumpScale as float;
-    this.normalMap = source.normalMap;
-    this.normalMapType = source.normalMapType as int;
+    self.emissiveMap = source.emissiveMap;
+    self.emissiveIntensity = source.emissiveIntensity;
+    self.bumpMap = source.bumpMap;
+    self.bumpScale = source.bumpScale;
+    self.normalMap = source.normalMap;
+    self.normalMapType = source.normalMapType;
     self.normalScale.copy(source.normalScale);
-    this.displacementMap = source.displacementMap;
-    this.displacementScale = source.displacementScale as float;
-    this.displacementBias = source.displacementBias as float;
-    this.roughnessMap = source.roughnessMap;
-    this.metalnessMap = source.metalnessMap;
-    this.alphaMap = source.alphaMap;
-    this.envMap = source.envMap;
+    self.displacementMap = source.displacementMap;
+    self.displacementScale = source.displacementScale;
+    self.displacementBias = source.displacementBias;
+    self.roughnessMap = source.roughnessMap;
+    self.metalnessMap = source.metalnessMap;
+    self.alphaMap = source.alphaMap;
+    self.envMap = source.envMap;
     self.envMapRotation.copy(source.envMapRotation);
-    this.envMapIntensity = source.envMapIntensity as float;
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.wireframeLinecap = source.wireframeLinecap as string;
-    this.wireframeLinejoin = source.wireframeLinejoin as string;
-    this.flatShading = source.flatShading as bool;
-    this.fog = source.fog as bool;
+    self.envMapIntensity = source.envMapIntensity;
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.wireframeLinecap = source.wireframeLinecap;
+    self.wireframeLinejoin = source.wireframeLinejoin;
+    self.flatShading = source.flatShading;
+    self.fog = source.fog;
     return this;
   }
 }
 export constructor MeshStandardMaterial;
 
 JsValue _MeshStandardMaterialBase = (MeshStandardMaterial as JsValue).prototype;
-JsValue _reflectivity = JS.object(
-  "get", ((this JsValue self) => clamp(2.5 * (self.ior as float - 1.0) / (self.ior as float + 1.0), 0.0, 1.0)) as JsValue,
-  "set", ((this JsValue self, JsValue reflectivity) => {
+JsValue _reflectivity = object{
+  get: ((this JsValue self) => clamp(2.5 * (self.ior as float - 1.0) / (self.ior as float + 1.0), 0.0, 1.0)) as JsValue,
+  set: ((this JsValue self, JsValue reflectivity) => {
     self.ior = (1 + 0.4 * reflectivity) / (1 - 0.4 * reflectivity);
-  }) as JsValue);
+  }) as JsValue };
 
 export class MeshPhysicalMaterial extends MeshStandardMaterial {
-  bool isMeshPhysicalMaterial;
-  float anisotropyRotation;
-  JsValue anisotropyMap;
-  JsValue clearcoatMap;
-  float clearcoatRoughness;
-  JsValue clearcoatRoughnessMap;
-  Vector2 clearcoatNormalScale;
-  JsValue clearcoatNormalMap;
-  JsValue diffuseRoughnessMap;
-  float ior;
-  JsValue iridescenceMap;
-  float iridescenceIOR;
-  float iridescenceThicknessMinimum;
-  float iridescenceThicknessMaximum;
-  JsValue iridescenceThicknessMap;
-  Color sheenColor;
-  JsValue sheenColorMap;
-  float sheenRoughness;
-  JsValue sheenRoughnessMap;
-  JsValue transmissionMap;
-  float thickness;
-  JsValue thicknessMap;
-  float attenuationDistance;
-  Color attenuationColor;
-  float specularIntensity;
-  JsValue specularIntensityMap;
-  Color specularColor;
-  JsValue specularColorMap;
-  float _anisotropy;
-  float _clearcoat;
-  float _diffuseRoughness;
-  float _dispersion;
-  float _iridescence;
-  float _retroreflectivity;
-  float _sheen;
-  float _transmission;
-
   init(JsValue parameters) {
     super(undefined);
-    this.isMeshPhysicalMaterial = true;
-    this.defines = JS.object("STANDARD", "", "PHYSICAL", "");
+    JsValue self = this as JsValue;
+    self.isMeshPhysicalMaterial = true;
+    self.defines = object{ STANDARD: "", PHYSICAL: "" };
     this.type = "MeshPhysicalMaterial";
-    this.anisotropyRotation = 0.0;
-    this.anisotropyMap = null;
-    this.clearcoatMap = null;
-    this.clearcoatRoughness = 0.0;
-    this.clearcoatRoughnessMap = null;
-    this.clearcoatNormalScale = new Vector2(1.0, 1.0);
-    this.clearcoatNormalMap = null;
-    this.diffuseRoughnessMap = null;
-    this.ior = 1.5;
+    self.anisotropyRotation = 0.0;
+    self.anisotropyMap = null;
+    self.clearcoatMap = null;
+    self.clearcoatRoughness = 0.0;
+    self.clearcoatRoughnessMap = null;
+    self.clearcoatNormalScale = new Vector2(1.0, 1.0);
+    self.clearcoatNormalMap = null;
+    self.diffuseRoughnessMap = null;
+    self.ior = 1.5;
     // Own accessor per instance, as upstream (non-enumerable, non-configurable, after `ior` in Reflect.ownKeys).
     Object.defineProperty(this as JsValue, "reflectivity", _reflectivity);
-    this.iridescenceMap = null;
-    this.iridescenceIOR = 1.3;
-    this.iridescenceThicknessMinimum = 100.0;
-    this.iridescenceThicknessMaximum = 400.0;
-    this.iridescenceThicknessMap = null;
-    this.sheenColor = new Color(0x000000, undefined, undefined);
-    this.sheenColorMap = null;
-    this.sheenRoughness = 1.0;
-    this.sheenRoughnessMap = null;
-    this.transmissionMap = null;
-    this.thickness = 0.0;
-    this.thicknessMap = null;
-    this.attenuationDistance = 1.0 / 0.0;
-    this.attenuationColor = new Color(1, 1, 1);
-    this.specularIntensity = 1.0;
-    this.specularIntensityMap = null;
-    this.specularColor = new Color(1, 1, 1);
-    this.specularColorMap = null;
-    this._anisotropy = 0.0;
-    this._clearcoat = 0.0;
-    this._diffuseRoughness = 0.0;
-    this._dispersion = 0.0;
-    this._iridescence = 0.0;
-    this._retroreflectivity = 0.0;
-    this._sheen = 0.0;
-    this._transmission = 0.0;
-    (this as JsValue).setValues(parameters);
+    self.iridescenceMap = null;
+    self.iridescenceIOR = 1.3;
+    self.iridescenceThicknessMinimum = 100.0;
+    self.iridescenceThicknessMaximum = 400.0;
+    self.iridescenceThicknessMap = null;
+    self.sheenColor = new Color(0x000000, undefined, undefined);
+    self.sheenColorMap = null;
+    self.sheenRoughness = 1.0;
+    self.sheenRoughnessMap = null;
+    self.transmissionMap = null;
+    self.thickness = 0.0;
+    self.thicknessMap = null;
+    self.attenuationDistance = 1.0 / 0.0;
+    self.attenuationColor = new Color(1, 1, 1);
+    self.specularIntensity = 1.0;
+    self.specularIntensityMap = null;
+    self.specularColor = new Color(1, 1, 1);
+    self.specularColorMap = null;
+    self._anisotropy = 0.0;
+    self._clearcoat = 0.0;
+    self._diffuseRoughness = 0.0;
+    self._dispersion = 0.0;
+    self._iridescence = 0.0;
+    self._retroreflectivity = 0.0;
+    self._sheen = 0.0;
+    self._transmission = 0.0;
+    self.setValues(parameters);
   }
 
   override Material copy(JsValue source) {
     JsValue self = this as JsValue;
     _MeshStandardMaterialBase.copy.call(this, source);
-    this.defines = JS.object("STANDARD", "", "PHYSICAL", "");
+    self.defines = object{ STANDARD: "", PHYSICAL: "" };
     self.anisotropy = source.anisotropy;
-    this.anisotropyRotation = source.anisotropyRotation as float;
-    this.anisotropyMap = source.anisotropyMap;
+    self.anisotropyRotation = source.anisotropyRotation;
+    self.anisotropyMap = source.anisotropyMap;
     self.clearcoat = source.clearcoat;
-    this.clearcoatMap = source.clearcoatMap;
-    this.clearcoatRoughness = source.clearcoatRoughness as float;
-    this.clearcoatRoughnessMap = source.clearcoatRoughnessMap;
-    this.clearcoatNormalMap = source.clearcoatNormalMap;
+    self.clearcoatMap = source.clearcoatMap;
+    self.clearcoatRoughness = source.clearcoatRoughness;
+    self.clearcoatRoughnessMap = source.clearcoatRoughnessMap;
+    self.clearcoatNormalMap = source.clearcoatNormalMap;
     self.clearcoatNormalScale.copy(source.clearcoatNormalScale);
     self.diffuseRoughness = source.diffuseRoughness;
-    this.diffuseRoughnessMap = source.diffuseRoughnessMap;
+    self.diffuseRoughnessMap = source.diffuseRoughnessMap;
     self.dispersion = source.dispersion;
-    this.ior = source.ior as float;
+    self.ior = source.ior;
     self.iridescence = source.iridescence;
-    this.iridescenceMap = source.iridescenceMap;
-    this.iridescenceIOR = source.iridescenceIOR as float;
-    this.iridescenceThicknessMinimum = source.iridescenceThicknessMinimum as float;
-    this.iridescenceThicknessMaximum = source.iridescenceThicknessMaximum as float;
-    this.iridescenceThicknessMap = source.iridescenceThicknessMap;
+    self.iridescenceMap = source.iridescenceMap;
+    self.iridescenceIOR = source.iridescenceIOR;
+    self.iridescenceThicknessMinimum = source.iridescenceThicknessMinimum;
+    self.iridescenceThicknessMaximum = source.iridescenceThicknessMaximum;
+    self.iridescenceThicknessMap = source.iridescenceThicknessMap;
     self.retroreflectivity = source.retroreflectivity;
     self.sheen = source.sheen;
     self.sheenColor.copy(source.sheenColor);
-    this.sheenColorMap = source.sheenColorMap;
-    this.sheenRoughness = source.sheenRoughness as float;
-    this.sheenRoughnessMap = source.sheenRoughnessMap;
+    self.sheenColorMap = source.sheenColorMap;
+    self.sheenRoughness = source.sheenRoughness;
+    self.sheenRoughnessMap = source.sheenRoughnessMap;
     self.transmission = source.transmission;
-    this.transmissionMap = source.transmissionMap;
-    this.thickness = source.thickness as float;
-    this.thicknessMap = source.thicknessMap;
-    this.attenuationDistance = source.attenuationDistance as float;
+    self.transmissionMap = source.transmissionMap;
+    self.thickness = source.thickness;
+    self.thicknessMap = source.thicknessMap;
+    self.attenuationDistance = source.attenuationDistance;
     self.attenuationColor.copy(source.attenuationColor);
-    this.specularIntensity = source.specularIntensity as float;
-    this.specularIntensityMap = source.specularIntensityMap;
+    self.specularIntensity = source.specularIntensity;
+    self.specularIntensityMap = source.specularIntensityMap;
     self.specularColor.copy(source.specularColor);
-    this.specularColorMap = source.specularColorMap;
+    self.specularColorMap = source.specularColorMap;
     return this;
   }
 }

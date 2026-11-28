@@ -1,4 +1,5 @@
 // Ports of CubeTexture, CanvasTexture, FramebufferTexture and ExternalTexture (three r187).
+// compiler-issue: 1. Derived texture classes declare no fields (pre-fill is observable, docs/design/materials.md §7).
 import { Object, defineAccessor } from "../host.lil";
 import { Texture } from "./Texture.lil";
 import { TextureSource } from "./TextureSource.lil";
@@ -7,13 +8,12 @@ import { CubeReflectionMapping, NearestFilter } from "../constants.lil";
 JsValue _texBase = (Texture as JsValue).prototype;
 
 export class CubeTexture extends Texture {
-  bool isCubeTexture;
-
   init(JsValue images = [] as JsValue, JsValue mapping = CubeReflectionMapping, JsValue wrapS = undefined, JsValue wrapT = undefined,
        JsValue magFilter = undefined, JsValue minFilter = undefined, JsValue format = undefined, JsValue type = undefined,
        JsValue anisotropy = undefined, JsValue colorSpace = undefined) {
     super(images, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
-    this.isCubeTexture = true;
+    JsValue self = this as JsValue;
+    self.isCubeTexture = true;
     this.flipY = false;
   }
 }
@@ -23,50 +23,47 @@ defineAccessor((CubeTexture as JsValue).prototype, "images", ((this JsValue self
   ((this JsValue self, JsValue value) => { self.image = value; }) as JsValue);
 
 export class CanvasTexture extends Texture {
-  bool isCanvasTexture;
-
   init(JsValue canvas, JsValue mapping, JsValue wrapS, JsValue wrapT, JsValue magFilter, JsValue minFilter, JsValue format,
        JsValue type, JsValue anisotropy) {
     super(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
-    this.isCanvasTexture = true;
-    (this as JsValue).needsUpdate = true;
+    JsValue self = this as JsValue;
+    self.isCanvasTexture = true;
+    self.needsUpdate = true;
   }
 }
 export constructor CanvasTexture;
 
 export class FramebufferTexture extends Texture {
-  bool isFramebufferTexture;
-
   init(JsValue width, JsValue height) {
-    super(JS.object("width", width, "height", height));
-    this.isFramebufferTexture = true;
+    super(object{ width: width, height: height });
+    JsValue self = this as JsValue;
+    self.isFramebufferTexture = true;
     this.magFilter = NearestFilter;
     this.minFilter = NearestFilter;
     this.generateMipmaps = false;
-    (this as JsValue).needsUpdate = true;
+    self.needsUpdate = true;
   }
 
   override Texture copy(JsValue source) {
     _texBase.copy.call(this, source);
-    this.source = new TextureSource(Object.assign(JS.object(), source.image));
+    this.source = new TextureSource(Object.assign(object{}, source.image));
     return this;
   }
 }
 export constructor FramebufferTexture;
 
 export class ExternalTexture extends Texture {
-  JsValue sourceTexture;
-  bool isExternalTexture;
-
   init(JsValue sourceTexture = null) {
     super();
-    this.sourceTexture = sourceTexture;
-    this.isExternalTexture = true;
+    JsValue self = this as JsValue;
+    self.sourceTexture = sourceTexture;
+    self.isExternalTexture = true;
   }
 
   override Texture copy(JsValue source) {
+    JsValue self = this as JsValue;
     _texBase.copy.call(this, source);
-    this.sourceTexture = source.sourceTexture;
+    self.sourceTexture = source.sourceTexture;
     return this;
   }
 }

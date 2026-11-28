@@ -64,9 +64,9 @@ const n = differential({
 con.restore();
 for (const name of names) shape(name, U[name], lil[name]);
 for (const name of names) if (Object.getPrototypeOf(lil[name]).name !== Object.getPrototypeOf(U[name]).name) throw new Error(`${name} base class`);
-// Own keys in creation order, non-enumerable included. Documented deviations (docs/design/materials.md §4): the
-// non-enumerable `id` (last of Material's keys) and MeshPhysicalMaterial's `reflectivity` accessor (last).
-const own = (o) => Reflect.ownKeys(o).filter((k) => k !== 'id' && k !== 'reflectivity').join();
+// Own keys in creation order, non-enumerable included. Documented deviation (docs/design/materials.md §3–4): the
+// non-enumerable `id` (last of Material's keys).
+const own = (o) => Reflect.ownKeys(o).filter((k) => k !== 'id').join();
 for (const name of names) if (own(new U[name]()) !== own(new lil[name]())) throw new Error(`${name} own keys\n${own(new U[name]())}\n${own(new lil[name]())}`);
 const d = Object.getOwnPropertyDescriptor(new lil.MeshPhysicalMaterial(), 'reflectivity'), du = Object.getOwnPropertyDescriptor(new U.MeshPhysicalMaterial(), 'reflectivity');
 for (const f of ['enumerable', 'configurable']) if (d[f] !== du[f]) throw new Error('reflectivity descriptor ' + f);

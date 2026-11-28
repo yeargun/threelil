@@ -13,68 +13,56 @@ import { Material } from "./Material.lil";
 
 JsValue _MaterialBase = (Material as JsValue).prototype;
 
+// compiler-issue: 1. No declared fields: a derived class pre-fills every declared field with its default right
+// after `super()`, and JS subclasses intercept those writes (examples/jsm/lines/LineMaterial's `linewidth` setter
+// reads `this.uniforms.linewidth`, which threw on the pre-filled `uniforms = null`). Written in upstream's order
+// through the value, so own-key order and every setter call are upstream's.
 export class ShaderMaterial extends Material {
-  bool isShaderMaterial;
-  JsValue defines;
-  JsValue uniforms;
-  JsValue uniformsGroups;
-  string vertexShader;
-  string fragmentShader;
-  float linewidth;
-  bool wireframe;
-  float wireframeLinewidth;
-  bool fog;
-  bool lights;
-  bool clipping;
-  JsValue extensions;
-  JsValue defaultAttributeValues;
-  JsValue index0AttributeName;
-  bool uniformsNeedUpdate;
-  JsValue glslVersion;
-
   init(JsValue parameters) {
     super();
-    this.isShaderMaterial = true;
-    this.type = "ShaderMaterial";
-    this.defines = JS.object();
-    this.uniforms = JS.object();
-    this.uniformsGroups = [] as JsValue;
-    this.vertexShader = "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}";
-    this.fragmentShader = "void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}";
-    this.linewidth = 1.0;
-    this.wireframe = false;
-    this.wireframeLinewidth = 1.0;
-    this.fog = false;
-    this.lights = false;
-    this.clipping = false;
-    this.forceSinglePass = true;
-    this.extensions = JS.object("clipCullDistance", false, "multiDraw", false);
-    this.defaultAttributeValues = JS.object("color", [1, 1, 1] as JsValue, "uv", [0, 0] as JsValue, "uv1", [0, 0] as JsValue);
-    this.index0AttributeName = undefined;
-    this.uniformsNeedUpdate = false;
-    this.glslVersion = null;
+    JsValue self = this as JsValue;
+    self.isShaderMaterial = true;
+    self.type = "ShaderMaterial";
+    self.defines = object{};
+    self.uniforms = object{};
+    self.uniformsGroups = [] as JsValue;
+    self.vertexShader = "void main() {\n\tgl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}";
+    self.fragmentShader = "void main() {\n\tgl_FragColor = vec4( 1.0, 0.0, 0.0, 1.0 );\n}";
+    self.linewidth = 1;
+    self.wireframe = false;
+    self.wireframeLinewidth = 1;
+    self.fog = false;
+    self.lights = false;
+    self.clipping = false;
+    self.forceSinglePass = true;
+    self.extensions = object{ clipCullDistance: false, multiDraw: false };
+    self.defaultAttributeValues = object{ color: [1, 1, 1] as JsValue, uv: [0, 0] as JsValue, uv1: [0, 0] as JsValue };
+    self.index0AttributeName = undefined;
+    self.uniformsNeedUpdate = false;
+    self.glslVersion = null;
     if (parameters !== undefined) {
-      (this as JsValue).setValues(parameters);
+      self.setValues(parameters);
     }
   }
 
   override Material copy(JsValue source) {
+    JsValue self = this as JsValue;
     _MaterialBase.copy.call(this, source);
-    this.fragmentShader = source.fragmentShader as string;
-    this.vertexShader = source.vertexShader as string;
-    this.uniforms = cloneUniforms(source.uniforms);
-    this.uniformsGroups = cloneUniformsGroups(source.uniformsGroups);
-    this.defines = Object.assign(JS.object(), source.defines);
-    this.wireframe = source.wireframe as bool;
-    this.wireframeLinewidth = source.wireframeLinewidth as float;
-    this.fog = source.fog as bool;
-    this.lights = source.lights as bool;
-    this.clipping = source.clipping as bool;
-    this.extensions = Object.assign(JS.object(), source.extensions);
-    this.glslVersion = source.glslVersion;
-    this.defaultAttributeValues = Object.assign(JS.object(), source.defaultAttributeValues);
-    this.index0AttributeName = source.index0AttributeName;
-    this.uniformsNeedUpdate = source.uniformsNeedUpdate as bool;
+    self.fragmentShader = source.fragmentShader;
+    self.vertexShader = source.vertexShader;
+    self.uniforms = cloneUniforms(source.uniforms);
+    self.uniformsGroups = cloneUniformsGroups(source.uniformsGroups);
+    self.defines = Object.assign(object{}, source.defines);
+    self.wireframe = source.wireframe;
+    self.wireframeLinewidth = source.wireframeLinewidth;
+    self.fog = source.fog;
+    self.lights = source.lights;
+    self.clipping = source.clipping;
+    self.extensions = Object.assign(object{}, source.extensions);
+    self.glslVersion = source.glslVersion;
+    self.defaultAttributeValues = Object.assign(object{}, source.defaultAttributeValues);
+    self.index0AttributeName = source.index0AttributeName;
+    self.uniformsNeedUpdate = source.uniformsNeedUpdate;
     return this;
   }
 
@@ -82,28 +70,28 @@ export class ShaderMaterial extends Material {
     JsValue self = this as JsValue;
     JsValue data = _MaterialBase.toJSON.call(this, meta);
     data.glslVersion = self.glslVersion;
-    JsValue out = JS.object();
+    JsValue out = object{};
     data.uniforms = out;
     JsValue uniforms = self.uniforms;
     for (string name in uniforms) {
       JsValue uniform = uniforms[name];
       JsValue value = uniform.value;
       if ((value && value.isTexture).truthy()) {
-        out[name] = JS.object("type", "t", "value", value.toJSON(meta).uuid);
+        out[name] = object{ type: "t", value: value.toJSON(meta).uuid };
       } else if ((value && value.isColor).truthy()) {
-        out[name] = JS.object("type", "c", "value", value.getHex());
+        out[name] = object{ type: "c", value: value.getHex() };
       } else if ((value && value.isVector2).truthy()) {
-        out[name] = JS.object("type", "v2", "value", value.toArray());
+        out[name] = object{ type: "v2", value: value.toArray() };
       } else if ((value && value.isVector3).truthy()) {
-        out[name] = JS.object("type", "v3", "value", value.toArray());
+        out[name] = object{ type: "v3", value: value.toArray() };
       } else if ((value && value.isVector4).truthy()) {
-        out[name] = JS.object("type", "v4", "value", value.toArray());
+        out[name] = object{ type: "v4", value: value.toArray() };
       } else if ((value && value.isMatrix3).truthy()) {
-        out[name] = JS.object("type", "m3", "value", value.toArray());
+        out[name] = object{ type: "m3", value: value.toArray() };
       } else if ((value && value.isMatrix4).truthy()) {
-        out[name] = JS.object("type", "m4", "value", value.toArray());
+        out[name] = object{ type: "m4", value: value.toArray() };
       } else {
-        out[name] = JS.object("value", value);
+        out[name] = object{ value: value };
       }
     }
     if (Object.keys(self.defines).length > 0) data.defines = self.defines;
@@ -111,7 +99,7 @@ export class ShaderMaterial extends Material {
     data.fragmentShader = self.fragmentShader;
     data.lights = self.lights;
     data.clipping = self.clipping;
-    JsValue extensions = JS.object();
+    JsValue extensions = object{};
     JsValue ext = self.extensions;
     for (string key in ext) {
       if (ext[key] === true) extensions[key] = true;
@@ -126,7 +114,7 @@ export class ShaderMaterial extends Material {
     if (json.uniforms !== undefined) {
       for (string name in json.uniforms) {
         JsValue uniform = json.uniforms[name];
-        self.uniforms[name] = JS.object();
+        self.uniforms[name] = object{};
         JsValue type = uniform.type;
         JsValue v = uniform.value;
         JsValue value;
@@ -167,12 +155,10 @@ export class ShaderMaterial extends Material {
 export constructor ShaderMaterial;
 
 export class RawShaderMaterial extends ShaderMaterial {
-  bool isRawShaderMaterial;
-
   init(JsValue parameters) {
     super(parameters);
-    this.isRawShaderMaterial = true;
-    this.type = "RawShaderMaterial";
+    (this as JsValue).isRawShaderMaterial = true;
+    (this as JsValue).type = "RawShaderMaterial";
   }
 }
 export constructor RawShaderMaterial;

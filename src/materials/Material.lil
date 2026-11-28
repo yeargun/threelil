@@ -2,8 +2,8 @@
 // The fields the renderer reads per draw (blending, side, depth*, stencil*, flags, version) are typed own data
 // properties with upstream's names and defaults (docs/design/webgl.md §2); the ones upstream lets be `null`
 // (blendSrcAlpha/DstAlpha/EquationAlpha, shadowSide, precision, clippingPlanes) stay JsValue.
-// toJSON/fromJSON walk one key table each, in upstream's statement order (the output's key order and the order
-// in which fromJSON creates properties are visible); docs/design/materials.md §4.
+// toJSON: an object literal for the always-written keys, then a key table in upstream's statement order (the
+// output's key order is visible); fromJSON: named statements as upstream. docs/design/materials.md §4.
 import { Object } from "../host.lil";
 import { defineAccessor } from "../host.lil";
 import { generateUUID } from "../math/MathUtils.lil";
@@ -150,12 +150,12 @@ export sealed class Material {
     this.allowOverride = true;
     this.visible = true;
     this.toneMapped = true;
-    this.userData = JS.object();
+    this.userData = object{};
     this.version = 0.0;
     this._alphaTest = 0.0;
     // Last, as in Texture (docs/design/materials.md §3). Deviation: `id` comes last among Material's own keys in
     // Reflect.ownKeys (upstream: second); it is non-enumerable, so Object.keys, for-in, JSON and spread match.
-    Object.defineProperty(this as JsValue, "id", JS.object("value", id));
+    Object.defineProperty(this as JsValue, "id", object{ value: id });
   }
 
   virtual void onBeforeRender() {}
@@ -195,53 +195,54 @@ export sealed class Material {
   virtual JsValue toJSON(JsValue meta) {
     bool isRootObject = meta === undefined || typeof meta === "string";
     if (isRootObject) {
-      meta = JS.object("textures", JS.object(), "images", JS.object());
+      meta = object{ textures: object{}, images: object{} };
     }
     JsValue self = this as JsValue;
-    JsValue data = JS.object("metadata", JS.object("version", 4.7, "type", "Material", "generator", "Material.toJSON"),
-      "uuid", self.uuid,
-      "type", self.type,
-      "blending", self.blending,
-      "side", self.side,
-      "shadowSide", self.shadowSide,
-      "vertexColors", self.vertexColors,
-      "opacity", self.opacity,
-      "transparent", self.transparent,
-      "blendSrc", self.blendSrc,
-      "blendDst", self.blendDst,
-      "blendEquation", self.blendEquation,
-      "blendSrcAlpha", self.blendSrcAlpha,
-      "blendDstAlpha", self.blendDstAlpha,
-      "blendEquationAlpha", self.blendEquationAlpha,
-      "blendColor", self.blendColor.getHex(),
-      "blendAlpha", self.blendAlpha,
-      "depthFunc", self.depthFunc,
-      "depthTest", self.depthTest,
-      "depthWrite", self.depthWrite,
-      "colorWrite", self.colorWrite,
-      "clipIntersection", self.clipIntersection,
-      "clipShadows", self.clipShadows,
-      "stencilWriteMask", self.stencilWriteMask,
-      "stencilFunc", self.stencilFunc,
-      "stencilRef", self.stencilRef,
-      "stencilFuncMask", self.stencilFuncMask,
-      "stencilFail", self.stencilFail,
-      "stencilZFail", self.stencilZFail,
-      "stencilZPass", self.stencilZPass,
-      "stencilWrite", self.stencilWrite,
-      "polygonOffset", self.polygonOffset,
-      "polygonOffsetFactor", self.polygonOffsetFactor,
-      "polygonOffsetUnits", self.polygonOffsetUnits,
-      "dithering", self.dithering,
-      "alphaTest", self.alphaTest,
-      "alphaHash", self.alphaHash,
-      "alphaToCoverage", self.alphaToCoverage,
-      "premultipliedAlpha", self.premultipliedAlpha,
-      "forceSinglePass", self.forceSinglePass,
-      "allowOverride", self.allowOverride,
-      "visible", self.visible,
-      "toneMapped", self.toneMapped,
-      "name", self.name);
+    JsValue data = object{
+      metadata: object{ version: 4.7, type: "Material", generator: "Material.toJSON" },
+      uuid: self.uuid,
+      type: self.type,
+      blending: self.blending,
+      side: self.side,
+      shadowSide: self.shadowSide,
+      vertexColors: self.vertexColors,
+      opacity: self.opacity,
+      transparent: self.transparent,
+      blendSrc: self.blendSrc,
+      blendDst: self.blendDst,
+      blendEquation: self.blendEquation,
+      blendSrcAlpha: self.blendSrcAlpha,
+      blendDstAlpha: self.blendDstAlpha,
+      blendEquationAlpha: self.blendEquationAlpha,
+      blendColor: self.blendColor.getHex(),
+      blendAlpha: self.blendAlpha,
+      depthFunc: self.depthFunc,
+      depthTest: self.depthTest,
+      depthWrite: self.depthWrite,
+      colorWrite: self.colorWrite,
+      clipIntersection: self.clipIntersection,
+      clipShadows: self.clipShadows,
+      stencilWriteMask: self.stencilWriteMask,
+      stencilFunc: self.stencilFunc,
+      stencilRef: self.stencilRef,
+      stencilFuncMask: self.stencilFuncMask,
+      stencilFail: self.stencilFail,
+      stencilZFail: self.stencilZFail,
+      stencilZPass: self.stencilZPass,
+      stencilWrite: self.stencilWrite,
+      polygonOffset: self.polygonOffset,
+      polygonOffsetFactor: self.polygonOffsetFactor,
+      polygonOffsetUnits: self.polygonOffsetUnits,
+      dithering: self.dithering,
+      alphaTest: self.alphaTest,
+      alphaHash: self.alphaHash,
+      alphaToCoverage: self.alphaToCoverage,
+      premultipliedAlpha: self.premultipliedAlpha,
+      forceSinglePass: self.forceSinglePass,
+      allowOverride: self.allowOverride,
+      visible: self.visible,
+      toneMapped: self.toneMapped,
+      name: self.name };
     bool matched = false;
     float n = _toKeys.length;
     for (float i = 0.0; i < n; i += 1.0) {
@@ -501,7 +502,7 @@ export sealed class Material {
   }
 
   virtual void dispose() {
-    (this as JsValue).dispatchEvent(JS.object("type", "dispose"));
+    (this as JsValue).dispatchEvent(object{ type: "dispose" });
   }
 }
 export constructor Material;
