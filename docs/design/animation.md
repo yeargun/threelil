@@ -529,3 +529,29 @@ Compiler lane binary 222fabff ("wip a6", 29 Nov 01:16), effort 16. No source cha
   avoids it, because the `stats` getters capture `this`.
 - Slice report refreshed (`reports/animation-size.json`, installed 02035fd0): threelil 46,872 / 14,271 / 12,651 vs Oxc
   46,953 / 13,829 / 11,956, unchanged from round 15.
+
+## Round 17: compiler-lane wip 5040088a measured; where the slice's last bytes go (measurement only)
+
+Compiler lane binary 5040088a ("wip a6", 29 Nov 01:37), effort 16, load ~37, no source change.
+
+| build | installed 02035fd0 | 5040088a | Oxc |
+| --- | --- | --- | --- |
+| closed app (`test/animation/closed`) | 68,897 / 21,412 / 18,258 (throws, A6) | 77,632 / 22,055 / 18,991, byte-identical to 222fabff, runs | esbuild twin 76,502 / 21,931 / 18,657 |
+| slice (`test/animation/size`) | 46,872 / 14,271 / 12,651 | 47,164 / 13,859 / 12,276 | 46,953 / 13,829 / 11,956 |
+
+(gzip -9 / brotli 11; the closed-app gzip here is the `gzip -9c` CLI: 22,055 for the same bytes
+round 16 listed as 22,193.) With A7 and the A6 fix the slice is at +211 / +30 / +320 against Oxc.
+
+Per class, slice vs Oxc, raw (matched by method-name sets, `acorn`): AnimationMixer +614 (constructor +300 = A10
+pre-fill; the rest is `x=x+1|0` int updates instead of `++`, ~30 B per lend/takeBack method, geometry issue 4),
+AnimationAction +134, BezierInterpolant +392. Wins: PropertyBinding −1,432, AnimationClip −1,195, PropertyMixer
+−1,134, Quaternion −906, KeyframeTrack −299. Outside class bodies threelil has 12,680 vs 8,705: statics installed
+through `n`/`j`/`p` define helpers instead of class members, makeClipAdditive +60, subclip +136, and core's
+`warn`/`error` keep a dead `if(null)null(...)` arm (filed A11).
+
+The compiler lane's message (29 Nov): the narrow keep (only names a JsValue member access uses) applies only to
+`(x as JsValue).name(...)` with the value used as nothing else. For AnimationMixer this does not help as the source
+stands: the constructor's devtools `observe` event (`JS.object("detail", this)`) and `dispatchEvent` (event.target)
+hand the whole mixer to JS, both upstream behaviour. PropertyMixer stays whole because bindings are held in
+`JsValue` variables and arrays; typing `_bindings`/`_propertyBindings` as `PropertyMixer[]` is the source step that
+lets the narrow keep shrink it once the compiler lands it.

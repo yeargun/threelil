@@ -209,3 +209,24 @@ pre-fill stores (`this._root=null;…this.timeScale=0;`, ~230 B raw) per mixer. 
 that are not yet assigned on every path at the first escape. Same family as A1/A4 and core issue 18.
 Writing the mixer's memory-manager body inline in `init` would not avoid it, because the `stats` getters capture
 `this`.
+
+## A11. A never-assigned module `JsValue` folds to `null`, but the branch on it stays (size, closed world)
+
+```lil
+extern JsValue console;
+JsValue handler = null;
+export void setHandler(JsValue fn) { handler = fn; }   // not selected by the app, so never called
+void warn(JsValue msg) {
+  if (handler.truthy()) { handler("warn", msg); } else { console.warn(msg); }
+}
+warn("a"); warn("b");
+// effort 16, 02035fd0 and 5040088a alike:
+// (()=>{let a=a=>{null?null("warn",a):console.warn(a)};a("a");a("b");})();
+```
+
+The compiler proves the global is always `null` (it substitutes the literal) but keeps `null ? null(...) : ...`
+instead of folding the test to the else arm. In threelil this is `src/utils.lil`'s `_setConsoleFunction`: every closed
+build that does not call `setConsoleFunction` carries `if(null)null("warn",i,...a);else{...}` in `warn`, `error`
+and `log` (~25 B raw each; 2 sites in test/animation/size). The public dist is unaffected (the setter is exported).
+Ask: fold a condition whose value is a known constant after substitution (`null`, `undefined`, `0`, `""` falsy;
+literals truthy) and drop the dead arm.
