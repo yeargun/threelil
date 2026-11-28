@@ -24,6 +24,14 @@ rewritten as template literals is 158,679 / 28,955 / 24,023 (−8,194 / −314 /
 brotli. In the full public bundle the gain is the same ~8.2 KB raw. No workaround in the port (a newline sigil plus a startup `replaceAll` wins only 78 B
 and costs startup work).
 
+**Fixed in lilscript e07d89fd** (compiler lane round 5), verified by this lane in round 18 with the compiler-lane
+binary (`~/lilscript-lanes/threelil-compiler/target/release/lilscript`, built 22:20 from the e07d89fd tree; `~/lilscript`
+main does not have it yet). The pooled ShaderChunk value list is now one template literal (147,627 B, no `\n`/`\t`
+escapes, byte-identical to round 17's counterfactual rewrite). Infra breakdown, ShaderChunk vs Rolldown+Oxc:
+150,380/26,692/22,377 vs 150,651/26,843/22,439 (was +7,356/+208/+185). Full dist 556,134/142,620/117,062 →
+554,125/139,634/114,434. Keep this entry open until `~/lilscript` main carries e07d89fd and the committed dist is
+rebuilt with it.
+
 ## 2. A second `extern` for `Array` conflicts (same as the port's issue 5 for `Math`)
 
 `src/core/UniformsGroup.lil` declares `extern ArrayHost Array;`; declaring it again in

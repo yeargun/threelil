@@ -499,3 +499,33 @@ with `\n`/`\t`, `js_string.rs` `template_shorter`) in progress, uncommitted and 
   issue 6 (`!!` ×9, 18 B).
 - Speed (`benchmarks/run.mjs uniforms`, load ~12): --runs 9 0.94/1.013/0.844/0.829/0.91; --runs 15
   0.921/0.84/0.896/0.926/0.946. The 1.013 was load noise; all rows faster than upstream.
+
+## Round 18: compiler issue 1 (template literals) measured on the compiler-lane binary
+
+No `src` change. `~/lilscript` main (02035fd0 binary, 19:04) still lacks e07d89fd, so this round used the
+compiler lane's binary (`~/lilscript-lanes/threelil-compiler/target/release/lilscript`, 22:20, tree = e07d89fd, which
+also carries 82a6b587, published-method de-hoisting). Committed dist stays on the main binary.
+- Slice script, same tree on both binaries (slice = slice+deps − deps):
+  | | slice+deps | deps | slice |
+  | --- | --- | --- | --- |
+  | Oxc | 188,033 / 37,518 / 31,625 | 28,935 / 8,880 / 7,581 | 159,098 / 28,638 / 24,044 |
+  | lilscript 02035fd0 | 209,982 / 43,415 / 35,611 | 42,632 / 14,075 / 11,413 | 167,350 / 29,340 / 24,198 |
+  | 02035fd0 + tl rewrite | 201,788 / 43,050 / 35,457 | 42,632 / 14,075 / 11,413 | 159,156 / 28,975 / 24,044 |
+  | lilscript e07d89fd | 204,730 / 42,175 / 34,770 | 43,139 / 13,276 / 10,779 | 161,591 / 28,899 / 23,991 |
+  The template literal is byte-identical to the counterfactual (147,627 B, 0 escapes). The +2,942 raw over the
+  counterfactual is all code outside the table: published methods moved back into class bodies (82a6b587:
+  `setFromEuler`, `set`, `copy`… inlined where `return M(this,…)` shells were), more expression-statement ternaries
+  printed as `if/else` (else 103 → 132, `?` 110 → 81 in slice+deps), and the 141 ShaderChunk keys plain
+  (`"…|meshbasic_vert|…"`) instead of prefix-delta again (materials issue 8 flip, ~570 B). gzip/Brotli are better
+  than the counterfactual (−76/−53). The slice now beats Oxc on Brotli (−53), loses raw +2,493 / gzip +261.
+- One string with `"` went from single quotes to `\"` escapes (+2 B, `enhanceLogMessage` in utils.lil); a minimal
+  repro (same statement shape) keeps single quotes on both binaries, so it is a size-search pick under the brotli
+  objective, not filed.
+- Infra size breakdown (maps build 551,649/139,976/114,840), shaders lane vs Rolldown+Oxc: **159,088 / 28,540 /
+  24,004 vs 160,202 / 28,683 / 24,105 (−1,114 / −143 / −101): the lane wins all three codecs.** ShaderChunk
+  150,380/26,692/22,377 vs 150,651/26,843/22,439 (−271/−151/−62); ShaderLib 4,854/1,025/950 vs 5,247/990/901
+  (−393/+35/+49; its text matches upstream's shape, the one extra is core issue 7's `new Uf(1118481,void 0,void 0)`);
+  UniformsLib 3,038/737/659 vs 3,385/762/686; UniformsUtils 816/440/396 vs 748/388/352 (carried bytes + issue 6).
+- Full dist on e07d89fd vs the committed (02035fd0) dist of the same tree: 556,134/142,620/117,062 →
+  554,125/139,634/114,434 (−2,009/−2,986/−2,628). The table saves ~8.2 KB raw; 82a6b587's method placement
+  gives back ~6 KB raw across lanes while shrinking gzip/Brotli.
