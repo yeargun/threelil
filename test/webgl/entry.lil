@@ -143,3 +143,6 @@ export JsValue scFragment(JsValue c, JsValue material) { return stageOf(c as Sha
 export void scUpdate(JsValue c, JsValue material, JsValue v, JsValue f) { shaderCacheUpdate(c as ShaderCache, material, v as ShaderStage, f as ShaderStage); }
 export void scRemove(JsValue c, JsValue material) { shaderCacheRemove(c as ShaderCache, material); }
 export void scDispose(JsValue c) { shaderCacheDispose(c as ShaderCache); }
+import { ShaderChunk } from "../../src/renderers/shaders/ShaderChunk.lil";
+// The ShaderChunk object Program.lil resolves includes from (the shaders lane's patch differential edits it).
+export JsValue progChunks() { return ShaderChunk as JsValue; }
