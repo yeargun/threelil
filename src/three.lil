@@ -137,3 +137,8 @@ export constructor Loader;
 export constructor LoaderUtils;
 export constructor AudioContext;
 // --- end lane loaders ---
+// --- lane shaders ---
+import { ShaderChunk } from "./renderers/shaders/ShaderChunk.lil";
+import { UniformsUtils, cloneUniforms, mergeUniforms, cloneUniformsGroups, getUnlitUniformColorSpace } from "./renderers/shaders/UniformsUtils.lil";
+export { ShaderChunk, UniformsUtils, cloneUniforms, mergeUniforms, cloneUniformsGroups, getUnlitUniformColorSpace };
+// --- end lane shaders ---

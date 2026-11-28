@@ -1,0 +1,90 @@
+// Port of src/renderers/shaders/UniformsUtils.js (three r187).
+// Uniform definitions are user data (plain objects of `{ value, ... }`), so they stay JsValue; the walk keeps
+// upstream's for…in order, truthiness tests and clone()/slice() calls, which JS subclasses and textures observe.
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import { warn } from "../../utils.lil";
+import { Object } from "../../host.lil";
+
+// `Array` is already declared as an extern by src/core/UniformsGroup.lil and a second contract conflicts
+// (docs/compiler-issues.md 5), so Array is reached through an array literal's prototype, as BufferAttribute does.
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+
+bool isThreeObject(JsValue p) {
+  return p.truthy() && (p.isColor.truthy() || p.isMatrix3.truthy() || p.isMatrix4.truthy() ||
+    p.isVector2.truthy() || p.isVector3.truthy() || p.isVector4.truthy() ||
+    p.isTexture.truthy() || p.isQuaternion.truthy());
+}
+
+export JsValue cloneUniforms(JsValue src) {
+  JsValue dst = JS.object();
+  for (string u in src) {
+    JsValue d = JS.object();
+    dst[u] = d;
+    JsValue s = src[u];
+    for (string p in s) {
+      JsValue property = s[p];
+      if (isThreeObject(property)) {
+        if (property.isRenderTargetTexture.truthy()) {
+          warn("UniformsUtils: Textures of render targets cannot be cloned via cloneUniforms() or mergeUniforms().");
+          d[p] = null;
+        } else {
+          d[p] = property.clone();
+        }
+      } else if (_Array["isArray"](property) as bool) {
+        if (isThreeObject(property[0])) {
+          JsValue cloned = [];
+          float l = property.length;
+          for (float i = 0.0; i < l; i += 1.0) {
+            cloned[i] = property[i].clone();
+          }
+          d[p] = cloned;
+        } else {
+          d[p] = property.slice();
+        }
+      } else {
+        d[p] = property;
+      }
+    }
+  }
+  return dst;
+}
+
+export JsValue mergeUniforms(JsValue uniforms) {
+  JsValue merged = JS.object();
+  for (float u = 0.0; u < uniforms.length; u += 1.0) {
+    JsValue tmp = cloneUniforms(uniforms[u]);
+    for (string p in tmp) {
+      merged[p] = tmp[p];
+    }
+  }
+  return merged;
+}
+
+export JsValue cloneUniformsGroups(JsValue src) {
+  JsValue dst = [];
+  for (float u = 0.0; u < src.length; u += 1.0) {
+    dst.push(src[u].clone());
+  }
+  return dst;
+}
+
+export JsValue getUnlitUniformColorSpace(JsValue renderer) {
+  JsValue currentRenderTarget = renderer.getRenderTarget();
+  if (currentRenderTarget === null) {
+    return renderer.outputColorSpace;
+  }
+  if (currentRenderTarget.isXRRenderTarget === true) {
+    return currentRenderTarget.texture.colorSpace;
+  }
+  return ColorManagement.workingColorSpace;
+}
+
+// Legacy namespace object, as upstream.
+JsValue makeUniformsUtils() {
+  JsValue o = JS.object();
+  o.clone = cloneUniforms;
+  o.merge = mergeUniforms;
+  return o;
+}
+
+export JsValue UniformsUtils = makeUniformsUtils();

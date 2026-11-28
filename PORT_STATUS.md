@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 51 | 486,278 |
-| todo | 336 | 1,740,932 |
+| converted | 180 | 681,415 |
+| todo | 207 | 1,545,795 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -218,137 +218,137 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/WebGLRenderTarget.js` | 739 | todo |  |
 | `src/renderers/WebGLRenderer.js` | 113,072 | todo |  |
 | `src/renderers/shaders/DFGLUTData.js` | 4,949 | todo |  |
-| `src/renderers/shaders/ShaderChunk.js` | 15,488 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphahash_fragment.glsl.js` | 129 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphahash_pars_fragment.glsl.js` | 1,816 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphamap_fragment.glsl.js` | 116 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphamap_pars_fragment.glsl.js` | 88 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphatest_fragment.glsl.js` | 285 | todo |  |
-| `src/renderers/shaders/ShaderChunk/alphatest_pars_fragment.glsl.js` | 84 | todo |  |
-| `src/renderers/shaders/ShaderChunk/aomap_fragment.glsl.js` | 700 | todo |  |
-| `src/renderers/shaders/ShaderChunk/aomap_pars_fragment.glsl.js` | 113 | todo |  |
-| `src/renderers/shaders/ShaderChunk/batching_pars_vertex.glsl.js` | 1,219 | todo |  |
-| `src/renderers/shaders/ShaderChunk/batching_vertex.glsl.js` | 132 | todo |  |
-| `src/renderers/shaders/ShaderChunk/begin_vertex.glsl.js` | 129 | todo |  |
-| `src/renderers/shaders/ShaderChunk/beginnormal_vertex.glsl.js` | 138 | todo |  |
-| `src/renderers/shaders/ShaderChunk/bsdfs.glsl.js` | 845 | todo |  |
-| `src/renderers/shaders/ShaderChunk/bumpmap_pars_fragment.glsl.js` | 1,263 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_begin.glsl.js` | 104 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_maps.glsl.js` | 262 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clearcoat_pars_fragment.glsl.js` | 299 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clipping_planes_fragment.glsl.js` | 1,762 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clipping_planes_pars_fragment.glsl.js` | 150 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clipping_planes_pars_vertex.glsl.js` | 96 | todo |  |
-| `src/renderers/shaders/ShaderChunk/clipping_planes_vertex.glsl.js` | 102 | todo |  |
-| `src/renderers/shaders/ShaderChunk/color_fragment.glsl.js` | 119 | todo |  |
-| `src/renderers/shaders/ShaderChunk/color_pars_fragment.glsl.js` | 116 | todo |  |
-| `src/renderers/shaders/ShaderChunk/color_pars_vertex.glsl.js` | 184 | todo |  |
-| `src/renderers/shaders/ShaderChunk/color_vertex.glsl.js` | 457 | todo |  |
-| `src/renderers/shaders/ShaderChunk/colorspace_fragment.glsl.js` | 82 | todo |  |
-| `src/renderers/shaders/ShaderChunk/colorspace_pars_fragment.glsl.js` | 525 | todo |  |
-| `src/renderers/shaders/ShaderChunk/common.glsl.js` | 3,640 | todo |  |
-| `src/renderers/shaders/ShaderChunk/default_fragment.glsl.js` | 90 | todo |  |
-| `src/renderers/shaders/ShaderChunk/default_vertex.glsl.js` | 121 | todo |  |
-| `src/renderers/shaders/ShaderChunk/defaultnormal_vertex.glsl.js` | 1,269 | todo |  |
-| `src/renderers/shaders/ShaderChunk/displacementmap_pars_vertex.glsl.js` | 169 | todo |  |
-| `src/renderers/shaders/ShaderChunk/displacementmap_vertex.glsl.js` | 205 | todo |  |
-| `src/renderers/shaders/ShaderChunk/dithering_fragment.glsl.js` | 107 | todo |  |
-| `src/renderers/shaders/ShaderChunk/dithering_pars_fragment.glsl.js` | 608 | todo |  |
-| `src/renderers/shaders/ShaderChunk/emissivemap_fragment.glsl.js` | 377 | todo |  |
-| `src/renderers/shaders/ShaderChunk/emissivemap_pars_fragment.glsl.js` | 94 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_common_pars_fragment.glsl.js` | 512 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_fragment.glsl.js` | 1,197 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_pars_fragment.glsl.js` | 345 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_pars_vertex.glsl.js` | 320 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_physical_pars_fragment.glsl.js` | 3,064 | todo |  |
-| `src/renderers/shaders/ShaderChunk/envmap_vertex.glsl.js` | 656 | todo |  |
-| `src/renderers/shaders/ShaderChunk/fog_fragment.glsl.js` | 303 | todo |  |
-| `src/renderers/shaders/ShaderChunk/fog_pars_fragment.glsl.js` | 218 | todo |  |
-| `src/renderers/shaders/ShaderChunk/fog_pars_vertex.glsl.js` | 80 | todo |  |
-| `src/renderers/shaders/ShaderChunk/fog_vertex.glsl.js` | 83 | todo |  |
-| `src/renderers/shaders/ShaderChunk/gradientmap_pars_fragment.glsl.js` | 512 | todo |  |
-| `src/renderers/shaders/ShaderChunk/iridescence_fragment.glsl.js` | 3,612 | todo |  |
-| `src/renderers/shaders/ShaderChunk/iridescence_pars_fragment.glsl.js` | 191 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lightmap_pars_fragment.glsl.js` | 122 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lightprobes_pars_fragment.glsl.js` | 3,920 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js` | 9,186 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_fragment_end.glsl.js` | 511 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_fragment_maps.glsl.js` | 1,431 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_lambert_fragment.glsl.js` | 144 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_lambert_pars_fragment.glsl.js` | 1,064 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_pars_begin.glsl.js` | 5,610 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_phong_fragment.glsl.js` | 222 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_phong_pars_fragment.glsl.js` | 1,335 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_physical_fragment.glsl.js` | 4,875 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js` | 25,605 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_toon_fragment.glsl.js` | 95 | todo |  |
-| `src/renderers/shaders/ShaderChunk/lights_toon_pars_fragment.glsl.js` | 1,002 | todo |  |
-| `src/renderers/shaders/ShaderChunk/logdepthbuf_fragment.glsl.js` | 291 | todo |  |
-| `src/renderers/shaders/ShaderChunk/logdepthbuf_pars_fragment.glsl.js` | 171 | todo |  |
-| `src/renderers/shaders/ShaderChunk/logdepthbuf_pars_vertex.glsl.js` | 133 | todo |  |
-| `src/renderers/shaders/ShaderChunk/logdepthbuf_vertex.glsl.js` | 178 | todo |  |
-| `src/renderers/shaders/ShaderChunk/map_fragment.glsl.js` | 355 | todo |  |
-| `src/renderers/shaders/ShaderChunk/map_pars_fragment.glsl.js` | 78 | todo |  |
-| `src/renderers/shaders/ShaderChunk/map_particle_fragment.glsl.js` | 381 | todo |  |
-| `src/renderers/shaders/ShaderChunk/map_particle_pars_fragment.glsl.js` | 292 | todo |  |
-| `src/renderers/shaders/ShaderChunk/metalnessmap_fragment.glsl.js` | 294 | todo |  |
-| `src/renderers/shaders/ShaderChunk/metalnessmap_pars_fragment.glsl.js` | 96 | todo |  |
-| `src/renderers/shaders/ShaderChunk/morphcolor_vertex.glsl.js` | 946 | todo |  |
-| `src/renderers/shaders/ShaderChunk/morphinstance_vertex.glsl.js` | 364 | todo |  |
-| `src/renderers/shaders/ShaderChunk/morphnormal_vertex.glsl.js` | 641 | todo |  |
-| `src/renderers/shaders/ShaderChunk/morphtarget_pars_vertex.glsl.js` | 678 | todo |  |
-| `src/renderers/shaders/ShaderChunk/morphtarget_vertex.glsl.js` | 641 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normal_fragment_begin.glsl.js` | 1,267 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normal_fragment_maps.glsl.js` | 768 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normal_pars_fragment.glsl.js` | 165 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normal_pars_vertex.glsl.js` | 165 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normal_vertex.glsl.js` | 365 | todo |  |
-| `src/renderers/shaders/ShaderChunk/normalmap_pars_fragment.glsl.js` | 971 | todo |  |
-| `src/renderers/shaders/ShaderChunk/opaque_fragment.glsl.js` | 206 | todo |  |
-| `src/renderers/shaders/ShaderChunk/packing.glsl.js` | 3,356 | todo |  |
-| `src/renderers/shaders/ShaderChunk/premultiplied_alpha_fragment.glsl.js` | 103 | todo |  |
-| `src/renderers/shaders/ShaderChunk/project_vertex.glsl.js` | 312 | todo |  |
-| `src/renderers/shaders/ShaderChunk/roughnessmap_fragment.glsl.js` | 294 | todo |  |
-| `src/renderers/shaders/ShaderChunk/roughnessmap_pars_fragment.glsl.js` | 96 | todo |  |
-| `src/renderers/shaders/ShaderChunk/shadowmap_pars_fragment.glsl.js` | 12,655 | todo |  |
-| `src/renderers/shaders/ShaderChunk/shadowmap_pars_vertex.glsl.js` | 1,639 | todo |  |
-| `src/renderers/shaders/ShaderChunk/shadowmap_vertex.glsl.js` | 2,100 | todo |  |
-| `src/renderers/shaders/ShaderChunk/shadowmask_pars_fragment.glsl.js` | 1,985 | todo |  |
-| `src/renderers/shaders/ShaderChunk/skinbase_vertex.glsl.js` | 247 | todo |  |
-| `src/renderers/shaders/ShaderChunk/skinning_pars_vertex.glsl.js` | 589 | todo |  |
-| `src/renderers/shaders/ShaderChunk/skinning_vertex.glsl.js` | 400 | todo |  |
-| `src/renderers/shaders/ShaderChunk/skinnormal_vertex.glsl.js` | 481 | todo |  |
-| `src/renderers/shaders/ShaderChunk/specularmap_fragment.glsl.js` | 221 | todo |  |
-| `src/renderers/shaders/ShaderChunk/specularmap_pars_fragment.glsl.js` | 94 | todo |  |
-| `src/renderers/shaders/ShaderChunk/tonemapping_fragment.glsl.js` | 120 | todo |  |
-| `src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js` | 5,260 | todo |  |
-| `src/renderers/shaders/ShaderChunk/transmission_fragment.glsl.js` | 1,140 | todo |  |
-| `src/renderers/shaders/ShaderChunk/transmission_pars_fragment.glsl.js` | 7,316 | todo |  |
-| `src/renderers/shaders/ShaderChunk/uv_pars_fragment.glsl.js` | 1,712 | todo |  |
-| `src/renderers/shaders/ShaderChunk/uv_pars_vertex.glsl.js` | 2,619 | todo |  |
-| `src/renderers/shaders/ShaderChunk/uv_vertex.glsl.js` | 2,899 | todo |  |
-| `src/renderers/shaders/ShaderChunk/worldpos_vertex.glsl.js` | 439 | todo |  |
+| `src/renderers/shaders/ShaderChunk.js` | 15,488 | converted | ShaderChunk.lil (generated: scripts/gen/shaders.mjs); differential ShaderChunk (141 keys, order, strings byte-equal to build); upstream ShaderChunk tests |
+| `src/renderers/shaders/ShaderChunk/alphahash_fragment.glsl.js` | 129 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/alphahash_pars_fragment.glsl.js` | 1,816 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/alphamap_fragment.glsl.js` | 116 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/alphamap_pars_fragment.glsl.js` | 88 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/alphatest_fragment.glsl.js` | 285 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/alphatest_pars_fragment.glsl.js` | 84 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/aomap_fragment.glsl.js` | 700 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/aomap_pars_fragment.glsl.js` | 113 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/batching_pars_vertex.glsl.js` | 1,219 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/batching_vertex.glsl.js` | 132 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/begin_vertex.glsl.js` | 129 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/beginnormal_vertex.glsl.js` | 138 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/bsdfs.glsl.js` | 845 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/bumpmap_pars_fragment.glsl.js` | 1,263 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_begin.glsl.js` | 104 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clearcoat_normal_fragment_maps.glsl.js` | 262 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clearcoat_pars_fragment.glsl.js` | 299 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clipping_planes_fragment.glsl.js` | 1,762 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clipping_planes_pars_fragment.glsl.js` | 150 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clipping_planes_pars_vertex.glsl.js` | 96 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/clipping_planes_vertex.glsl.js` | 102 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/color_fragment.glsl.js` | 119 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/color_pars_fragment.glsl.js` | 116 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/color_pars_vertex.glsl.js` | 184 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/color_vertex.glsl.js` | 457 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/colorspace_fragment.glsl.js` | 82 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/colorspace_pars_fragment.glsl.js` | 525 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/common.glsl.js` | 3,640 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/default_fragment.glsl.js` | 90 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/default_vertex.glsl.js` | 121 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/defaultnormal_vertex.glsl.js` | 1,269 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/displacementmap_pars_vertex.glsl.js` | 169 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/displacementmap_vertex.glsl.js` | 205 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/dithering_fragment.glsl.js` | 107 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/dithering_pars_fragment.glsl.js` | 608 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/emissivemap_fragment.glsl.js` | 377 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/emissivemap_pars_fragment.glsl.js` | 94 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_common_pars_fragment.glsl.js` | 512 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_fragment.glsl.js` | 1,197 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_pars_fragment.glsl.js` | 345 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_pars_vertex.glsl.js` | 320 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_physical_pars_fragment.glsl.js` | 3,064 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/envmap_vertex.glsl.js` | 656 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/fog_fragment.glsl.js` | 303 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/fog_pars_fragment.glsl.js` | 218 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/fog_pars_vertex.glsl.js` | 80 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/fog_vertex.glsl.js` | 83 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/gradientmap_pars_fragment.glsl.js` | 512 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/iridescence_fragment.glsl.js` | 3,612 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/iridescence_pars_fragment.glsl.js` | 191 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lightmap_pars_fragment.glsl.js` | 122 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lightprobes_pars_fragment.glsl.js` | 3,920 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js` | 9,186 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_fragment_end.glsl.js` | 511 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_fragment_maps.glsl.js` | 1,431 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_lambert_fragment.glsl.js` | 144 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_lambert_pars_fragment.glsl.js` | 1,064 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_pars_begin.glsl.js` | 5,610 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_phong_fragment.glsl.js` | 222 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_phong_pars_fragment.glsl.js` | 1,335 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_physical_fragment.glsl.js` | 4,875 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js` | 25,605 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_toon_fragment.glsl.js` | 95 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/lights_toon_pars_fragment.glsl.js` | 1,002 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/logdepthbuf_fragment.glsl.js` | 291 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/logdepthbuf_pars_fragment.glsl.js` | 171 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/logdepthbuf_pars_vertex.glsl.js` | 133 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/logdepthbuf_vertex.glsl.js` | 178 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/map_fragment.glsl.js` | 355 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/map_pars_fragment.glsl.js` | 78 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/map_particle_fragment.glsl.js` | 381 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/map_particle_pars_fragment.glsl.js` | 292 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/metalnessmap_fragment.glsl.js` | 294 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/metalnessmap_pars_fragment.glsl.js` | 96 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/morphcolor_vertex.glsl.js` | 946 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/morphinstance_vertex.glsl.js` | 364 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/morphnormal_vertex.glsl.js` | 641 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/morphtarget_pars_vertex.glsl.js` | 678 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/morphtarget_vertex.glsl.js` | 641 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normal_fragment_begin.glsl.js` | 1,267 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normal_fragment_maps.glsl.js` | 768 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normal_pars_fragment.glsl.js` | 165 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normal_pars_vertex.glsl.js` | 165 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normal_vertex.glsl.js` | 365 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/normalmap_pars_fragment.glsl.js` | 971 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/opaque_fragment.glsl.js` | 206 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/packing.glsl.js` | 3,356 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/premultiplied_alpha_fragment.glsl.js` | 103 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/project_vertex.glsl.js` | 312 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/roughnessmap_fragment.glsl.js` | 294 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/roughnessmap_pars_fragment.glsl.js` | 96 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/shadowmap_pars_fragment.glsl.js` | 12,655 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/shadowmap_pars_vertex.glsl.js` | 1,639 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/shadowmap_vertex.glsl.js` | 2,100 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/shadowmask_pars_fragment.glsl.js` | 1,985 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/skinbase_vertex.glsl.js` | 247 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/skinning_pars_vertex.glsl.js` | 589 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/skinning_vertex.glsl.js` | 400 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/skinnormal_vertex.glsl.js` | 481 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/specularmap_fragment.glsl.js` | 221 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/specularmap_pars_fragment.glsl.js` | 94 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/tonemapping_fragment.glsl.js` | 120 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js` | 5,260 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/transmission_fragment.glsl.js` | 1,140 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/transmission_pars_fragment.glsl.js` | 7,316 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/uv_pars_fragment.glsl.js` | 1,712 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/uv_pars_vertex.glsl.js` | 2,619 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/uv_vertex.glsl.js` | 2,899 | converted | string in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderChunk/worldpos_vertex.glsl.js` | 439 | converted | string in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/ShaderLib.js` | 8,622 | todo |  |
-| `src/renderers/shaders/ShaderLib/background.glsl.js` | 829 | todo |  |
-| `src/renderers/shaders/ShaderLib/backgroundCube.glsl.js` | 887 | todo |  |
-| `src/renderers/shaders/ShaderLib/cube.glsl.js` | 654 | todo |  |
-| `src/renderers/shaders/ShaderLib/depth.glsl.js` | 2,539 | todo |  |
-| `src/renderers/shaders/ShaderLib/distance.glsl.js` | 1,643 | todo |  |
-| `src/renderers/shaders/ShaderLib/equirect.glsl.js` | 568 | todo |  |
-| `src/renderers/shaders/ShaderLib/linedashed.glsl.js` | 1,556 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshbasic.glsl.js` | 2,720 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshlambert.glsl.js` | 3,214 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshmatcap.glsl.js` | 2,692 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshnormal.glsl.js` | 1,859 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshphong.glsl.js` | 3,320 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshphysical.glsl.js` | 5,491 | todo |  |
-| `src/renderers/shaders/ShaderLib/meshtoon.glsl.js` | 2,973 | todo |  |
-| `src/renderers/shaders/ShaderLib/points.glsl.js` | 1,760 | todo |  |
-| `src/renderers/shaders/ShaderLib/shadow.glsl.js` | 1,245 | todo |  |
-| `src/renderers/shaders/ShaderLib/sprite.glsl.js` | 1,834 | todo |  |
-| `src/renderers/shaders/ShaderLib/vsm.glsl.js` | 1,152 | todo |  |
+| `src/renderers/shaders/ShaderLib/background.glsl.js` | 829 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/backgroundCube.glsl.js` | 887 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/cube.glsl.js` | 654 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/depth.glsl.js` | 2,539 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/distance.glsl.js` | 1,643 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/equirect.glsl.js` | 568 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/linedashed.glsl.js` | 1,556 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshbasic.glsl.js` | 2,720 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshlambert.glsl.js` | 3,214 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshmatcap.glsl.js` | 2,692 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshnormal.glsl.js` | 1,859 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshphong.glsl.js` | 3,320 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshphysical.glsl.js` | 5,491 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/meshtoon.glsl.js` | 2,973 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/points.glsl.js` | 1,760 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/shadow.glsl.js` | 1,245 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/sprite.glsl.js` | 1,834 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
+| `src/renderers/shaders/ShaderLib/vsm.glsl.js` | 1,152 | converted | `*_vert`/`*_frag` strings in ShaderChunk.lil; differential ShaderChunk |
 | `src/renderers/shaders/UniformsLib.js` | 5,011 | todo |  |
-| `src/renderers/shaders/UniformsUtils.js` | 2,980 | todo |  |
+| `src/renderers/shaders/UniformsUtils.js` | 2,980 | converted | differential UniformsUtils (3000 random sets); upstream UniformsUtils tests; benchmarks/uniforms |
 | `src/renderers/webgl/WebGLAnimation.js` | 826 | todo |  |
 | `src/renderers/webgl/WebGLAttributes.js` | 5,087 | todo |  |
 | `src/renderers/webgl/WebGLBackground.js` | 7,570 | todo |  |
