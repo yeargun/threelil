@@ -406,3 +406,34 @@ emits `this._setEndings(…)` and puts the `_bindAction` body in the class. That
 A7 build stays at or under upstream on every per-frame workload (update 0.877 vs upstream in the same session). It
 gives up part of the margin the module-function form had. Noted in compiler-issues A7 for a quiet-machine recheck. If
 it holds, the size-first search could keep the static call for hot private methods that nobody patches. No source change this round.
+
+
+## Round 12: AnimationAction's per-frame helpers as module functions (measured, dropped)
+
+Tried: move `_update`, `_updateWeight`, `_updateTimeScale`, `_updateTime` and `_setEndings` out of `AnimationAction`
+into module functions (`updateAction(a, …)` etc.; upstream's tests never touch them). The aim was to get back in source the
+static calls that round 11 blamed for A7's +4–8% on `AnimationMixer.update`. Same source otherwise (28e6844), effort 16,
+both binaries (installed 02035fd0, compiler lane 82a6b587+e07d89fd). raw / gzip -9 / brotli 11:
+
+| build | before | after | delta |
+| --- | --- | --- | --- |
+| slice (`test/animation/size`), 02035fd0 | 47,247 / 14,305 / 12,629 | 46,687 / 14,215 / 12,553 | −560 / −90 / −76 |
+| slice, 82a6b587+ | 47,153 / 13,784 / 12,200 | 46,773 / 13,756 / 12,223 | −380 / −28 / +23 |
+| public dist, 02035fd0 | 556,134 / 142,620 / 117,062 | 555,739 / 142,662 / 117,179 | −395 / +42 / +117 |
+| public dist, 82a6b587+ | 549,438 / 139,297 / 114,041 | 549,884 / 139,374 / 114,275 | +446 / +77 / +234 |
+
+(The slice is ~24 KB smaller than in round 9 because other lanes' Quaternion/math deps shrank, not because of this change.)
+The after builds emit what was intended: `us(a,c,!c,f)` where the lane binary's before build has `this._setEndings(…)`.
+
+`AnimationMixer.update` (1k actions × 4 frames), time(after)/time(before), alternating child processes:
+
+| binary | 11 pairs, A→B | 11 pairs, B→A | 21 pairs, A→B | 21 pairs, B→A |
+| --- | --- | --- | --- | --- |
+| 02035fd0 | 0.912 | 0.858 (1/1.166) | 1.037 | 1.006 (1/0.994) |
+| 82a6b587+ | 1.016 | 1.082 (1/0.924) | 1.008 | 0.978 (1/1.023) |
+
+Load was 10–52 during these runs. The sign flips between passes on both binaries, so there is no runtime effect
+that can be measured here. Most importantly, the lane binary's method-call build (before) is not reliably slower than its
+module-call build (after), so round 11's "+4–8% from A7" doesn't reproduce either. On the binary about to be installed,
+the change makes the whole dist bigger on every codec. **Dropped** (source reverted). compiler-issues A7: the runtime ask
+is withdrawn until a quiet-machine run shows a difference.

@@ -109,6 +109,9 @@ binary. In a head-to-head of the two dists (15 alternating pairs, run twice with
 sign between passes. Cause: internal calls to private helpers (`_setEndings`, `_bindAction`, `_updateWeight`, ...) are now
 prototype calls `this._m()` instead of module functions. Still at or under upstream (update 0.877). Ask: recheck on a
 quiet machine; if it holds, keep the static call for hot private methods with no dynamic override point.
+Round 12 (28 Nov 23:30): not reproduced. The same source with the hot AnimationAction helpers written as module
+functions measured within ±8% either way over four passes (sign flips, load 10–52), and the whole dist on 82a6b587+ grew
++446 / +77 / +234 with them. Runtime ask withdrawn; nothing open on A7.
 Original report:
 
 Compiler 02035fd0 (binary of 28 Nov 19:04), effort 16, brotli objective, public module build.
