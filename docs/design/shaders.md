@@ -226,3 +226,41 @@ the noise of subtracting a shared prefix.
 - Not this slice, for core/math: the math deps alone are 43,393 / 14,175 / 11,604 vs Oxc 28,935 / 8,880 / 7,581
   (+50% raw, +53% brotli) for `Color`, `Vector2`, `Vector3`, `Matrix3`, `ColorManagement` (the LilScript output also
   holds Matrix4 instances and Quaternion accessors at module level; not traced further here).
+
+## Round 7: closed world, ShaderLib as typed shapes
+
+First closed-world measurement of the slice (compiler d985d6ff, effort 16, the repo's `lilscript.toml` options, one
+app per use; JS twins import upstream's glsl()-transformed `src` and are bundled with tree shaking). Raw / gzip / brotli:
+
+| App | LilScript | Oxc | Rolldown | esbuild | Terser |
+| --- | --- | --- | --- | --- | --- |
+| a: `mergeUniforms` + `cloneUniforms` | 41,663 / 14,163 / 11,583 | 4,369 / 1,801 / 1,538 | 4,389 / 1,815 / 1,547 | 4,498 / 1,921 / 1,640 | 1,066 / 569 / 506 |
+| a without core's anchored deps (scratch: no ColorManagement, local `warn`) | 735 / 431 / 383 | | | | |
+| b: `ShaderChunk.common.length` | 2,700 / 1,024 / 936 | 150,676 / 26,857 / 22,440 | 150,676 / 26,857 / 22,440 | 151,921 / 27,377 / 23,016 | 18 / 38 / 22 |
+| c: `ShaderLib.basic` shader lengths, before | 213,431 / 43,638 / 35,906 | 187,933 / 37,416 / 31,623 | 188,958 / 37,453 / 31,612 | 189,578 / 38,215 / 32,177 | 71,857 / 14,844 / 12,328 |
+| c, ShaderLib as shapes (this round) | 93,343 / 20,360 / 16,465 | | | | |
+| c, once compiler issue 3 is fixed (ShaderLib pasted into the entry) | 54,234 / 16,514 / 13,668 | | | | |
+
+- **The chunk table already prunes:** a static read of one chunk keeps only that string (b: 2,700 B against
+  ~150 KB for every bundler except Terser, which folds `.length` to a constant).
+- **ShaderLib did not:** it was an untyped `object{}` whose entries read their strings through
+  `shaderChunk(name + "_vert")`, so every entry and the whole chunk table stayed. Now `ShaderLib` is a
+  `ShaderLibKeys` shape of 18 `ShaderLibEntry { uniforms; vertexShader; fragmentShader }` shapes, built with
+  construction literals and static reads (`ShaderChunk.meshbasic_vert`). The unread chunks drop: c is 213,431 →
+  93,343 raw (−56%), 35,906 → 16,465 brotli (−54%), now below every bundler but Terser. All 18 entries and 32
+  strings still stay because nested shape values imported from another module are not pruned: compiler issue 3
+  (−39 KB raw more when fixed). `shaderLib(id)` is the dynamic read for program assembly (`ShaderLib[shaderID]`,
+  user-added entries), like `shaderChunk(name)`.
+- A helper `lib(u, ShaderChunk.x_vert, ShaderChunk.x_frag)` returning the shape was measured and dropped: it saves
+  571 B raw in the public bundle, but the call is not inlined, so the entries are not pruned even inside the entry
+  module (92,721 B, 32 strings).
+- **Public bundle cost**: against a clean build of main 48fbed0, 511,014 / 126,316 / 104,001 → 511,970 / 126,356 /
+  104,044 (+956 raw, +40 gzip, +43 brotli); on the round's first base (8e758ff) it was +1,419 / +44 / −112, so the
+  brotli sign is within the search's ±100 B. The entries are now spelled
+  `{uniforms:…,vertexShader:bp.x_vert,fragmentShader:bp.x_frag}` (upstream's own form, which Oxc also emits) where
+  the old helper call was `ep(so(…),"x")`. Kept for the closed world (−120 KB raw, −19 KB brotli on app c).
+  ShaderLib.diff: same graph (1,442 lines, keys in order, extensibility, shader strings `===` chunk strings).
+- **The rest of a's 41 KB and c's 54 KB is core/math**: importing `utils.lil` alone (for `warn`) costs 29,958 B,
+  and `ColorManagement.lil` alone 40,564 B, even when nothing from them is used, because Matrix4, Quaternion,
+  Euler and Color keep `export constructor` plus top-level `defineMethod`/`defineAccessor` in their leaf modules
+  (the brief's "pure leaf modules" rule). The slice's own merge/clone code is 735 B.

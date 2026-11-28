@@ -32,3 +32,27 @@ and costs startup work).
 Workaround: `JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;` and `_Array["isArray"](p)`, as
 BufferAttribute does; the emitted call is `vk.isArray(b)`. The cleanup is a shared `Array` extern in `src/host.lil`
 (core lane).
+
+## 3. A nested shape value imported from another module is never pruned (closed world)
+
+```lil
+// m/nest.lil
+shape E { data string v; data string w; }
+shape K { data E a; data E b; }
+export K lib = K{ a: E{ v: "AAAAAAAAAAAAAAAAAAAA", w: "BBBBBBBBBBBBBBBBBBBB" }, b: E{ v: "CCCCCCCCCCCCCCCCCCCC", w: "DDDDDDDDDDDDDDDDDDDD" } };
+// app.lil
+import { lib } from "./m/nest.lil";
+extern JsValue console;
+console.log(lib.b.v.length);
+```
+
+emits the whole literal, `let a={a:{v:"AAA…",w:"BBB…"},b:{v:"CCC…",w:"DDD…"}};console.log(a.b.v.length);` (compiler
+d985d6ff, effort 16). The same declarations written in the entry module give `console.log(20);`, and a flat shape
+imported from another module (`export C ch = C{p:"…",q:"…"}`, read `ch.q`) is pruned to the one string. With a
+`JsValue` field in the inner shape the binding also keeps its name (`let lib=…`). Wanted: unread fields of nested
+shape values are dropped across modules, as within the entry.
+
+Cost: `ShaderLib` (18 `ShaderLibEntry` shapes in a `ShaderLibKeys` shape, round 7). A closed-world app reading
+`ShaderLib.basic.vertexShader`/`fragmentShader` is 93,343 B raw today (all 18 entries, 32 shader strings, 39.7 KB of
+GLSL kept); the same ShaderLib.lil pasted into the entry module is 54,234 B (2 strings kept): −39,109 B raw. Of the
+54 KB left, ~40 KB are the math classes anchored at module level (Matrix4/Quaternion/Euler/Color, core lane).
