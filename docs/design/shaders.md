@@ -196,3 +196,33 @@ Ledger: ShaderChunk (+ chunk files), ShaderLib (+ `ShaderLib/*.glsl.js`), Unifor
 `verified` (131 files). DFGLUTData stays `converted`: only WebGLRenderer reads it, and the suite still runs
 upstream's renderer and its own `DFGLUTData.js`. It becomes verified when the webgl lane's renderer imports it and
 the suite runs on that.
+
+## Round 6: slice size against the original builds, all three codecs
+
+Method: two scratch LilScript projects at effort 16 (entry exporting `ShaderChunk`, `UniformsLib`, `ShaderLib`,
+`UniformsUtils` plus `Color`, `Vector2`, `Vector3`, `Matrix3`, `ColorManagement` as public constructors; and the
+same entry without the shader modules), and the same two entries over upstream `src` with upstream's rollup
+`glsl()` transform (as `scripts/infra/build-original.mjs` does), bundled by esbuild, Terser, Oxc and Rolldown.
+The slice is the difference (gzip -9, brotli q11 w24). Gzip/brotli differences of a few hundred bytes are within
+the noise of subtracting a shared prefix.
+
+| Build | slice + deps (raw / gz / br) | deps | slice |
+| --- | --- | --- | --- |
+| esbuild | 189,682 / 38,320 / 32,329 | 29,211 / 9,168 / 7,718 | 160,471 / 29,152 / 24,611 |
+| Terser | 196,429 / 37,929 / 31,795 | 29,126 / 8,973 / 7,574 | 167,303 / 28,956 / 24,221 |
+| Oxc | 188,033 / 37,518 / 31,625 | 28,935 / 8,880 / 7,581 | 159,098 / 28,638 / 24,044 |
+| Rolldown | 189,070 / 37,554 / 31,666 | 29,068 / 8,902 / 7,600 | 160,002 / 28,652 / 24,066 |
+| LilScript | 210,266 / 43,444 / 35,820 | 43,393 / 14,175 / 11,604 | 166,873 / 29,269 / 24,216 |
+| LilScript, strings as template literals | 202,072 / 43,130 / 35,627 | | 158,679 / 28,955 / 24,023 |
+
+- The slice loses to Oxc by 7,775 raw, 631 gzip, 172 brotli (it beats esbuild and Terser on brotli). The
+  shipped GLSL strings are 150,960 B as double-quoted literals vs 142,783 B in Oxc's output: Oxc turns strings
+  with newlines into template literals, so `\n`/`\t` cost one byte. That is compiler issue 1, now re-measured
+  (−8,194 raw / −314 gz / −193 br); with it the slice wins raw and brotli, and the remaining gzip gap (~+317) is
+  within the subtraction noise. Nothing in the source shape changes the quoting (round 1), so the fix stays with the
+  compiler.
+- The table is no longer pooled into one `t("k|…","v~…")` split call (round 1); this compiler revision emits a
+  plain object literal `{alphahash_fragment:"…",…}`. Same keys, order and values; ShaderChunk.diff still holds.
+- Not this slice, for core/math: the math deps alone are 43,393 / 14,175 / 11,604 vs Oxc 28,935 / 8,880 / 7,581
+  (+50% raw, +53% brotli) for `Color`, `Vector2`, `Vector3`, `Matrix3`, `ColorManagement` (the LilScript output also
+  holds Matrix4 instances and Quaternion accessors at module level; not traced further here).
