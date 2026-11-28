@@ -465,6 +465,11 @@ Compiler notes met here: no `do … while` (written as `while (true) { …; if (
 files through esbuild --minify, as the delta over EventDispatcher + Texture + utils + ColorManagement +
 constants: 3,282 / 740 / 647. Raw wins by 447 B. gzip loses 272 B and brotli 82 B: the pre-fill (issue 6), the
 unmerged `match` arms (`d==1009?9:d==1010?9:…`, one comparison per value), and the static installs.
+Re-measured after rebasing onto d0f7d6f (a fresh build of that main is byte-identical to its committed dist,
+555,332 / 142,343 / 116,881): +2,493 raw / +1,042 gz / +1,131 br. Raw still wins, by 789 B. gzip loses 302 B and
+brotli 484 B. On the old tree the same source cost +729 br, so about 400 B of brotli moves with the rest of the
+bundle (mangled names and layout shift), not with this code. Next: find where in the bundle that brotli
+delta lands.
 
 **Speed** (prod, threelil/upstream): getByteLength all formats x1k 0.56-0.59, contain/cover/fill x10k 0.90
 (1.11 before `fit`; the first run was noisy), sRGBToLinear 256x256 bytes+float 0.80-0.95, Controls new+connect
