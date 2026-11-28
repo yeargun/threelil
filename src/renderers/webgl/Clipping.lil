@@ -1,0 +1,111 @@
+// Native redesign of three r187's WebGLClipping (docs/design/webgl.md §7, round 9).
+// One typed record instead of the factory closure: plane counts and flags are int/bool fields, the scratch plane
+// and normal matrix are typed. `uniform` stays upstream's `{ value, needsUpdate }` object because the renderer
+// hands it to `material.uniforms.clippingPlanes`, where users and Uniforms.lil read it by name. The flat plane
+// arrays are the Float32Arrays upstream allocates (identity matters: the renderer compares `uniform.value` with
+// the global state and caches the per-material array in `properties.get(material).clippingState`).
+import { Plane } from "../../math/Plane.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Matrix3, newMatrix3 } from "../../math/Matrix3.lil";
+import { Matrix4 } from "../../math/Matrix4.lil";
+import { GLProperties, propsGet } from "./Context.lil";
+
+
+export class GLClipping {
+  GLProperties properties;
+  JsValue globalState = null;
+  int numGlobalPlanes = 0;
+  bool localClippingEnabled = false;
+  bool renderingShadows = false;
+  Plane plane = new Plane(new Vector3(1.0, 0.0, 0.0), 0.0);
+  Matrix3 viewNormalMatrix = newMatrix3();
+  JsValue uniform = object { value: null, needsUpdate: false };
+  int numPlanes = 0;
+  int numIntersection = 0;
+  init(GLProperties properties) {
+    this.properties = properties;
+  }
+}
+
+export bool clipInit(GLClipping c, JsValue planes, bool enableLocalClipping) {
+  int n = planes.length.toInt();
+  // the previous frame's state counts: the clipping code has to run another frame to reset it
+  bool enabled = n != 0 || enableLocalClipping || c.numGlobalPlanes != 0 || c.localClippingEnabled;
+  c.localClippingEnabled = enableLocalClipping;
+  c.numGlobalPlanes = n;
+  return enabled;
+}
+
+export void clipBeginShadows(GLClipping c) {
+  c.renderingShadows = true;
+  projectPlanes(c, null, null, 0, false);
+}
+
+export void clipEndShadows(GLClipping c) {
+  c.renderingShadows = false;
+}
+
+export void clipSetGlobalState(GLClipping c, JsValue planes, JsValue camera) {
+  c.globalState = projectPlanes(c, planes, camera, 0, false);
+}
+
+export void clipSetState(GLClipping c, JsValue material, JsValue camera, bool useCache) {
+  JsValue planes = material.clippingPlanes;
+  JsValue clipIntersection = material.clipIntersection;
+  JsValue clipShadows = material.clipShadows;
+  JsValue materialProperties = propsGet(c.properties, material);
+  if (!c.localClippingEnabled || planes === null || planes.length == 0.0 || c.renderingShadows && !clipShadows.truthy()) {
+    // no local clipping; while rendering shadows no global clipping either
+    if (c.renderingShadows) {
+      projectPlanes(c, null, null, 0, false);
+    } else {
+      JsValue u = c.uniform;
+      if (u.value !== c.globalState) {
+        u.value = c.globalState;
+        u.needsUpdate = c.numGlobalPlanes > 0;
+      }
+      c.numPlanes = c.numGlobalPlanes;
+      c.numIntersection = 0;
+    }
+  } else {
+    int nGlobal = if (c.renderingShadows) { 0 } else { c.numGlobalPlanes };
+    int lGlobal = nGlobal * 4;
+    c.uniform.value = materialProperties.clippingState || null; // ensure unique state
+    JsValue dst = projectPlanes(c, planes, camera, lGlobal, useCache);
+    JsValue src = c.globalState;
+    for (int i = 0; i != lGlobal; i++) dst[i] = src[i];
+    materialProperties.clippingState = dst;
+    c.numIntersection = if (clipIntersection.truthy()) { c.numPlanes } else { 0 };
+    c.numPlanes += nGlobal;
+  }
+}
+
+JsValue projectPlanes(GLClipping c, JsValue planes, JsValue camera, int dstOffset, bool skipTransform) {
+  int nPlanes = if (planes !== null) { planes.length.toInt() } else { 0 };
+  JsValue dst = null;
+  if (nPlanes != 0) {
+    JsValue u = c.uniform;
+    dst = u.value;
+    if (!skipTransform || dst === null) {
+      int flatSize = dstOffset + nPlanes * 4;
+      Matrix4 viewMatrix = camera.matrixWorldInverse as Matrix4;
+      Matrix3 nm = c.viewNormalMatrix.getNormalMatrix(viewMatrix);
+      if (dst === null || dst.length < float(flatSize)) { JsValue a = new Float32Array(flatSize); dst = a; }
+      Plane p = c.plane;
+      for (int i = 0; i != nPlanes; i++) {
+        p.copy(planes[i] as Plane).applyMatrix4(viewMatrix, nm as JsValue);
+        int i4 = dstOffset + i * 4;
+        Vector3 n = p.normal;
+        dst[i4] = n.x;
+        dst[i4 + 1] = n.y;
+        dst[i4 + 2] = n.z;
+        dst[i4 + 3] = p.constant;
+      }
+    }
+    u.value = dst;
+    u.needsUpdate = true;
+  }
+  c.numPlanes = nPlanes;
+  c.numIntersection = 0;
+  return dst;
+}

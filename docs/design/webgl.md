@@ -324,6 +324,33 @@ camera id, as upstream) and `textureUnits` as typed fields. `GLRenderStates` kee
 to a per-depth array. The light-probe-grid sort keeps upstream's comparator, because a NaN priority falls through
 `||` to the id.
 
+### Materials and clipping (round 9, `Materials.lil`, `Clipping.lil`)
+
+`WebGLMaterials` has no state of its own. It becomes two module functions, `refreshFogUniforms(renderer,
+uniforms, fog)` and `refreshMaterialUniforms(props, uniforms, material, pixelRatio, height, transmissionRT)`, and
+the renderer calls them with its `GLProperties`. `uniforms` is the shader's uniform object. Users see it as
+`material.uniforms` and patch it in `onBeforeCompile`, so it is read by upstream's names. Material fields are
+read in upstream's order (materials have getters, and JS subclasses must see the same reads). The material kind
+is upstream's `is*` chain in its order, so subclasses keep matching the first branch upstream picks; a cached
+int kind would break `isX` flags set after construction. Uniform values (UniformsLib clones: `Color`, `Vector2`,
+`Vector3`, `Matrix3`) are written through the typed math classes. `map.updateMatrix()` stays a dynamic call,
+because users override it. The cube-map flip `diag(-1, 1, 1)` is a module scratch `Matrix3` used through
+`premultiply`, as upstream. A scalar row negation was rejected: it gives `-0` where upstream's product gives `+0`,
+and that would change a public uniform value. Each map slot is one call, `setMap(map, u.X, u.XTransform)`. It sets the value, then
+updates and copies the transform, in upstream's order. Every read stays a named property load: keyed loads with
+a computed `name + 'Transform'` were rejected for speed. The helper replaced an inlined value-plus-transform pair
+at 27 sites, which lost gzip by 58 B. lightMap and aoMap keep the inlined pair, because upstream sets the
+intensity between the value and the transform.
+
+`GLClipping` is one typed record with int and bool fields (`numGlobalPlanes`, `localClippingEnabled`,
+`renderingShadows`, `numPlanes`, `numIntersection`), the scratch `Plane` and the view normal matrix. `uniform`
+stays upstream's `{ value, needsUpdate }` object, because it becomes `material.uniforms.clippingPlanes`. The flat
+plane arrays are upstream's Float32Arrays, with the same allocation and sharing rule: the renderer compares
+`uniform.value` with the global state, and each material caches its array in `properties.clippingState`. The
+normal is written straight to the array instead of through `toArray`. Programs.lil still reads
+`clipping.numPlanes` / `.numIntersection` by name from a JS object. It switches to `GLClipping` when the renderer
+is assembled.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -539,4 +566,30 @@ test entry's upstream-shaped wrapper object.
 - Bench `webgl --only lights` (9 runs, load 12-15): lights frame 8 ratio 0.76-0.90; lights frame 64 ratio
   0.60-0.67.
 - Not in dist yet (internal until WebGLRenderer lands), so the public dist is unchanged.
+
+### Round 9: materials and clipping
+
+- Differential `webgl-Materials`: 2,000 worlds over 19 material kinds (every built-in material, Shader/Raw, a
+  node-material stand-in, plain objects), 6,855 refresh / fog / edit steps, 2,561 logged `updateMatrix` calls,
+  234 identical throws. Every uniform value matches, with -0 and NaN told apart. Mutations: 12 of 13 caught; the
+  miss (`dashSize + gapSize` swapped) is equivalent. Mutants are scratch copies of upstream's module, swapped in
+  through `UPSTREAM_MODULE`, so no rebuild is needed per mutant. Two no-op controls pass.
+- Differential `webgl-Clipping`: 600 scripts, 11,778 steps, 1,480 distinct plane arrays compared by content and
+  identity, 101 identical throws. Mutations: 9 of 9 caught.
+- Size: a release internal build against a baseline that keeps the same dependencies (a `depKeep` export calls
+  the math methods both modules use). Upstream is esbuild-minified WebGLMaterials + WebGLClipping, appended to
+  the same baseline.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | 8,234 | 2,043 | 1,906 |
+| threelil | 7,383 | 1,921 | 1,617 |
+| ratio | 0.90 | 0.94 | 0.85 |
+
+  Materials alone, as extracted code appended to the baseline: 5,996 / 1,516 / 1,358 vs 7,033 / 1,501 / 1,414
+  (gzip +15 B, raw and brotli win). The first measurement, 12,480 / 2,626 / 2,349, came from a build in which
+  the compiler had turned off property mangling for the whole bundle; that is compiler issue W9.
+- Bench, new workloads `material refresh 1k` and `clipping frame 1k`. Load was 10–25 and `run.mjs` medians were
+  0.72–1.25 for one build, so the numbers here are an in-process A/B instead: both sides alternate, min of 200
+  batches of 5 ms or more. Material refresh 0.85–0.94, clipping frame 0.92–0.96.
 

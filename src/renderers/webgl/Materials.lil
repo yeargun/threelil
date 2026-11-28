@@ -1,0 +1,267 @@
+// Native redesign of three r187's WebGLMaterials (docs/design/webgl.md §7, round 9).
+// No factory object: two module functions the renderer calls with its properties store. Material fields and
+// `uniforms` (the shader's uniform objects, which users see as `material.uniforms` and patch in onBeforeCompile)
+// are read by upstream's names in upstream's order; the uniform values (Color, Vector2/3, Matrix3 from
+// UniformsLib clones) are written through the typed math classes. Texture `updateMatrix` stays a dynamic call
+// (users override it). The material kind is upstream's `is*` chain, in its order (subclasses keep matching).
+import { Color } from "../../math/Color.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Matrix3, newMatrix3 } from "../../math/Matrix3.lil";
+import { Matrix4, newMatrix4 } from "../../math/Matrix4.lil";
+import { BackSide } from "../../constants.lil";
+import { getUnlitUniformColorSpace } from "../shaders/UnlitColorSpace.lil";
+import { GLProperties, propsGet } from "./Context.lil";
+
+Matrix4 _m1 = newMatrix4();
+// diag(-1, 1, 1): flips a cube map's x for envMapRotation
+Matrix3 _flipX = newMatrix3().set(-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+
+void transform(JsValue map, JsValue uniform) {
+  if (map.matrixAutoUpdate === true) map.updateMatrix();
+  (uniform.value as Matrix3).copy(map.matrix as Matrix3);
+}
+
+// upstream's `uniforms.X.value = map; refreshTransformUniform(map, uniforms.XTransform)`, in that order
+void setMap(JsValue map, JsValue slot, JsValue uniform) {
+  slot.value = map;
+  transform(map, uniform);
+}
+
+void copyColor(JsValue uniform, JsValue c) { (uniform.value as Color).copy(c as Color); }
+
+export void refreshFogUniforms(JsValue renderer, JsValue uniforms, JsValue fog) {
+  (fog.color as Color).getRGB(uniforms.fogColor.value, getUnlitUniformColorSpace(renderer));
+  if (fog.isFog.truthy()) {
+    uniforms.fogNear.value = fog.near;
+    uniforms.fogFar.value = fog.far;
+  } else if (fog.isFogExp2.truthy()) {
+    uniforms.fogDensity.value = fog.density;
+  }
+}
+
+export void refreshMaterialUniforms(GLProperties props, JsValue u, JsValue m, float pixelRatio, float height, JsValue transmissionRenderTarget) {
+  if (m.isNodeMaterial.truthy()) {
+    m.uniformsNeedUpdate = false;
+  } else if (m.isMeshBasicMaterial.truthy()) {
+    common(props, u, m);
+  } else if (m.isMeshLambertMaterial.truthy()) {
+    common(props, u, m);
+    if (m.envMap.truthy()) u.envMapIntensity.value = m.envMapIntensity;
+  } else if (m.isMeshToonMaterial.truthy()) {
+    common(props, u, m);
+    JsValue g = m.gradientMap;
+    if (g.truthy()) u.gradientMap.value = g;
+  } else if (m.isMeshPhongMaterial.truthy()) {
+    common(props, u, m);
+    copyColor(u.specular, m.specular);
+    u.shininess.value = (m.shininess as float).max(1e-4); // to prevent pow( 0.0, 0.0 )
+    if (m.envMap.truthy()) u.envMapIntensity.value = m.envMapIntensity;
+  } else if (m.isMeshStandardMaterial.truthy()) {
+    common(props, u, m);
+    standard(u, m);
+    if (m.isMeshPhysicalMaterial.truthy()) physical(u, m, transmissionRenderTarget);
+  } else if (m.isMeshMatcapMaterial.truthy()) {
+    common(props, u, m);
+    JsValue t = m.matcap;
+    if (t.truthy()) u.matcap.value = t;
+  } else if (m.isMeshDepthMaterial.truthy()) {
+    common(props, u, m);
+  } else if (m.isMeshDistanceMaterial.truthy()) {
+    common(props, u, m);
+    JsValue light = propsGet(props, m).light;
+    (u.referencePosition.value as Vector3).setFromMatrixPosition(light.matrixWorld as Matrix4);
+    JsValue cam = light.shadow.camera;
+    u.nearDistance.value = cam.near;
+    u.farDistance.value = cam.far;
+  } else if (m.isMeshNormalMaterial.truthy()) {
+    common(props, u, m);
+  } else if (m.isLineBasicMaterial.truthy()) {
+    copyColor(u.diffuse, m.color);
+    u.opacity.value = m.opacity;
+    JsValue t = m.map;
+    if (t.truthy()) setMap(t, u.map, u.mapTransform);
+    if (m.isLineDashedMaterial.truthy()) {
+      JsValue d = m.dashSize;
+      u.dashSize.value = d;
+      u.totalSize.value = (d as float) + (m.gapSize as float);
+      u.scale.value = m.scale;
+    }
+  } else if (m.isPointsMaterial.truthy()) {
+    copyColor(u.diffuse, m.color);
+    u.opacity.value = m.opacity;
+    u.size.value = (m.size as float) * pixelRatio;
+    u.scale.value = height * 0.5;
+    JsValue t = m.map;
+    if (t.truthy()) setMap(t, u.map, u.uvTransform);
+    alphaMapTest(u, m);
+  } else if (m.isSpriteMaterial.truthy()) {
+    copyColor(u.diffuse, m.color);
+    u.opacity.value = m.opacity;
+    u.rotation.value = m.rotation;
+    JsValue t = m.map;
+    if (t.truthy()) setMap(t, u.map, u.mapTransform);
+    alphaMapTest(u, m);
+  } else if (m.isShadowMaterial.truthy()) {
+    copyColor(u.color, m.color);
+    u.opacity.value = m.opacity;
+  } else if (m.isShaderMaterial.truthy()) {
+    m.uniformsNeedUpdate = false; // #15581
+  }
+}
+
+// points and sprites: alphaMap, then alphaTest
+void alphaMapTest(JsValue u, JsValue m) {
+  JsValue t = m.alphaMap;
+  if (t.truthy()) setMap(t, u.alphaMap, u.alphaMapTransform);
+  JsValue a = m.alphaTest;
+  if ((a as float) > 0.0) u.alphaTest.value = a;
+}
+
+void common(GLProperties props, JsValue u, JsValue m) {
+  u.opacity.value = m.opacity;
+  JsValue c = m.color;
+  if (c.truthy()) copyColor(u.diffuse, c);
+  c = m.emissive;
+  if (c.truthy()) (u.emissive.value as Color).copy(c as Color).multiplyScalar(m.emissiveIntensity as float);
+  JsValue t = m.map;
+  if (t.truthy()) setMap(t, u.map, u.mapTransform);
+  t = m.alphaMap;
+  if (t.truthy()) setMap(t, u.alphaMap, u.alphaMapTransform);
+  t = m.bumpMap;
+  if (t.truthy()) {
+    setMap(t, u.bumpMap, u.bumpMapTransform);
+    JsValue s = u.bumpScale;
+    s.value = m.bumpScale;
+    if (m.side === BackSide) s.value = (s.value as float) * -1.0;
+  }
+  t = m.normalMap;
+  if (t.truthy()) {
+    setMap(t, u.normalMap, u.normalMapTransform);
+    Vector2 s = (u.normalScale.value as Vector2).copy(m.normalScale as Vector2);
+    if (m.side === BackSide) s.negate();
+  }
+  t = m.displacementMap;
+  if (t.truthy()) {
+    setMap(t, u.displacementMap, u.displacementMapTransform);
+    u.displacementScale.value = m.displacementScale;
+    u.displacementBias.value = m.displacementBias;
+  }
+  t = m.emissiveMap;
+  if (t.truthy()) setMap(t, u.emissiveMap, u.emissiveMapTransform);
+  t = m.specularMap;
+  if (t.truthy()) setMap(t, u.specularMap, u.specularMapTransform);
+  JsValue a = m.alphaTest;
+  if ((a as float) > 0.0) u.alphaTest.value = a;
+  JsValue mp = propsGet(props, m);
+  JsValue envMap = mp.envMap;
+  JsValue envMapRotation = mp.envMapRotation;
+  if (envMap.truthy()) {
+    u.envMap.value = envMap;
+    // the matrix is orthonormal: transpose() in lieu of invert()
+    Matrix3 r = (u.envMapRotation.value as Matrix3).setFromMatrix4(_m1.makeRotationFromEuler(envMapRotation)).transpose();
+    if (envMap.isCubeTexture.truthy() && envMap.isRenderTargetTexture === false) r.premultiply(_flipX);
+    u.reflectivity.value = m.reflectivity;
+    u.ior.value = m.ior;
+    u.refractionRatio.value = m.refractionRatio;
+  }
+  t = m.lightMap;
+  if (t.truthy()) {
+    u.lightMap.value = t;
+    u.lightMapIntensity.value = m.lightMapIntensity;
+    transform(t, u.lightMapTransform);
+  }
+  t = m.aoMap;
+  if (t.truthy()) {
+    u.aoMap.value = t;
+    u.aoMapIntensity.value = m.aoMapIntensity;
+    transform(t, u.aoMapTransform);
+  }
+}
+
+void standard(JsValue u, JsValue m) {
+  u.metalness.value = m.metalness;
+  JsValue t = m.metalnessMap;
+  if (t.truthy()) setMap(t, u.metalnessMap, u.metalnessMapTransform);
+  u.roughness.value = m.roughness;
+  t = m.roughnessMap;
+  if (t.truthy()) setMap(t, u.roughnessMap, u.roughnessMapTransform);
+  if (m.envMap.truthy()) u.envMapIntensity.value = m.envMapIntensity;
+}
+
+void physical(JsValue u, JsValue m, JsValue transmissionRenderTarget) {
+  u.ior.value = m.ior; // also part of uniforms common
+  JsValue t = null;
+  if ((m.diffuseRoughness as float) > 0.0) {
+    u.diffuseRoughness.value = m.diffuseRoughness;
+    t = m.diffuseRoughnessMap;
+    if (t.truthy()) setMap(t, u.diffuseRoughnessMap, u.diffuseRoughnessMapTransform);
+  }
+  JsValue sheen = m.sheen;
+  if ((sheen as float) > 0.0) {
+    (u.sheenColor.value as Color).copy(m.sheenColor as Color).multiplyScalar(sheen as float);
+    u.sheenRoughness.value = m.sheenRoughness;
+    t = m.sheenColorMap;
+    if (t.truthy()) setMap(t, u.sheenColorMap, u.sheenColorMapTransform);
+    t = m.sheenRoughnessMap;
+    if (t.truthy()) setMap(t, u.sheenRoughnessMap, u.sheenRoughnessMapTransform);
+  }
+  JsValue cc = m.clearcoat;
+  if ((cc as float) > 0.0) {
+    u.clearcoat.value = cc;
+    u.clearcoatRoughness.value = m.clearcoatRoughness;
+    t = m.clearcoatMap;
+    if (t.truthy()) setMap(t, u.clearcoatMap, u.clearcoatMapTransform);
+    t = m.clearcoatRoughnessMap;
+    if (t.truthy()) setMap(t, u.clearcoatRoughnessMap, u.clearcoatRoughnessMapTransform);
+    t = m.clearcoatNormalMap;
+    if (t.truthy()) {
+      setMap(t, u.clearcoatNormalMap, u.clearcoatNormalMapTransform);
+      Vector2 s = (u.clearcoatNormalScale.value as Vector2).copy(m.clearcoatNormalScale as Vector2);
+      if (m.side === BackSide) s.negate();
+    }
+  }
+  JsValue v = m.dispersion;
+  if ((v as float) > 0.0) u.dispersion.value = v;
+  v = m.retroreflectivity;
+  if ((v as float) > 0.0) u.retroreflectivity.value = v;
+  v = m.iridescence;
+  if ((v as float) > 0.0) {
+    u.iridescence.value = v;
+    u.iridescenceIOR.value = m.iridescenceIOR;
+    u.iridescenceThicknessMinimum.value = m.iridescenceThicknessMinimum;
+    u.iridescenceThicknessMaximum.value = m.iridescenceThicknessMaximum;
+    t = m.iridescenceMap;
+    if (t.truthy()) setMap(t, u.iridescenceMap, u.iridescenceMapTransform);
+    t = m.iridescenceThicknessMap;
+    if (t.truthy()) setMap(t, u.iridescenceThicknessMap, u.iridescenceThicknessMapTransform);
+  }
+  v = m.transmission;
+  if ((v as float) > 0.0) {
+    u.transmission.value = v;
+    JsValue rt = transmissionRenderTarget;
+    u.transmissionSamplerMap.value = rt.texture;
+    (u.transmissionSamplerSize.value as Vector2).set(rt.width as float, rt.height as float);
+    t = m.transmissionMap;
+    if (t.truthy()) setMap(t, u.transmissionMap, u.transmissionMapTransform);
+    u.thickness.value = m.thickness;
+    t = m.thicknessMap;
+    if (t.truthy()) setMap(t, u.thicknessMap, u.thicknessMapTransform);
+    u.attenuationDistance.value = m.attenuationDistance;
+    copyColor(u.attenuationColor, m.attenuationColor);
+  }
+  v = m.anisotropy;
+  if ((v as float) > 0.0) {
+    float a = v as float;
+    float rot = m.anisotropyRotation as float;
+    (u.anisotropyVector.value as Vector2).set(a * rot.cos(), a * rot.sin());
+    t = m.anisotropyMap;
+    if (t.truthy()) setMap(t, u.anisotropyMap, u.anisotropyMapTransform);
+  }
+  u.specularIntensity.value = m.specularIntensity;
+  copyColor(u.specularColor, m.specularColor);
+  t = m.specularColorMap;
+  if (t.truthy()) setMap(t, u.specularColorMap, u.specularColorMapTransform);
+  t = m.specularIntensityMap;
+  if (t.truthy()) setMap(t, u.specularIntensityMap, u.specularIntensityMapTransform);
+}

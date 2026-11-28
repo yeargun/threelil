@@ -31,6 +31,15 @@ import { AmbientLight } from '../vendor/three/src/lights/AmbientLight.js';
 import { HemisphereLight } from '../vendor/three/src/lights/HemisphereLight.js';
 import { PerspectiveCamera } from '../vendor/three/src/cameras/PerspectiveCamera.js';
 import { ShaderChunk as srcChunk } from '../vendor/three/src/renderers/shaders/ShaderChunk.js';
+import { WebGLMaterials } from '../vendor/three/src/renderers/webgl/WebGLMaterials.js';
+import { WebGLProperties } from '../vendor/three/src/renderers/webgl/WebGLProperties.js';
+import { WebGLClipping } from '../vendor/three/src/renderers/webgl/WebGLClipping.js';
+import { cloneUniforms } from '../vendor/three/src/renderers/shaders/UniformsUtils.js';
+import { ShaderLib as srcLib } from '../vendor/three/src/renderers/shaders/ShaderLib.js';
+import { MeshStandardMaterial, MeshPhysicalMaterial, MeshPhongMaterial, MeshBasicMaterial } from '../vendor/three/src/materials/Materials.js';
+import { Texture } from '../vendor/three/src/textures/Texture.js';
+import { Fog } from '../vendor/three/src/scenes/Fog.js';
+import { Plane } from '../vendor/three/src/math/Plane.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
 // One frame of render-list work as WebGLRenderer.render does it: init, a push per visible mesh, finish, sort.
@@ -282,7 +291,37 @@ const lightsFrame = (T, n) => {
   const rs = new WebGLRenderStates(e);
   return () => { const st = rs.get(scene, 0); st.init(camera); for (let i = 0; i < n; i++) { const l = lights[i]; st.pushLight(l); if (l.castShadow) st.pushShadow(l); } st.setupLights(); st.setupLightsView(camera); return n; };
 };
+// setProgram's refreshMaterial branch: fog + material uniforms for n materials of four kinds, half with maps.
+const materialRefresh = (T, n) => {
+  const kinds = [[MeshStandardMaterial, 'standard'], [MeshPhysicalMaterial, 'physical'], [MeshPhongMaterial, 'phong'], [MeshBasicMaterial, 'basic']];
+  const items = [];
+  const renderer = { getRenderTarget: () => null, outputColorSpace: 'srgb' };
+  const fog = new Fog(0x888888, 1, 50);
+  const side = T.matNew ? T.matNew(renderer) : null;
+  const props = side ? side.properties : new WebGLProperties();
+  const mats = side ?? WebGLMaterials(renderer, props);
+  const rt = { texture: new Texture(), width: 512, height: 512 };
+  for (let i = 0; i < n; i++) {
+    const [K, lib] = kinds[i % 4];
+    const m = new K({ color: i * 997 });
+    if (i % 2) { m.map = new Texture(); if (!m.isMeshBasicMaterial) m.normalMap = new Texture(); m.roughnessMap = m.isMeshStandardMaterial ? new Texture() : null; }
+    if (m.isMeshPhysicalMaterial) { m.clearcoat = 1; m.sheen = i % 3 ? 0 : 0.5; m.transmission = i % 5 ? 0 : 1; }
+    m.alphaTest = i % 7 ? 0 : 0.5;
+    items.push([m, cloneUniforms(srcLib[lib].uniforms)]);
+  }
+  return () => { for (const [m, u] of items) { mats.refreshFogUniforms(u, fog); mats.refreshMaterialUniforms(u, m, 1, 800, rt); } return n; };
+};
+// Clipping per frame: init + global state, then setState for n materials (a third with 2 local planes).
+const clippingFrame = (T, n) => {
+  const camera = new PerspectiveCamera(50, 1, 0.1, 100); camera.position.set(1, 2, 3); camera.updateMatrixWorld(true);
+  const global = [new Plane(new Vector3(1, 0, 0), 1), new Plane(new Vector3(0, 1, 0), 2)];
+  const mats = []; for (let i = 0; i < n; i++) mats.push({ clippingPlanes: i % 3 ? null : [new Plane(new Vector3(0, 0, 1), i), new Plane(new Vector3(0, 1, 1).normalize(), -i)], clipIntersection: i % 2 === 0, clipShadows: false });
+  const c = T.clipNew ? T.clipNew() : new WebGLClipping(new WebGLProperties());
+  return () => { let s = 0; if (c.init(global, true)) c.setGlobalState(global, camera); for (let i = 0; i < n; i++) { c.setState(mats[i], camera, i % 2 === 1); s += c.uniform.value.length; } return s; };
+};
 export const workloads = {
+  'material refresh 1k': (T) => materialRefresh(T, 1000),
+  'clipping frame 1k': (T) => clippingFrame(T, 1000),
   'lights frame 8': (T) => lightsFrame(T, 8),
   'lights frame 64': (T) => lightsFrame(T, 64),
   'program params+key 200': (T) => programKeys(T, 200),

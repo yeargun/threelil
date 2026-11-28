@@ -97,3 +97,18 @@ the owner).
   ("view it as JsValue first"); loops over a dynamic array's length run on a `float` bound.
 - `constructor(...)` in a class body is "expected class member name"; internal classes use `init(...)` (as
   Buffers.lil), which W7 already notes dissolve without prototype methods.
+
+## W9. `extern JsValue Float32Array;` turns off property mangling for the whole bundle (round 9)
+
+Measured on the internal build `test/webgl` (effort 16, brotli objective). The first version of
+`src/renderers/webgl/Clipping.lil` declared `extern JsValue Float32Array;` and allocated with `new Float32Array(n)`
+on it. In that build, every internal record in the bundle kept its field names, including State.lil's `gl`,
+`extensions`, `colorLocked` and `clearR`, and Clipping's own fields. The same entry without Clipping mangled them
+(`b`, `na`, ...), and so did the same entry with Clipping once the line was removed and the typed builtin
+`new Float32Array(n)` was used instead (assigned to a `JsValue`). Nothing else changed between the two Clipping
+builds. Cost: +4.8 KB raw, +735 B gzip, +610 B brotli on the bundle (Materials + Clipping delta 12,480 / 2,626 /
+2,349 vs 7,383 / 1,921 / 1,617 after the fix). `--dev` builds never mangle, so the switch is visible only in
+release builds. Repro: any entry that has mangled internal classes, plus one module with
+`extern JsValue Float32Array;` and `JsValue a = new Float32Array(4);`. Expected: the extern binding is a host
+global read; it should not change the mangling of unrelated classes. A diagnostic would help too: an `extern`
+declaration that shadows a builtin type (the W8 `Map` case is the same family).

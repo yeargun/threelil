@@ -214,3 +214,31 @@ export JsValue rsView(JsValue sv) {
 }
 import { UniformsLib } from "../../src/renderers/shaders/UniformsLib.lil";
 export JsValue uniformsLib() { return UniformsLib; }
+
+import { refreshFogUniforms, refreshMaterialUniforms } from "../../src/renderers/webgl/Materials.lil";
+// Upstream's WebGLMaterials(renderer, properties) shape, with the properties store it reads.
+export JsValue matNew(JsValue renderer) {
+  GLProperties p = new GLProperties();
+  JsValue o = JS.object();
+  o.properties = publicProperties(p);
+  o.refreshFogUniforms = ((JsValue uniforms, JsValue fog) => { refreshFogUniforms(renderer, uniforms, fog); }) as JsValue;
+  o.refreshMaterialUniforms = ((JsValue uniforms, JsValue material, float pixelRatio, float height, JsValue rt) => { refreshMaterialUniforms(p, uniforms, material, pixelRatio, height, rt); }) as JsValue;
+  return o;
+}
+
+import { GLClipping, clipInit, clipBeginShadows, clipEndShadows, clipSetGlobalState, clipSetState } from "../../src/renderers/webgl/Clipping.lil";
+// Upstream's WebGLClipping(properties) shape; `numPlanes` / `numIntersection` / `uniform` read through `state()`.
+export JsValue clipNew() {
+  GLProperties p = new GLProperties();
+  GLClipping c = new GLClipping(p);
+  JsValue o = JS.object();
+  o.properties = publicProperties(p);
+  o.uniform = c.uniform;
+  o.init = ((JsValue planes, bool local) => clipInit(c, planes, local)) as JsValue;
+  o.beginShadows = (() => { clipBeginShadows(c); }) as JsValue;
+  o.endShadows = (() => { clipEndShadows(c); }) as JsValue;
+  o.setGlobalState = ((JsValue planes, JsValue camera) => { clipSetGlobalState(c, planes, camera); }) as JsValue;
+  o.setState = ((JsValue material, JsValue camera, bool useCache) => { clipSetState(c, material, camera, useCache); }) as JsValue;
+  o.state = (() => { JsValue r = []; r.push(c.numPlanes); r.push(c.numIntersection); return r; }) as JsValue;
+  return o;
+}
