@@ -103,6 +103,12 @@ source (38f63db), effort 16: forwarding methods `m(..){return f(this,..)}` in th
 71,187/22,001/18,542 → 71,991/21,242/17,857 (+804/−759/−685); closed app 72,732/22,404/18,915 → 72,454/21,635/18,340
 (−278/−769/−575). Slice own code vs Oxc 1.038/0.998/0.991 (was 1.015/1.072/1.071): first win on gzip and brotli.
 Raw grows because bodies now read `this.x` and call `this._m(a)` instead of `e.x` / `f(this,a)`.
+Runtime, round 11 (28 Nov 23:00, load 18–27, so noisy): whole public dist −4,646 / −2,995 / −2,468 with this
+binary. In a head-to-head of the two dists (15 alternating pairs, run twice with the order swapped),
+`AnimationMixer.update` (1k actions) is +4% / +8% slower and track construction +7% / +5%. Other workloads flip
+sign between passes. Cause: internal calls to private helpers (`_setEndings`, `_bindAction`, `_updateWeight`, ...) are now
+prototype calls `this._m()` instead of module functions. Still at or under upstream (update 0.877). Ask: recheck on a
+quiet machine; if it holds, keep the static call for hot private methods with no dynamic override point.
 Original report:
 
 Compiler 02035fd0 (binary of 28 Nov 19:04), effort 16, brotli objective, public module build.

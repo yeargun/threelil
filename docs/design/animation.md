@@ -355,3 +355,54 @@ entry (Quaternion, interpolants, EventDispatcher, MathUtils, plus Vector3, Matri
 11,811 / 9,376 against Oxc's 11,353 / 4,261 / 3,397; those files belong to the core and math owners.
 Benchmarks not rerun (load 12).
 
+
+## Round 11: A7 binary on the whole public dist, and its runtime
+
+The installed compiler is still 02035fd0. Same source (2a22dcf), effort 16, `node scripts/build.mjs` once with the installed
+binary and once with the compiler lane's (82a6b587 + e07d89fd, built 22:20), back to back. The installed build reproduces
+the committed dist byte for byte.
+
+| `dist/three.module.js` | raw | gzip -9 | brotli -q 11 |
+| --- | --- | --- | --- |
+| 02035fd0 (installed) | 560,008 | 142,695 | 117,421 |
+| 82a6b587+ (compiler lane) | 555,362 | 139,700 | 114,953 |
+| delta | −4,646 | −2,995 | −2,468 |
+
+A7 shrinks the whole library, not only the slice (other lanes' classes have the same forwarding methods).
+
+**Speed.** Load average 18–27, so these numbers are noisy. `benchmarks/run.mjs animation --runs 7` against upstream, one pass
+per binary (threelil/upstream):
+
+| workload | 02035fd0 | 82a6b587+ |
+| --- | --- | --- |
+| AnimationClip.parse (200 tracks) | 0.983 | 1.004 |
+| AnimationClip.toJSON (200 tracks) | 0.925 | 1.087 |
+| AnimationClip.clone | 0.978 | 0.973 |
+| AnimationUtils.subclip | 0.888 | 0.738 |
+| AnimationUtils.makeClipAdditive | 0.807 | 1.046 |
+| AnimationClip.optimize | 1.004 | 0.891 |
+| mixer core: 1k PropertyMixers x 10 frames | 0.877 | 0.824 |
+| PropertyBinding create + bind (1k) | 0.976 | 0.942 |
+| AnimationMixer.update: 1k actions x 4 frames | 0.923 | 0.877 |
+| AnimationMixer setup: 100 x 5 clipAction + play + uncacheRoot | 0.882 | 0.893 |
+| tracks construct + validate | 1.033 | 1.008 |
+
+Repeats of toJSON (A7 1.344, then 1.009) and makeClipAdditive (1.050, then 1.017) show the noise is as large as any effect.
+Direct head-to-head (the two dists only, 15 alternating process pairs per workload, run twice with the order swapped),
+time with A7 / time without:
+
+| workload | pass 1 | pass 2 |
+| --- | --- | --- |
+| AnimationMixer.update: 1k actions x 4 frames | 1.042 | 1.083 |
+| tracks construct + validate | 1.072 | 1.046 |
+| AnimationUtils.makeClipAdditive | 1.045 | 0.983 |
+| AnimationClip.parse (200 tracks) | 1.040 | 0.969 |
+| others (pass 1 only) | toJSON 1.012, mixer core 0.961, setup 0.984, subclip 0.927, clone 1.022, optimize 1.035, bind 1.012 | |
+
+Only two workloads come out slower with A7 in both passes: `AnimationMixer.update` (+4 to +8%) and track
+construction (+5 to +7%). `validate` is byte-identical in both dists. The difference is in the calls: 02035fd0 calls
+private helpers as module functions (`vx(a,…)` for `_setEndings`, `xx(this,…)` for `_bindAction`), while 82a6b587+
+emits `this._setEndings(…)` and puts the `_bindAction` body in the class. That is upstream's dispatch shape, so the
+A7 build stays at or under upstream on every per-frame workload (update 0.877 vs upstream in the same session). It
+gives up part of the margin the module-function form had. Noted in compiler-issues A7 for a quiet-machine recheck. If
+it holds, the size-first search could keep the static call for hot private methods that nobody patches. No source change this round.
