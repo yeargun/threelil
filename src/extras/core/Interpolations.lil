@@ -1,0 +1,20 @@
+// Port of src/extras/core/Interpolations.js (three r187). Internal to the curves (not a `three` export).
+// Same expressions and evaluation order as upstream, so every result is bit-equal.
+
+export float CatmullRom(float t, float p0, float p1, float p2, float p3) {
+  float v0 = (p2 - p0) * 0.5;
+  float v1 = (p3 - p1) * 0.5;
+  float t2 = t * t;
+  float t3 = t * t2;
+  return (2.0 * p1 - 2.0 * p2 + v0 + v1) * t3 + (-3.0 * p1 + 3.0 * p2 - 2.0 * v0 - v1) * t2 + v0 * t + p1;
+}
+
+export float QuadraticBezier(float t, float p0, float p1, float p2) {
+  float k = 1.0 - t;
+  return k * k * p0 + 2.0 * (1.0 - t) * t * p1 + t * t * p2;
+}
+
+export float CubicBezier(float t, float p0, float p1, float p2, float p3) {
+  float k = 1.0 - t;
+  return k * k * k * p0 + 3.0 * k * k * t * p1 + 3.0 * (1.0 - t) * t * t * p2 + t * t * t * p3;
+}

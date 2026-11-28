@@ -1,4 +1,4 @@
-// Geometry lane workloads: ShapeUtils/Earcut triangulation and DataUtils half floats.
+// Geometry lane workloads: ShapeUtils/Earcut triangulation, DataUtils half floats, curves.
 // Each workload returns a batch function whose result is a checksum both sides must agree on.
 function star(T, n, cx, cy, rad, cw) {
   const pts = [];
@@ -30,4 +30,31 @@ export const workloads = {
     return () => { let s = 0; for (let i = 0; i < v.length; i++) s += T.DataUtils.toHalfFloat(v[i]); return s; };
   },
   'DataUtils.fromHalfFloat x10k': (T) => () => { let s = 0; for (let i = 0; i < 10000; i++) s += T.DataUtils.fromHalfFloat((i * 7) & 0x7bff); return s; },
+  'CatmullRomCurve3 getSpacedPoints(500) centripetal': (T) => {
+    const pts = []; for (let i = 0; i < 20; i++) pts.push(new T.Vector3(Math.cos(i) * 10, Math.sin(i * 1.3) * 5, i));
+    const c = new T.CatmullRomCurve3(pts);
+    return () => { c.updateArcLengths(); const p = c.getSpacedPoints(500); return p[250].x + p[499].z; };
+  },
+  'CatmullRomCurve3 computeFrenetFrames(200, closed)': (T) => {
+    const pts = []; for (let i = 0; i < 12; i++) pts.push(new T.Vector3(Math.cos(i / 2) * 10, Math.sin(i / 2) * 10, Math.sin(i) * 3));
+    const c = new T.CatmullRomCurve3(pts, true, 'catmullrom');
+    return () => { c.updateArcLengths(); const f = c.computeFrenetFrames(200, true); return f.normals[100].x + f.binormals[200].z; };
+  },
+  'CubicBezierCurve3 getPoints(2000) + getLength': (T) => {
+    const c = new T.CubicBezierCurve3(new T.Vector3(0, 0, 0), new T.Vector3(3, 9, 1), new T.Vector3(7, -4, 2), new T.Vector3(10, 0, 5));
+    return () => { c.updateArcLengths(); const p = c.getPoints(2000); return p[1000].y + c.getLength(); };
+  },
+  'EllipseCurve getPoints(1000)': (T) => {
+    const e = new T.EllipseCurve(0, 0, 5, 3, 0.3, 5.9, true, 0.7);
+    return () => { const a = e.getPoints(1000); return a[500].x + a[999].y; };
+  },
+  'LineCurve getPoints(1000)': (T) => {
+    const l = new T.LineCurve(new T.Vector2(1, 2), new T.Vector2(5, -3));
+    return () => { const b = l.getPoints(1000); return b[333].y + b[1000].x; };
+  },
+  'SplineCurve getSpacedPoints(500)': (T) => {
+    const pts = []; for (let i = 0; i < 30; i++) pts.push(new T.Vector2(i, Math.sin(i * 0.7) * 4));
+    const c = new T.SplineCurve(pts);
+    return () => { c.updateArcLengths(); const p = c.getSpacedPoints(500); return p[123].y; };
+  },
 };

@@ -2,6 +2,53 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Curve + the ten curves + Interpolations (round 2)
+
+**Public surface.** `Curve` is a base class users subclass (`class MyCurve extends Curve { getPoint(t, target) }`)
+and upstream's own CurvePath/Path/Shape extend; the ten curves are public classes with public fields
+(`v0..v3`, `points`, `aX`...). Kept: class names, `isX` instance flags, instance key order, every prototype
+member with its `length`, `type` strings, JSON shapes, warnings. Inside Curve every call to one of its public
+methods (`getPoint`, `getPointAt`, `getLengths`, `getUtoTmapping`, `getTangent`, `getTangentAt`) goes through the
+prototype, so overrides are honoured exactly as upstream's `this.m()`.
+
+**Native shape** (`src/extras/core/Curve.lil`, `src/extras/curves/Curves.lil`, one module for the ten classes):
+
+- `getPoint` computes coordinates on scalars. With a caller's target it writes them with one `target.set(...)`
+  where upstream does; LineCurve keeps upstream's `copy/sub/multiplyScalar/add` chain on a caller's target (a
+  target of another class sees those calls). **Without a target** (the `getPoints`/`getLengths` path) the point
+  is built directly as `new Vector2/3(x, y[, z])`: upstream's default target is a fresh vector nobody else sees.
+  That took LineCurve getPoints from 1.11-1.16 to 0.96 and Bezier3 from 0.97 to 0.87: threelil's Vector2/3
+  methods forward to outlined module functions (`copy(a){return ig(this,a)}`), and V8 doesn't inline through those
+  module bindings (issue 4), so a four-call chain on a threelil Vector2 ran 4.9 us vs 0.77 us per 1000 upstream.
+- `super.copy/toJSON/fromJSON` are Curve's bodies as module functions called statically (`curveCopy`...).
+- `getPoint` (no parameters upstream) and `getTangent` (two, where LineCurve's has one and a default) are
+  installed on Curve.prototype, so each curve declares its own with upstream's parameter list. A class
+  `override` must keep the overridden method's defaults (compiler rule), which would change a `length`.
+- CatmullRomCurve3: upstream's three `CubicPoly` closures become one module `Float64Array(12)` of coefficients,
+  kept between calls (a getPoint with an unknown `curveType` evaluates the previous call's polynomials, as
+  upstream). Points are read in upstream's order (extrapolated ends go through module scratch Vector3s, distances
+  through the points' own `distanceToSquared`), so a missing point throws at the same property, or doesn't throw.
+- SplineCurve writes `CatmullRom` out with `t2`/`t3` shared by both axes (same floats): 1.04-1.15 to 0.95-0.97.
+- `aClockwise`, `closed`, `curveType` stay `JsValue`: upstream tests them with `=== true`, truthiness and `===`.
+
+**Evidence.** Upstream curve tests green with all eleven files redirected (upstream CurvePath/Path/Shape then
+subclass threelil's Curve from plain JS). `test/differential/Curves.diff.mjs`: 3,000 sequences x 14 ops = 42,000
+random operations over all ten classes (special numbers, NaN parameters, partial constructor argument lists,
+closed/open, all four curveTypes, with and without targets), every result and the curve state compared with
+`Object.is`; 146 throw on both sides with the same message. Plus class shapes, two plain-JS subclasses (getPoint
+and getLengths overridden) through every base method, Curve's not-implemented warning, arc-length cache identity.
+Test-generator note: upstream EllipseCurve never returns for angles like ±1e300 (its `while` wraps by 2π).
+
+**Speed** (prod effort 16, loaded machine, threelil/upstream): CatmullRom getSpacedPoints(500) 0.74-0.80,
+computeFrenetFrames(200, closed) 0.65-0.73, CubicBezier3 getPoints(2000)+getLength 0.87-0.97, Ellipse
+getPoints(1000) 0.99-1.02, LineCurve getPoints(1000) 0.96, Spline getSpacedPoints(500) 0.95-0.97.
+
+**Size.** Bundle delta +13,977 raw / +3,464 gzip / +2,774 brotli. Upstream Curve + curves through esbuild
+--minify: 12,342 / 3,233 / 2,876. So brotli (the objective) wins by about 100 B, and raw/gzip lose 1.6 KB / 231 B.
+725 B raw of that is the derived-constructor pre-fill (`this.isLineCurve=!1;this.v1=null;...` before the real
+writes, materials issue 1), about 260 B is the lowering of `= new Vector2()` defaults to
+`b=void 0){if(b===void 0)b=new Mf;` (docs/compiler-issues/geometry.md 5), and the rest is the no-target fast paths.
+
 ## Earcut + ShapeUtils (round 1)
 
 **Public surface.** `three` exports `ShapeUtils` only; `Earcut` (`src/extras/Earcut.js`) and the vendored

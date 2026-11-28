@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 126 | 1,030,214 |
-| todo | 130 | 988,226 |
+| converted | 139 | 1,076,566 |
+| todo | 117 | 941,874 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -70,23 +70,23 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/extras/PMREMGenerator.js` | 21,072 | todo |  |
 | `src/extras/ShapeUtils.js` | 2,312 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/extras/TextureUtils.js` | 10,486 | todo |  |
-| `src/extras/core/Curve.js` | 12,458 | todo |  |
+| `src/extras/core/Curve.js` | 12,458 | converted | `src/extras/core/Curve.lil`; Curve.tests.js + every curves/*.tests.js green (redirected, upstream CurvePath/Path/Shape subclass it); Curves.diff.mjs 42,000 random ops bit-equal (all public methods, targets/no target, Frenet frames, JSON, copy/clone, warnings) + class shape + plain-JS subclasses; bench 0.69-0.99 of upstream |
 | `src/extras/core/CurvePath.js` | 5,960 | todo |  |
-| `src/extras/core/Interpolations.js` | 2,417 | todo |  |
+| `src/extras/core/Interpolations.js` | 2,417 | converted | `src/extras/core/Interpolations.lil` (internal, not a `three` export); CatmullRom written out in SplineCurve; covered by Curves.diff.mjs (Spline/Bezier curves bit-equal) |
 | `src/extras/core/Path.js` | 9,306 | todo |  |
 | `src/extras/core/Shape.js` | 3,257 | todo |  |
 | `src/extras/core/ShapePath.js` | 9,469 | todo |  |
-| `src/extras/curves/ArcCurve.js` | 1,064 | todo |  |
-| `src/extras/curves/CatmullRomCurve3.js` | 7,372 | todo |  |
-| `src/extras/curves/CubicBezierCurve.js` | 2,830 | todo |  |
-| `src/extras/curves/CubicBezierCurve3.js` | 2,373 | todo |  |
-| `src/extras/curves/Curves.js` | 540 | todo |  |
-| `src/extras/curves/EllipseCurve.js` | 5,540 | todo |  |
-| `src/extras/curves/LineCurve.js` | 2,064 | todo |  |
-| `src/extras/curves/LineCurve3.js` | 2,068 | todo |  |
-| `src/extras/curves/QuadraticBezierCurve.js` | 2,546 | todo |  |
-| `src/extras/curves/QuadraticBezierCurve3.js` | 2,117 | todo |  |
-| `src/extras/curves/SplineCurve.js` | 2,963 | todo |  |
+| `src/extras/curves/ArcCurve.js` | 1,064 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/CatmullRomCurve3.js` | 7,372 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/CubicBezierCurve.js` | 2,830 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/CubicBezierCurve3.js` | 2,373 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/Curves.js` | 540 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/EllipseCurve.js` | 5,540 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/LineCurve.js` | 2,064 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/LineCurve3.js` | 2,068 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/QuadraticBezierCurve.js` | 2,546 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/QuadraticBezierCurve3.js` | 2,117 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
+| `src/extras/curves/SplineCurve.js` | 2,963 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
 | `src/extras/lib/earcut.js` | 21,364 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/geometries/BoxGeometry.js` | 5,933 | todo |  |
 | `src/geometries/CapsuleGeometry.js` | 5,763 | todo |  |

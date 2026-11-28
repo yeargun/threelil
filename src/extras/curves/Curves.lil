@@ -1,0 +1,760 @@
+// Port of src/extras/curves/*.js (three r187): the ten curve classes, one module.
+// Each getPoint computes its coordinates on scalars and writes them with one `point.set(...)` where upstream
+// does; LineCurve/LineCurve3 keep upstream's copy/sub/multiplyScalar/add chain on a caller's target, since a
+// target of another class sees those calls. Without a target (getPoints, getLengths) the point is built
+// directly as `new Vector2/3(x, y[, z])`: upstream's default target is a fresh vector nobody else sees. `super.copy/toJSON/fromJSON` are Curve's module functions.
+import { Math } from "../../host.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Curve, curveCopy, curveToJSON, curveFromJSON } from "../core/Curve.lil";
+import { QuadraticBezier, CubicBezier } from "../core/Interpolations.lil";
+
+// ---------------------------------------------------------------- EllipseCurve, ArcCurve
+
+export sealed class EllipseCurve extends Curve {
+  bool isEllipseCurve;
+  float aX;
+  float aY;
+  float xRadius;
+  float yRadius;
+  float aStartAngle;
+  float aEndAngle;
+  JsValue aClockwise;
+  float aRotation;
+
+  init(float aX = 0.0, float aY = 0.0, float xRadius = 1.0, float yRadius = 1.0, float aStartAngle = 0.0,
+       float aEndAngle = 6.283185307179586, JsValue aClockwise = false, float aRotation = 0.0) {
+    super();
+    this.isEllipseCurve = true;
+    this.type = "EllipseCurve";
+    this.aX = aX;
+    this.aY = aY;
+    this.xRadius = xRadius;
+    this.yRadius = yRadius;
+    this.aStartAngle = aStartAngle;
+    this.aEndAngle = aEndAngle;
+    this.aClockwise = aClockwise;
+    this.aRotation = aRotation;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    float twoPi = 6.283185307179586;
+    float deltaAngle = this.aEndAngle - this.aStartAngle;
+    bool samePoints = deltaAngle.abs() < 2.220446049250313e-16;
+
+    // ensures that deltaAngle is 0 .. 2 PI
+    while (deltaAngle < 0.0) deltaAngle += twoPi;
+    while (deltaAngle > twoPi) deltaAngle -= twoPi;
+
+    if (deltaAngle < 2.220446049250313e-16) {
+      if (samePoints) {
+        deltaAngle = 0.0;
+      } else {
+        deltaAngle = twoPi;
+      }
+    }
+
+    if (this.aClockwise === true && !samePoints) {
+      if (deltaAngle == twoPi) {
+        deltaAngle = -twoPi;
+      } else {
+        deltaAngle = deltaAngle - twoPi;
+      }
+    }
+
+    float angle = this.aStartAngle + t * deltaAngle;
+    float x = this.aX + this.xRadius * angle.cos();
+    float y = this.aY + this.yRadius * angle.sin();
+
+    float rot = this.aRotation;
+    if (rot != 0.0) {
+      float cos = rot.cos();
+      float sin = rot.sin();
+      float tx = x - this.aX;
+      float ty = y - this.aY;
+      // Rotate the point about the center of the ellipse.
+      x = tx * cos - ty * sin + this.aX;
+      y = tx * sin + ty * cos + this.aY;
+    }
+
+    if (optionalTarget === undefined) return new Vector2(x, y) as JsValue;
+    return optionalTarget.set(x, y);
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.aX = JS.assume(source.aX);
+    this.aY = JS.assume(source.aY);
+    this.xRadius = JS.assume(source.xRadius);
+    this.yRadius = JS.assume(source.yRadius);
+    this.aStartAngle = JS.assume(source.aStartAngle);
+    this.aEndAngle = JS.assume(source.aEndAngle);
+    this.aClockwise = source.aClockwise;
+    this.aRotation = JS.assume(source.aRotation);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.aX = this.aX;
+    data.aY = this.aY;
+    data.xRadius = this.xRadius;
+    data.yRadius = this.yRadius;
+    data.aStartAngle = this.aStartAngle;
+    data.aEndAngle = this.aEndAngle;
+    data.aClockwise = this.aClockwise;
+    data.aRotation = this.aRotation;
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.aX = JS.assume(json.aX);
+    this.aY = JS.assume(json.aY);
+    this.xRadius = JS.assume(json.xRadius);
+    this.yRadius = JS.assume(json.yRadius);
+    this.aStartAngle = JS.assume(json.aStartAngle);
+    this.aEndAngle = JS.assume(json.aEndAngle);
+    this.aClockwise = json.aClockwise;
+    this.aRotation = JS.assume(json.aRotation);
+    return this;
+  }
+}
+export constructor EllipseCurve;
+
+export class ArcCurve extends EllipseCurve {
+  bool isArcCurve;
+
+  init(JsValue aX, JsValue aY, JsValue aRadius, JsValue aStartAngle, JsValue aEndAngle, JsValue aClockwise) {
+    super(JS.assume(aX), JS.assume(aY), JS.assume(aRadius), JS.assume(aRadius), JS.assume(aStartAngle),
+      JS.assume(aEndAngle), aClockwise);
+    this.isArcCurve = true;
+    this.type = "ArcCurve";
+  }
+}
+export constructor ArcCurve;
+
+// ---------------------------------------------------------------- LineCurve, LineCurve3
+
+export sealed class LineCurve extends Curve {
+  bool isLineCurve;
+  Vector2 v1;
+  Vector2 v2;
+
+  init(Vector2 v1 = new Vector2(), Vector2 v2 = new Vector2()) {
+    super();
+    this.isLineCurve = true;
+    this.type = "LineCurve";
+    this.v1 = v1;
+    this.v2 = v2;
+  }
+
+  JsValue getPoint(JsValue t, JsValue optionalTarget = undefined) {
+    if (optionalTarget === undefined) {
+      // a fresh target: nothing observes the calls, so upstream's copy/sub/multiplyScalar/add on scalars
+      Vector2 a = this.v1;
+      Vector2 b = this.v2;
+      if (t === 1) {
+        Vector2 r = new Vector2();
+        r.x = b.x;
+        r.y = b.y;
+        return r as JsValue;
+      }
+      float k = JS.assume(t);
+      return new Vector2((b.x - a.x) * k + a.x, (b.y - a.y) * k + a.y) as JsValue;
+    }
+    JsValue point = optionalTarget;
+    if (t === 1) {
+      point.copy(this.v2);
+    } else {
+      point.copy(this.v2).sub(this.v1);
+      point.multiplyScalar(t).add(this.v1);
+    }
+    return point;
+  }
+
+  // Line curve is linear, so we can overwrite default getPointAt
+  override JsValue getPointAt(JsValue u, JsValue optionalTarget) {
+    return (this as JsValue).getPoint(u, optionalTarget);
+  }
+
+  JsValue getTangent(float t, JsValue optionalTarget = new Vector2()) {
+    return optionalTarget.subVectors(this.v2, this.v1).normalize();
+  }
+
+  override JsValue getTangentAt(JsValue u, JsValue optionalTarget) {
+    return (this as JsValue).getTangent(u, optionalTarget);
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    return this;
+  }
+}
+export constructor LineCurve;
+
+export sealed class LineCurve3 extends Curve {
+  bool isLineCurve3;
+  Vector3 v1;
+  Vector3 v2;
+
+  init(Vector3 v1 = new Vector3(), Vector3 v2 = new Vector3()) {
+    super();
+    this.isLineCurve3 = true;
+    this.type = "LineCurve3";
+    this.v1 = v1;
+    this.v2 = v2;
+  }
+
+  JsValue getPoint(JsValue t, JsValue optionalTarget = undefined) {
+    if (optionalTarget === undefined) {
+      // a fresh target: nothing observes the calls, so upstream's copy/sub/multiplyScalar/add on scalars
+      Vector3 a = this.v1;
+      Vector3 b = this.v2;
+      if (t === 1) {
+        Vector3 r = new Vector3();
+        r.x = b.x;
+        r.y = b.y;
+        r.z = b.z;
+        return r as JsValue;
+      }
+      float k = JS.assume(t);
+      return new Vector3((b.x - a.x) * k + a.x, (b.y - a.y) * k + a.y, (b.z - a.z) * k + a.z) as JsValue;
+    }
+    JsValue point = optionalTarget;
+    if (t === 1) {
+      point.copy(this.v2);
+    } else {
+      point.copy(this.v2).sub(this.v1);
+      point.multiplyScalar(t).add(this.v1);
+    }
+    return point;
+  }
+
+  // Line curve is linear, so we can overwrite default getPointAt
+  override JsValue getPointAt(JsValue u, JsValue optionalTarget) {
+    return (this as JsValue).getPoint(u, optionalTarget);
+  }
+
+  JsValue getTangent(float t, JsValue optionalTarget = new Vector3()) {
+    return optionalTarget.subVectors(this.v2, this.v1).normalize();
+  }
+
+  override JsValue getTangentAt(JsValue u, JsValue optionalTarget) {
+    return (this as JsValue).getTangent(u, optionalTarget);
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    return this;
+  }
+}
+export constructor LineCurve3;
+
+// ---------------------------------------------------------------- Bezier curves
+
+export sealed class QuadraticBezierCurve extends Curve {
+  bool isQuadraticBezierCurve;
+  Vector2 v0;
+  Vector2 v1;
+  Vector2 v2;
+
+  init(Vector2 v0 = new Vector2(), Vector2 v1 = new Vector2(), Vector2 v2 = new Vector2()) {
+    super();
+    this.isQuadraticBezierCurve = true;
+    this.type = "QuadraticBezierCurve";
+    this.v0 = v0;
+    this.v1 = v1;
+    this.v2 = v2;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    Vector2 v0 = this.v0;
+    Vector2 v1 = this.v1;
+    Vector2 v2 = this.v2;
+    float x = QuadraticBezier(t, v0.x, v1.x, v2.x);
+    float y = QuadraticBezier(t, v0.y, v1.y, v2.y);
+    if (optionalTarget === undefined) return new Vector2(x, y) as JsValue;
+    optionalTarget.set(x, y);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v0.copy(JS.assume(source.v0));
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v0 = this.v0.toArray();
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v0.fromArray(json.v0);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    return this;
+  }
+}
+export constructor QuadraticBezierCurve;
+
+export sealed class QuadraticBezierCurve3 extends Curve {
+  bool isQuadraticBezierCurve3;
+  Vector3 v0;
+  Vector3 v1;
+  Vector3 v2;
+
+  init(Vector3 v0 = new Vector3(), Vector3 v1 = new Vector3(), Vector3 v2 = new Vector3()) {
+    super();
+    this.isQuadraticBezierCurve3 = true;
+    this.type = "QuadraticBezierCurve3";
+    this.v0 = v0;
+    this.v1 = v1;
+    this.v2 = v2;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    Vector3 v0 = this.v0;
+    Vector3 v1 = this.v1;
+    Vector3 v2 = this.v2;
+    float x = QuadraticBezier(t, v0.x, v1.x, v2.x);
+    float y = QuadraticBezier(t, v0.y, v1.y, v2.y);
+    float z = QuadraticBezier(t, v0.z, v1.z, v2.z);
+    if (optionalTarget === undefined) return new Vector3(x, y, z) as JsValue;
+    optionalTarget.set(x, y, z);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v0.copy(JS.assume(source.v0));
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v0 = this.v0.toArray();
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v0.fromArray(json.v0);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    return this;
+  }
+}
+export constructor QuadraticBezierCurve3;
+
+export sealed class CubicBezierCurve extends Curve {
+  bool isCubicBezierCurve;
+  Vector2 v0;
+  Vector2 v1;
+  Vector2 v2;
+  Vector2 v3;
+
+  init(Vector2 v0 = new Vector2(), Vector2 v1 = new Vector2(), Vector2 v2 = new Vector2(), Vector2 v3 = new Vector2()) {
+    super();
+    this.isCubicBezierCurve = true;
+    this.type = "CubicBezierCurve";
+    this.v0 = v0;
+    this.v1 = v1;
+    this.v2 = v2;
+    this.v3 = v3;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    Vector2 v0 = this.v0;
+    Vector2 v1 = this.v1;
+    Vector2 v2 = this.v2;
+    Vector2 v3 = this.v3;
+    float x = CubicBezier(t, v0.x, v1.x, v2.x, v3.x);
+    float y = CubicBezier(t, v0.y, v1.y, v2.y, v3.y);
+    if (optionalTarget === undefined) return new Vector2(x, y) as JsValue;
+    optionalTarget.set(x, y);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v0.copy(JS.assume(source.v0));
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    this.v3.copy(JS.assume(source.v3));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v0 = this.v0.toArray();
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    data.v3 = this.v3.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v0.fromArray(json.v0);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    this.v3.fromArray(json.v3);
+    return this;
+  }
+}
+export constructor CubicBezierCurve;
+
+export sealed class CubicBezierCurve3 extends Curve {
+  bool isCubicBezierCurve3;
+  Vector3 v0;
+  Vector3 v1;
+  Vector3 v2;
+  Vector3 v3;
+
+  init(Vector3 v0 = new Vector3(), Vector3 v1 = new Vector3(), Vector3 v2 = new Vector3(), Vector3 v3 = new Vector3()) {
+    super();
+    this.isCubicBezierCurve3 = true;
+    this.type = "CubicBezierCurve3";
+    this.v0 = v0;
+    this.v1 = v1;
+    this.v2 = v2;
+    this.v3 = v3;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    Vector3 v0 = this.v0;
+    Vector3 v1 = this.v1;
+    Vector3 v2 = this.v2;
+    Vector3 v3 = this.v3;
+    float x = CubicBezier(t, v0.x, v1.x, v2.x, v3.x);
+    float y = CubicBezier(t, v0.y, v1.y, v2.y, v3.y);
+    float z = CubicBezier(t, v0.z, v1.z, v2.z, v3.z);
+    if (optionalTarget === undefined) return new Vector3(x, y, z) as JsValue;
+    optionalTarget.set(x, y, z);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    this.v0.copy(JS.assume(source.v0));
+    this.v1.copy(JS.assume(source.v1));
+    this.v2.copy(JS.assume(source.v2));
+    this.v3.copy(JS.assume(source.v3));
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    data.v0 = this.v0.toArray();
+    data.v1 = this.v1.toArray();
+    data.v2 = this.v2.toArray();
+    data.v3 = this.v3.toArray();
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    this.v0.fromArray(json.v0);
+    this.v1.fromArray(json.v1);
+    this.v2.fromArray(json.v2);
+    this.v3.fromArray(json.v3);
+    return this;
+  }
+}
+export constructor CubicBezierCurve3;
+
+// ---------------------------------------------------------------- SplineCurve
+
+export sealed class SplineCurve extends Curve {
+  bool isSplineCurve;
+  JsValue points;
+
+  init(JsValue points = [] as JsValue) {
+    super();
+    this.isSplineCurve = true;
+    this.type = "SplineCurve";
+    this.points = points;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    JsValue points = this.points;
+    float n = points.length;
+    float p = (n - 1.0) * t;
+
+    float intPoint = p.floor();
+    float weight = p - intPoint;
+
+    float i0 = intPoint - 1.0;
+    if (intPoint == 0.0) i0 = intPoint;
+    float i2 = intPoint + 1.0;
+    if (intPoint > n - 2.0) i2 = n - 1.0;
+    float i3 = intPoint + 2.0;
+    if (intPoint > n - 3.0) i3 = n - 1.0;
+    JsValue p0 = points[i0];
+    JsValue p1 = points[intPoint];
+    JsValue p2 = points[i2];
+    JsValue p3 = points[i3];
+
+    // CatmullRom( weight, p0, p1, p2, p3 ) per axis, written out with t2/t3 shared (same float results;
+    // V8 does not inline the module-level helper, compiler issue 4).
+    float t2 = weight * weight;
+    float t3 = weight * t2;
+    float a0 = p0.x as float; float a1 = p1.x as float; float a2 = p2.x as float; float a3 = p3.x as float;
+    float b0 = p0.y as float; float b1 = p1.y as float; float b2 = p2.y as float; float b3 = p3.y as float;
+    float u0 = (a2 - a0) * 0.5; float u1 = (a3 - a1) * 0.5;
+    float w0 = (b2 - b0) * 0.5; float w1 = (b3 - b1) * 0.5;
+    float x = (2.0 * a1 - 2.0 * a2 + u0 + u1) * t3 + (-3.0 * a1 + 3.0 * a2 - 2.0 * u0 - u1) * t2 + u0 * weight + a1;
+    float y = (2.0 * b1 - 2.0 * b2 + w0 + w1) * t3 + (-3.0 * b1 + 3.0 * b2 - 2.0 * w0 - w1) * t2 + w0 * weight + b1;
+    if (optionalTarget === undefined) return new Vector2(x, y) as JsValue;
+    optionalTarget.set(x, y);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    JsValue points = [] as JsValue;
+    this.points = points;
+    JsValue from = source.points;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      points.push(from[i].clone());
+    }
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    JsValue out = [] as JsValue;
+    data.points = out;
+    JsValue points = this.points;
+    float l = points.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      out.push(points[i].toArray());
+    }
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    JsValue points = [] as JsValue;
+    this.points = points;
+    JsValue from = json.points;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      points.push(new Vector2().fromArray(from[i]));
+    }
+    return this;
+  }
+}
+export constructor SplineCurve;
+
+// ---------------------------------------------------------------- CatmullRomCurve3
+
+// Upstream's three module CubicPoly objects (px, py, pz): c0..c3 per axis. They are module state: a getPoint
+// with an unknown curveType evaluates the previous call's polynomials, so they are kept between calls.
+Float64Array _poly = new Float64Array(12);
+Vector3 _tmp = new Vector3();
+Vector3 _tmp2 = new Vector3();
+
+export sealed class CatmullRomCurve3 extends Curve {
+  bool isCatmullRomCurve3;
+  JsValue points;
+  JsValue closed;
+  JsValue curveType;
+  float tension;
+
+  init(JsValue points = [] as JsValue, JsValue closed = false, JsValue curveType = "centripetal", float tension = 0.5) {
+    super();
+    this.isCatmullRomCurve3 = true;
+    this.type = "CatmullRomCurve3";
+    this.points = points;
+    this.closed = closed;
+    this.curveType = curveType;
+    this.tension = tension;
+  }
+
+  JsValue getPoint(float t, JsValue optionalTarget = undefined) {
+    JsValue points = this.points;
+    float l = points.length;
+    bool closed = this.closed.truthy();
+
+    float p = (l - (if (closed) { 0.0 } else { 1.0 })) * t;
+    float intPoint = p.floor();
+    float weight = p - intPoint;
+
+    if (closed) {
+      if (!(intPoint > 0.0)) intPoint += ((intPoint.abs() / l).floor() + 1.0) * l;
+    } else if (weight == 0.0 && intPoint == l - 1.0) {
+      intPoint = l - 2.0;
+      weight = 1.0;
+    }
+
+    // 4 points: p0 and p3 may be extrapolated into upstream's module scratch vectors. Points are read in
+    // upstream's order (a missing point throws at the same property read, or not at all).
+    JsValue p0;
+    if (closed || intPoint > 0.0) {
+      p0 = points[(intPoint - 1.0) % l];
+    } else {
+      // extrapolate first point
+      _tmp2.subVectors(JS.assume(points[0]), JS.assume(points[1])).add(JS.assume(points[0]));
+      p0 = _tmp2 as JsValue;
+    }
+
+    JsValue p1 = points[intPoint % l];
+    JsValue p2 = points[(intPoint + 1.0) % l];
+
+    JsValue p3;
+    if (closed || intPoint + 2.0 < l) {
+      p3 = points[(intPoint + 2.0) % l];
+    } else {
+      // extrapolate last point
+      _tmp.subVectors(JS.assume(points[l - 1.0]), JS.assume(points[l - 2.0])).add(JS.assume(points[l - 1.0]));
+      p3 = _tmp as JsValue;
+    }
+
+    Float64Array c = _poly;
+    JsValue curveType = this.curveType;
+    if (curveType === "centripetal" || curveType === "chordal") {
+      // init Centripetal / Chordal Catmull-Rom
+      float pow = 0.25;
+      if (curveType === "chordal") pow = 0.5;
+      float dt0 = Math.pow(p0.distanceToSquared(p1) as float, pow);
+      float dt1 = Math.pow(p1.distanceToSquared(p2) as float, pow);
+      float dt2 = Math.pow(p2.distanceToSquared(p3) as float, pow);
+
+      // safety check for repeated points
+      if (dt1 < 1e-4) dt1 = 1.0;
+      if (dt0 < 1e-4) dt0 = dt1;
+      if (dt2 < 1e-4) dt2 = dt1;
+
+      initNonuniform(c, 0, p0.x as float, p1.x as float, p2.x as float, p3.x as float, dt0, dt1, dt2);
+      initNonuniform(c, 4, p0.y as float, p1.y as float, p2.y as float, p3.y as float, dt0, dt1, dt2);
+      initNonuniform(c, 8, p0.z as float, p1.z as float, p2.z as float, p3.z as float, dt0, dt1, dt2);
+    } else if (curveType === "catmullrom") {
+      float tension = this.tension;
+      initCatmullRom(c, 0, p0.x as float, p1.x as float, p2.x as float, p3.x as float, tension);
+      initCatmullRom(c, 4, p0.y as float, p1.y as float, p2.y as float, p3.y as float, tension);
+      initCatmullRom(c, 8, p0.z as float, p1.z as float, p2.z as float, p3.z as float, tension);
+    }
+
+    float w2 = weight * weight;
+    float w3 = w2 * weight;
+    float x = c[0] + c[1] * weight + c[2] * w2 + c[3] * w3;
+    float y = c[4] + c[5] * weight + c[6] * w2 + c[7] * w3;
+    float z = c[8] + c[9] * weight + c[10] * w2 + c[11] * w3;
+    if (optionalTarget === undefined) return new Vector3(x, y, z) as JsValue;
+    optionalTarget.set(x, y, z);
+    return optionalTarget;
+  }
+
+  override Curve copy(JsValue source) {
+    curveCopy(this, source);
+    JsValue points = [] as JsValue;
+    this.points = points;
+    JsValue from = source.points;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      points.push(from[i].clone());
+    }
+    this.closed = source.closed;
+    this.curveType = source.curveType;
+    this.tension = JS.assume(source.tension);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = curveToJSON(this);
+    JsValue out = [] as JsValue;
+    data.points = out;
+    JsValue points = this.points;
+    float l = points.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      out.push(points[i].toArray());
+    }
+    data.closed = this.closed;
+    data.curveType = this.curveType;
+    data.tension = this.tension;
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curveFromJSON(this, json);
+    JsValue points = [] as JsValue;
+    this.points = points;
+    JsValue from = json.points;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      points.push(new Vector3().fromArray(from[i]));
+    }
+    this.closed = json.closed;
+    this.curveType = json.curveType;
+    this.tension = JS.assume(json.tension);
+    return this;
+  }
+}
+export constructor CatmullRomCurve3;
+
+void initPoly(Float64Array c, int o, float x0, float x1, float t0, float t1) {
+  c[o] = x0;
+  c[o + 1] = t0;
+  c[o + 2] = -3.0 * x0 + 3.0 * x1 - 2.0 * t0 - t1;
+  c[o + 3] = 2.0 * x0 - 2.0 * x1 + t0 + t1;
+}
+
+void initCatmullRom(Float64Array c, int o, float x0, float x1, float x2, float x3, float tension) {
+  initPoly(c, o, x1, x2, tension * (x2 - x0), tension * (x3 - x1));
+}
+
+void initNonuniform(Float64Array c, int o, float x0, float x1, float x2, float x3, float dt0, float dt1, float dt2) {
+  // compute tangents when parameterized in [t1,t2]
+  float t1 = (x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1;
+  float t2 = (x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt2) + (x3 - x2) / dt2;
+  // rescale tangents for parametrization in [0,1]
+  t1 *= dt1;
+  t2 *= dt1;
+  initPoly(c, o, x1, x2, t1, t2);
+}

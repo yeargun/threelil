@@ -9,3 +9,17 @@
    reading 3 module `Uint32Array` tables ran 3.7x slower than with the same tables as closure parameters.
 4. **`|0` on every int expression costs size.** It's the main reason the earcut port is about 15% larger than
    esbuild's output of upstream (7.6 KB vs 6.6 KB raw). Int sums that can't overflow (indices < 2^31) don't need it.
+5. **An object default parameter is lowered to `= void 0` plus a test.** `JsValue f(JsValue o = new V()) {...}`
+   becomes `f(a=void 0){if(a===void 0)a=new V;...}` where `f(a=new V){...}` is the same JS (the default runs only
+   on `undefined`, and `length` is the same). Literal defaults stay (`getPoints(a=5)`). About 26 B raw per
+   method, 10 constructors/methods in the curves (≈260 B). Same for constructors (`constructor(a=void 0,b){if(a===void 0)a=new Mf;if(b===void 0)b=new Mf;`, where `constructor(a=new Mf,b=new Mf)` keeps `length` 0).
+6. **Derived-class pre-fill (materials issue 1) costs 725 B raw on the ten curve classes.** Every subclass
+   constructor writes each declared field twice (`super();this.isEllipseCurve=!1;this.aX=0;...;this.isEllipseCurve=!0;this.aX=a;...`).
+   The fields are assigned in declaration order right after `super()` (Curve's init reads no fields), so the
+   pre-fill can't be observed. It's the biggest part of the curves' raw-size loss (+1.6 KB vs esbuild).
+7. **`Vector2/3` methods forward to outlined module functions, and V8 doesn't inline them (issue 4).**
+   `copy(a){return ig(this,a)}`, `sub(a){return mg(this,a)}`... on the public classes. A
+   `p.copy(b).sub(a); p.multiplyScalar(t).add(a)` chain on a threelil Vector2 runs 4.9 us vs upstream's 0.77 us
+   per 1000. Measured from the curves, where it made LineCurve.getPoints 1.11-1.16x. The curves avoid it when no
+   target is passed; with a caller's target they keep upstream's calls (core lane's Vector2, compiler's lowering).
+

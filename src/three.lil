@@ -264,6 +264,20 @@ export constructor MeshPhysicalMaterial;
 import { ShapeUtils } from "./extras/ShapeUtils.lil";
 export { ShapeUtils };
 export constructor ShapeUtils;
+import { Curve } from "./extras/core/Curve.lil";
+import { ArcCurve, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, EllipseCurve, LineCurve, LineCurve3, QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve } from "./extras/curves/Curves.lil";
+export { Curve, ArcCurve, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, EllipseCurve, LineCurve, LineCurve3, QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve };
+export constructor Curve;
+export constructor ArcCurve;
+export constructor CatmullRomCurve3;
+export constructor CubicBezierCurve;
+export constructor CubicBezierCurve3;
+export constructor EllipseCurve;
+export constructor LineCurve;
+export constructor LineCurve3;
+export constructor QuadraticBezierCurve;
+export constructor QuadraticBezierCurve3;
+export constructor SplineCurve;
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";
