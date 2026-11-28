@@ -109,7 +109,13 @@ const word = (src, w) => new RegExp(`(^|[^\\w$])${w.replace(/[$]/g, '\\$')}([^\\
 const unmappedKinds = {};
 const lilFrags = place(lilAttr, (frag) => {
   const t = /^[,;]?[\w$]+=[\w$]+\("([^"\\]{2,200})/.exec(frag);
-  const keys = t?.[1].split('|').slice(0, 3).filter((k) => /^[\w$]+$/.test(k));
+  // Keys are `k|k|…` or prefix-delta `0key~9suffix~…` (digits = length shared with the previous key).
+  let keys = t?.[1].split('|').slice(0, 3);
+  if (t && !t[1].includes('|') && /^\d/.test(t[1])) {
+    let prev = '';
+    keys = t[1].split('~').slice(0, 3).map((k) => { const m = /^(\d+)(.*)$/.exec(k); return prev = m ? prev.slice(0, +m[1]) + m[2] : k; });
+  }
+  keys = keys?.filter((k) => /^[\w$]+$/.test(k));
   const owner = keys?.length ? lilSources.filter(([, src]) => keys.every((k) => word(src, k))) : [];
   if (owner.length === 1) return { kind: 'table', to: owner[0][0] };
   if (/^[,;]?\s*export\s*\{/.test(frag)) return { kind: 'facade', to: '(export facade)' };

@@ -476,3 +476,26 @@ so `UniformsUtils.lil` stays as in round 15.
   UniformsUtils +106/+82/+67, ShaderLib −391/+30/+41, UniformsLib −345/−27/−24; lane total 167,324/28,917/24,228
   vs 160,202/28,680/24,073.
 - Speed with shape A (`benchmarks/run.mjs uniforms --runs 9`): 0.897/0.939/0.892/0.887/0.917, same as round 15.
+
+## Round 17: re-measure on main 1b9c1e5…dfcbb22; size-breakdown attribution fix
+
+No `src` change. Compiler still 02035fd0-era binary; the compiler lane has issue 1 (template literals for strings
+with `\n`/`\t`, `js_string.rs` `template_shorter`) in progress, uncommitted and unbuilt at 22:15.
+- Fresh build of main = committed dist: 559,338/143,458/117,674.
+- The ShaderChunk key table is prefix-delta again (`fy("0alphahash_fragment~9_pars_fragment~…")`): the round-15
+  plain-key flip (materials issue 8) is gone on this tree.
+- Slice script (`scripts/gen/measure-shaders-slice.mjs`): LilScript 167,406/29,340/24,221 vs Oxc
+  159,098/28,638/24,044; with template literals (issue 1 counterfactual) 159,212/28,974/24,060, i.e. after issue 1
+  the slice is +114/+336/+16 vs Oxc. Issue 5 no longer reproduces in the slice app (31 `m()` sites, no inlined
+  `new l(void 0×9)`). One `new Color(1118481,void 0,void 0)` (ShaderLib phong `specular`) is core issue 7 padding.
+- `scripts/infra/size-breakdown.mjs` only parsed `wc("k|k|…")` tables, so the prefix-delta ShaderChunk table
+  (158 KB) was carried to the preceding mapped file, `src/audio/AudioAnalyser.js` (158,331 B vs 384), and the
+  shaders lane showed 8,712 B. Fixed (small, additive: decode `0key~9suffix~…` keys before the owner lookup).
+  Breakdown at dfcbb22 vs Rolldown+Oxc: ShaderChunk 158,007/27,051/22,624 vs 150,651/26,843/22,439
+  (+7,356/+208/+185, issue 1), ShaderLib −391/+32/+32, UniformsLib −345/−25/−27, UniformsUtils +68/+50/+43; lane
+  166,719/28,882/24,249 vs 160,202/28,683/24,105. AudioAnalyser back to 324 vs 384.
+- UniformsUtils' row includes carried bytes: the dist text of `Io`…`Lo` plus `Mo={clone:Jo,merge:Ko}` is 747 B
+  for four functions without `getUnlitUniformColorSpace` (in UnlitColorSpace.lil). Its only known excess is
+  issue 6 (`!!` ×9, 18 B).
+- Speed (`benchmarks/run.mjs uniforms`, load ~12): --runs 9 0.94/1.013/0.844/0.829/0.91; --runs 15
+  0.921/0.84/0.896/0.926/0.946. The 1.013 was load noise; all rows faster than upstream.
