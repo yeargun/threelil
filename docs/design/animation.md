@@ -332,3 +332,26 @@ The public dist loses 38 B brotli although the emitted change is a few bytes (tw
 differently, the same sign flipping round 8 saw. Kept, because the source is now the intended spelling and the
 slice and closed app shrink on the objective codec. Tests: upstream 1334, same pass/fail list; differentials 21,000 /
 28,800 / 24,000 equal.
+
+## Round 10: A7 fix measured (compiler lane binary 82a6b587 + e07d89fd)
+
+The installed compiler is still 02035fd0; the compiler lane's binary (`~/lilscript-lanes/threelil-compiler/target/release`,
+22:20) carries 82a6b587 (published methods stay in the class) and e07d89fd (template literals). Same source
+(38f63db), effort 16, both binaries built back to back; sizes with `gzip -9` / `brotli -q 11` CLI, own-vs-Oxc from
+`test/animation/size/measure.mjs`.
+
+| Build | 02035fd0 | 82a6b587+ | delta |
+| --- | --- | --- | --- |
+| slice entry (`test/animation/size`) | 71,187 / 22,001 / 18,542 | 71,991 / 21,242 / 17,857 | +804 / −759 / −685 |
+| slice own code vs Oxc (35,600 / 9,568 / 8,559) | 1.015 / 1.072 / 1.071 | 1.038 / 0.998 / 0.991 | |
+| closed app (`test/animation/closed`) | 72,732 / 22,404 / 18,915 | 72,454 / 21,635 / 18,340 | −278 / −769 / −575 |
+
+Forwarding methods in the slice: 87 → 0. With the fix the slice's own code beats every original lane on gzip and
+brotli; raw stays 3.8% over Oxc (method bodies use `this.` and prototype calls instead of a mangled parameter and a
+module function), and the rest of the raw gap is the A1/A4 field pre-fill. No source change needed on our side: the
+gain lands when the binary is installed. The closed app still fails A6 on the new binary
+(`_mixer._activateAction is not a function`), so the closed-world runtime row stays blocked. Deps in the slice
+entry (Quaternion, interpolants, EventDispatcher, MathUtils, Object3D pulled in by PropertyBinding) are 35,051 /
+11,811 / 9,376 against Oxc's 11,353 / 4,261 / 3,397; those files belong to the core and math owners.
+Benchmarks not rerun (load 12).
+

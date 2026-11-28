@@ -54,6 +54,9 @@ would fix both and save the null stores (8 for AnimationObjectGroup, 26 for Anim
 
 ## A6. Closed world: a class instance converted with `as JsValue` loses its methods (soundness)
 
+Re-checked 28 Nov 22:35 on the compiler lane's binary (82a6b587 + e07d89fd, not yet installed): still open, the
+closed app throws `TypeError: <x>._mixer._activateAction is not a function` the same way.
+
 Compiler 02035fd0, effort 16, closed-world app (`test/animation/closed/lilscript.toml`). R6 says `v as JsValue`
 marks the nominal reflected, but the class is still dissolved into an object literal without its methods, so a
 dynamic call on the converted value throws.
@@ -92,7 +95,15 @@ calls stay dynamic on purpose (upstream's tests replace `mixer._activateAction` 
 dissolved the same way. Every `as JsValue` of a class instance in the slice (PropertyBinding, PropertyMixer,
 AnimationAction, AnimationMixer) is exposed to this.
 
-## A7. Public method + devirtualized internal call = forwarding method plus a module function (size)
+## A7. ~~Public method + devirtualized internal call = forwarding method plus a module function (size)~~
+
+Fixed by the compiler lane in 82a6b587 ("Keep published methods in the class when LilScript code also calls
+them"). Measured 28 Nov 22:35 with that lane's binary (82a6b587 + e07d89fd) against the installed 02035fd0, same
+source (38f63db), effort 16: forwarding methods `m(..){return f(this,..)}` in the slice 87 → 0. Slice raw/gz/br
+71,187/22,001/18,542 → 71,991/21,242/17,857 (+804/−759/−685); closed app 72,732/22,404/18,915 → 72,454/21,635/18,340
+(−278/−769/−575). Slice own code vs Oxc 1.038/0.998/0.991 (was 1.015/1.072/1.071): first win on gzip and brotli.
+Raw grows because bodies now read `this.x` and call `this._m(a)` instead of `e.x` / `f(this,a)`.
+Original report:
 
 Compiler 02035fd0 (binary of 28 Nov 19:04), effort 16, brotli objective, public module build.
 
