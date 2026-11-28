@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-11-28T17:02:47.961Z",
+  "measuredAt": "2026-11-28T17:49:38.937Z",
   "rows": [
     {
       "lane": "vite",
@@ -93,18 +93,18 @@
     },
     {
       "lane": "threelil",
-      "raw": 71740,
-      "gzip9": 22270,
-      "brotli11": 18627,
+      "raw": 71774,
+      "gzip9": 22286,
+      "brotli11": 18657,
       "deps": {
         "raw": 35051,
         "gzip9": 11811,
         "brotli11": 9376
       },
       "own": {
-        "raw": 36689,
-        "gzip9": 10459,
-        "brotli11": 9251
+        "raw": 36723,
+        "gzip9": 10475,
+        "brotli11": 9281
       },
       "missing": [],
       "sameResult": true

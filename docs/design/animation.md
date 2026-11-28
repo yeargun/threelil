@@ -249,3 +249,33 @@ position + morph clip over 90 frames, plus the same `toJSON` and devtools `obser
   makeClipAdditive measured 1.095 / 0.688 / 1.067 in three runs of 15. That is noise, not a code difference.
   Rerun on a quiet machine.
 - A6 (closed world: `as JsValue` instance dissolved without methods) still reproduces on this binary.
+
+## Round 7: AnimationUtils statics behind `initAnimationUtilsABI()` (pure-leaf rule)
+
+Compiler binary 02035fd0 (A6/A7 still open), effort 16. Strict A/B: HEAD c78527f built in a scratch worktree vs this
+change, same binary; raw / gzip -9 / brotli 11.
+
+- The eight `AnimationUtils` statics are public API only: internal callers (AnimationClip, KeyframeTrack) import the
+  module functions. They now install in `export void initAnimationUtilsABI()`, called from `src/three.lil` (and the
+  slice entry `test/animation/size/entry.lil`) after the lane's `export constructor` lines. Same names, `name`,
+  `length` and defaults; same own-key order on the class.
+- Leaf `export constructor X;` lines stay: removing them makes `export constructor X;` in `src/three.lil` fail
+  ("constructor re-export requires an imported constructor value") and `X as JsValue` in sibling modules an unknown
+  identifier. The materials lane measured them as free in a closed app.
+- Not moved, because they are behaviour in a closed app too: `PropertyBinding.create/findNode/parseTrackName`
+  (the mixer and `bind()` call them through the class, round 4), `AnimationClip.parse` (AnimationLoader/ObjectLoader
+  call it through the class), `AnimationClip.toJSON`/`KeyframeTrack.toJSON` (instance `toJSON` and clip `toJSON`
+  dispatch through them), `findByName` (`clipAction` with a name), the track prototype data
+  (`ValueTypeName`, buffer types, interpolations). `CreateFromMorphTargetSequence`/`CreateClipsFromMorphTargetSequences`
+  and `sanitizeNodeName` are pure API but sit between behavioural statics; moving them would reorder the class's own
+  keys, for ~0.5 KB. Not done.
+
+| Build | before | after | delta |
+| --- | --- | --- | --- |
+| closed app (`test/animation/closed`, still blocked by A6 at run time) | 74,097 / 23,195 / 19,501 | 72,906 / 22,572 / 18,942 | −1,191 / −623 / −559 |
+| public `dist/three.module.js` | 538,513 / 136,577 / 111,645 | 539,609 / 136,764 / 111,594 | +1,096 / +187 / −51 |
+| slice entry (`test/animation/size`) | 71,740 / 22,270 / 18,627 | 71,774 / 22,286 / 18,657 | +34 / +16 / +30 |
+
+The emitted static bodies are identical; the open-world deltas are the brotli-objective search placing the same code
+differently (full dist brotli −51, slice +30). Slice own code vs Oxc: 1.032 / 1.095 / 1.084 (was 1.031 / 1.093 / 1.081).
+Tests: upstream 1334, same pass/fail list; differentials 21,000 / 28,800 / 24,000 equal.

@@ -268,7 +268,7 @@ export constructor BatchedMesh;
 // --- end core K ---
 // --- end lane core ---
 // --- lane animation ---
-import { AnimationUtils } from "./animation/AnimationUtils.lil";
+import { AnimationUtils, initAnimationUtilsABI } from "./animation/AnimationUtils.lil";
 import { KeyframeTrack } from "./animation/KeyframeTrack.lil";
 import { BooleanKeyframeTrack } from "./animation/tracks/BooleanKeyframeTrack.lil";
 import { ColorKeyframeTrack } from "./animation/tracks/ColorKeyframeTrack.lil";
@@ -296,6 +296,7 @@ export constructor PropertyMixer;
 export constructor AnimationAction;
 export constructor AnimationMixer;
 export constructor AnimationObjectGroup;
+initAnimationUtilsABI();
 // --- end lane animation ---
 // --- lane materials ---
 import { TextureSource, Source } from "./textures/TextureSource.lil";

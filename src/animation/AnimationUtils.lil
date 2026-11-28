@@ -233,19 +233,22 @@ void defineStatic(JsValue ctor, string key, JsValue fn) {
   Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
   defineMethod(ctor, key, fn);
 }
-JsValue _ctor = AnimationUtils as JsValue;
-defineStatic(_ctor, "convertArray", ((JsValue array, JsValue type) => convertArray(array, type)) as JsValue);
-defineStatic(_ctor, "isTypedArray", ((JsValue object) => isTypedArray(object)) as JsValue);
-defineStatic(_ctor, "hasTangents", ((JsValue settings) => hasTangents(settings)) as JsValue);
-defineStatic(_ctor, "getKeyframeOrder", ((JsValue times) => getKeyframeOrder(times)) as JsValue);
-defineStatic(_ctor, "sortedArray", ((JsValue values, JsValue stride, JsValue order) => sortedArray(values, stride, order)) as JsValue);
-defineStatic(_ctor, "flattenJSON", ((JsValue jsonKeys, JsValue times, JsValue values, JsValue valuePropertyName) => {
-  flattenJSON(jsonKeys, times, values, valuePropertyName);
-}) as JsValue);
-defineStatic(_ctor, "subclip", ((JsValue sourceClip, JsValue name, JsValue startFrame, JsValue endFrame, JsValue fps = 30) =>
-  subclip(sourceClip, name, startFrame, endFrame, fps)) as JsValue);
-defineStatic(_ctor, "makeClipAdditive", ((JsValue targetClip, JsValue referenceFrame = 0, JsValue referenceClip = undefined, JsValue fps = 30) => {
-  JsValue ref = referenceClip;
-  if (ref === undefined) ref = targetClip;
-  return makeClipAdditive(targetClip, referenceFrame, ref, fps);
-}) as JsValue);
+// Installed from src/three.lil only (pure leaf: a closed-world app that does not use the class keeps none of it).
+export void initAnimationUtilsABI() {
+  JsValue _ctor = AnimationUtils as JsValue;
+  defineStatic(_ctor, "convertArray", ((JsValue array, JsValue type) => convertArray(array, type)) as JsValue);
+  defineStatic(_ctor, "isTypedArray", ((JsValue object) => isTypedArray(object)) as JsValue);
+  defineStatic(_ctor, "hasTangents", ((JsValue settings) => hasTangents(settings)) as JsValue);
+  defineStatic(_ctor, "getKeyframeOrder", ((JsValue times) => getKeyframeOrder(times)) as JsValue);
+  defineStatic(_ctor, "sortedArray", ((JsValue values, JsValue stride, JsValue order) => sortedArray(values, stride, order)) as JsValue);
+  defineStatic(_ctor, "flattenJSON", ((JsValue jsonKeys, JsValue times, JsValue values, JsValue valuePropertyName) => {
+    flattenJSON(jsonKeys, times, values, valuePropertyName);
+  }) as JsValue);
+  defineStatic(_ctor, "subclip", ((JsValue sourceClip, JsValue name, JsValue startFrame, JsValue endFrame, JsValue fps = 30) =>
+    subclip(sourceClip, name, startFrame, endFrame, fps)) as JsValue);
+  defineStatic(_ctor, "makeClipAdditive", ((JsValue targetClip, JsValue referenceFrame = 0, JsValue referenceClip = undefined, JsValue fps = 30) => {
+    JsValue ref = referenceClip;
+    if (ref === undefined) ref = targetClip;
+    return makeClipAdditive(targetClip, referenceFrame, ref, fps);
+  }) as JsValue);
+}

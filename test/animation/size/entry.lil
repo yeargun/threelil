@@ -1,4 +1,4 @@
-import { AnimationUtils } from "../../../src/animation/AnimationUtils.lil";
+import { AnimationUtils, initAnimationUtilsABI } from "../../../src/animation/AnimationUtils.lil";
 import { KeyframeTrack } from "../../../src/animation/KeyframeTrack.lil";
 import { BooleanKeyframeTrack } from "../../../src/animation/tracks/BooleanKeyframeTrack.lil";
 import { ColorKeyframeTrack } from "../../../src/animation/tracks/ColorKeyframeTrack.lil";
@@ -26,3 +26,4 @@ export constructor PropertyMixer;
 export constructor AnimationAction;
 export constructor AnimationMixer;
 export constructor AnimationObjectGroup;
+initAnimationUtilsABI();
