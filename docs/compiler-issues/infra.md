@@ -45,3 +45,15 @@ An app that declares `extern class MathHost { float sin(float x); } extern MathH
 extern contracts for `Math`" (src/host.lil:9) as soon as it imports a threelil module. Workaround in the examples:
 the `float` methods (`x.sin()`, `x.floor()`) and `import { Math } from "src/host.lil"` for `pow`. `float` has no
 `cbrt`, so the particles app uses `Math.pow(x, 1/3)` on both sides.
+
+## 3. Source maps leave 22% of the public build without a source origin (diagnostics)
+
+Compiler 02035fd0, root `lilscript.toml` plus `source_maps = "external"`, `sources_content = false`
+(`node scripts/infra/size-breakdown.mjs` builds it in `.tmp/size-breakdown/lil`). Of 546,083 output bytes, 237,225 sit in
+mapping segments with no source: 2 string tables (161,290 B: ShaderChunk, Color names), the export statement
+(9,067 B), and 4,294 small pieces (66,868 B) of ordinary code. Those are statement heads (`if(`, `for(let a=0;`,
+`return `), class headers (`oi=class DiscreteInterpolant extends li{constructor(a,b,c,d){super(a,b,c,d)}`), the
+enum constant block (`va=0,wa=1,…`, 1,535 B) and forwarding methods (`set(a,…){return r(this,a,…)}`). Rolldown leaves
+964 B of the same kind on upstream's side. Wanted: every emitted node keeps the origin of the declaration or
+statement it came from (string tables: the `.lil` literal). The size breakdown attributes these pieces with
+heuristics until then (docs/design/infra.md, round 8). No size cost. It affects debugging and per-file attribution.

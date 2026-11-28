@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-28T17:09:48.070Z",
+ "measuredAt": "2026-11-28T17:59:06.826Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -212,12 +212,19 @@
     "src/extras/curves/SplineCurve.js",
     "src/extras/lib/earcut.js",
     "src/geometries/BoxGeometry.js",
+    "src/geometries/CapsuleGeometry.js",
     "src/geometries/CircleGeometry.js",
     "src/geometries/ConeGeometry.js",
     "src/geometries/CylinderGeometry.js",
+    "src/geometries/DodecahedronGeometry.js",
+    "src/geometries/IcosahedronGeometry.js",
+    "src/geometries/LatheGeometry.js",
+    "src/geometries/OctahedronGeometry.js",
     "src/geometries/PlaneGeometry.js",
+    "src/geometries/PolyhedronGeometry.js",
     "src/geometries/RingGeometry.js",
     "src/geometries/SphereGeometry.js",
+    "src/geometries/TetrahedronGeometry.js",
     "src/geometries/TorusGeometry.js",
     "src/geometries/TorusKnotGeometry.js",
     "src/lights/AmbientLight.js",
@@ -481,7 +488,7 @@
     "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 408,
+   "expectedExports": 415,
    "lanes": [
     {
      "lane": "vite",
@@ -491,14 +498,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 531242,
-      "gzip9": 127107,
-      "brotli11": 103523
+      "raw": 531413,
+      "gzip9": 127061,
+      "brotli11": 103360
      },
-     "sha256": "aef183e29b30973d9484b967e97c745cb9f2b91878e34e24fde66d468bd88da2",
-     "buildSeconds": 0.18,
+     "sha256": "ae70fb0cf25d291f07a17f6c352cbdfff1cd431d2a7653abbb066841c9ed5514",
+     "buildSeconds": 0.313,
      "minified": true,
-     "exports": 408,
+     "exports": 415,
      "missingExports": [],
      "extraExports": []
     },
@@ -510,14 +517,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 535483,
-      "gzip9": 127314,
-      "brotli11": 103658
+      "raw": 535654,
+      "gzip9": 127237,
+      "brotli11": 103474
      },
-     "sha256": "6b864df3b74cc8da31706abf72cc7e7adcdffa438bcbad53703f8a6fcc293c9b",
-     "buildSeconds": 0.095,
+     "sha256": "1ffe2d0540baa946af2b1c039ce3a7a175338a21dffaaa5c745cd427ded49a26",
+     "buildSeconds": 0.144,
      "minified": true,
-     "exports": 408,
+     "exports": 415,
      "missingExports": [],
      "extraExports": []
     },
@@ -529,14 +536,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 534771,
-      "gzip9": 130294,
-      "brotli11": 105844
+      "raw": 534942,
+      "gzip9": 130144,
+      "brotli11": 105831
      },
-     "sha256": "a8d4dd5b725bd934463663051d0325633d38c675a5e417fbcb640fabe9e559dd",
-     "buildSeconds": 0.075,
+     "sha256": "8010a6e71c1916a0a031174d99e6ac17382e159f496da7d70df6c10cfac10624",
+     "buildSeconds": 0.09,
      "minified": true,
-     "exports": 408,
+     "exports": 415,
      "missingExports": [],
      "extraExports": []
     },
@@ -548,14 +555,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 543324,
-      "gzip9": 127796,
-      "brotli11": 103683
+      "raw": 543495,
+      "gzip9": 127717,
+      "brotli11": 103646
      },
-     "sha256": "b1f030c7492b000b48db4854448d596064c8938888ea99776be9c610b6dee7ff",
-     "buildSeconds": 1.14,
+     "sha256": "e0127a887c900322a04285607a724d3ad664b44f14f92272b91995794a430149",
+     "buildSeconds": 2.311,
      "minified": true,
-     "exports": 408,
+     "exports": 415,
      "missingExports": [],
      "extraExports": []
     },
@@ -567,14 +574,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 530616,
-      "gzip9": 126827,
-      "brotli11": 103310
+      "raw": 530787,
+      "gzip9": 126773,
+      "brotli11": 103376
      },
-     "sha256": "7567b08938ea89eceb93ca9ebc6796d87d5c3b6a365cd76800a7f93201d56314",
-     "buildSeconds": 0.083,
+     "sha256": "92c3c9cf580adda013eec87f42c980ec7c6053c23056a1c52d725d7c34a3228e",
+     "buildSeconds": 0.091,
      "minified": true,
-     "exports": 408,
+     "exports": 415,
      "missingExports": [],
      "extraExports": []
     }
@@ -582,15 +589,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 530616
+     "bytes": 530787
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 126827
+     "bytes": 126773
     },
     "brotli11": {
-     "lane": "oxc",
-     "bytes": 103310
+     "lane": "vite",
+     "bytes": 103360
     }
    }
   }

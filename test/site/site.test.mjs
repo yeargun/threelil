@@ -80,3 +80,12 @@ test('example apps: eight LilScript apps with JS twins, sizes, render check, pag
   assert.equal(readFileSync(join(root, '_site/examples.json'), 'utf8'), readFileSync(join(root, 'reports/examples.json'), 'utf8'));
   assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="examples"/);
 });
+test('size breakdown: every lane, raw bytes add up to both builds, in the site', () => {
+  const r = JSON.parse(readFileSync(join(root, 'reports/size-breakdown.json'), 'utf8'));
+  const sum = (side) => r.files.reduce((s, f) => s + f[side].raw, 0);
+  assert.equal(sum('threelil'), r.totals.threelilMapsBuild.raw);
+  assert.equal(sum('upstream'), r.totals.upstreamRolldown.raw);
+  for (const lane of ['core', 'animation', 'materials', 'geometry', 'shaders', 'webgl', 'loaders']) assert.ok(r.lanes.some((l) => l.lane === lane), lane);
+  assert.equal(readFileSync(join(root, '_site/size-breakdown.json'), 'utf8'), readFileSync(join(root, 'reports/size-breakdown.json'), 'utf8'));
+  assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="size-breakdown"/);
+});
