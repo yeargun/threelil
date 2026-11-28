@@ -529,3 +529,31 @@ also carries 82a6b587, published-method de-hoisting). Committed dist stays on th
 - Full dist on e07d89fd vs the committed (02035fd0) dist of the same tree: 556,134/142,620/117,062 →
   554,125/139,634/114,434 (−2,009/−2,986/−2,628). The table saves ~8.2 KB raw; 82a6b587's method placement
   gives back ~6 KB raw across lanes while shrinking gzip/Brotli.
+
+## Round 19: open compiler issues re-checked by script; ShaderLib residual explained
+
+No `src` or dist change. `~/lilscript` is at 62a4d082 (site commit) with the 02035fd0-era binary (19:04): it still
+lacks e07d89fd, so the committed dist keeps the double-quoted ShaderChunk table (issue 1).
+- New `scripts/gen/check-shaders-issues.mjs [compiler …]`: builds the minimal repros of issues 1, 3, 4 and 6 with
+  the root `lilscript.toml` options (effort 16, through the compiler lock) on each binary (default: `~/lilscript`
+  and the compiler lane's worktree) and checks the emitted JS (template literal present; unread strings gone;
+  the variadic repro runs and prints `x 0`; no `!!`). Exit 1 while any is open. Today:
+  | issue | ~/lilscript (02035fd0 binary) | compiler lane (e07d89fd + uncommitted src, 23:16) |
+  | --- | --- | --- |
+  | 1 template literals | open | fixed |
+  | 3 nested shape pruning | open (142 B, all four strings) | open |
+  | 4 variadic miscompile | open (`TypeError: b.shift is not a function`) | open |
+  | 6 `!!` in bool helper | open (3× in the repro) | open |
+- ShaderLib's gzip/Brotli "loss" in the round-18 breakdown (4,854/1,025/950 vs Rolldown 5,247/990/901) is carried
+  bytes: the threelil fragment ends with 63 B of the next bindings (`Hr=,Ir=class Raycaster{constructor(a,b,c=0,d){…`).
+  Without them ShaderLib is 4,791/975/892, smaller than Rolldown's on every codec. Against Rolldown's text with its
+  `/*@__PURE__*/` comments removed (4,659/958/873) it is +132/+17/+19, of which +52/+9/+9 is the constructor
+  spellings (`new Uf(0,0,0)` ×9 for upstream's `new Color(0)`, `new Uf(1118481,void 0,void 0)` (core issue 7),
+  `new M(0,0)` for `new Vector2()`); the rest is two-letter table names (`Er.`/`Fr.` vs `Q.`/`$.`, ~150 references)
+  and `standard` hoisted to a binding for `physical`. `new Color(0)` in the source would emit
+  `new Uf(0,void 0,void 0)` today (core issue 7), so the source stays.
+- UniformsUtils' residual (816/440/396 vs 748/388/352) is the same kind: the fragment includes carried pieces of
+  ShaderMaterial and the next helper (`ck=class ShaderMaterial extends Pj{constructor(a){super();let b=`,
+  `Dk=(a,c,d)=>{`), plus issue 6's nine `!!`. No source shape left to try in this slice until issues 6/7 land.
+- Next: when `~/lilscript` main has e07d89fd, rebuild the dist and close issue 1; run the checker after every
+  compiler update.

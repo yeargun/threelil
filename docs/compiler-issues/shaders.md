@@ -1,5 +1,9 @@
 # Compiler issues met by the shaders lane
 
+Status of 1, 3, 4, 6 on any binary: `node scripts/gen/check-shaders-issues.mjs [compiler …]` (builds the repros
+below, exit 1 while any is open). Round 19 (28 Nov 23:40): 3, 4, 6 open on `~/lilscript` and on the compiler lane's
+e07d89fd+ binary; 1 fixed only on the compiler lane's binary.
+
 ## 1. Strings with newlines/tabs are emitted double-quoted; a template literal is 4.9% smaller raw (Oxc does it)
 
 ```lil
