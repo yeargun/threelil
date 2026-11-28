@@ -49,3 +49,43 @@ would fix both and save the null stores (8 for AnimationObjectGroup, 26 for Anim
 
 - `Infinity` is an unknown identifier: `(1.0 / 0.0) as JsValue` instead.
 - `float` has no `sign()` (`floor()`/`abs()` exist): `Math.sign` through the `MathHost` extern.
+
+## A6. Closed world: a class instance converted with `as JsValue` loses its methods (soundness)
+
+Compiler 02035fd0, effort 16, closed-world app (`test/animation/closed/lilscript.toml`). R6 says `v as JsValue`
+marks the nominal reflected, but the class is still dissolved into an object literal without its methods, so a
+dynamic call on the converted value throws.
+
+```lil
+extern JsValue console;
+class Action {
+  float time;
+  init() { this.time = 0.0; }
+  Action play() { this.time = 1.0; return this; }
+}
+class Mixer {
+  JsValue cache;
+  init() { this.cache = JS.object(); }
+  JsValue clipAction(JsValue key) {
+    JsValue hit = this.cache[key];
+    if (hit !== undefined) return hit;
+    Action a = new Action();
+    this.cache[key] = a as JsValue;
+    return a as JsValue;
+  }
+}
+Mixer m = new Mixer();
+JsValue a = m.clipAction("x").play();
+console.log(a.time);
+```
+
+Emitted: `let a=(a=>{let t=a.a.x;if(t!==void 0)return t;let l={time:0};a.a.x=l;return l})({a:{}}).play();...`, which gives
+`TypeError: ....play is not a function`. Expected: `Action` kept as a class (or its methods kept on the object), since
+it is reflected.
+
+Cost in the port: the closed-world animation app (`test/animation/closed/app.lil`, one Object3D, a position+quaternion
+clip, `clipAction(...).play()`, 60 `update`s) cannot run. With `clipAction`/`existingAction` typed `AnimationAction?`
+(round 5) the app gets past `play()` and then fails at `(this._mixer as JsValue)._activateAction(this)`: action→mixer
+calls stay dynamic on purpose (upstream's tests replace `mixer._activateAction` on the instance), and the mixer is
+dissolved the same way. Every `as JsValue` of a class instance in the slice (PropertyBinding, PropertyMixer,
+AnimationAction, AnimationMixer) is exposed to this.

@@ -4,3 +4,4 @@ test-output/
 .cache/
 .tmp/
 comparison/
+/test/animation/closed/dist/

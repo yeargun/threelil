@@ -829,7 +829,7 @@ export class AnimationMixer extends EventDispatcher {
     interpolants[prevIndex] = lastActiveInterpolant;
   }
 
-  JsValue clipAction(JsValue clip, JsValue optionalRoot, JsValue blendMode) {
+  AnimationAction? clipAction(JsValue clip, JsValue optionalRoot, JsValue blendMode) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
     JsValue clipObject = clip;
@@ -848,7 +848,7 @@ export class AnimationMixer extends EventDispatcher {
     if (actionsForClip !== undefined) {
       JsValue existingAction = actionsForClip.actionByRoot[rootUuid];
       if (existingAction !== undefined && existingAction.blendMode === blendMode) {
-        return existingAction;
+        return existingAction as AnimationAction;
       }
       // we know the clip, so we don't have to parse all
       // the bindings again but can just copy
@@ -863,10 +863,10 @@ export class AnimationMixer extends EventDispatcher {
     this._bindAction(newAction, prototypeAction);
     // and make the action known to the memory manager
     this._addInactiveAction(newAction, clipUuid, rootUuid);
-    return newAction as JsValue;
+    return newAction;
   }
 
-  JsValue existingAction(JsValue clip, JsValue optionalRoot) {
+  AnimationAction? existingAction(JsValue clip, JsValue optionalRoot) {
     JsValue root = optionalRoot || this._root;
     JsValue rootUuid = root.uuid;
     JsValue clipObject = clip;
@@ -875,7 +875,7 @@ export class AnimationMixer extends EventDispatcher {
     if (clipObject as bool) clipUuid = clipObject.uuid;
     JsValue actionsForClip = this._actionsByClip[clipUuid];
     if (actionsForClip !== undefined) {
-      return actionsForClip.actionByRoot[rootUuid] || null;
+      return (actionsForClip.actionByRoot[rootUuid] || null) as AnimationAction?;
     }
     return null;
   }
@@ -976,10 +976,10 @@ export class AnimationMixer extends EventDispatcher {
   }
 
   void uncacheAction(JsValue clip, JsValue optionalRoot) {
-    JsValue action = this.existingAction(clip, optionalRoot);
-    if (action !== null) {
-      this._deactivateAction(JS.assume(action));
-      this._removeInactiveAction(JS.assume(action));
+    AnimationAction? action = this.existingAction(clip, optionalRoot);
+    if (action != null) {
+      this._deactivateAction(action);
+      this._removeInactiveAction(action);
     }
   }
 }

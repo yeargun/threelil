@@ -184,3 +184,31 @@ Core lane item: draw upstream's module-load uuids (the shaders lane traced the s
 - Next: switch node access to the converted Object3D when the core lane lands it, then the per-frame setters
   (PropertyBinding writes into typed Object3D/Vector3/Quaternion fields) and interpolants typed in the closed world.
   Then promote the slice to `verified` once the rendering suite's skinning/morph pages pass.
+
+## Round 5: benchmarks on a quiet machine, typed `clipAction`, closed-world app blocked (A6)
+
+**Speed** (`node benchmarks/run.mjs animation --runs 7`, load average ~5.5, dist d63ec40, threelil/upstream):
+AnimationClip.parse 1.016, toJSON 1.005, clone 1.045, AnimationUtils.subclip 0.996, makeClipAdditive 1.033,
+optimize 0.989, mixer core (1k PropertyMixers x 10 frames) 0.983, PropertyBinding create+bind 0.971,
+**AnimationMixer.update 1k actions x 4 frames 0.886**, **setup 100x5 clipAction+play+uncacheRoot 0.925**, tracks
+construct+validate 1.015. After this round's change (load spiking to 35): update 0.886, setup 0.93. The per-frame
+mixer path wins by 11%. The clip-building paths are within ±5%, with clone (+4.5%) and makeClipAdditive (+3.3%)
+the largest gaps. Those two run through `JsValue` track/array code (KeyframeTrack is prototype-driven: A3).
+
+**Typed `clipAction`/`existingAction`.** Both return `AnimationAction?` (were `JsValue`); `uncacheAction` uses
+the typed result. A closed app can now call `action.play()` statically. Public build: +272 raw / −1 gzip / +2
+brotli against the committed dist (that dist predates other lanes' commits, so this is not a strict A/B; the only
+animation diff in the output is `if(c!==null)` → `if(c)` in `uncacheAction`). Upstream tests are on the same list,
+and the differentials are equal.
+
+**Closed-world app** (`test/animation/closed/app.lil` + JS twin `app.mjs`; one Object3D, a position+quaternion clip,
+`clipAction().play()`, 60 updates). It builds to 77,438 B raw but does not run: compiler issue A6. A class
+instance converted with `as JsValue` is dissolved into a method-less object literal. The app first failed at
+`clipAction(...).play()`. After the typed return it fails at `(this._mixer as JsValue)._activateAction(this)`, a call
+that stays dynamic because upstream's tests patch it on the instance. Sizes are recorded once A6 is fixed. The pure-leaf
+rule: as the materials lane measured, `export constructor` in the leaf costs nothing in a closed app. The slice's
+remaining top-level installs are statics/prototype data. Most of them are behaviour: `PropertyBinding.create/
+findNode/parseTrackName`, the Getter/Setter tables read via `self`, `AnimationClip.findByName`,
+`KeyframeTrack.toJSON`, and the tracks' `ValueTypeName`/buffer types. They can't move into an `init*ABI()`. Pure
+ABI candidates once the app runs: the AnimationUtils statics, `sanitizeNodeName`, `BindingType`/`Versioning`, and
+the clip `parse`/morph-sequence statics.

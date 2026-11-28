@@ -1,0 +1,19 @@
+// Closed-world animation app: one object, a position + quaternion clip, a mixer, 60 frames.
+// Its JS twin (app.mjs) is the same program against `three`, bundled for the comparison.
+import { Object3D } from "../../../src/core/Object3D.lil";
+import { VectorKeyframeTrack } from "../../../src/animation/tracks/VectorKeyframeTrack.lil";
+import { QuaternionKeyframeTrack } from "../../../src/animation/tracks/QuaternionKeyframeTrack.lil";
+import { AnimationClip } from "../../../src/animation/AnimationClip.lil";
+import { AnimationAction, AnimationMixer } from "../../../src/animation/AnimationMixer.lil";
+extern JsValue console;
+
+Object3D box = new Object3D();
+JsValue pos = new VectorKeyframeTrack(".position", [0, 1, 2] as JsValue, [0, 0, 0, 30, 0, 0, 0, 0, 0] as JsValue, undefined) as JsValue;
+JsValue rot = new QuaternionKeyframeTrack(".quaternion", [0, 1, 2] as JsValue, [0, 0, 0, 1, 0, 0.7071, 0, 0.7071, 0, 0, 0, 1] as JsValue, undefined) as JsValue;
+JsValue clip = new AnimationClip("Action", -1, [pos, rot] as JsValue, undefined) as JsValue;
+AnimationMixer mixer = new AnimationMixer(box as JsValue);
+AnimationAction? action = mixer.clipAction(clip, undefined, undefined);
+if (action != null) action.play();
+for (int i = 0; i < 60; i += 1) mixer.update(1.0 / 60.0);
+JsValue b = box as JsValue;
+console.log(b.position.x, b.quaternion.y);

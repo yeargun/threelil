@@ -1,0 +1,37 @@
+# Closed-world animation app (docs/design/animation.md, round 5): the slice compiled into a LilScript app.
+[policy]
+version = 3
+[policy.tactics]
+startup-reconstruction = "on"
+recurring-reconstruction = "off"
+[javascript]
+strip_debug = true
+priority = "size-first"
+assume_pristine_builtins = true
+assume_pure_property_reads = false
+assume_unconstructed_callbacks = true
+
+[effort]
+level = 16
+
+[objective]
+codecs = "brotli"
+[mangle]
+identifiers = true
+properties = true
+pool_strings = true
+
+[delivery]
+mode = "single"
+directory = "."
+host_modules = "embed"
+select = ["app"]
+entry_names = "app.js"
+[delivery.entries]
+app = "app.lil"
+
+[policy.resources]
+logical_work = 8000000000
+
+[execution]
+jobs = 1
