@@ -6,6 +6,8 @@
 // selected setter is one monomorphic function per binding, chosen once in `bind()` from (bindingType, versioning).
 // Fields that upstream adds only in `bind()` (`targetObject`, `resolvedProperty`, `propertyIndex`,
 // `propertyName`) stay undeclared so instances have upstream's own keys at every point (A1).
+// `parseTrackName`/`findNode` are called through the public statics, as upstream does: addons replace
+// `PropertyBinding.findNode` (@needle-tools/three-animation-pointer resolves KHR_animation_pointer paths that way).
 import { Object, Error, defineMethod } from "../host.lil";
 import { warn, error } from "../utils.lil";
 
@@ -78,7 +80,7 @@ export class Composite {
   JsValue _bindings;
 
   init(JsValue targetGroup, JsValue path, JsValue optionalParsedPath) {
-    JsValue parsedPath = optionalParsedPath || parseTrackName(path);
+    JsValue parsedPath = optionalParsedPath || (PropertyBinding as JsValue).parseTrackName(path);
     this._targetGroup = targetGroup;
     this._bindings = targetGroup.subscribe_(path, parsedPath);
   }
@@ -118,9 +120,9 @@ export class PropertyBinding {
   init(JsValue rootNode, JsValue path, JsValue parsedPath) {
     JsValue self = this as JsValue;
     self.path = path;
-    JsValue pp = parsedPath || parseTrackName(path);
+    JsValue pp = parsedPath || (PropertyBinding as JsValue).parseTrackName(path);
     self.parsedPath = pp;
-    self.node = findNode(rootNode, pp.nodeName);
+    self.node = (PropertyBinding as JsValue).findNode(rootNode, pp.nodeName);
     self.rootNode = rootNode;
     // initial state of these methods that calls 'bind'
     self.getValue = self._getValue_unbound;
@@ -233,7 +235,7 @@ export class PropertyBinding {
     JsValue propertyName = parsedPath.propertyName;
     JsValue propertyIndex = parsedPath.propertyIndex;
     if (!(targetObject as bool)) {
-      targetObject = findNode(self.rootNode, parsedPath.nodeName);
+      targetObject = (PropertyBinding as JsValue).findNode(self.rootNode, parsedPath.nodeName);
       self.node = targetObject;
     }
     // set fail state so we can just 'return' on error

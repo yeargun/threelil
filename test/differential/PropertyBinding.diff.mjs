@@ -136,4 +136,21 @@ const b = new tl.PropertyBinding({ name: 'r', children: [], position: new Vec(3)
 if (b.setValue !== tl.PropertyBinding.prototype._setValue_unbound) throw new Error('unbound identity');
 b.bind();
 if (b.setValue !== tl.PropertyBinding.prototype._setValue_fromArray_setMatrixWorldNeedsUpdate) throw new Error('bound identity');
+// Open world: addons replace the public statics (@needle-tools/three-animation-pointer swaps
+// PropertyBinding.findNode), and the constructor, bind() and Composite call them through the class, as upstream.
+const patched = (L) => {
+  const calls = [], saved = { findNode: L.PropertyBinding.findNode, parseTrackName: L.PropertyBinding.parseTrackName };
+  const target = { name: 'patched', position: new Vec(3), isObject3D: true };
+  L.PropertyBinding.findNode = function (root, name) { calls.push(['findNode', this === L.PropertyBinding, name]); return name === 'ptr' && calls.length > 1 ? target : saved.findNode(root, name); };
+  L.PropertyBinding.parseTrackName = function (path) { calls.push(['parseTrackName', this === L.PropertyBinding, path]); return saved.parseTrackName(path); };
+  try {
+    const root = { name: 'r', children: [], position: new Vec(3), isObject3D: true };
+    const pb = new L.PropertyBinding(root, 'ptr.position');
+    pb.bind(); pb.setValue([1, 2, 3], 0);
+    const group = { isAnimationObjectGroup: true, nCachedObjects_: 0, subscribe_: (path, parsed) => { calls.push(['subscribe_', path, parsed.nodeName]); return []; } };
+    L.PropertyBinding.create(group, 'g.scale');
+    return [calls, target.position.e, pb.node === target];
+  } finally { Object.assign(L.PropertyBinding, saved); }
+};
+assertSame(patched(tl), patched(up), 'patched PropertyBinding.findNode/parseTrackName');
 console.log(`PropertyBinding/PropertyMixer: ${n} differential steps equal`);

@@ -1,0 +1,981 @@
+{
+  "generatedAt": "2026-11-28T15:58:50.262Z",
+  "artifact": {
+    "path": "dist/three.module.js",
+    "sha256": "f4faed54a51490c3dd878aabb35a1ad5c682feeda6eceede2869d74db0227209"
+  },
+  "frames": [
+    1,
+    15,
+    60,
+    150
+  ],
+  "totals": {
+    "screenshots": 64,
+    "equal": 59,
+    "pages": 16,
+    "moving": 42
+  },
+  "results": [
+    {
+      "name": "webgl_animation_keyframes",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e74eee7ac57ad1e60b109259f02906d980eff238aa9128ffdddb1ec29c0c7d31"
+    },
+    {
+      "name": "webgl_animation_keyframes",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "980a3af65e5afba70f23ca2a26da775046d717c2149731f423a80982d9eb2f3b"
+    },
+    {
+      "name": "webgl_animation_keyframes",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "6f5089dd9b91646c0854aa57b3b1f21de68abfa077c00b831329f9b6ea9ca67c"
+    },
+    {
+      "name": "webgl_animation_keyframes",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "09ec7ce53a04044b4bc3042792112e832942af5673eb7406acfd059df4e5b3de"
+    },
+    {
+      "name": "webgl_animation_skinning_blending",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "249ad065676f207770730c6b2be6e058e4d4591a7f500859e45dd35a5cdfbb75"
+    },
+    {
+      "name": "webgl_animation_skinning_blending",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "fc2774a18a1dde6f1894b5d2ad4de6dc8ed360eec236affe56520d846631f98b"
+    },
+    {
+      "name": "webgl_animation_skinning_blending",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "a9f63c7c95a380fe9d411d3d74d7e73aed9634dab51a269b5e1c5e808c64be25"
+    },
+    {
+      "name": "webgl_animation_skinning_blending",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "0449f2d4c9706cd1fada9a2a8eddec585551bad8ed02453c629ff1e957c88f2a"
+    },
+    {
+      "name": "webgl_animation_skinning_morph",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "0f10c80c0605032d8c3d34f3c192134915763434ba2f4e98d6720b8487b4fc61"
+    },
+    {
+      "name": "webgl_animation_skinning_morph",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e947148ac4243613ae5b9bdbd24d9ecbac9172112e5d4181ef0030260be3315b"
+    },
+    {
+      "name": "webgl_animation_skinning_morph",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "5125d3d3b748bbdddc0337619016e0fb86d3c4b6b8b4f520e3dae68687b3ee04"
+    },
+    {
+      "name": "webgl_animation_skinning_morph",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "a3df164e925984f77d34940c38ad44f873b94bb7e92559b4123d39b56a2175cf"
+    },
+    {
+      "name": "webgl_animation_skinning_additive_blending",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "249ad065676f207770730c6b2be6e058e4d4591a7f500859e45dd35a5cdfbb75"
+    },
+    {
+      "name": "webgl_animation_skinning_additive_blending",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "8b20a20b12a1d535350663c808fac35be6bb04bc34772f42bad73d63fa569668"
+    },
+    {
+      "name": "webgl_animation_skinning_additive_blending",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7d31f0a5f2955e34098a5c8e06bb8332935900eac4eeb61759bcc9aa61a45409"
+    },
+    {
+      "name": "webgl_animation_skinning_additive_blending",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "3de1c9bcec679a3ed486c5fe3abaee127b15e2a3577a73e4dfb464290e0ac03e"
+    },
+    {
+      "name": "webgl_animation_multiple",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "bfafe9e3e830436f8fe5ce164d301e0e8c25276d8d8fbb408e3014ce98dad86b"
+    },
+    {
+      "name": "webgl_animation_multiple",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7812a86058f42137041fe90e3f8b92b15bb0d5144f7677a65a1e0aa3406fb726"
+    },
+    {
+      "name": "webgl_animation_multiple",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "21a206ea34818a2d0015649b6a2f64a5d7e68f6e5ec14a3ca33f4cd5985a8ff9"
+    },
+    {
+      "name": "webgl_animation_multiple",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "54f7919e01d4e5957a629865dbfb0e0d8c269c62547604df84a0a93650e93fcf"
+    },
+    {
+      "name": "webgl_morphtargets_horse",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "c2eb853e9641521836083c839df6b2384c684666d17944dcd59c03c3873172a8"
+    },
+    {
+      "name": "webgl_morphtargets_horse",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "78caf41b3de6bbc76df3170d5dd47ee9c50a375861e4589c793c56e0f0d139a6"
+    },
+    {
+      "name": "webgl_morphtargets_horse",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "cf2154bd1f78024e547a84efb3a14cfcf81fb3fb71f8c186a6a7eed43364e708"
+    },
+    {
+      "name": "webgl_morphtargets_horse",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "491c0ce632918b366eec95451410b382eb427c94e2812e9d6ff484fd03239448"
+    },
+    {
+      "name": "webgl_morphtargets",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "834312643fd543620cd49de17c2e2f0886752e3e01f258ffb89009718d148dbf"
+    },
+    {
+      "name": "webgl_morphtargets",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "834312643fd543620cd49de17c2e2f0886752e3e01f258ffb89009718d148dbf"
+    },
+    {
+      "name": "webgl_morphtargets",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "834312643fd543620cd49de17c2e2f0886752e3e01f258ffb89009718d148dbf"
+    },
+    {
+      "name": "webgl_morphtargets",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "834312643fd543620cd49de17c2e2f0886752e3e01f258ffb89009718d148dbf"
+    },
+    {
+      "name": "webgl_morphtargets_sphere",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e57cf4de6586cd606a6afa7287cd4262e62921fbfc0bce09979d1981e25e5320"
+    },
+    {
+      "name": "webgl_morphtargets_sphere",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7ade077fb9001b935cdb2f705bf662ee6e6c3b8752b7ee6498218b7f844ba3ec"
+    },
+    {
+      "name": "webgl_morphtargets_sphere",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "50991231ff62c57ffa124afc033aaacc303a367d9ed477e85e0d36d16f608421"
+    },
+    {
+      "name": "webgl_morphtargets_sphere",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "1ff3a488a563526266678d6661dc4f97707455be2d2b91c39519eb0cea8a1385"
+    },
+    {
+      "name": "webgl_instancing_morph",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 50417,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "cc9609f286ed094b11740d36ed9c9fce0380902c000bd690e56c550c63df1c9b"
+    },
+    {
+      "name": "webgl_instancing_morph",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 53836,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "54473c8639463b80e9cde4ac1841c5bcc1862da63a3fadf467ae661999b13e48"
+    },
+    {
+      "name": "webgl_instancing_morph",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 51187,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "05f3a050c41dac1df9b9632bf2ba7ea439b3fac9b6473bc64264f49e505ef858"
+    },
+    {
+      "name": "webgl_instancing_morph",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 51939,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "c32d1f0f9637188cb839c19b098cd819429bf2313a666a828c75598945d1c019"
+    },
+    {
+      "name": "webgl_animation_walk",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "a2ba83dd56bf322e6de1e4160ad0e89d46e619d1b349f35ebafb3f62ae78c028"
+    },
+    {
+      "name": "webgl_animation_walk",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "30ae2c10301ba4209571fec630adedd23594333ec8c48e53900f83e110e5c02e"
+    },
+    {
+      "name": "webgl_animation_walk",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e8e7ca08018863c1cbc5002ca0c8b4c4227445d335f545b96014859b522a9084"
+    },
+    {
+      "name": "webgl_animation_walk",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "6e9b2fffd11889c44649b85550d063a5f8e3b9c6ce324449205ee32273183e79"
+    },
+    {
+      "name": "webgl_animation_skinning_ik",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e0b1370769a62d46bbb3ab25e0c6ea6e64df5bcce0b2b71e647848bbc5d26461"
+    },
+    {
+      "name": "webgl_animation_skinning_ik",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 1,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "85a85a15e6d1349a3c960b3f68f01b8a1e100c800dfd78b625de6f62c940657a"
+    },
+    {
+      "name": "webgl_animation_skinning_ik",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "605837ac7e80c50209fced641cb5d394ec486305b867b8d0688edd273f8860f6"
+    },
+    {
+      "name": "webgl_animation_skinning_ik",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "8e6fc052f2d3a49253e535fd2637a1036d736ea1c5f4a1192101054982be20cd"
+    },
+    {
+      "name": "webgl_loader_collada_skinning",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "66ee5f3d9b7d569b17c1083871c4a09376d829383919510a9ae51918aa44ab8c"
+    },
+    {
+      "name": "webgl_loader_collada_skinning",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "a26de1cbdc7939271b438468e5e975aecf0af5bebc740706b527cfef787f3fab"
+    },
+    {
+      "name": "webgl_loader_collada_skinning",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "d0a23b8c85b1479eb0e920ac183ae990fcec48ead71024ab08baa31b3d7d2408"
+    },
+    {
+      "name": "webgl_loader_collada_skinning",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "793907f484c207536e5d789cbef7a266219bba64c6d4a5e47dd8e0826cb51c88"
+    },
+    {
+      "name": "webgl_loader_gltf_animation_pointer",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e109d724916bc5ba78e673d388b91fe82a8d6b613076f9699f5ee7fb932d7b2c"
+    },
+    {
+      "name": "webgl_loader_gltf_animation_pointer",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "4553d80b447a95f3008dbbf8f1bc4760dbb5dbd3f93e337c4ae9ef3d68c5af8d"
+    },
+    {
+      "name": "webgl_loader_gltf_animation_pointer",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "81fe1de3b26e07471000353f53264b4cc840fbd223c95aad8035e7e94124b522"
+    },
+    {
+      "name": "webgl_loader_gltf_animation_pointer",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "c4d29c3faffd296f4c46fa672d83ad9f23e9e77f50c7fef95fdf8c7529ec7579"
+    },
+    {
+      "name": "misc_animation_groups",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "95df20d27832a04a5a23adb8466b8f3482a9560dfd8bf281248d182f245ba757"
+    },
+    {
+      "name": "misc_animation_groups",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7f8f6ba2589f249cb250f91b43005a1ed59f829f7ecc5b16bec139100954ba96"
+    },
+    {
+      "name": "misc_animation_groups",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "249ad065676f207770730c6b2be6e058e4d4591a7f500859e45dd35a5cdfbb75"
+    },
+    {
+      "name": "misc_animation_groups",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "3cad12dc81986c39253444bdf61fba370bf46f496c70e3e7b2534bbf199a464a"
+    },
+    {
+      "name": "misc_animation_keys",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "f3f0bd8b9bc53b3ece2cf113fc23edc7b6c0eeb474f5920a86dba70d2a012b2b"
+    },
+    {
+      "name": "misc_animation_keys",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "e97b2f093631b41f9d131be912cc44a362ea8da6b22256b9f7cb5ec2ece07ac8"
+    },
+    {
+      "name": "misc_animation_keys",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "23535391a96d7e30a9532648fa0b88bd825bf46e8c6c7b34d4ac2939e6166e9b"
+    },
+    {
+      "name": "misc_animation_keys",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": true,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "be9d2b53c69e3a44929093ba3935a8ddbcaab495c9c80bcef3bb24ba6efaa625"
+    },
+    {
+      "name": "webgl_loader_gltf",
+      "frames": 1,
+      "drawn": [
+        1,
+        1
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7dafed5561e365b583163bcb03bddf9130c18db2e7359890835712db06ba14c4"
+    },
+    {
+      "name": "webgl_loader_gltf",
+      "frames": 15,
+      "drawn": [
+        15,
+        15
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7dafed5561e365b583163bcb03bddf9130c18db2e7359890835712db06ba14c4"
+    },
+    {
+      "name": "webgl_loader_gltf",
+      "frames": 60,
+      "drawn": [
+        60,
+        60
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7dafed5561e365b583163bcb03bddf9130c18db2e7359890835712db06ba14c4"
+    },
+    {
+      "name": "webgl_loader_gltf",
+      "frames": 150,
+      "drawn": [
+        150,
+        150
+      ],
+      "different": 0,
+      "moved": false,
+      "errors": [
+        0,
+        0
+      ],
+      "png": "7dafed5561e365b583163bcb03bddf9130c18db2e7359890835712db06ba14c4"
+    }
+  ]
+}

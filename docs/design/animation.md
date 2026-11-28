@@ -134,6 +134,43 @@ additive layer, a ping-pong clamp, cross-fades/warps re-armed every 30 frames): 
 `AnimationMixer setup: 100 x 5 clipAction + play + uncacheRoot`: 1.09 / 0.91 / 1.07 / 0.94. Parity or better
 within noise. The frame cost is the interpolants and the setters' writes into the scene objects.
 
+## Round 4: verification in the browser, open-world `PropertyBinding.findNode`
+
+**Multi-frame rendering.** The rendering suite (`test/render`, infra lane) freezes the clock at 0 and draws one
+frame, so a mixer there only applies its clips at t = 0. `test/animation/render-frames.mjs` reuses its server (all 14
+`src/animation` modules served from `dist`, everything else upstream) with upstream's deterministic injection
+changed in two places: the clock runs at +1000/60 ms per animation frame, and the page draws N frames. It compares
+screenshots after 1, 15, 60 and 150 frames pixel by pixel; `--self-check` renders upstream twice. Pages: keyframes,
+skinning blending / additive blending / morph / IK, walk, multiple (SkeletonUtils clones), morph targets (cube, horse,
+sphere), instancing + morph (`setMorphAt` via `mixer.setTime` per instance), Collada skinning, glTF, glTF
+KHR_animation_pointer (material/node pointer tracks), `misc_animation_groups` (AnimationObjectGroup),
+`misc_animation_keys`. `webgl_morphtargets_face` is left out: upstream differs from itself there (KTX2 textures
+decoded in workers arrive at different frames; self-check diffs 456–25,877 pixels), and threelil's diffs have the same sizes.
+
+**Bug found: patched statics ignored.** `webgl_loader_gltf_animation_pointer` differed from frame 1 (10–49% of
+pixels, the dragon in the wrong place). `@needle-tools/three-animation-pointer` replaces `PropertyBinding.findNode`
+with its own resolver for `.materials.<id>…`/`.nodes.<id>…` paths, and upstream's constructor, `bind()` and
+`Composite` call `PropertyBinding.findNode`/`parseTrackName` through the class. The port called the module functions
+directly, so the addon's resolver never ran. Fixed: those four calls go through the public statics (one property
+read per binding creation/bind, cold). `PropertyBinding.diff.mjs` now replaces both statics on each side and compares
+the calls (`this`, arguments), the resolved node and the written values; it fails on the old dist. Every other
+upstream self-call through a public static in the slice (`PropertyBinding.create`, `AnimationClip.findByName`,
+`KeyframeTrack.toJSON`, `this.CreateFromMorphTargetSequence`) already went through the class.
+
+**Result** (dist after the fix, rebased on 48fbed0, `reports/animation-frames.json`): 16 pages, 64 screenshots, 59
+equal, 42 of them showing motion since the previous screenshot. The 15 pages that run the animation API are equal at every frame
+apart from `webgl_instancing_morph` (below). `webgl_loader_gltf_animation_pointer` was equal only after the fix. The
+other one, `webgl_animation_skinning_ik`, calls no animation API (CCDIKSolver on a SkinnedMesh). It shows 1–2
+differing pixels intermittently in threelil runs (2 of 5), and never in 3 upstream self-checks (12/12 equal). This is
+an open item for core/math, not for this slice. The suite's own one-frame run (`test/render/run.mjs`) of its five
+animation/morph pages is equal on programs, setup, frame calls and pixels. `webgl_instancing_morph`
+differs because threelil draws 28 fewer `Math.random()` values before the page's own (3,228 vs 3,256 on that page):
+upstream's `three.core.js` creates module-level scratch `Object3D`/`BufferGeometry`/`Material` objects whose uuids
+draw randoms at load, and the converted core classes don't, so the page's random instance offsets shift. The animation
+slice draws the same randoms per operation as upstream (clip constructor/clone/parse 4, group 4, mixer/action 0).
+The same dist with `for(let i=0;i<28;i++)Math.random();` prepended is pixel-equal on that page at all four frames.
+Core lane item: draw upstream's module-load uuids (the shaders lane traced the same shift to `BufferGeometry._obj`).
+
 ## Plan: the per-frame path (next rounds)
 
 - PropertyBinding: parse once, binding kind (`Direct`, `EntireArray`, `ArrayElement`, `HasFromToArray`) ×
@@ -143,6 +180,7 @@ within noise. The frame cost is the interpolants and the setters' writes into th
 - PropertyMixer: `buffer` stays a public Float64Array; mix function kind chosen once as an int (`_select`,
   `_slerp`, `_lerp`, additive variants).
 - Done in round 3: AnimationAction/AnimationMixer/AnimationObjectGroup, the `AnimationMixer.update` benchmark.
+- Done in round 4: the slice is `verified` (browser frames + the findNode open-world fix).
 - Next: switch node access to the converted Object3D when the core lane lands it, then the per-frame setters
   (PropertyBinding writes into typed Object3D/Vector3/Quaternion fields) and interpolants typed in the closed world.
   Then promote the slice to `verified` once the rendering suite's skinning/morph pages pass.
