@@ -150,12 +150,19 @@ Ours:
   `version == v && bits == b && counts == c && envMap == e && fog == f && lightsVersion == l`, then the
   variant check (outputColorSpace id, toneMapping). Same outcome as upstream's chain; the chain's order only
   matters for which branch sets the flag, and all of them set the same flag.
-- **Parameters on miss.** `getParameters` fills a typed `ProgramParameters` struct (ints, bools as two bitsets
-  exactly matching upstream's `_programLayers` masks 0..25 and 0..23, the 30 `*MapUv` channels as ints) instead
-  of a 120-key object. The cache key string is built from the struct with upstream's exact field order and
-  `Array.prototype.join` formatting (`true`/`false`, `undefined` → empty, numbers via `String`), because the key
-  is public (`program.cacheKey`) and `customProgramCacheKey()` results are part of it. The program cache maps
-  key string → program as upstream (miss path only).
+- **Parameters on miss (round 7, `src/renderers/webgl/Programs.lil`).** `getParameters` runs only when the
+  per-draw check fails (or `material.version` changed), and its result is the object `onBeforeCompile` receives and
+  Program.lil reads, so it stays upstream's object, same keys in the same order, and is filled from module-level key
+  tables. Map flags: token runs where `name` stores `gate && !!material[name]`, `> name` sets the gate to
+  `material[name] > 0`, and `-` resets it. The `*Uv` channels are one loop over the map names, and the light counts one
+  loop over `key list` pairs. Values keep upstream's JS operator results: `flatShading` is `undefined` for an unlit
+  material without normals (the last `||` operand), `fogExp2` is `fog.isFogExp2`, `shadowMapEnabled` is
+  `shadowMap.enabled` when that is falsy, `envMapMode` is `false` without an env map. `shaderIDs` stays an object
+  (`object{}`), so `material.type` is a property lookup as upstream's, inherited keys included. `_activeChannels` is
+  three bools. The cache key is a JS array of upstream's entries joined with `,`, so `join`'s formatting comes for
+  free, and the two `_programLayers` masks are built from bit-name tables (bit n = n-th name) with no Layers object.
+  Programs live in a `Map` by key, and `programs` is a `GLProgram[]` (`renderer.info.programs`). The typed int
+  parameter set is still the plan for the per-draw check in WebGLRenderer.setProgram, not for this miss path.
 - `onBeforeCompile` receives a `shader` object with upstream's fields (`shaderID`, `shaderType`, `uniforms`,
   `vertexShader`, `fragmentShader`, `defines`, ...) and the parameters object for `customProgramCacheKey`/
   `onBeforeCompile`'s second use: on that path we materialize the upstream-shaped parameters object (miss path).
@@ -454,3 +461,34 @@ WebGLProgram + WebGLShader + WebGLShaderCache, compressed after the same baselin
 | upstream | 18,656 | 5,177 | 4,257 |
 | threelil | 14,293 | 4,629 | 3,789 |
 | ratio | 0.77 | 0.89 | 0.89 |
+
+### Round 7: program parameters and cache key
+
+`test/differential/webgl-Programs.diff.mjs`: 600 random worlds. Each has materials of every ShaderLib type plus
+ShaderMaterial and RawShaderMaterial with shared custom sources, objects of every kind with random attributes and
+morph targets, scenes with fog and environments, light states, render targets (XR included) and renderer settings.
+Odd values are mixed in: `0`, `'1'`, `-1`, `undefined`, non-boolean truthy flags, `type: 'toString'`, channels 4 and
+`'1'`, PMREM and compressed-cube env maps. Each world runs a random script of getParameters, getProgramCacheKey,
+getUniforms, acquireProgram, releaseProgram, releaseShaderCache, dispose and material edits: 4,830 steps, 2,354
+program builds, 2,216 distinct keys. Compared after every step: the parameters object (key order and values, input
+objects by identity), the key string, cloned uniforms, program ids, usedTimes, cacheKey, `programs` order, throws
+(428), console (238 precision warnings), environments.get arguments and the GL call stream. All identical.
+Mutation checks: 8 of 8 caught (mask bit order, the flatShading operand value, the channel set, the
+retroreflectivity gate, the swap-remove in releaseProgram, the fogExp2 value, the gate reset, the shadowMapEnabled
+value).
+
+`program params+key 200`: getParameters + getProgramCacheKey for 200 mixed materials (standard, physical, phong,
+basic, ShaderMaterial; maps, fog, lights, skinning). The first version split its key tables on every call and ran at
+1.029 of upstream. With the tables split once at module level and gate tokens that need no slicing, it runs at 0.811
+(0.931 vs 1.149 ms, min of 7, load 6–11). `program 12 builds`: 0.959.
+
+Size: the Programs slice measured as the difference of two internal builds, both keeping its shared dependencies
+(Program, ShaderLib, UniformsUtils, ColorManagement, extensions). Upstream is the esbuild-minified WebGLPrograms on
+top of the same dependencies, and both are compressed after the same baseline. The threelil side includes the
+test entry's upstream-shaped wrapper object.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | 11,441 | 3,229 | 2,962 |
+| threelil | 8,944 | 2,951 | 2,580 |
+| ratio | 0.78 | 0.91 | 0.87 |

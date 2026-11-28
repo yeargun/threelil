@@ -39,7 +39,7 @@ import { newState, publicState } from "../../src/renderers/webgl/State.lil";
 // renderer.state for a context: the public object over the native state.
 export JsValue stateNew(JsValue gl, JsValue extensions) { return publicState(newState(gl, extensions)); }
 
-import { GLExtensions, publicExtensions, newCapabilities, WebGLUtils, InfoRender, InfoMemory, newInfo, GLDraw, drawSetIndex, drawRender, drawInstances, drawMulti, GLProperties, publicProperties, GLAnimation, newAnimation, animStart, animStop } from "../../src/renderers/webgl/Context.lil";
+import { GLExtensions, extInit, publicExtensions, newCapabilities, WebGLUtils, InfoRender, InfoMemory, newInfo, GLDraw, drawSetIndex, drawRender, drawInstances, drawMulti, GLProperties, publicProperties, GLAnimation, newAnimation, animStart, animStop } from "../../src/renderers/webgl/Context.lil";
 // Upstream's per-context helpers as the renderer builds them, shaped like upstream's objects for the test.
 export JsValue ctxNew(JsValue gl, JsValue parameters) {
   GLExtensions e = new GLExtensions(gl);
@@ -146,3 +146,22 @@ export void scDispose(JsValue c) { shaderCacheDispose(c as ShaderCache); }
 import { ShaderChunk } from "../../src/renderers/shaders/ShaderChunk.lil";
 // The ShaderChunk object Program.lil resolves includes from (the shaders lane's patch differential edits it).
 export JsValue progChunks() { return ShaderChunk as JsValue; }
+
+import { GLPrograms, programsParameters, programsCacheKey, programsUniforms, programsAcquire, programsRelease, programsReleaseShaderCache, programsDispose } from "../../src/renderers/webgl/Programs.lil";
+// `WebGLPrograms(renderer, environments, extensions, capabilities, bindingStates, clipping)` shaped like upstream's
+// object; extensions are a fresh initialised GLExtensions on `gl`, binding states a fresh cache.
+export JsValue progsNew(JsValue renderer, JsValue gl, JsValue environments, JsValue capabilities, JsValue clipping) {
+  GLExtensions e = new GLExtensions(gl);
+  extInit(e);
+  GLPrograms s = new GLPrograms(renderer, gl, environments, e, capabilities, new GLBindings(gl, new GLAttributes(gl)), clipping);
+  JsValue o = JS.object();
+  o.getParameters = ((JsValue m, JsValue lights, JsValue shadows, JsValue scene, JsValue object, JsValue grids) => programsParameters(s, m, lights, shadows, scene, object, grids)) as JsValue;
+  o.getProgramCacheKey = ((JsValue p) => programsCacheKey(s, p)) as JsValue;
+  o.getUniforms = ((JsValue m) => programsUniforms(m)) as JsValue;
+  o.acquireProgram = ((JsValue p, JsValue key) => programsAcquire(s, p, key) as JsValue) as JsValue;
+  o.releaseProgram = ((JsValue p) => { programsRelease(s, p as GLProgram); }) as JsValue;
+  o.releaseShaderCache = ((JsValue m) => { programsReleaseShaderCache(s, m); }) as JsValue;
+  o.programs = s.programs as JsValue;
+  o.dispose = (() => { programsDispose(s); }) as JsValue;
+  return o;
+}

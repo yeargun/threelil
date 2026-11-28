@@ -22,6 +22,7 @@ import { Matrix3 } from '../vendor/three/src/math/Matrix3.js';
 import { Vector3 } from '../vendor/three/src/math/Vector3.js';
 import { GL } from '../test/webgl/fake-gl.mjs';
 import { WebGLProgram } from '../vendor/three/src/renderers/webgl/WebGLProgram.js';
+import { WebGLPrograms } from '../vendor/three/src/renderers/webgl/WebGLPrograms.js';
 import { ShaderChunk as srcChunk } from '../vendor/three/src/renderers/shaders/ShaderChunk.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
@@ -221,7 +222,38 @@ const programBuilds = (T, n) => {
     return n;
   };
 };
+// WebGLRenderer.getProgram's work on a material change: getParameters + getProgramCacheKey per material, for a
+// mix of standard / physical / phong / basic / ShaderMaterial materials with maps, fog, lights and skinning.
+const programKeys = (T, n) => {
+  const gl = noopGL();
+  gl.getExtension = (name) => (name === 'WEBGL_multi_draw' ? null : {});
+  const renderer = { getContext: () => gl, getRenderTarget: () => null, state: { buffers: { depth: { getReversed: () => false } } }, toneMapping: 4, outputColorSpace: 'srgb', shadowMap: { enabled: true, type: 1 }, debug: { checkShaderErrors: true } };
+  const environments = { get: (t) => t || null };
+  const capabilities = { precision: 'highp', logarithmicDepthBuffer: false, getMaxPrecision: (p) => p };
+  const clipping = { numPlanes: 0, numIntersection: 0 };
+  const P = T.progsNew ? T.progsNew(renderer, gl, environments, capabilities, clipping) : (() => { const e = new WebGLExtensions(gl); e.init(); return WebGLPrograms(renderer, environments, e, capabilities, { releaseStatesOfProgram() {} }, clipping); })();
+  const types = [['MeshStandardMaterial', 'isMeshStandardMaterial'], ['MeshPhysicalMaterial', 'isMeshStandardMaterial', 'isMeshPhysicalMaterial'], ['MeshPhongMaterial', 'isMeshPhongMaterial'], ['MeshBasicMaterial'], ['ShaderMaterial']];
+  const tex = (c) => ({ channel: c, format: 1023, colorSpace: 'srgb' });
+  const draws = [];
+  const lights = { sun: [], directional: [{}], point: [{}, {}], spot: [], spotLightMap: [], rectArea: [], hemi: [{}], sunShadowMap: [], directionalShadowMap: [{}], pointShadowMap: [], spotShadowMap: [], numSpotLightShadowsWithMaps: 0, numLightProbes: 0 };
+  const scene = { fog: { isFog: true }, environment: null };
+  for (let i = 0; i < n; i++) {
+    const t = types[i % types.length];
+    const m = { type: t[0], name: '', precision: null, toneMapped: true, transparent: i % 7 === 0, blending: 1, alphaToCoverage: false, wireframe: false, flatShading: false, fog: true, vertexColors: false, side: 0, combine: 0, dithering: false, premultipliedAlpha: false, normalMapType: 0, anisotropy: 0, clearcoat: i % 3 === 0 ? 1 : 0, diffuseRoughness: 0, dispersion: 0, retroreflectivity: 0, iridescence: 0, sheen: 0, transmission: 0, alphaTest: 0, alphaHash: false, sizeAttenuation: true, depthPacking: undefined, defines: t[0] === 'ShaderMaterial' ? { A: 1 } : { STANDARD: '' }, extensions: undefined, vertexShader: 'void main() {}', fragmentShader: 'void main() { }', uniforms: {}, customProgramCacheKey: () => '' };
+    for (const f of t.slice(1)) m[f] = true;
+    m.map = i % 2 ? tex(0) : null; m.normalMap = i % 4 === 0 ? tex(0) : null; m.roughnessMap = i % 5 === 0 ? tex(1) : null; m.aoMap = i % 6 === 0 ? tex(1) : null;
+    const object = { isSkinnedMesh: i % 9 === 0, geometry: { attributes: { position: {}, normal: {}, uv: {}, tangent: i % 4 === 0 ? {} : undefined }, morphAttributes: {} } };
+    draws.push([m, object]);
+  }
+  const shadows = [{}];
+  return () => {
+    let len = 0;
+    for (let i = 0; i < n; i++) { const d = draws[i]; const p = P.getParameters(d[0], lights, shadows, scene, d[1], []); len += P.getProgramCacheKey(p).length; }
+    return len;
+  };
+};
 export const workloads = {
+  'program params+key 200': (T) => programKeys(T, 200),
   'program 12 builds': (T) => programBuilds(T, 12),
   'uniforms 1k draws': (T) => uniFrame(T, 1000),
   'uniforms 10k draws': (T) => uniFrame(T, 10000),

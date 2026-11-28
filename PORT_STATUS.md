@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 171 | 536,343 |
-| converted | 170 | 1,209,105 |
-| todo | 46 | 481,762 |
+| converted | 171 | 1,232,790 |
+| todo | 45 | 458,077 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -367,7 +367,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLObjects.js` | 1,650 | converted | native `src/renderers/webgl/Buffers.lil` (`GLObjects`: geometry frame check on the record, WeakMap for instanced meshes and skeletons); `test/differential/webgl-Buffers` (GL call streams, results, console on the fake context, 400 random worlds); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLOutput.js` | 8,907 | todo |  |
 | `src/renderers/webgl/WebGLProgram.js` | 30,488 | converted | native `src/renderers/webgl/Program.lil` (`newProgram`: define tables + one accumulator, upstream regexes as `Regex`, closure-field program object); `test/differential/webgl-Program` (GL call streams incl. every shaderSource text, console, public fields, diagnostics, attributes, 1,000 random parameter sets with ShaderLib and custom shaders, scripted link/compile logs) on the internal build `test/webgl`; internal until WebGLRenderer lands |
-| `src/renderers/webgl/WebGLPrograms.js` | 23,685 | todo |  |
+| `src/renderers/webgl/WebGLPrograms.js` | 23,685 | converted | native `src/renderers/webgl/Programs.lil` (`GLPrograms` record; parameters object from key tables in upstream key order, cache key as upstream's joined array with table-built masks, Map program cache); `test/differential/webgl-Programs` (600 random worlds, 4,830 steps: parameters objects, cache keys, cloned uniforms, programs list, console, GL call stream identical; 8/8 mutations caught); internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLProperties.js` | 639 | converted | native `src/renderers/webgl/Context.lil` (`GLProperties`, WeakMap of plain records); `test/differential/webgl-Context`; internal until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderLists.js` | 4,559 | converted | native `src/renderers/webgl/RenderLists.lil` (SoA + key sort); `test/differential/webgl-RenderLists` (30,650 items over 600 cases, incl. NaN and custom-sort paths) on the internal build `test/webgl`; not in dist until WebGLRenderer lands |
 | `src/renderers/webgl/WebGLRenderStates.js` | 1,972 | todo |  |

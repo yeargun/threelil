@@ -1,0 +1,355 @@
+// Native redesign of three r187's WebGLPrograms (docs/design/webgl.md §5). One typed `GLPrograms` record instead
+// of the factory closure. `getParameters` still builds upstream's parameters object, because it is what
+// `material.onBeforeCompile` receives and what Program.lil reads, but it does so from key tables rather than a
+// 120-key literal: the map flags are runs of `name` / `gate>` / `-` tokens, the `*Uv` channels one loop over the
+// map names, the light counts one loop over `key list` pairs. Keys come out in upstream's order. The cache key is
+// upstream's array joined with `,` (`program.cacheKey` is public, `customProgramCacheKey()` is part of it); the two
+// boolean masks are built from bit tables. Programs are cached by key in a Map; `programs` is
+// `renderer.info.programs`.
+import { GLProgram, newProgram, ShaderCache, ShaderStage, stageOf, shaderCacheUpdate, shaderCacheRemove, shaderCacheDispose } from "./Program.lil";
+import { GLBindings } from "./Buffers.lil";
+import { GLExtensions, extHas } from "./Context.lil";
+import { ShaderLib } from "../shaders/ShaderLib.lil";
+import { cloneUniforms } from "../shaders/UniformsUtils.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import { warn } from "../../utils.lil";
+import { BackSide, DoubleSide, ObjectSpaceNormalMap, TangentSpaceNormalMap, NoToneMapping, NormalBlending, SRGBTransfer, RGFormat, RG11_EAC_Format, RED_GREEN_RGTC2_Format } from "../../constants.lil";
+
+export class GLPrograms {
+  JsValue renderer;
+  JsValue gl;
+  JsValue environments;
+  GLExtensions extensions;
+  JsValue capabilities;
+  GLBindings bindings;
+  JsValue clipping;
+  ShaderCache customShaders;
+  GLProgram[] programs;
+  Map<JsValue, GLProgram> programsMap;
+  init(JsValue renderer, JsValue gl, JsValue environments, GLExtensions extensions, JsValue capabilities, GLBindings bindings, JsValue clipping) {
+    this.renderer = renderer;
+    this.gl = gl;
+    this.environments = environments;
+    this.extensions = extensions;
+    this.capabilities = capabilities;
+    this.bindings = bindings;
+    this.clipping = clipping;
+    this.customShaders = new ShaderCache();
+    this.programs = [];
+    this.programsMap = new Map<JsValue, GLProgram>();
+  }
+}
+
+// An object, as upstream: `material.type` is looked up as a property key (inherited keys included).
+JsValue SHADER_IDS = object{ MeshDepthMaterial: "depth", MeshDistanceMaterial: "distance", MeshNormalMaterial: "normal", MeshBasicMaterial: "basic", MeshLambertMaterial: "lambert", MeshPhongMaterial: "phong", MeshToonMaterial: "toon", MeshStandardMaterial: "physical", MeshPhysicalMaterial: "physical", MeshMatcapMaterial: "matcap", LineBasicMaterial: "basic", LineDashedMaterial: "dashed", PointsMaterial: "points", ShadowMaterial: "shadow", SpriteMaterial: "sprite" };
+
+// The texture channels the `*Uv` entries used (upstream's `_activeChannels` Set, only 1..3 are read).
+bool _uv1 = false;
+bool _uv2 = false;
+bool _uv3 = false;
+JsValue channel(JsValue value) {
+  if (value === 1) _uv1 = true;
+  if (value === 2) _uv2 = true;
+  if (value === 3) _uv3 = true;
+  if (value === 0) return "uv";
+  return "uv" + value;
+}
+
+// `name` stores gate && !!material[name]; `> name` sets the gate to material[name] > 0 and stores it; `-` resets it.
+void maps(JsValue p, JsValue m, string[] t) {
+  bool gate = true;
+  bool next = false;
+  for (string k of t) {
+    if (k === "-") {
+      gate = true;
+    } else if (k === ">") {
+      next = true;
+    } else if (next) {
+      gate = m[k] > 0;
+      p[k] = gate;
+      next = false;
+    } else {
+      p[k] = gate && m[k].truthy();
+    }
+  }
+}
+
+string[] MAPS_A = "map matcap".split(" ");
+string[] MAPS_B = "aoMap lightMap".split(" ");
+string[] MAPS_C = "normalMap displacementMap emissiveMap".split(" ");
+string[] MAPS_F = "alphaMap > alphaTest - alphaHash".split(" ");
+string[] MAPS_D = "metalnessMap roughnessMap > anisotropy anisotropyMap > clearcoat clearcoatMap clearcoatNormalMap clearcoatRoughnessMap > diffuseRoughness diffuseRoughnessMap > dispersion".split(" ");
+string[] MAPS_E = "> iridescence iridescenceMap iridescenceThicknessMap > sheen sheenColorMap sheenRoughnessMap - specularMap specularColorMap specularIntensityMap > transmission transmissionMap thicknessMap - gradientMap".split(" ");
+string[] UVS = "map aoMap lightMap bumpMap normalMap displacementMap emissiveMap metalnessMap roughnessMap anisotropyMap clearcoatMap clearcoatNormalMap clearcoatRoughnessMap diffuseRoughnessMap iridescenceMap iridescenceThicknessMap sheenColorMap sheenRoughnessMap specularMap specularColorMap specularIntensityMap transmissionMap thicknessMap alphaMap".split(" ");
+string[] UV_KEYS = UVS.map((string k) => k + "Uv");
+string[] LIGHTS = "numSunLights sun numDirLights directional numPointLights point numSpotLights spot numSpotLightMaps spotLightMap numRectAreaLights rectArea numHemiLights hemi numSunLightShadows sunShadowMap numDirLightShadows directionalShadowMap numPointLightShadows pointShadowMap numSpotLightShadows spotShadowMap".split(" ");
+string[] LIT = "isMeshLambertMaterial isMeshPhongMaterial isMeshStandardMaterial isMeshPhysicalMaterial".split(" ");
+
+bool isPackedRGFormat(JsValue format) {
+  return format === RGFormat || format === RG11_EAC_Format || format === RED_GREEN_RGTC2_Format;
+}
+
+bool srgbVideo(JsValue map) {
+  return map.isVideoTexture === true && ColorManagement.getTransfer(map.colorSpace) === SRGBTransfer;
+}
+
+export JsValue programsParameters(GLPrograms s, JsValue m, JsValue lights, JsValue shadows, JsValue scene, JsValue object, JsValue lightProbeGrids) {
+  JsValue renderer = s.renderer;
+  JsValue capabilities = s.capabilities;
+  JsValue fog = scene.fog;
+  JsValue geometry = object.geometry;
+  JsValue standard = m.isMeshStandardMaterial;
+  JsValue lambert = m.isMeshLambertMaterial;
+  JsValue phong = m.isMeshPhongMaterial;
+  JsValue environment = if (standard.truthy() || lambert.truthy() || phong.truthy()) { scene.environment } else { null };
+  bool usePMREM = standard.truthy() || (lambert.truthy() && !m.envMap.truthy()) || (phong.truthy() && !m.envMap.truthy());
+  JsValue envSource = m.envMap;
+  if (!envSource.truthy()) envSource = environment;
+  JsValue envMap = s.environments.get(envSource, usePMREM);
+  JsValue shaderID = SHADER_IDS[m.type];
+
+  JsValue precision = capabilities.precision;
+  if (m.precision !== null) {
+    precision = capabilities.getMaxPrecision(m.precision);
+    if (precision !== m.precision) warn("WebGLProgram.getParameters:", m.precision, "not supported, using", precision, "instead.");
+  }
+
+  JsValue morph = geometry.morphAttributes;
+  JsValue morphAttribute = morph.position;
+  if (!morphAttribute.truthy()) morphAttribute = morph.normal;
+  if (!morphAttribute.truthy()) morphAttribute = morph.color;
+  JsValue morphTargetsCount = if (morphAttribute !== undefined) { morphAttribute.length } else { 0 };
+  int morphTextureStride = 0;
+  if (morph.position !== undefined) morphTextureStride = 1;
+  if (morph.normal !== undefined) morphTextureStride = 2;
+  if (morph.color !== undefined) morphTextureStride = 3;
+
+  JsValue vertexShader = undefined;
+  JsValue fragmentShader = undefined;
+  JsValue customVertexShaderID = undefined;
+  JsValue customFragmentShaderID = undefined;
+  if (shaderID.truthy()) {
+    JsValue shader = (ShaderLib as JsValue)[shaderID];
+    vertexShader = shader.vertexShader;
+    fragmentShader = shader.fragmentShader;
+  } else {
+    vertexShader = m.vertexShader;
+    fragmentShader = m.fragmentShader;
+    ShaderStage vs = stageOf(s.customShaders, vertexShader);
+    ShaderStage fs = stageOf(s.customShaders, fragmentShader);
+    shaderCacheUpdate(s.customShaders, m, vs, fs);
+    customVertexShaderID = vs.id;
+    customFragmentShaderID = fs.id;
+  }
+
+  JsValue currentRenderTarget = renderer.getRenderTarget();
+  JsValue reversedDepthBuffer = renderer.state.buffers.depth.getReversed();
+  bool instanced = object.isInstancedMesh === true;
+  bool batched = object.isBatchedMesh === true;
+  bool hasEnvMap = envMap.truthy();
+  bool hasPMREM = hasEnvMap && envMap.isPMREMTexture === true;
+  bool hasExtensions = m.extensions.truthy();
+
+  JsValue toneMapping = NoToneMapping;
+  if (m.toneMapped.truthy() && (currentRenderTarget === null || currentRenderTarget.isXRRenderTarget === true)) toneMapping = renderer.toneMapping;
+  JsValue mipmaps = null;
+  if (hasPMREM) mipmaps = if (envMap.isCompressedCubeTexture.truthy()) { envMap.image[0].mipmaps } else { envMap.mipmaps };
+
+  JsValue p = JS.object();
+  p.shaderID = shaderID;
+  p.shaderType = m.type;
+  p.shaderName = m.name;
+  p.vertexShader = vertexShader;
+  p.fragmentShader = fragmentShader;
+  p.defines = m.defines;
+  p.customVertexShaderID = customVertexShaderID;
+  p.customFragmentShaderID = customFragmentShaderID;
+  p.isRawShaderMaterial = m.isRawShaderMaterial === true;
+  p.glslVersion = m.glslVersion;
+  p.precision = precision;
+  p.batching = batched;
+  p.batchingColor = batched && object._colorsTexture !== null;
+  p.instancing = instanced;
+  p.instancingColor = instanced && object.instanceColor !== null;
+  p.instancingMorph = instanced && object.morphTexture !== null;
+  p.outputColorSpace = if (currentRenderTarget === null) { renderer.outputColorSpace } else { if (currentRenderTarget.isXRRenderTarget === true) { currentRenderTarget.texture.colorSpace } else { ColorManagement.workingColorSpace } };
+  p.alphaToCoverage = m.alphaToCoverage.truthy();
+  maps(p, m, MAPS_A);
+  p.envMap = hasEnvMap;
+  p.envMapMode = if (hasEnvMap) { envMap.mapping } else { false };
+  p.envMapPMREM = hasPMREM;
+  p.envMapMaxLod = if (hasPMREM) { mipmaps.length - 1 } else { null };
+  p.envMapSize = if (hasPMREM) { mipmaps[0].width } else { null };
+  maps(p, m, MAPS_B);
+  p.bumpMap = m.bumpMap.truthy() && m.wireframe === false;
+  maps(p, m, MAPS_C);
+  bool hasNormalMap = p.normalMap === true;
+  bool tangentSpace = hasNormalMap && m.normalMapType === TangentSpaceNormalMap;
+  p.normalMapObjectSpace = hasNormalMap && m.normalMapType === ObjectSpaceNormalMap;
+  p.normalMapTangentSpace = tangentSpace;
+  p.packedNormalMap = tangentSpace && isPackedRGFormat(m.normalMap.format);
+  maps(p, m, MAPS_D);
+  p.retroreflection = m.retroreflectivity > 0;
+  maps(p, m, MAPS_E);
+  p.opaque = m.transparent === false && m.blending === NormalBlending && m.alphaToCoverage === false;
+  maps(p, m, MAPS_F);
+  p.combine = m.combine;
+  for (int i = 0; i < 24; i++) {
+    string k = UVS[i];
+    JsValue uv = false;
+    if (p[k] === true) uv = channel(m[k].channel);
+    p[UV_KEYS[i]] = uv;
+  }
+
+  JsValue attributes = geometry.attributes;
+  bool hasMap = p.map === true;
+  p.vertexTangents = attributes.tangent.truthy() && (hasNormalMap || p.anisotropy === true);
+  p.vertexNormals = attributes.normal.truthy();
+  p.vertexColors = m.vertexColors;
+  p.vertexAlphas = m.vertexColors === true && attributes.color.truthy() && attributes.color.itemSize === 4;
+  p.pointsUvs = object.isPoints === true && attributes.uv.truthy() && (hasMap || p.alphaMap === true);
+  p.fog = fog.truthy();
+  p.useFog = m.fog === true;
+  p.fogExp2 = if (fog.truthy()) { fog.isFogExp2 } else { false };
+  // upstream's `wireframe === false && (flatShading === true || (... && (isLambert || isPhong || ...)))` keeps the
+  // value of the last `||` operand, so a MeshBasicMaterial without normals gets `undefined` here, not `false`.
+  JsValue flat = false;
+  if (m.wireframe === false) {
+    if (m.flatShading === true) {
+      flat = true;
+    } else if (attributes.normal === undefined && !hasNormalMap) {
+      for (string k of LIT) {
+        flat = m[k];
+        if (flat.truthy()) break;
+      }
+    }
+  }
+  p.flatShading = flat;
+  p.sizeAttenuation = m.sizeAttenuation === true;
+  p.logarithmicDepthBuffer = capabilities.logarithmicDepthBuffer;
+  p.reversedDepthBuffer = reversedDepthBuffer;
+  p.skinning = object.isSkinnedMesh === true;
+  p.hasPositionAttribute = attributes.position !== undefined;
+  p.morphTargets = morph.position !== undefined;
+  p.morphNormals = morph.normal !== undefined;
+  p.morphColors = morph.color !== undefined;
+  p.morphTargetsCount = morphTargetsCount;
+  p.morphTextureStride = morphTextureStride;
+  for (int i = 0; i < 22; i = i + 2) p[LIGHTS[i]] = lights[LIGHTS[i + 1]].length;
+  p.numSpotLightShadowsWithMaps = lights.numSpotLightShadowsWithMaps;
+  p.numLightProbes = lights.numLightProbes;
+  int grids = 0;
+  float ng = lightProbeGrids.length;
+  for (int i = 0; i < ng; i++) if (lightProbeGrids[i].texture !== null) grids = grids + 1;
+  p.numLightProbeGrids = grids;
+  p.numClippingPlanes = s.clipping.numPlanes;
+  p.numClipIntersection = s.clipping.numIntersection;
+  p.dithering = m.dithering;
+  JsValue shadowMap = renderer.shadowMap;
+  JsValue shadowsOn = shadowMap.enabled;
+  if (shadowsOn.truthy()) shadowsOn = shadows.length > 0;
+  p.shadowMapEnabled = shadowsOn;
+  p.shadowMapType = shadowMap.type;
+  p.toneMapping = toneMapping;
+  p.decodeVideoTexture = hasMap && srgbVideo(m.map);
+  p.decodeVideoTextureEmissive = p.emissiveMap === true && srgbVideo(m.emissiveMap);
+  p.premultipliedAlpha = m.premultipliedAlpha;
+  p.doubleSided = m.side === DoubleSide;
+  p.flipSided = m.side === BackSide;
+  p.useDepthPacking = m.depthPacking >= 0;
+  JsValue depthPacking = m.depthPacking;
+  p.depthPacking = if (depthPacking.truthy()) { depthPacking } else { 0 };
+  p.index0AttributeName = m.index0AttributeName;
+  p.extensionClipCullDistance = hasExtensions && m.extensions.clipCullDistance === true && extHas(s.extensions, "WEBGL_clip_cull_distance");
+  p.extensionMultiDraw = (hasExtensions && m.extensions.multiDraw === true || batched) && extHas(s.extensions, "WEBGL_multi_draw");
+  p.rendererExtensionParallelShaderCompile = extHas(s.extensions, "KHR_parallel_shader_compile");
+  p.customProgramCacheKey = m.customProgramCacheKey();
+  p.vertexUv1s = _uv1;
+  p.vertexUv2s = _uv2;
+  p.vertexUv3s = _uv3;
+  _uv1 = false;
+  _uv2 = false;
+  _uv3 = false;
+  return p;
+}
+
+string[] KEY_PARAMS = "precision outputColorSpace envMapMode envMapPMREM envMapMaxLod envMapSize mapUv alphaMapUv lightMapUv aoMapUv bumpMapUv normalMapUv displacementMapUv emissiveMapUv metalnessMapUv roughnessMapUv anisotropyMapUv clearcoatMapUv clearcoatNormalMapUv clearcoatRoughnessMapUv diffuseRoughnessMapUv iridescenceMapUv iridescenceThicknessMapUv sheenColorMapUv sheenRoughnessMapUv specularMapUv specularColorMapUv specularIntensityMapUv transmissionMapUv thicknessMapUv combine fogExp2 sizeAttenuation morphTargetsCount numSunLights numDirLights numPointLights numSpotLights numSpotLightMaps numHemiLights numRectAreaLights numSunLightShadows numDirLightShadows numPointLightShadows numSpotLightShadows numSpotLightShadowsWithMaps numLightProbes numLightProbeGrids shadowMapType toneMapping numClippingPlanes numClipIntersection depthPacking".split(" ");
+// Upstream's two `_programLayers` masks: the n-th name is bit n.
+string[] BITS_A = "instancing instancingColor instancingMorph matcap envMap normalMapObjectSpace normalMapTangentSpace clearcoat iridescence alphaTest vertexColors vertexAlphas vertexUv1s vertexUv2s vertexUv3s vertexTangents anisotropy alphaHash batching dispersion batchingColor gradientMap packedNormalMap vertexNormals retroreflection diffuseRoughness".split(" ");
+string[] BITS_B = "fog useFog flatShading logarithmicDepthBuffer reversedDepthBuffer skinning morphTargets morphNormals morphColors premultipliedAlpha shadowMapEnabled doubleSided flipSided useDepthPacking dithering transmission sheen opaque pointsUvs decodeVideoTexture decodeVideoTextureEmissive alphaToCoverage numLightProbeGrids hasPositionAttribute".split(" ");
+
+int mask(JsValue p, string[] t) {
+  int n = t.length;
+  int b = 0;
+  for (int i = 0; i < n; i++) if (p[t[i]].truthy()) b = b | (1 << i);
+  return b;
+}
+
+export string programsCacheKey(GLPrograms s, JsValue p) {
+  JsValue a = [];
+  if (p.shaderID.truthy()) {
+    a.push(p.shaderID);
+  } else {
+    a.push(p.customVertexShaderID);
+    a.push(p.customFragmentShaderID);
+  }
+  JsValue defines = p.defines;
+  if (defines !== undefined) {
+    for (string name in defines) {
+      a.push(name);
+      a.push(defines[name]);
+    }
+  }
+  if (p.isRawShaderMaterial === false) {
+    for (string k of KEY_PARAMS) a.push(p[k]);
+    a.push(mask(p, BITS_A));
+    a.push(mask(p, BITS_B));
+    a.push(s.renderer.outputColorSpace);
+  }
+  a.push(p.customProgramCacheKey);
+  return a.join() as string;
+}
+
+export JsValue programsUniforms(JsValue material) {
+  JsValue shaderID = SHADER_IDS[material.type];
+  if (shaderID.truthy()) return cloneUniforms((ShaderLib as JsValue)[shaderID].uniforms);
+  return material.uniforms;
+}
+
+export GLProgram programsAcquire(GLPrograms s, JsValue parameters, JsValue cacheKey) {
+  GLProgram? found = s.programsMap.get(cacheKey);
+  if (found == null) {
+    GLProgram program = newProgram(s.renderer, s.gl, cacheKey, parameters, s.bindings);
+    s.programs.push(program);
+    s.programsMap.set(cacheKey, program);
+    return program;
+  }
+  GLProgram program = found;
+  program.usedTimes = program.usedTimes + 1;
+  return program;
+}
+
+export void programsRelease(GLPrograms s, GLProgram program) {
+  program.usedTimes = program.usedTimes - 1;
+  if (program.usedTimes === 0) {
+    GLProgram[] list = s.programs;
+    int n = list.length;
+    for (int i = 0; i < n; i++) {
+      if (list[i] === program) {
+        list[i] = list[n - 1];
+        list.pop();
+        break;
+      }
+    }
+    s.programsMap.delete(program.cacheKey);
+    program.destroy();
+  }
+}
+
+export void programsReleaseShaderCache(GLPrograms s, JsValue material) {
+  shaderCacheRemove(s.customShaders, material);
+}
+
+export void programsDispose(GLPrograms s) {
+  shaderCacheDispose(s.customShaders);
+}
