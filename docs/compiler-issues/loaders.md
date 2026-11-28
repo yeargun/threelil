@@ -82,3 +82,39 @@ Repro: `src/three.lil` with and without the two `MaterialLoader` lines in the lo
 value" unless `src/loaders/ObjectLoader.lil` itself has `export constructor ObjectLoader;`. A leaf therefore
 cannot stay free of public-ABI lines (the pure-leaf rule). Static installs go in an `initObjectLoaderABI()`
 that the entry calls. Repro: delete that line from the leaf, then `node scripts/build.mjs`.
+
+## L8. `source_maps = "external"` changes codegen: a hoisted class temp is declared after its use (TDZ)
+
+Binary 3cbdfd53. The closed loaders app (`test/loaders/closed/app.lil` plus an `initPrimitivesABI()` call) runs
+and prints `2 4 3 0.5 100` when built as is. Built with `source_maps = "external"` and `sources_content = false`
+added under `[delivery]`, it throws `ReferenceError: Cannot access 'a' before initialization` at
+`_k=a=class Shape extends $k{…}` (src/extras/core/Paths.lil). Without maps, `let a,…` is top-level statement 2
+of 259. With maps, `a` is declared inside top-level statement 266 of 271 (`let Pn=class ObjectLoader…,a,…`).
+The module order changes too (Shape at byte 193,201 without maps, 229,845 with them), and the sizes do:
+290,224/84,499/69,669 → 290,669/84,828/69,951. A source map setting should never change the emitted code.
+Repro: `node scripts/loaders/closed-breakdown.mjs` builds `.tmp/loaders-closed/map` with maps, then
+`node .tmp/loaders-closed/map/dist/app.js`. Cost today: source-mapped closed builds cannot be run, only
+attributed. Their bytes are close to the build that runs (within 0.4%).
+
+## L9. A class instance stored in a `JsValue` field is dissolved; a dynamic call on it fails
+
+Binary 3cbdfd53, closed-app toml (`test/loaders/closed/lilscript.toml`), with or without source maps:
+
+```
+// shapes.lil
+export class Path { JsValue pts; init() { this.pts = JS.array(); } Path add(JsValue p) { this.pts.push(p); return this; } }
+export class Shape extends Path { JsValue holes; init() { super(); this.holes = JS.array(); } }
+export constructor Shape;
+export class Later { JsValue s; init() { this.s = new Shape(); } }
+// app.lil
+import { Later } from "./shapes.lil";
+extern JsValue console;
+console.log(new Later().s.add(1).pts.length);
+```
+
+Emitted: `let l;console.log((l={s:null},l.s={pts:[],holes:[]},l.s.add(1).pts.length));`, which throws
+`TypeError: l.s.add is not a function`. Expected `1`. `docs/knowledge/language/boundaries-escape.md` lists
+`JsValue` as an escape, which blocks scalar replacement and dissolving. The Shape instance reaches a `JsValue`
+field, so it has to keep its class and its methods. The loaders slice survives this only because ObjectLoader's
+objects also escape through calls the compiler cannot see through. A smaller closed app hits it.
+(With `virtual` on `add`, the same file fails to compile, with the error span on that method.)

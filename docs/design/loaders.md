@@ -500,3 +500,40 @@ fog, a BoxGeometry/MeshStandardMaterial mesh, a PointLight with its shadow camer
   `fromJSON` statics go back to being top-level installs (behaviour, like `AnimationClip.parse` in the animation
   lane), or the geometry files export their fromJSON functions so ObjectLoader can call them directly (the
   `registerGeometry` path still dispatches through the class).
+
+## Round 15: re-bench at low load; where the closed app's bytes go
+
+**Benchmarks** (`node benchmarks/run.mjs loaders --runs 9`, load avg 6.6–8.6, main 2d399e4, public dist):
+resolveURL 0.921, extractUrlBase 0.996, Cache 0.974, LoadingManager 0.993, Loader construct + setters 1.021,
+createDataTexture **0.947** (was 1.036; materials' DataTexture fix), BGL 100k 0.996, BGL 2k small 1.023,
+MaterialLoader 2k 0.826, ObjectLoader 10k 1.009, 100k 0.987, 500 parametric 0.592, Audio listener 1.047,
+Audio construct 1.033. Six rows are above 1.00 and none above 1.05. Loader construct is a 0.9 µs difference on a
+44 µs batch. The two Audio rows are upstream's constructors after core's Object3D `super` (round 13 shows their
+code).
+
+**Closed-world attribution**: new `scripts/loaders/closed-breakdown.mjs`. It builds the app (with
+`initPrimitivesABI()`, so it runs; round 14) with source maps, and builds the Vite twin with a map against
+`vendor/three/src`, so each byte maps to an upstream file. Bytes are then attributed per lane.
+The twin built from the source tree tree-shakes further than the round-14 twin from `three.module.js`:
+290,191/75,409/62,187 against 297,962/77,240/63,712. App (source-mapped build) 290,637/85,679/70,171:
+equal raw, +13.6% gzip, +12.8% brotli.
+
+| lane | app raw/gz/br | twin raw/gz/br | Δ gzip |
+| --- | --- | --- | --- |
+| core | 154,898/46,415/38,663 | 159,101/41,430/34,712 | +4,985 |
+| geometry | 57,402/18,912/16,393 | 50,539/15,220/13,210 | +3,692 |
+| loaders | 24,650/8,056/7,166 | 23,237/7,088/6,313 | +968 |
+| materials | 42,714/8,743/7,563 | 45,888/8,084/7,165 | +659 |
+| animation | 8,849/2,740/2,476 | 9,209/2,818/2,570 | −78 |
+| shaders | 625/356/329 | 787/429/398 | −73 |
+
+Loaders files (gzip Δ): ObjectLoader +748 (15,148 vs 14,059 raw), FileLoader +178, Cache +81, MaterialLoader +45,
+Loader +34, LoadingManager +33, BufferGeometryLoader −10, ImageLoader −15, LoaderUtils −145. ObjectLoader stays
+a whole class with all its methods: the app passes the parsed JSON as `JsValue`, so nothing dissolves. Its
+geometry dispatch is a 21-way `a==="BoxGeometry"?kl:…` chain (about 800 B) where upstream has one namespace
+object. Most of the loss is outside this slice (core +4,985, geometry +3,692 gzip). Those lanes can rerun the
+script for per-file rows (`--dump <src/x/Y.js>` writes both sides' fragments).
+
+Two compiler issues came out of this round (docs/compiler-issues/loaders.md). L8: source maps change the emitted
+code, and the mapped closed build hits a TDZ error. L9: an instance stored in a `JsValue` field is dissolved, so a
+dynamic call on it fails.
