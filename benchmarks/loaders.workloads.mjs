@@ -1,5 +1,31 @@
 // Loader micro-benchmarks (loaders lane): URL helpers, Cache, LoadingManager item bookkeeping, loader
 // construction and setters. ObjectLoader/BufferGeometryLoader.parse on large scenes join when converted.
+// Geometry JSON as upstream toJSON writes it, built in plain JS so both sides parse identical input.
+const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+function bigGeometryJSON(verts) {
+  return { metadata: { version: 4.7, type: 'BufferGeometry' }, uuid: 'g', type: 'BufferGeometry', data: {
+    index: { type: 'Uint32Array', array: seq(verts * 3, (i) => (i * 7) % verts) },
+    attributes: {
+      position: { itemSize: 3, type: 'Float32Array', array: seq(verts * 3, (i) => Math.sin(i) * 10), normalized: false },
+      normal: { itemSize: 3, type: 'Float32Array', array: seq(verts * 3, (i) => Math.cos(i)), normalized: false },
+      uv: { itemSize: 2, type: 'Float32Array', array: seq(verts * 2, (i) => (i % 97) / 97), normalized: false },
+    },
+    boundingSphere: { center: [0, 0, 0], radius: 17.3 } } };
+}
+function smallGeometryJSON(i) {
+  const data = {
+    attributes: {
+      position: { itemSize: 3, type: 'Float32Array', array: seq(24, (k) => k + i), normalized: false },
+      color: { itemSize: 4, type: 'Uint8Array', array: seq(32, (k) => k * 3), normalized: true, name: 'c' },
+      packed: { isInterleavedBufferAttribute: true, itemSize: 2, data: 'ib', offset: 2, normalized: false },
+    },
+    interleavedBuffers: { ib: { uuid: 'ib', buffer: 'ab', type: 'Float32Array', stride: 4 } },
+    arrayBuffers: { ab: seq(32, (k) => 1065353216 + k) },
+    groups: [{ start: 0, count: 3, materialIndex: 0 }, { start: 3, count: 3, materialIndex: 1 }],
+  };
+  if (i % 3 === 0) data.morphAttributes = { position: [{ itemSize: 3, type: 'Float32Array', array: seq(24, (k) => -k), normalized: false }] };
+  return { uuid: 's' + i, type: 'BufferGeometry', name: 'g' + i, data };
+}
 const urls = Array.from({ length: 64 }, (_, i) => (i % 4 === 0 ? `data:x${i}` : i % 4 === 1 ? `//cdn.test/a${i}/b.png` : i % 4 === 2 ? `https://h.test/m/${i}.bin` : `tex/${i}.jpg`));
 export const workloads = {
   'LoaderUtils.resolveURL': (T) => () => { let s = 0; for (let i = 0; i < 20000; i++) s += T.LoaderUtils.resolveURL(urls[i & 63], 'models/scene/').length; return s; },
@@ -25,5 +51,13 @@ export const workloads = {
     class L extends T.DataTextureLoader { parse() { return td; } }
     const l = new L(); const buf = new ArrayBuffer(8);
     return () => { let s = 0; for (let i = 0; i < 2000; i++) s += l.createDataTexture(buf).minFilter; return s; };
+  },
+  'BufferGeometryLoader.parse 100k verts': (T) => {
+    const json = bigGeometryJSON(100000); const l = new T.BufferGeometryLoader();
+    return () => { const g = l.parse(json); return g.attributes.position.count + g.index.count + g.boundingSphere.radius; };
+  },
+  'BufferGeometryLoader.parse 2k small': (T) => {
+    const jsons = seq(2000, smallGeometryJSON); const l = new T.BufferGeometryLoader();
+    return () => { let s = 0; for (const j of jsons) { const g = l.parse(j); s += g.attributes.packed.count + g.groups.length; } return s; };
   },
 };

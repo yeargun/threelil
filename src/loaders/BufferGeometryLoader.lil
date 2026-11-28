@@ -1,0 +1,148 @@
+// Port of src/loaders/BufferGeometryLoader.js (three r187).
+// `parse` is the override point (reached through the object from `load`, as upstream). The parse path builds
+// typed arrays straight from the JSON arrays (one `new TypedArray(jsonArray)` per attribute) and the converted
+// attribute and geometry classes directly; the two uuid caches are plain objects local to one parse, as upstream.
+import { Loader } from "./Loader.lil";
+import { FileLoader } from "./FileLoader.lil";
+import { Sphere } from "../math/Sphere.lil";
+import { BufferAttribute } from "../core/BufferAttribute.lil";
+import { BufferGeometry } from "../core/BufferGeometry.lil";
+import { InstancedBufferGeometry } from "../core/InstancedBufferGeometry.lil";
+import { InstancedBufferAttribute } from "../core/InstancedBufferAttribute.lil";
+import { InterleavedBufferAttribute } from "../core/InterleavedBufferAttribute.lil";
+import { InterleavedBuffer } from "../core/InterleavedBuffer.lil";
+import { getTypedArray, error } from "../utils.lil";
+
+extern JsValue JSON;
+
+JsValue getArrayBuffer(JsValue cache, JsValue json, JsValue uuid) {
+  JsValue cached = cache[uuid];
+  if (cached !== undefined) return cached;
+  JsValue ab = getTypedArray("Uint32Array", json.arrayBuffers[uuid]).buffer;
+  cache[uuid] = ab;
+  return ab;
+}
+
+JsValue getInterleavedBuffer(JsValue ibCache, JsValue abCache, JsValue json, JsValue uuid) {
+  JsValue cached = ibCache[uuid];
+  if (cached !== undefined) return cached;
+  JsValue interleavedBuffer = json.interleavedBuffers[uuid];
+  JsValue buffer = getArrayBuffer(abCache, json, interleavedBuffer.buffer);
+  JsValue array = getTypedArray(interleavedBuffer.type, buffer);
+  InterleavedBuffer ib = new InterleavedBuffer(array, interleavedBuffer.stride as float);
+  ib.uuid = interleavedBuffer.uuid as string;
+  if (interleavedBuffer.usage !== undefined) ib.setUsage(interleavedBuffer.usage);
+  JsValue result = ib as JsValue;
+  ibCache[uuid] = result;
+  return result;
+}
+
+// One attribute; `instanced` only for top-level attributes (morph targets are always BufferAttribute upstream).
+JsValue parseAttribute(JsValue ibCache, JsValue abCache, JsValue data, JsValue attribute, bool instanced) {
+  JsValue bufferAttribute;
+  if (attribute.isInterleavedBufferAttribute as bool) {
+    JsValue interleavedBuffer = getInterleavedBuffer(ibCache, abCache, data, attribute.data);
+    bufferAttribute = new InterleavedBufferAttribute(interleavedBuffer, attribute.itemSize as float, attribute.offset as float, attribute.normalized as bool) as JsValue;
+  } else {
+    JsValue typedArray = getTypedArray(attribute.type, attribute.array);
+    if (instanced && (attribute.isInstancedBufferAttribute as bool)) {
+      bufferAttribute = new InstancedBufferAttribute(typedArray, attribute.itemSize, attribute.normalized) as JsValue;
+    } else {
+      bufferAttribute = new BufferAttribute(typedArray, attribute.itemSize, attribute.normalized) as JsValue;
+    }
+  }
+  if (attribute.name !== undefined) bufferAttribute.name = attribute.name;
+  if (attribute.usage !== undefined) bufferAttribute.setUsage(attribute.usage);
+  if (attribute.gpuType !== undefined) bufferAttribute.gpuType = attribute.gpuType;
+  return bufferAttribute;
+}
+
+export class BufferGeometryLoader extends Loader {
+  init(JsValue manager) {
+    super(manager);
+  }
+
+  JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
+    JsValue scope = this as JsValue;
+    FileLoader loader = new FileLoader(this.manager);
+    loader.setPriority(this.priority);
+    loader.setCache(this.cache);
+    loader.setPath(this.path);
+    loader.setRequestHeader(this.requestHeader);
+    loader.setWithCredentials(this.withCredentials);
+    (loader as JsValue).load(url, (JsValue text) => {
+      try {
+        onLoad(scope.parse(JSON.parse(text)));
+      } catch (auto e) {
+        if (onError as bool) {
+          onError(e);
+        } else {
+          error(e);
+        }
+        scope.manager.itemError(url);
+      }
+      return undefined;
+    }, onProgress, onError);
+    return undefined;
+  }
+
+  JsValue parse(JsValue json) {
+    JsValue ibCache = JS.object();
+    JsValue abCache = JS.object();
+
+    BufferGeometry geometry;
+    if (json.isInstancedBufferGeometry as bool) {
+      geometry = new InstancedBufferGeometry();
+    } else {
+      geometry = new BufferGeometry();
+    }
+
+    JsValue data = json.data;
+    JsValue index = data.index;
+    if (index !== undefined) {
+      geometry.setIndex(new BufferAttribute(getTypedArray(index.type, index.array), 1.0) as JsValue);
+    }
+
+    JsValue attributes = data.attributes;
+    for (string key in attributes) {
+      geometry.setAttribute(key, parseAttribute(ibCache, abCache, json.data, attributes[key], true));
+    }
+
+    JsValue morphAttributes = data.morphAttributes;
+    if (morphAttributes as bool) {
+      for (string key in morphAttributes) {
+        JsValue attributeArray = morphAttributes[key];
+        JsValue array = [];
+        float il = attributeArray.length;
+        for (float i = 0.0; i < il; i += 1.0) {
+          array.push(parseAttribute(ibCache, abCache, json.data, attributeArray[i], false));
+        }
+        geometry.morphAttributes[key] = array;
+      }
+    }
+
+    if (data.morphTargetsRelative as bool) {
+      geometry.morphTargetsRelative = true;
+    }
+
+    JsValue groups = data.groups || data.drawcalls || data.offsets;
+    if (groups !== undefined) {
+      float n = groups.length;
+      for (float i = 0.0; i !== n; i += 1.0) {
+        JsValue group = groups[i];
+        geometry.addGroup(group.start, group.count, group.materialIndex);
+      }
+    }
+
+    JsValue boundingSphere = data.boundingSphere;
+    if (boundingSphere !== undefined) {
+      geometry.boundingSphere = new Sphere().fromJSON(boundingSphere) as JsValue;
+    }
+
+    if (json.name as bool) geometry.name = json.name;
+    if (json.userData as bool) geometry.userData = json.userData;
+
+    return geometry as JsValue;
+  }
+}
+export constructor BufferGeometryLoader;

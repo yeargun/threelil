@@ -138,3 +138,46 @@ Benchmark (`DataTextureLoader.createDataTexture`, 2k, JS subclass): ratio 1.11-1
 loaded machine. `_applyTexData` alone is at or below upstream (0.6x in two of three runs); the time is the
 `new DataTexture()` construction (Texture constructor, materials lane), whose own ratio swung 0.8-2.3x run to
 run here. Left to the materials lane's Texture construction work; re-measure on a quiet machine.
+
+## Round 4: BufferGeometryLoader
+
+The core lane landed BufferGeometry, InstancedBufferGeometry and Object3D, so BufferGeometryLoader went in over
+the converted geometry and attribute classes:
+
+- **Parse path.** One `getTypedArray(type, jsonArray)` per attribute (the typed array is built straight from
+  the JSON array, no copy in between); the converted `BufferAttribute` / `InstancedBufferAttribute` /
+  `InterleavedBufferAttribute` / `InterleavedBuffer` constructors and `setIndex`/`setAttribute`/`addGroup` are
+  called directly (static calls the closed world can inline). Upstream's two nested closures
+  (`getInterleavedBuffer`, `getArrayBuffer`) are module functions taking the two per-parse uuid caches, and
+  the attribute body that upstream writes twice (attributes and morph targets) is one `parseAttribute` with an
+  `instanced` flag (morph targets never become InstancedBufferAttribute, as upstream).
+- **Override point.** `parse` stays a method reached through the object from `load` (users and subclasses
+  override it). `json.data` is read once and kept in a local, an observable difference only for a getter on
+  `data`, which JSON never has.
+- `new Uint32Array(jsonArray)` for an array buffer goes through `getTypedArray("Uint32Array", ...)`: the
+  builtin `Uint32Array` is typed and refuses a `JsValue` argument; same call, no glue.
+
+Verification: `test/differential/loaders-geometry.diff.mjs`, 1,250 steps. 500 random geometries built with
+upstream classes (every typed-array type, index, interleaved buffers shared between attributes, instanced
+attributes, morph targets including interleaved ones, groups with and without materialIndex, bounding sphere,
+names, userData, usage, gpuType) plus legacy `drawcalls`/`offsets` and `isInstancedBufferGeometry: 1`,
+serialized with upstream `toJSON`; 100 malformed JSON documents. Both sides parse with the same seeded
+`Math.random` (so uuids compare); the public state of the result (constructor names, own keys in order, every
+array element, shared-buffer identity) and its `toJSON` are equal, thrown errors have the same class and
+message. Round trips: upstream JSON -> threelil parse -> toJSON equals upstream's own, and threelil's JSON
+parsed by upstream and by threelil gives the same JSON. 150 `load` sessions through a mocked fetch (bad JSON,
+`{}`, 404, onError absent -> console.error, manager events). V8's "x is not a constructor" quotes the source
+expression, which differs (upstream's minified build differs too), so that expression is normalized in the
+test; the class and the rest of the message compare.
+
+Benchmarks (prod effort 16, 7 alternating runs): `BufferGeometryLoader.parse 100k verts` (index + position,
+normal, uv from JSON arrays) 0.555 -> 0.546 ms (0.98); `BufferGeometryLoader.parse 2k small` (three attributes
+incl. interleaved, groups, every third with a morph target) 2.93 -> 4.90 ms (1.67). Split: `new
+Float32Array(jsonArray)` 0.83x, InterleavedBuffer+Attribute 1.06x, but `new BufferGeometry` 2.1x and `new
+BufferAttribute` 3.7x: the constructors pre-write every field and then redefine `id` with `defineProperty`
+(compiler issue L4, with a plain-JS repro: 2.7x from that shape alone). The loss is in the constructors, not
+the loader's own code; it goes when L4 is fixed or the core lane stops declaring `id` as a field.
+
+Size (prod effort 16, whole bundle vs main's dist at 14c6c4c): 364,977 / 90,123 / 74,598 -> 367,397 / 90,718 /
+75,047 raw/gzip/brotli (+2,420 / +595 / +449). Upstream's file alone minified by esbuild is 2,640 B; the
+emitted loader is about 2.4 KB, with comma-sequence arguments and IIFE helpers (compiler issue L5).

@@ -31,3 +31,33 @@ another contract (issue 5), so a per-call probe of an optional global (`__THREE_
 `createImageBitmap`) becomes try/catch around a throwing read: Loader construction 75x slower than upstream
 (3.456 vs 0.046 ms per 3k). Workaround: find the global object once (`self` / `global`) and read properties
 off it. Wanted: `typeof` of an extern global emitted as a bare `typeof X`.
+
+## L4. Field pre-initialisation, then `Object.defineProperty` on the same key: constructors 2-3.7x slower
+
+Every declared field is first written with a placeholder (`this.id=0;this.name=null;...`) and then assigned
+for real. When a field is later made non-enumerable/read-only with `Object.defineProperty` (upstream's `id` on
+BufferAttribute, BufferGeometry, Object3D, Material, Texture...), V8 reconfigures an existing data property.
+
+Repro (plain JS, the shape the compiler emits, 2M constructions, Node 26):
+
+```js
+class A { constructor() { this.isX = true; Object.defineProperty(this, 'id', { value: n++ }); this.name = ''; this.a = 1; this.b = 2; this.c = []; } }        // upstream: 156 ms
+class B { constructor() { this.isX = false; this.id = 0; this.name = null; this.a = 0; this.b = 0; this.c = null; this.isX = true;
+  Object.defineProperty(this, 'id', { value: n++, writable: false, enumerable: false, configurable: false }); this.name = ''; this.a = 1; this.b = 2; this.c = []; } } // emitted: 423 ms
+// same as B without the `this.id = 0` placeholder: 221 ms
+```
+
+Measured in the port (prod effort 16, 2k constructions): `new BufferGeometry` 0.558 -> 1.158 ms (2.1x),
+`new BufferAttribute` x3 0.475 -> 1.758 ms (3.7x). It is the whole loss of the `BufferGeometryLoader.parse 2k
+small` benchmark row (1.67x); the loader's own work (typed arrays from JSON, interleaved buffers) is at or
+below upstream. Wanted: no placeholder writes when `init` assigns every field before any read (definite
+assignment already proves it), and a field that `init` creates through `defineProperty` is not pre-written.
+Port side (core lane): not declaring `id` as a field removes the redefine (1.4x left from the other placeholders).
+
+## L5. Statically dispatched calls spill arguments into comma sequences; single-call helpers become IIFEs
+
+`geometry.setIndex(new BufferAttribute(...))` is emitted as `Pn((c=new jk(...),b),c)` and
+`geometry.addGroup(g.start, g.count, g.materialIndex)` as `Rn((e=a.start,f=a.count,g=a.materialIndex,b),e,f,g)`:
+temporaries keep evaluation order when the receiver moves to the first argument, though reading a local
+receiver has no side effect. A module function called once is inlined as `((a,b,c)=>{...})(x,y,z)` (same as
+L2). Both cost bytes in every converted loader; no runtime loss measured here.

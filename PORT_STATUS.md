@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 253 | 1,182,589 |
-| todo | 134 | 1,044,621 |
+| converted | 254 | 1,189,395 |
+| todo | 133 | 1,037,815 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -137,7 +137,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/lights/SpotLightShadow.js` | 1,825 | todo |  |
 | `src/loaders/AnimationLoader.js` | 2,247 | converted | upstream AnimationLoader.tests; loaders-file.diff (mocked fetch: random clip JSON of all track types, parse, bad JSON, bad track, 404, console fallback) |
 | `src/loaders/AudioLoader.js` | 2,571 | converted | upstream AudioLoader.tests; loaders-file.diff (mocked fetch + decodeAudioData: sync/async decode errors, HttpError, console.error fallback) |
-| `src/loaders/BufferGeometryLoader.js` | 6,806 | todo |  |
+| `src/loaders/BufferGeometryLoader.js` | 6,806 | converted | upstream BufferGeometryLoader.tests; loaders-geometry.diff (1,250 steps: random upstream toJSON of every attribute kind, legacy drawcalls/offsets, malformed JSON, round trips both ways, load via mocked fetch) |
 | `src/loaders/Cache.js` | 2,194 | converted | upstream Cache.tests; loaders-base.diff (random ops, method names/arity) |
 | `src/loaders/CompressedTextureLoader.js` | 4,338 | converted | upstream CompressedTextureLoader.tests; loaders-texture.diff (JS subclass parse: six face files, single-file cubemap and 2D, mipmapCount 1) |
 | `src/loaders/CubeTextureLoader.js` | 3,138 | converted | upstream CubeTextureLoader.tests; loaders-texture.diff (5/6/7 faces in random arrival order, errors) |
