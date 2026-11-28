@@ -362,3 +362,43 @@ On main 131f4fd: 518,283 / 129,680 / 106,743 -> 532,591 / 134,118 / 109,762 (+14
   Most of the difference is the effort-16 search picking another layout: FileLoader's stream-state fields
   (`reader`, `controller`, `loaded`, `callbacks`) stay unmangled, and the string-table decoder changes shape.
   Raw is smaller, so this fits a raw-first objective. Brotli pays for it.
+
+## Round 11: rendering evidence, 15 loader files verified
+
+No upstream WebGL example uses ObjectLoader, MaterialLoader or AnimationLoader. Two new scripts supply the
+pixel bar the other lanes use; all runs are chrome-headless-shell 151 on SwiftShader.
+
+- `scripts/loaders/render-objectloader.mjs`: upstream r187 builds seeded random scenes: 19 geometry kinds
+  (Extrude, Tube, Shape, Lathe, Capsule, polyhedra, raw BufferGeometry) and 8 mesh material classes with canvas
+  (data-URL) or DataTexture maps; InstancedMesh with colours, Points, Line/LineLoop/LineSegments (dashed), Sprite,
+  LOD, Group; fog, background; ambient/directional/point/spot/hemisphere lights; perspective or orthographic
+  camera; an optional animation clip. `toJSON` serializes each scene. Each view parses the JSON with its own
+  `ObjectLoader.parseAsync`, samples the clip with its own AnimationMixer, renders with its own WebGLRenderer
+  (160×100) and returns `readPixels`. It also hashes the parsed object's `toJSON` with UUIDs renamed, and loads
+  `models/json/lightmap/lightmap.json` (ObjectLoader.load with three image textures), the three
+  `*_buffergeometry.json` models (BufferGeometryLoader.load) and AnimationLoader.parse clips at three mixer times.
+  Upstream renders twice; a render counts only when both upstream runs agree.
+  - Result, 80 scenes, two runs: 87 renders equal, 80/80 state hashes equal, 0 unstable, 0 failures.
+  - Shadow maps are off for the pixels. With them on, 1–4 of 40 scenes differed between two **upstream** runs.
+    That held with PCF and with BasicShadowMap, with point-light shadows removed, and with a fresh renderer per
+    scene. Light `castShadow` and shadow JSON are still compared exactly through the state hash.
+- Rendering suite (`test/render/run.mjs`, self-check first, all 15 deterministic): webgl_panorama_cube,
+  texture2darray, geometry_colors_lookuptable, materials_wireframe, materials_cubemap, materials_envmaps_hdr,
+  loader_texture_tga, postprocessing_3dlut, loader_texture_dds, loader_texture_ktx, loader_gltf, materials_matcap,
+  materials_envmaps_exr are equal. webgl_loader_imagebitmap (27,765 px) and webgl_geometry_text (10,733 px)
+  differ, but not because of the loaders:
+  - **Import-time random draws.** Upstream's `build/three.module.js` draws 80 `Math.random` numbers at import (20
+    module-level UUIDs, 4 Object3D). threelil's dist draws 0 and creates 0 objects, because its module scratch
+    objects are lazy. Under the suite's seeded `Math.random`, every later random number in an example is shifted.
+    Callback order, the number of draws per callback and the material/texture kinds per cube are identical (traced
+    with `scripts/loaders/probe-example.mjs`); only the cube positions and the text light hue move. Unseeded
+    apps cannot observe this. It is the suite's limit for random-placing examples (infra and core lanes' call).
+  - `scripts/loaders/render-aligned.mjs` uses the same injection and one-frame flow, but restarts the seeded
+    generator at the first draw whose stack contains the example page. Result: webgl_loader_imagebitmap,
+    webgl_geometry_text and webgl_materials_wireframe all 0 px differ. The console is equal once the SwiftShader
+    "GPU stall due to ReadPixels" driver message is filtered out; it also differs upstream vs upstream.
+- Ledger: Loader, LoadingManager, Cache, FileLoader, ImageLoader, ImageBitmapLoader, TextureLoader,
+  CubeTextureLoader, DataTextureLoader, CompressedTextureLoader, BufferGeometryLoader, MaterialLoader,
+  ObjectLoader, AnimationLoader and LoaderUtils are now `verified` (15 of 16 loader files). AudioLoader and the
+  five `src/audio` files stay `converted`: they produce sound, not pixels. Their bar is next: render an
+  OfflineAudioContext graph through each side and compare the samples.
