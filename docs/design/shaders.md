@@ -605,3 +605,32 @@ round 19: 142 B kept, `b.shift is not a function`, 3× `!!`).
   until the binary lands on `~/lilscript` and the full-dist breakdown can attribute it.
 - Next: when `~/lilscript` main has e07d89fd (and the lane's follow-ups), rebuild dist, size-breakdown, npm test,
   close issue 1.
+
+## Round 22: the gzip residual is the table's position, not code (compiler issue 7)
+
+No `src` or dist change. `~/lilscript` is still 62a4d082 (19:04 binary, no e07d89fd). The compiler lane's binary
+was rebuilt at 23:57. `check-shaders-issues.mjs` shows the same results as round 21: `~/lilscript` 1/3/4/6 open;
+compiler lane 1 fixed, 3/4/6 open.
+
+`measure-shaders-slice.mjs` on the compiler lane's 23:57 binary (tree 02c2770) gives a slice of
+161,984 / 28,974 / 24,095, against Oxc's 159,098 / 28,638 / 24,044 (+2,886 / +336 / +51). This is worse than
+the 23:37 binary's 159,203 / 28,893 / 23,958 (+2,781 / +81 / +137), so Brotli loses again on this binary. The
+lilscript deps entry is 42,279 / 13,180 / 10,701 against Oxc's 28,935 / 8,880 / 7,581, which is the math
+classes, not this slice.
+
+Attribution:
+- The ShaderChunk data alone (all 141 chunks, standalone): the pooled table `M("k|k|…",`v~v~…`)` measures
+  150,371 / 26,685 / 22,340. Upstream's object literal of template literals measures 150,648 / 26,839 / 22,443,
+  and Oxc's shape (one var per chunk plus the key object) 151,844 / 27,386 / 22,912. The table wins on every codec.
+- Code with the chunk literals blanked, minus deps: lilscript 11,621 / 1,999 / 1,894; Oxc 11,613 / 2,514 / 2,299.
+  The code is not the gzip loss either.
+- Placement is the loss. The table sits between code, at 36,891..187,259 of 204,263 in the slice app and
+  372,864..531,426 of 555,696 in the dist, so gzip's 32 KB window cannot link the code on either side.
+  `scripts/gen/measure-table-placement.mjs` moves only the two literals:
+  - slice app, table at the end: −408 gzip, −76 Brotli. The slice then measures 28,566 gzip and 24,019 Brotli,
+    so it beats Oxc's compressed sizes.
+  - full dist, table at the end: −736 gzip but +138 Brotli. At the start: −537 gzip, +144 Brotli.
+  Filed as compiler issue 7 (place pooled data per objective). A port-side source change cannot move it: the
+  position follows module initialisation order, and ShaderChunk has to initialise before ShaderLib reads it.
+- Next: run the checker and both measure scripts at round start. When `~/lilscript` has e07d89fd, rebuild the
+  dist, run the breakdown and `npm test`, and close issue 1. Issue 7 waits on the compiler lane.

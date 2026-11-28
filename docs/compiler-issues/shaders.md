@@ -2,7 +2,7 @@
 
 Status of 1, 3, 4, 6 on any binary: `node scripts/gen/check-shaders-issues.mjs [compiler …]` (builds the repros
 below, exit 1 while any is open). Round 19 (28 Nov 23:40): 3, 4, 6 open on `~/lilscript` and on the compiler lane's
-e07d89fd+ binary; 1 fixed only on the compiler lane's binary.
+e07d89fd+ binary; 1 fixed only on the compiler lane's binary. Round 22 (29 Nov 00:30): unchanged on both (compiler lane 23:57); 7 filed (measure with `scripts/gen/measure-table-placement.mjs`).
 
 ## 1. Strings with newlines/tabs are emitted double-quoted; a template literal is 4.9% smaller raw (Oxc does it)
 
@@ -157,3 +157,28 @@ coercions inside its return expression are dropped. Cost here 18 B raw; the patt
 Round 16: two source workarounds measured (docs/design/shaders.md round 16); the direct effect is −18 B raw and
 0 gzip, with Brotli inside its ±150 B noise, and the size search's path flips cost more than that (up to
 +1,658 raw), so none landed. Payoff when fixed: raw only.
+
+## 7. The pooled ShaderChunk table sits in the middle of the code, which splits gzip's 32 KB window (size, gzip)
+
+Filed round 22 (29 Nov). Not a source-shape problem: the slice writes ShaderChunk as plain `const` data and the
+compiler pools the 141 GLSL strings into one `t("keys", "v1~v2~…")` call. That call lands where ShaderChunk's
+module initialises, between code. In the full dist it starts at offset 372,864 of 555,696 and spans 158,562 B. In
+the slice app it starts at 36,891 and spans 150,368 B. Gzip back-references reach only 32 KB, so the code after the
+table cannot match the code before it. Brotli (`lgwin` 24) reaches across, so it is barely affected.
+
+Repro and measurement: `node scripts/gen/measure-table-placement.mjs [file.js …]`. The script moves the key and
+value literals into `var $K=…,$T=…;` at the start or the end of the file, measures again, and checks that the
+moved file's ShaderChunk equals upstream's.
+
+| File (binary) | as built (raw / gz / br) | table at start | table at end |
+| --- | --- | --- | --- |
+| dist/three.module.js (~/lilscript 19:04) | 555,696 / 142,378 / 116,912 | +16 / −537 / +144 | +16 / −736 / +138 |
+| slice app (compiler lane 23:57) | 204,263 / 42,154 / 34,796 | +16 / −329 / +38 | +16 / −408 / −76 |
+
+With the table at the end, the slice beats Oxc on all three codecs' compressed sizes: slice 161,984+16 /
+28,566 / 24,019 vs 159,098 / 28,638 / 24,044. The raw +2,902 is code that is only in the LilScript output, not
+the table. On the full dist, moving the table is a codec trade-off: −736 gzip, +138 Brotli. Wanted: the emitter
+places large data-only initialisers (pooled string tables) per objective. For example, it could hoist them to one
+end of the output, or try both positions in the size search and keep the one that wins under the build's
+objective. Brotli is the objective today, so on the dist it would keep the current position unless the search
+weighs gzip too. The brief asks to win all three codecs, so the gzip number is the reason to file this.
