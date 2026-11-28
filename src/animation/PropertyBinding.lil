@@ -1,0 +1,405 @@
+// Port of src/animation/PropertyBinding.js (three r187).
+// Public surface kept as upstream: instances carry own `getValue`/`setValue` function properties (State pattern:
+// unbound -> bound/unavailable), the prototype carries the 4 getters, 12 setters and the `BindingType`,
+// `Versioning`, `GetterByBindingType`, `SetterByBindingTypeAndVersioning` tables, and `PropertyBinding.Composite`.
+// Users, AnimationObjectGroup and PropertyMixer call `binding.setValue(...)` through the own property, so the
+// selected setter is one monomorphic function per binding, chosen once in `bind()` from (bindingType, versioning).
+// Fields that upstream adds only in `bind()` (`targetObject`, `resolvedProperty`, `propertyIndex`,
+// `propertyName`) stay undeclared so instances have upstream's own keys at every point (A1).
+import { Object, Error, defineMethod } from "../host.lil";
+import { warn, error } from "../utils.lil";
+
+extern JsValue RegExp;
+
+// Characters [].:/ are reserved for track binding syntax.
+JsValue _reservedRe = new RegExp("[\\[\\]\\.:\\/]", "g");
+JsValue _spaceRe = new RegExp("\\s", "g");
+// directory / node / object[accessor] / property[accessor], as upstream composes it from its pieces.
+JsValue _trackRe = new RegExp("^((?:[^\\[\\]\\.:\\/]+[\\/:])*)([^\\[\\]:\\/]+)?(?:\\.([^\\[\\]\\.:\\/]+)(?:\\[(.+)\\])?)?\\.([^\\[\\]\\.:\\/]+)(?:\\[(.+)\\])?$");
+JsValue _supportedObjectNames = ["material", "materials", "bones", "map"] as JsValue;
+
+export JsValue parseTrackName(JsValue trackName) {
+  JsValue matches = _trackRe.exec(trackName);
+  if (matches === null) throw new Error("THREE.PropertyBinding: Cannot parse trackName: " + trackName);
+  JsValue results = JS.object(
+    // directoryName: matches[ 1 ], // (tschw) currently unused
+    "nodeName", matches[2],
+    "objectName", matches[3],
+    "objectIndex", matches[4],
+    "propertyName", matches[5], // required
+    "propertyIndex", matches[6]);
+  JsValue lastDot = results.nodeName && results.nodeName.lastIndexOf(".");
+  if (lastDot !== undefined && lastDot !== -1) {
+    JsValue objectName = results.nodeName.substring(lastDot + 1);
+    // Object names must be checked against an allowlist. Otherwise, there
+    // is no way to parse 'foo.bar.baz': 'baz' must be a property, but
+    // 'bar' could be the objectName, or part of a nodeName (which can
+    // include '.' characters).
+    if (_supportedObjectNames.indexOf(objectName) !== -1) {
+      results.nodeName = results.nodeName.substring(0, lastDot);
+      results.objectName = objectName;
+    }
+  }
+  if (results.propertyName === null || results.propertyName.length === 0) {
+    throw new Error("THREE.PropertyBinding: can not parse propertyName from trackName: " + trackName);
+  }
+  return results;
+}
+
+JsValue searchNodeSubtree(JsValue children, JsValue nodeName) {
+  for (JsValue i = 0; i < children.length; i = i + 1) {
+    JsValue childNode = children[i];
+    if (childNode.name === nodeName || childNode.uuid === nodeName) return childNode;
+    JsValue result = searchNodeSubtree(childNode.children, nodeName);
+    if (result as bool) return result;
+  }
+  return null;
+}
+
+export JsValue findNode(JsValue root, JsValue nodeName) {
+  if (nodeName === undefined || nodeName === "" || nodeName === "." || nodeName === -1 || nodeName === root.name || nodeName === root.uuid) {
+    return root;
+  }
+  // search into skeleton bones.
+  if (root.skeleton as bool) {
+    JsValue bone = root.skeleton.getBoneByName(nodeName);
+    if (bone !== undefined) return bone;
+  }
+  // search into node subtree.
+  if (root.children as bool) {
+    JsValue subTreeNode = searchNodeSubtree(root.children, nodeName);
+    if (subTreeNode as bool) return subTreeNode;
+  }
+  return null;
+}
+
+export class Composite {
+  JsValue _targetGroup;
+  JsValue _bindings;
+
+  init(JsValue targetGroup, JsValue path, JsValue optionalParsedPath) {
+    JsValue parsedPath = optionalParsedPath || parseTrackName(path);
+    this._targetGroup = targetGroup;
+    this._bindings = targetGroup.subscribe_(path, parsedPath);
+  }
+
+  void getValue(JsValue array, JsValue offset) {
+    (this as JsValue).bind(); // bind all binding
+    JsValue binding = this._bindings[this._targetGroup.nCachedObjects_];
+    // and only call .getValue on the first
+    if (binding !== undefined) binding.getValue(array, offset);
+  }
+
+  void setValue(JsValue array, JsValue offset) {
+    JsValue bindings = this._bindings;
+    JsValue n = bindings.length;
+    for (JsValue i = this._targetGroup.nCachedObjects_; i !== n; i = i + 1) {
+      bindings[i].setValue(array, offset);
+    }
+  }
+
+  void bind() {
+    JsValue bindings = this._bindings;
+    JsValue n = bindings.length;
+    for (JsValue i = this._targetGroup.nCachedObjects_; i !== n; i = i + 1) bindings[i].bind();
+  }
+
+  void unbind() {
+    JsValue bindings = this._bindings;
+    JsValue n = bindings.length;
+    for (JsValue i = this._targetGroup.nCachedObjects_; i !== n; i = i + 1) bindings[i].unbind();
+  }
+}
+export constructor Composite;
+
+export class PropertyBinding {
+  // fields (path, parsedPath, node, rootNode, getValue, setValue) are set through `self`: declared fields would be
+  // pre-filled with null first (A1), costing bytes for nothing
+  init(JsValue rootNode, JsValue path, JsValue parsedPath) {
+    JsValue self = this as JsValue;
+    self.path = path;
+    JsValue pp = parsedPath || parseTrackName(path);
+    self.parsedPath = pp;
+    self.node = findNode(rootNode, pp.nodeName);
+    self.rootNode = rootNode;
+    // initial state of these methods that calls 'bind'
+    self.getValue = self._getValue_unbound;
+    self.setValue = self._setValue_unbound;
+  }
+
+  // these are used to "bind" a nonexistent property
+  void _getValue_unavailable() {}
+  void _setValue_unavailable() {}
+
+  // Getters
+  void _getValue_direct(JsValue buffer, JsValue offset) {
+    buffer[offset] = (this as JsValue).targetObject[(this as JsValue).propertyName];
+  }
+
+  void _getValue_array(JsValue buffer, JsValue offset) {
+    JsValue source = (this as JsValue).resolvedProperty;
+    float o = float(offset);
+    JsValue n = source.length;
+    for (JsValue i = 0; i !== n; i = i + 1) {
+      buffer[o] = source[i];
+      o = o + 1.0;
+    }
+  }
+
+  void _getValue_arrayElement(JsValue buffer, JsValue offset) {
+    buffer[offset] = (this as JsValue).resolvedProperty[(this as JsValue).propertyIndex];
+  }
+
+  void _getValue_toArray(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty.toArray(buffer, offset);
+  }
+
+  // Direct
+  void _setValue_direct(JsValue buffer, JsValue offset) {
+    (this as JsValue).targetObject[(this as JsValue).propertyName] = buffer[offset];
+  }
+
+  void _setValue_direct_setNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).targetObject[(this as JsValue).propertyName] = buffer[offset];
+    (this as JsValue).targetObject.needsUpdate = true;
+  }
+
+  void _setValue_direct_setMatrixWorldNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).targetObject[(this as JsValue).propertyName] = buffer[offset];
+    (this as JsValue).targetObject.matrixWorldNeedsUpdate = true;
+  }
+
+  // EntireArray
+  void _setValue_array(JsValue buffer, JsValue offset) {
+    copyIn((this as JsValue).resolvedProperty, buffer, offset);
+  }
+
+  void _setValue_array_setNeedsUpdate(JsValue buffer, JsValue offset) {
+    copyIn((this as JsValue).resolvedProperty, buffer, offset);
+    (this as JsValue).targetObject.needsUpdate = true;
+  }
+
+  void _setValue_array_setMatrixWorldNeedsUpdate(JsValue buffer, JsValue offset) {
+    copyIn((this as JsValue).resolvedProperty, buffer, offset);
+    (this as JsValue).targetObject.matrixWorldNeedsUpdate = true;
+  }
+
+  // ArrayElement
+  void _setValue_arrayElement(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty[(this as JsValue).propertyIndex] = buffer[offset];
+  }
+
+  void _setValue_arrayElement_setNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty[(this as JsValue).propertyIndex] = buffer[offset];
+    (this as JsValue).targetObject.needsUpdate = true;
+  }
+
+  void _setValue_arrayElement_setMatrixWorldNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty[(this as JsValue).propertyIndex] = buffer[offset];
+    (this as JsValue).targetObject.matrixWorldNeedsUpdate = true;
+  }
+
+  // HasToFromArray
+  void _setValue_fromArray(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty.fromArray(buffer, offset);
+  }
+
+  void _setValue_fromArray_setNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty.fromArray(buffer, offset);
+    (this as JsValue).targetObject.needsUpdate = true;
+  }
+
+  void _setValue_fromArray_setMatrixWorldNeedsUpdate(JsValue buffer, JsValue offset) {
+    (this as JsValue).resolvedProperty.fromArray(buffer, offset);
+    (this as JsValue).targetObject.matrixWorldNeedsUpdate = true;
+  }
+
+  void _getValue_unbound(JsValue targetArray, JsValue offset) {
+    (this as JsValue).bind();
+    (this as JsValue).getValue(targetArray, offset);
+  }
+
+  void _setValue_unbound(JsValue sourceArray, JsValue offset) {
+    (this as JsValue).bind();
+    (this as JsValue).setValue(sourceArray, offset);
+  }
+
+  // create getter / setter pair for a property in the scene graph
+  void bind() {
+    JsValue self = this as JsValue;
+    JsValue targetObject = self.node;
+    JsValue parsedPath = self.parsedPath;
+    JsValue objectName = parsedPath.objectName;
+    JsValue propertyName = parsedPath.propertyName;
+    JsValue propertyIndex = parsedPath.propertyIndex;
+    if (!(targetObject as bool)) {
+      targetObject = findNode(self.rootNode, parsedPath.nodeName);
+      self.node = targetObject;
+    }
+    // set fail state so we can just 'return' on error
+    self.getValue = self._getValue_unavailable;
+    self.setValue = self._setValue_unavailable;
+    // ensure there is a value node
+    if (!(targetObject as bool)) {
+      warn("PropertyBinding: No target node found for track: " + self.path + ".");
+      return;
+    }
+    if (objectName as bool) {
+      JsValue objectIndex = parsedPath.objectIndex;
+      // special cases were we need to reach deeper into the hierarchy to get the face materials....
+      if (objectName === "materials") {
+        if (!(targetObject.material as bool)) {
+          error("PropertyBinding: Can not bind to material as node does not have a material.", self);
+          return;
+        }
+        if (!(targetObject.material.materials as bool)) {
+          error("PropertyBinding: Can not bind to material.materials as node.material does not have a materials array.", self);
+          return;
+        }
+        targetObject = targetObject.material.materials;
+      } else if (objectName === "bones") {
+        if (!(targetObject.skeleton as bool)) {
+          error("PropertyBinding: Can not bind to bones as node does not have a skeleton.", self);
+          return;
+        }
+        // potential future optimization: skip this if propertyIndex is already an integer
+        // and convert the integer string to a true integer.
+        targetObject = targetObject.skeleton.bones;
+        // support resolving morphTarget names into indices.
+        for (JsValue i = 0; i < targetObject.length; i = i + 1) {
+          if (targetObject[i].name === objectIndex) {
+            objectIndex = i;
+            break;
+          }
+        }
+      } else if (objectName === "map") {
+        if ("map" in targetObject) {
+          targetObject = targetObject.map;
+        } else {
+          if (!(targetObject.material as bool)) {
+            error("PropertyBinding: Can not bind to material as node does not have a material.", self);
+            return;
+          }
+          if (!(targetObject.material.map as bool)) {
+            error("PropertyBinding: Can not bind to material.map as node.material does not have a map.", self);
+            return;
+          }
+          targetObject = targetObject.material.map;
+        }
+      } else {
+        if (targetObject[objectName] === undefined) {
+          error("PropertyBinding: Can not bind to objectName of node undefined.", self);
+          return;
+        }
+        targetObject = targetObject[objectName];
+      }
+      if (objectIndex !== undefined) {
+        if (targetObject[objectIndex] === undefined) {
+          error("PropertyBinding: Trying to bind to objectIndex of objectName, but is undefined.", self, targetObject);
+          return;
+        }
+        targetObject = targetObject[objectIndex];
+      }
+    }
+    // resolve property
+    JsValue nodeProperty = targetObject[propertyName];
+    if (nodeProperty === undefined) {
+      JsValue nodeName = parsedPath.nodeName;
+      error("PropertyBinding: Trying to update property for track: " + nodeName +
+        "." + propertyName + " but it wasn't found.", targetObject);
+      return;
+    }
+    // determine versioning scheme
+    int versioning = 0; // Versioning.None
+    self.targetObject = targetObject;
+    if (targetObject.isMaterial === true) {
+      versioning = 1; // Versioning.NeedsUpdate
+    } else if (targetObject.isObject3D === true) {
+      versioning = 2; // Versioning.MatrixWorldNeedsUpdate
+    }
+    // determine how the property gets bound
+    int bindingType = 0; // BindingType.Direct
+    if (propertyIndex !== undefined) {
+      // access a sub element of the property array (only primitives are supported right now)
+      if (propertyName === "morphTargetInfluences") {
+        // potential optimization, skip this if propertyIndex is already an integer, and convert the integer string to a true integer.
+        // support resolving morphTarget names into indices.
+        if (!(targetObject.geometry as bool)) {
+          error("PropertyBinding: Can not bind to morphTargetInfluences because node does not have a geometry.", self);
+          return;
+        }
+        if (!(targetObject.geometry.morphAttributes as bool)) {
+          error("PropertyBinding: Can not bind to morphTargetInfluences because node does not have a geometry.morphAttributes.", self);
+          return;
+        }
+        if (targetObject.morphTargetDictionary[propertyIndex] !== undefined) {
+          propertyIndex = targetObject.morphTargetDictionary[propertyIndex];
+        }
+      }
+      bindingType = 2; // BindingType.ArrayElement
+      self.resolvedProperty = nodeProperty;
+      self.propertyIndex = propertyIndex;
+    } else if (nodeProperty.fromArray !== undefined && nodeProperty.toArray !== undefined) {
+      // must use copy for Object3D.Euler/Quaternion
+      bindingType = 3; // BindingType.HasFromToArray
+      self.resolvedProperty = nodeProperty;
+    } else if (nodeProperty.isArray()) {
+      bindingType = 1; // BindingType.EntireArray
+      self.resolvedProperty = nodeProperty;
+    } else {
+      self.propertyName = propertyName;
+    }
+    // select getter / setter (through the public tables, which users may patch)
+    self.getValue = self.GetterByBindingType[bindingType];
+    self.setValue = self.SetterByBindingTypeAndVersioning[bindingType][versioning];
+  }
+
+  void unbind() {
+    JsValue self = this as JsValue;
+    self.node = null;
+    // back to the prototype version of getValue / setValue
+    // note: avoiding to mutate the shape of 'this' via 'delete'
+    self.getValue = self._getValue_unbound;
+    self.setValue = self._setValue_unbound;
+  }
+}
+export constructor PropertyBinding;
+
+void copyIn(JsValue dest, JsValue buffer, JsValue offset) {
+  float o = float(offset);
+  JsValue n = dest.length;
+    for (JsValue i = 0; i !== n; i = i + 1) {
+    dest[i] = buffer[o];
+    o = o + 1.0;
+  }
+}
+
+JsValue _ctor = PropertyBinding as JsValue;
+JsValue proto = _ctor.prototype;
+
+void defineStatic(string key, JsValue fn) {
+  Object.defineProperty(fn, "name", JS.object("value", key, "configurable", true));
+  defineMethod(_ctor, key, fn);
+}
+
+defineStatic("create", JS.method3((JsValue self, JsValue root, JsValue path, JsValue parsedPath) => {
+  if (!((root && root.isAnimationObjectGroup) as bool)) {
+    return new PropertyBinding(root, path, parsedPath) as JsValue;
+  }
+  return new self.Composite(root, path, parsedPath);
+}));
+defineStatic("sanitizeNodeName", JS.method1((JsValue self, JsValue name) => name.replace(_spaceRe, "_").replace(_reservedRe, "")));
+defineStatic("parseTrackName", JS.method1((JsValue self, JsValue trackName) => parseTrackName(trackName)));
+defineStatic("findNode", JS.method2((JsValue self, JsValue root, JsValue nodeName) => findNode(root, nodeName)));
+
+_ctor.Composite = Composite as JsValue;
+
+proto.BindingType = JS.object("Direct", 0, "EntireArray", 1, "ArrayElement", 2, "HasFromToArray", 3);
+proto.Versioning = JS.object("None", 0, "NeedsUpdate", 1, "MatrixWorldNeedsUpdate", 2);
+proto.GetterByBindingType = [proto._getValue_direct, proto._getValue_array, proto._getValue_arrayElement, proto._getValue_toArray] as JsValue;
+proto.SetterByBindingTypeAndVersioning = [
+  [proto._setValue_direct, proto._setValue_direct_setNeedsUpdate, proto._setValue_direct_setMatrixWorldNeedsUpdate] as JsValue,
+  [proto._setValue_array, proto._setValue_array_setNeedsUpdate, proto._setValue_array_setMatrixWorldNeedsUpdate] as JsValue,
+  [proto._setValue_arrayElement, proto._setValue_arrayElement_setNeedsUpdate, proto._setValue_arrayElement_setMatrixWorldNeedsUpdate] as JsValue,
+  [proto._setValue_fromArray, proto._setValue_fromArray_setNeedsUpdate, proto._setValue_fromArray_setMatrixWorldNeedsUpdate] as JsValue
+] as JsValue;

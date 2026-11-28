@@ -17,6 +17,9 @@ it through `this as JsValue` (`KeyframeTrack.createInterpolant`).
 - `JsValue x; x.isArray(v)` is refused ("function expects 0 to 0 arguments, found 1"): a method name that is a
   builtin of some typed receiver seems to be resolved on `JsValue` too; `x["isArray"](v)` works.
 - `for (JsValue k in obj)` is refused (keys must be `string`): fine, `string k` works.
+- No multiple declarators in a `for` init (`for (JsValue i = a, n = b.length; ...)`: "expected `;`"); hoisted `n`.
+- `int o = JS.assume(x) * stride;` is refused ("cannot infer `JS.assume` result type"); `int ai = JS.assume(x);`
+  first.
 
 ## A3. `override` of a non-virtual method needs a `sealed` base with `virtual`
 

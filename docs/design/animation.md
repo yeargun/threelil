@@ -46,6 +46,49 @@ within noise; single-call micro (scratch): track construct 0.0095 vs 0.0103 µs,
 KeyframeTrack.toJSON 11.8 vs 15.1 µs. Native redesign of these cold paths is not worth complexity; the typed
 design goes into the mixer path.
 
+## Round 2: PropertyBinding + PropertyMixer
+
+**PropertyMixer.** Upstream picks three functions in the constructor and stores them as own fields
+(`_mixBufferRegion`, `_mixBufferRegionAdditive`, `_setIdentity`), then calls them through `this` every frame.
+Here one `int _kind` (lerp / slerp / select) is chosen once and `accumulate`, `accumulateAdditive`, `apply`,
+`saveOriginalState` call module kernels directly (`mixRegion`, `mixRegionAdditive`, `setIdentity`, typed
+`Float64Array` lerp loops, int offsets); the private `_select/_slerp/_lerp/...` prototype methods and the
+`_origIndex/_addIndex/_workIndex` fields are gone (constants 3/4/5). Public state kept: `binding`, `valueSize`,
+`buffer` (Float64Array, or Array for string/bool), `cumulativeWeight(Additive)`, `useCount`, `referenceCount`;
+upstream's AnimationMixer still adds `_cacheIndex` as an expando. Quaternion kernels go through
+`Quaternion.slerpFlat` / `multiplyQuaternionsFlat` statics as upstream (the module functions in `src/math/Quaternion.lil`
+are not exported; exporting them would let the closed world call them directly).
+
+**PropertyBinding.** The public shape is the State pattern itself, so it stays: own `getValue`/`setValue`
+function properties (unbound → bound setter or `_unavailable`), the 4 getters + 12 setters on the prototype, the
+`BindingType`/`Versioning`/`GetterByBindingType`/`SetterByBindingTypeAndVersioning` tables (users may patch them;
+`bind()` reads them through `this` as upstream), `PropertyBinding.Composite`, the four statics with upstream's
+`name`/`length`. A per-binding selected function is already the monomorphic call the int switch would give, and
+replacing it with one switching `setValue` would change `binding.setValue === proto._setValue_*` identity; not done.
+Internal: `parseTrackName`, `findNode` and the subtree search are module functions (no closure per call; internal
+callers call them directly, not through the patchable statics), the track regex is one precomputed literal (the
+compiler turns `new RegExp("...")` into a regex literal), fields upstream adds only in `bind()` stay undeclared so
+own keys match at every point (A1), and the constructor's fields are written through `self` to avoid the null
+pre-fill.
+
+Verification: upstream tests 1334, same list (PropertyBinding, AnimationMixer, AnimationAction,
+AnimationObjectGroup tests now run upstream's mixer/action/group JS on these two files). `test/differential/
+PropertyBinding.diff.mjs`: 1,500 sequences × 16 steps over random Object3D-shaped trees (materials, `materials[]`,
+`map`, skeletons with `getBoneByName`, morph dictionaries), random/invalid paths, Composite over a fake group,
+all mixer kinds and branches (counted: every setter but two NeedsUpdate array variants is hit, all 12
+kind×weight<1×additive combinations of `apply`), tree, binding own state, mixer buffer and console compared
+bit-for-bit; a mutated setter is caught at sequence 23.
+
+Size (prod, effort 16, whole package): 56,941 → 59,069 brotli (+2,128), 69,135 → 71,555 gzip, 293,662 → 302,962
+raw, for 26 KB of upstream source.
+
+Speed (`node benchmarks/run.mjs animation`, threelil/upstream, shared machine): `mixer core: 1k PropertyMixers x 10
+frames` (16 characters × 20 bones × pos/quat/scale + morphs, two blended actions + additive layer, evaluate →
+accumulate → apply → setValue) 0.94 / 0.68 / 1.03 over three runs; `PropertyBinding create + bind (1k)` 1.06 /
+0.92. Parity within noise: the frame cost is dominated by the interpolants and the setters' writes into JS
+objects, which are the same work on both sides. The remaining per-frame overhead upstream is in
+AnimationAction/AnimationMixer (`_update`, weight/timeScale interpolants, `_lendBinding` bookkeeping): next.
+
 ## Plan: the per-frame path (next rounds)
 
 - PropertyBinding: parse once, binding kind (`Direct`, `EntireArray`, `ArrayElement`, `HasFromToArray`) ×

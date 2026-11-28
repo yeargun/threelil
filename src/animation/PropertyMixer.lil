@@ -1,0 +1,184 @@
+// Port of src/animation/PropertyMixer.js (three r187).
+// Buffer layout as upstream: [ incoming | accu0 | accu1 | orig | addAccu | (work, quaternions only) ], public
+// `buffer` (interpolants write into it). Upstream keeps three function-valued own fields chosen in the
+// constructor (`_mixBufferRegion`, `_mixBufferRegionAdditive`, `_setIdentity`) and calls them per frame through
+// `this`; here the mix kind is one int chosen once and the per-frame calls are direct calls to module kernels.
+import { Quaternion } from "../math/Quaternion.lil";
+import { Object } from "../host.lil";
+
+JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
+JsValue _Quaternion = Quaternion as JsValue;
+
+// mix kinds
+int KIND_LERP = 0;
+int KIND_SLERP = 1;
+int KIND_SELECT = 2;
+
+export class PropertyMixer {
+  JsValue binding;
+  JsValue valueSize;
+  JsValue buffer;
+  float cumulativeWeight;
+  float cumulativeWeightAdditive;
+  int useCount;
+  int referenceCount;
+  int _kind;
+
+  init(JsValue binding, JsValue typeName, JsValue valueSize) {
+    this.binding = binding;
+    this.valueSize = valueSize;
+    int n = JS.assume(valueSize);
+    if (typeName === "quaternion") {
+      this._kind = KIND_SLERP;
+      this.buffer = new Float64Array(n * 6) as JsValue;
+    } else if (typeName === "string" || typeName === "bool") {
+      this._kind = KIND_SELECT;
+      this.buffer = new _Array(n * 5);
+    } else {
+      this._kind = KIND_LERP;
+      this.buffer = new Float64Array(n * 5) as JsValue;
+    }
+    // cumulativeWeight, cumulativeWeightAdditive, useCount, referenceCount: 0 from their declarations
+  }
+
+  // accumulate data in the 'incoming' region into 'accu<i>'
+  void accumulate(JsValue accuIndex, JsValue weight) {
+    // note: happily accumulating nothing when weight = 0, the caller knows
+    // the weight and shouldn't have made the call in the first place
+    JsValue buffer = this.buffer;
+    int stride = JS.assume(this.valueSize);
+    int ai = JS.assume(accuIndex);
+    int offset = ai * stride + stride;
+    float w = JS.assume(weight);
+    float currentWeight = this.cumulativeWeight;
+    if (currentWeight == 0.0) {
+      // accuN := incoming * weight
+      for (int i = 0; i != stride; i++) buffer[offset + i] = buffer[i];
+      currentWeight = w;
+    } else {
+      // accuN := accuN + incoming * weight
+      currentWeight = currentWeight + w;
+      mixRegion(this._kind, buffer, offset, 0, w / currentWeight, stride);
+    }
+    this.cumulativeWeight = currentWeight;
+  }
+
+  // accumulate data in the 'incoming' region into 'add'
+  void accumulateAdditive(JsValue weight) {
+    JsValue buffer = this.buffer;
+    int stride = JS.assume(this.valueSize);
+    float w = JS.assume(weight);
+    // add = identity
+    if (this.cumulativeWeightAdditive == 0.0) setIdentity(this._kind, buffer, stride);
+    // add := add + incoming * weight
+    mixRegionAdditive(this._kind, buffer, stride * 4, 0, w, stride);
+    this.cumulativeWeightAdditive = this.cumulativeWeightAdditive + w;
+  }
+
+  // apply the state of 'accu<i>' to the binding when accus differ
+  void apply(JsValue accuIndex) {
+    int stride = JS.assume(this.valueSize);
+    JsValue buffer = this.buffer;
+    int ai = JS.assume(accuIndex);
+    int offset = ai * stride + stride;
+    float weight = this.cumulativeWeight;
+    float weightAdditive = this.cumulativeWeightAdditive;
+    JsValue binding = this.binding;
+    int kind = this._kind;
+    this.cumulativeWeight = 0.0;
+    this.cumulativeWeightAdditive = 0.0;
+    // accuN := accuN + original * ( 1 - cumulativeWeight )
+    if (weight < 1.0) mixRegion(kind, buffer, offset, stride * 3, 1.0 - weight, stride);
+    // accuN := accuN + additive accuN
+    if (weightAdditive > 0.0) mixRegionAdditive(kind, buffer, offset, stride * 4, 1.0, stride);
+    int e = stride + stride;
+    for (int i = stride; i != e; i++) {
+      if (buffer[i] !== buffer[i + stride]) {
+        // value has changed -> update scene graph
+        binding.setValue(buffer, offset);
+        break;
+      }
+    }
+  }
+
+  // remember the state of the bound property and copy it to both accus
+  void saveOriginalState() {
+    JsValue binding = this.binding;
+    JsValue buffer = this.buffer;
+    int stride = JS.assume(this.valueSize);
+    int originalValueOffset = stride * 3;
+    binding.getValue(buffer, originalValueOffset);
+    // accu[0..1] := orig -- initially detect changes against the original
+    for (int i = stride; i != originalValueOffset; i++) buffer[i] = buffer[originalValueOffset + (i % stride)];
+    // Add to identity for additive
+    setIdentity(this._kind, buffer, stride);
+    this.cumulativeWeight = 0.0;
+    this.cumulativeWeightAdditive = 0.0;
+  }
+
+  // apply the state previously taken via 'saveOriginalState' to the binding
+  void restoreOriginalState() {
+    int stride = JS.assume(this.valueSize);
+    this.binding.setValue(this.buffer, stride * 3);
+  }
+}
+export constructor PropertyMixer;
+
+void mixRegion(int kind, JsValue buffer, int dst, int src, float t, int stride) {
+  if (kind == KIND_LERP) {
+    lerp(JS.assume(buffer), dst, src, t, stride);
+  } else if (kind == KIND_SLERP) {
+    _Quaternion.slerpFlat(buffer, dst, buffer, dst, buffer, src, t);
+  } else {
+    select(buffer, dst, src, t, stride);
+  }
+}
+
+// additive is not relevant for non-numeric types: they use the regular select
+void mixRegionAdditive(int kind, JsValue buffer, int dst, int src, float t, int stride) {
+  if (kind == KIND_LERP) {
+    lerpAdditive(JS.assume(buffer), dst, src, t, stride);
+  } else if (kind == KIND_SLERP) {
+    int work = stride * 5;
+    // Store result in intermediate buffer offset
+    _Quaternion.multiplyQuaternionsFlat(buffer, work, buffer, dst, buffer, src);
+    // Slerp to the intermediate result
+    _Quaternion.slerpFlat(buffer, dst, buffer, dst, buffer, work, t);
+  } else {
+    select(buffer, dst, src, t, stride);
+  }
+}
+
+void setIdentity(int kind, JsValue buffer, int stride) {
+  int add = stride * 4;
+  if (kind == KIND_SELECT) {
+    int orig = stride * 3;
+    for (int i = 0; i < stride; i++) buffer[add + i] = buffer[orig + i];
+  } else {
+    Float64Array b = JS.assume(buffer);
+    int end = add + stride;
+    for (int i = add; i < end; i++) b[i] = 0.0;
+    if (kind == KIND_SLERP) b[add + 3] = 1.0;
+  }
+}
+
+void select(JsValue buffer, int dst, int src, float t, int stride) {
+  if (t >= 0.5) {
+    for (int i = 0; i != stride; i++) buffer[dst + i] = buffer[src + i];
+  }
+}
+
+void lerp(Float64Array buffer, int dst, int src, float t, int stride) {
+  float s = 1.0 - t;
+  for (int i = 0; i != stride; i++) {
+    int j = dst + i;
+    buffer[j] = buffer[j] * s + buffer[src + i] * t;
+  }
+}
+
+void lerpAdditive(Float64Array buffer, int dst, int src, float t, int stride) {
+  for (int i = 0; i != stride; i++) {
+    int j = dst + i;
+    buffer[j] = buffer[j] + buffer[src + i] * t;
+  }
+}

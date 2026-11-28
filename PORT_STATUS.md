@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 211 | 812,181 |
-| todo | 176 | 1,415,029 |
+| converted | 213 | 838,487 |
+| todo | 174 | 1,388,723 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -25,8 +25,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/animation/AnimationObjectGroup.js` | 10,105 | todo |  |
 | `src/animation/AnimationUtils.js` | 12,715 | converted | AnimationUtils.lil; namespace-redirected; animation tests green; Animation.diff.mjs (subclip, makeClipAdditive, getKeyframeOrder, sortedArray, convertArray, flattenJSON via parse) 21,000 steps equal, static name/length |
 | `src/animation/KeyframeTrack.js` | 14,947 | converted | KeyframeTrack.tests.js green; Animation.diff.mjs 21,000 steps equal (all ops, console output, typed-array types, factory identity), shape + JS subclass static toJSON |
-| `src/animation/PropertyBinding.js` | 18,237 | todo |  |
-| `src/animation/PropertyMixer.js` | 8,069 | todo |  |
+| `src/animation/PropertyBinding.js` | 18,237 | converted | PropertyBinding.tests.js green; AnimationMixer/AnimationAction/AnimationObjectGroup tests green on it; PropertyBinding.diff.mjs 24,000 steps equal (parse/sanitize/findNode, create/bind/unbind/get/setValue over random trees incl. Composite, all binding types × versionings, console output), shape + table identity |
+| `src/animation/PropertyMixer.js` | 8,069 | converted | AnimationMixer/AnimationAction tests green on it; PropertyBinding.diff.mjs (lerp/slerp/select kinds, accumulate/accumulateAdditive/apply/save/restore, buffer bit-equal) |
 | `src/animation/tracks/BooleanKeyframeTrack.js` | 1,407 | converted | tracks/BooleanKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
 | `src/animation/tracks/ColorKeyframeTrack.js` | 865 | converted | tracks/ColorKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
 | `src/animation/tracks/NumberKeyframeTrack.js` | 873 | converted | tracks/NumberKeyframeTrack.tests.js green; Animation.diff.mjs; prototype members/descriptors equal |
