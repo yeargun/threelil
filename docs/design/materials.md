@@ -253,3 +253,22 @@ call (test/render is theirs).
 The 28 Nov 18:23 audit in the lane brief (subclass constructor pre-fill, 5,550 B) describes the dist before round 3:
 the current emitted `MeshStandardMaterial` constructor is `super();let b=this;b.isMeshStandardMaterial=!0;...`
 with no pre-fill, and subclass-setters.diff.mjs guards it.
+
+## 11. Round 7: ExternalTexture and VideoFrameTexture rendered
+
+No upstream WebGL example builds these two classes. `scripts/materials/render-external.mjs` builds one scene with
+upstream r187 (`/upstream/build`) and with threelil in mixed mode (`/threelil/build`, the rendering suite's server),
+in chrome-headless-shell 151 on SwiftShader at 48×32. It compares public state and `readPixels` at each step:
+
+| Step | Result |
+| --- | --- |
+| `VideoFrameTexture()` state; `setFrame(VideoFrame from canvas)` gives version 1 | equal |
+| frame 0 render, then `setFrame` frame 1 and `update()` (no-op), render | equal, 128 colours each, frames differ |
+| `clone()`: constructor, image, filters, colorSpace; render the clone | equal |
+| `ExternalTexture(raw GL 2D texture)`: state, render, `clone()` render | equal, 16 colours |
+| `sourceTexture = null` render | equal |
+| `ExternalTexture(raw GL 2D-array texture)` as a `sampler2DArray` ShaderMaterial uniform (setTexture2DArray path) | equal, 4 colours |
+| `gl.getError()`, console | 0, empty on both sides |
+
+The slice now has 36 of 36 files verified. Speed rows still over 1.0 (round 5): Material setValues at 1.02–1.07
+and MeshStandard clone at 1.04, neither explained by a filed issue yet.
