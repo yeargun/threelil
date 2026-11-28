@@ -302,3 +302,25 @@ literal of whole strings, and the fix for raw stays compiler issue 1 (template l
 - Speed (`node benchmarks/run.mjs uniforms --runs 9`, dist 18:29, ratio threelil / upstream, shared machine):
   clone physical-shaped ×100 0.841, basic-shaped ×1000 0.881, merge 4 groups ×300 0.958, own ShaderLib.physical
   ×100 0.902, own ShaderLib.lambert ×100 0.925. All five still faster than upstream.
+
+## Round 10: `getUnlitUniformColorSpace` in its own module
+
+`getUnlitUniformColorSpace` was the only reason `UniformsUtils.lil` imported `ColorManagement.lil`, and an import
+of ColorManagement anchors Color/Matrix3 (core/math leaf modules with `export constructor`) in every closed-world app,
+even one that only clones or merges uniforms. Upstream keeps the function in UniformsUtils.js, but it is not a
+`three` export (only WebGLBackground and WebGLMaterials import it), so the file layout is ours: it now lives in
+`src/renderers/shaders/UnlitColorSpace.lil`. **Webgl lane: import `getUnlitUniformColorSpace` from there.**
+
+Measured at compiler d985d6ff, effort 16, the repo's `lilscript.toml` options (app: `cloneUniforms` +
+`mergeUniforms` on a small uniform set, `console.log` of the result), raw / gzip / brotli:
+
+| App | Before | After | Change |
+| --- | --- | --- | --- |
+| clone + merge, closed world | 40,220 / 13,867 / 11,415 | 29,629 / 9,818 / 7,957 | −10,591 / −4,049 / −3,458 |
+| `dist/three.module.js` (public) | 520,221 / 128,505 / 105,676 | byte-identical | 0 |
+
+(The round-7 figure for this app, 41,663 B, was on an older main.) The remaining ~29 KB is `utils.lil` (for `warn`,
+which must stay: upstream's `warn` goes through `setConsoleFunction`), whose `import { Matrix4 }` anchors core/math;
+the slice's own code is ~0.7 KB. Oxc's twin is 4,369 / 1,801 / 1,538, so the app still loses until core/math's
+leaf modules are pure. The internal differential (`UniformsUtils-internal`) now imports the function from the new
+module.

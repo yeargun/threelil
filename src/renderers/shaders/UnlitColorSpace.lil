@@ -1,0 +1,15 @@
+// getUnlitUniformColorSpace from src/renderers/shaders/UniformsUtils.js (three r187), in its own module so that
+// cloneUniforms/mergeUniforms users do not import ColorManagement (docs/design/shaders.md round 10).
+// Internal upstream (WebGLBackground, WebGLMaterials import it); not a `three` export.
+import { ColorManagement } from "../../math/ColorManagement.lil";
+
+export JsValue getUnlitUniformColorSpace(JsValue renderer) {
+  JsValue currentRenderTarget = renderer.getRenderTarget();
+  if (currentRenderTarget === null) {
+    return renderer.outputColorSpace;
+  }
+  if (currentRenderTarget.isXRRenderTarget === true) {
+    return currentRenderTarget.texture.colorSpace;
+  }
+  return ColorManagement.workingColorSpace;
+}

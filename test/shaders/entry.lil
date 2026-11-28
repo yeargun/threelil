@@ -6,7 +6,8 @@ import { DataTexture } from "../../src/textures/DataTexture.lil";
 export JsValue dfgLUT() { return getDFGLUT() as JsValue; }
 export JsValue dataTextureClass() { return DataTexture as JsValue; }
 // UniformsUtils internals (WebGLRenderer / WebGLPrograms only; `three` exports just the UniformsUtils object).
-import { cloneUniformsGroups, getUnlitUniformColorSpace } from "../../src/renderers/shaders/UniformsUtils.lil";
+import { cloneUniformsGroups } from "../../src/renderers/shaders/UniformsUtils.lil";
+import { getUnlitUniformColorSpace } from "../../src/renderers/shaders/UnlitColorSpace.lil";
 export JsValue cloneGroups(JsValue src) { return cloneUniformsGroups(src); }
 export JsValue unlitColorSpace(JsValue renderer) { return getUnlitUniformColorSpace(renderer); }
 import { ColorManagement } from "../../src/math/ColorManagement.lil";
