@@ -27,6 +27,26 @@ webgl_camera, webgl_lights_spotlight, webgl_shadowmap_viewer, webgl_animation_sk
 (_text_shapes and _clipping_intersection stop at the first frame on both sides.) Six of them run OrbitControls, an
 unmodified addon subclass of threelil's Controls. With this every file of the slice is `verified`.
 
+## ShapeGeometry allocations (round 12)
+
+ShapeGeometry() x200 was the slice's last speed loss (1.13 at the start of the round; the core constructors it
+calls now cost the same as upstream's: BufferGeometry 0.276 vs 0.268 us, Float32BufferAttribute 0.123 vs 0.125).
+The rest was allocations: four zero-length starting buffers that `fit()` replaced at once, and per shape an
+`Outline` whose dissolved literal allocates five dead typed arrays before the five live ones (compiler issue 11;
+plain-JS probe of that literal 237-292 ns vs 122-149 ns without the dead half). Now the starting buffers are two
+shared zero-length module arrays (read only; `trim` copies a zero-length result, so no geometry holds them), and
+ShapeGeometry reuses one module `Outline` (`_shared`, regrown when a shape needs more). That is safe because the
+outline is read completely before the next user-overridable call (`addGroup`, the next `extractPoints`).
+ExtrudeGeometry keeps a fresh Outline per shape, since a user UVGenerator or extrudePath runs while it is alive.
+`Outline.init(total, count)` allocates its own arrays, so there is one `new Outline` site. A default ShapeGeometry
+now allocates 4 typed arrays in this file instead of about 19.
+Speed (prod, threelil/upstream, load ~15-20, alternating processes): ShapeGeometry() x200 0.91, 0.92, 0.90, 0.97,
+0.96; star 200 + 6 holes 0.80-0.84; Extrude unchanged (0.38-0.55).
+Size on the rebased tree (fresh main build = committed dist, 571,194 / 147,555 / 121,234): both changes together
+-69 raw / +180 gz / +236 br. The shared buffers alone are -68 / +22 / -44 and the shared Outline alone +157 / +53 / +52.
+They don't add up, so most of the combined gz/br figure is the bundle's compression shifting. Inlining the
+`newOutline` wrapper is worse (+222 / +137 / +76). Kept both changes for the speed.
+
 ## Shape, Extrude (round 8)
 
 **Outlines** (`src/geometries/Shapes.lil`): upstream keeps each outline as Vector2 arrays (reversed, spliced by
