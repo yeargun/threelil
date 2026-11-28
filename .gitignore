@@ -5,3 +5,5 @@ test-output/
 .tmp/
 comparison/
 /test/animation/closed/dist/
+/test/animation/size/dist/
+/test/animation/size/deps/dist/

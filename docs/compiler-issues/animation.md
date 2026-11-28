@@ -89,3 +89,36 @@ clip, `clipAction(...).play()`, 60 `update`s) cannot run. With `clipAction`/`exi
 calls stay dynamic on purpose (upstream's tests replace `mixer._activateAction` on the instance), and the mixer is
 dissolved the same way. Every `as JsValue` of a class instance in the slice (PropertyBinding, PropertyMixer,
 AnimationAction, AnimationMixer) is exposed to this.
+
+## A7. Public method + devirtualized internal call = forwarding method plus a module function (size)
+
+Compiler 02035fd0 (binary of 28 Nov 19:04), effort 16, brotli objective, public module build.
+
+```lil
+export class Action {
+  float time;
+  float weight;
+  init() { this.time = 0.0; this.weight = 1.0; }
+  Action fadeIn(float d) { this.weight = this.weight * d; this.time = this.time + d; return this; }
+  float update(float dt) { this.time = this.time + dt * this.weight; return this.time; }
+}
+export class Mixer {
+  Action a;
+  init() { this.a = new Action(); }
+  float update(float dt) { return this.a.update(dt); }
+}
+export constructor Action;
+export constructor Mixer;
+```
+
+Emitted: `class Action{...update(a){return c(this,a)}},c=(a,b)=>(a.time+=b*a.weight,a.time),b=class Mixer{...update(a){return c(this.a,a)}}`.
+A public method that is also called from typed code is split into a module function plus a forwarding method. Upstream
+JS has only the method, and `this.a.update(a)` at the one call site is shorter. A size-first build should pick
+the smaller form per method: keep the body in the method when the static call sites are few or cold, or inline the
+body at the only call site.
+
+Cost in the slice (test/animation/size, round 6): 32 forwarding methods `m(..){return f(this,..)}`, 1,186 B raw, plus
+about 15 B of arrow header each (≈1.7 KB raw in all). That is most of the slice's remaining own-code gap against
+Oxc (+1,089 raw / +891 gzip / +692 brotli). AnimationAction alone has 14 of them (`_update`, `_updateWeight`,
+`_updateTime`, `_scheduleFading`, `stop`/`reset`, `fadeIn`, `stopFading`, `warp`, ...). The rest of the gap is the
+declared-field pre-fill (A1/A4, 32 `this.x=null;` stores, 713 B raw).

@@ -1,0 +1,113 @@
+{
+  "measuredAt": "2026-11-28T17:02:47.961Z",
+  "rows": [
+    {
+      "lane": "vite",
+      "raw": 47141,
+      "gzip9": 13910,
+      "brotli11": 12043,
+      "deps": {
+        "raw": 11446,
+        "gzip9": 4293,
+        "brotli11": 3409
+      },
+      "own": {
+        "raw": 35695,
+        "gzip9": 9617,
+        "brotli11": 8634
+      },
+      "missing": [],
+      "sameResult": true
+    },
+    {
+      "lane": "rolldown",
+      "raw": 47076,
+      "gzip9": 13853,
+      "brotli11": 12009,
+      "deps": {
+        "raw": 11373,
+        "gzip9": 4281,
+        "brotli11": 3409
+      },
+      "own": {
+        "raw": 35703,
+        "gzip9": 9572,
+        "brotli11": 8600
+      },
+      "missing": [],
+      "sameResult": true
+    },
+    {
+      "lane": "esbuild",
+      "raw": 47949,
+      "gzip9": 14464,
+      "brotli11": 12543,
+      "deps": {
+        "raw": 12077,
+        "gzip9": 4464,
+        "brotli11": 3591
+      },
+      "own": {
+        "raw": 35872,
+        "gzip9": 10000,
+        "brotli11": 8952
+      },
+      "missing": [],
+      "sameResult": true
+    },
+    {
+      "lane": "terser",
+      "raw": 48039,
+      "gzip9": 13917,
+      "brotli11": 12091,
+      "deps": {
+        "raw": 11969,
+        "gzip9": 4294,
+        "brotli11": 3441
+      },
+      "own": {
+        "raw": 36070,
+        "gzip9": 9623,
+        "brotli11": 8650
+      },
+      "missing": [],
+      "sameResult": true
+    },
+    {
+      "lane": "oxc",
+      "raw": 46953,
+      "gzip9": 13829,
+      "brotli11": 11956,
+      "deps": {
+        "raw": 11353,
+        "gzip9": 4261,
+        "brotli11": 3397
+      },
+      "own": {
+        "raw": 35600,
+        "gzip9": 9568,
+        "brotli11": 8559
+      },
+      "missing": [],
+      "sameResult": true
+    },
+    {
+      "lane": "threelil",
+      "raw": 71740,
+      "gzip9": 22270,
+      "brotli11": 18627,
+      "deps": {
+        "raw": 35051,
+        "gzip9": 11811,
+        "brotli11": 9376
+      },
+      "own": {
+        "raw": 36689,
+        "gzip9": 10459,
+        "brotli11": 9251
+      },
+      "missing": [],
+      "sameResult": true
+    }
+  ]
+}

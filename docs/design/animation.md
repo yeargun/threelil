@@ -212,3 +212,40 @@ findNode/parseTrackName`, the Getter/Setter tables read via `self`, `AnimationCl
 `KeyframeTrack.toJSON`, and the tracks' `ValueTypeName`/buffer types. They can't move into an `init*ABI()`. Pure
 ABI candidates once the app runs: the AnimationUtils statics, `sanitizeNodeName`, `BindingType`/`Versioning`, and
 the clip `parse`/morph-sequence statics.
+
+## Round 6: the slice's own size per codec, and the Loader import dropped
+
+**Measure** (`node test/animation/size/measure.mjs`, report `reports/animation-size.json`). The slice is built as a public
+entry on its own (`test/animation/size`, the same 14 exports as `src/three.lil`, effort 16), and upstream's same
+14 exports go through every original lane (Vite = Rolldown + Oxc, Rolldown, esbuild, Terser, Oxc, with
+`build-original.mjs` settings). Both sides are also built with only the dependencies upstream's `src/animation`
+imports (Quaternion, Interpolant + 5 interpolants, EventDispatcher, generateUUID; `test/animation/size/deps`), and
+those are subtracted, so "own" is the slice's own bytes. Both bundles give the same result on a cross-faded
+position + morph clip over 90 frames, plus the same `toJSON` and devtools `observe` event.
+
+| | raw | gzip 9 | brotli 11 |
+| --- | --- | --- | --- |
+| Oxc (best lane on every codec), whole | 46,953 | 13,829 | 11,956 |
+| threelil, whole, before | 74,285 | 23,050 | 19,289 |
+| threelil, whole, after | 71,740 | 22,270 | 18,627 |
+| deps: Oxc / threelil | 11,353 / 35,051 | 4,261 / 11,811 | 3,397 / 9,376 |
+| own: Oxc | 35,600 | 9,568 | 8,559 |
+| own: threelil before | 39,234 (1.102) | 11,239 (1.175) | 9,913 (1.158) |
+| own: threelil after | 36,689 (1.031) | 10,459 (1.093) | 9,251 (1.081) |
+
+- **Most of the whole-bundle gap is the dependencies, not the slice.** The converted `Quaternion.lil` imports
+  Euler/Matrix3/Vector3/Matrix4 (≈22 KB raw), while upstream's Quaternion imports only MathUtils. In the full `three`
+  bundle they are there anyway, so this only shows up for apps that use animation without the rest. Math/core lane item.
+- **Fixed: AnimationMixer imported `_global` from Loader.lil** for the devtools probe, which pulled in Loader +
+  LoadingManager. Compiler issue 9 (`typeof` of an undeclared extern global threw) is fixed in the current
+  binary (`typeof __THREE_DEVTOOLS__!="undefined"` is emitted as written), so the mixer now uses upstream's probe
+  exactly: −2,545 raw / −780 gzip / −662 brotli for the slice. Loader.lil's `findGlobal` workaround can go the
+  same way (loaders lane). `extern JsValue globalThis` is still refused next to MathUtils' typed extern (issue 5).
+- **What is left** (+1,089 raw / +891 gzip / +692 brotli of own code) is compiler output shape: 32 forwarding methods
+  (`m(a){return f(this,a)}` next to the module function `f`, ≈1.7 KB raw, **A7**) and 32 declared-field
+  null pre-fills (713 B raw, A1/A4, compiler lane P3).
+- **Speed:** round 5's clone (1.045) and makeClipAdditive (1.033) gaps. Their emitted code matches upstream
+  op for op (same `slice`/`find`/interpolant calls, the same `convertArray` short-circuit). At load 32–76 this round,
+  makeClipAdditive measured 1.095 / 0.688 / 1.067 in three runs of 15. That is noise, not a code difference.
+  Rerun on a quiet machine.
+- A6 (closed world: `as JsValue` instance dissolved without methods) still reproduces on this binary.

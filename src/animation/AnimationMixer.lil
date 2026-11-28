@@ -13,7 +13,6 @@ import { PropertyBinding } from "./PropertyBinding.lil";
 import { PropertyMixer } from "./PropertyMixer.lil";
 import { AnimationClip } from "./AnimationClip.lil";
 import { Object, Math } from "../host.lil";
-import { _global } from "../loaders/Loader.lil";
 import { WrapAroundEnding, ZeroCurvatureEnding, ZeroSlopeEnding, LoopPingPong, LoopOnce, LoopRepeat, NormalAnimationBlendMode, AdditiveAnimationBlendMode } from "../constants.lil";
 
 extern JsValue CustomEvent;
@@ -22,15 +21,6 @@ extern JsValue __THREE_DEVTOOLS__;
 JsValue _controlInterpolantsResultBuffer = new Float32Array(1) as JsValue;
 JsValue _AnimationClip = AnimationClip as JsValue;
 JsValue _PropertyBinding = PropertyBinding as JsValue;
-
-JsValue devtools() {
-  if (_global !== undefined) return _global.__THREE_DEVTOOLS__;
-  try {
-    return __THREE_DEVTOOLS__;
-  } catch (auto e) {
-    return undefined;
-  }
-}
 
 // `get total() {...}` in an object literal: an enumerable, configurable accessor.
 void defineGetter(JsValue target, string key, JsValue getter) {
@@ -532,9 +522,10 @@ export class AnimationMixer extends EventDispatcher {
     this._accuIndex = 0;
     this.time = 0.0;
     this.timeScale = 1.0;
-    JsValue dt = devtools();
-    if (dt !== undefined) {
-      dt.dispatchEvent(new CustomEvent("observe", JS.object("detail", this)));
+    // Upstream's probe as written: `typeof` of an undeclared extern global no longer throws (issue 9 fixed),
+    // so the mixer no longer imports Loader's global lookup (round 6, -1.9 KB raw for apps without loaders).
+    if (typeof __THREE_DEVTOOLS__ !== "undefined") {
+      __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("observe", JS.object("detail", this)));
     }
   }
 

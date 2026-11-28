@@ -1,0 +1,20 @@
+// The animation slice's dependencies alone (what upstream's src/animation imports from other directories), so
+// measure.mjs can subtract them on both sides and report the slice's own bytes.
+import { Quaternion } from "../../../../src/math/Quaternion.lil";
+import { Interpolant } from "../../../../src/math/Interpolant.lil";
+import { CubicInterpolant } from "../../../../src/math/interpolants/CubicInterpolant.lil";
+import { LinearInterpolant } from "../../../../src/math/interpolants/LinearInterpolant.lil";
+import { DiscreteInterpolant } from "../../../../src/math/interpolants/DiscreteInterpolant.lil";
+import { BezierInterpolant } from "../../../../src/math/interpolants/BezierInterpolant.lil";
+import { QuaternionLinearInterpolant } from "../../../../src/math/interpolants/QuaternionLinearInterpolant.lil";
+import { EventDispatcher } from "../../../../src/core/EventDispatcher.lil";
+import { generateUUID } from "../../../../src/math/MathUtils.lil";
+export { Quaternion, Interpolant, CubicInterpolant, LinearInterpolant, DiscreteInterpolant, BezierInterpolant, QuaternionLinearInterpolant, EventDispatcher, generateUUID };
+export constructor Quaternion;
+export constructor Interpolant;
+export constructor CubicInterpolant;
+export constructor LinearInterpolant;
+export constructor DiscreteInterpolant;
+export constructor BezierInterpolant;
+export constructor QuaternionLinearInterpolant;
+export constructor EventDispatcher;
