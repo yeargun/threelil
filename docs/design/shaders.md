@@ -171,3 +171,28 @@ Speed (`node benchmarks/run.mjs uniforms`, Node 26.13, shared machine, median of
 | clone ShaderLib.physical-shaped uniforms ×100 | 0.89–1.01 (noisy; 24 Matrix3 clones dominate) |
 | clone ShaderLib.basic-shaped uniforms ×1000 | 0.56 |
 | merge 4 groups ×300 | 0.71 |
+
+## Round 5: verification through the rendering suite
+
+`test/render` (infra lane) serves `ShaderChunk.js`, `ShaderLib.js`, `UniformsLib.js` and `UniformsUtils.js` (the
+`UniformsUtils` namespace; the renderer-internal named exports stay upstream) from `dist`, so upstream's
+WebGLRenderer assembles every program from threelil's chunks and libs, and addons (`LineMaterial`, `OutputPass`,
+`UnrealBloomPass`, `OutlinePass`) call threelil's `UniformsUtils.merge/clone` and read its `ShaderLib`/`UniformsLib`.
+(This checkout's `vendor/three` needed `git sparse-checkout add /examples` to run it.)
+
+Run at dist `92712465` (main 605d321): programs equal (as sets) in 43/43, ordered in 42/43 (the other is
+`webgl_animation_keyframes`, nondeterministic upstream too). Pixels equal in 32/43. The 11 others
+(`webgl_camera`, `instancing_dynamic`, `instancing_performance`, `postprocessing`, `postprocessing_outline`,
+`points_sprites`, `points_billboards`, `buffergeometry_points`, `buffergeometry_lines`, `sprites`,
+`interactive_cubes`) differ in random-filled vertex data, not shaders. Bisect: dist at 3955cb4 and 3182655 equal,
+14c6c4c (core: BufferGeometry.lil) differs. Upstream's `BufferGeometry.js` has a module-level
+`_obj = new Object3D()` that draws a uuid (4 `Math.random()` calls) at load; the LilScript version replaces it with
+scalar lookAt code, so module load draws 76 randoms instead of 80 (mixed-mode Node count) and every seeded
+`Math.random` scene shifts. A scratch copy of the same dist with `for(let i=0;i<4;i++)Math.random();` prepended
+makes all 11 equal (0 pixels), so the slice's files are pixel-verified: 43/43 with the random sequence restored.
+For the core lane: BufferGeometry.lil has to draw the same 4 randoms at module load (one `generateUUID()` call).
+
+Ledger: ShaderChunk (+ chunk files), ShaderLib (+ `ShaderLib/*.glsl.js`), UniformsLib and UniformsUtils are
+`verified` (131 files). DFGLUTData stays `converted`: only WebGLRenderer reads it, and the suite still runs
+upstream's renderer and its own `DFGLUTData.js`. It becomes verified when the webgl lane's renderer imports it and
+the suite runs on that.
