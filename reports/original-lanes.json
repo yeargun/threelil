@@ -1,0 +1,308 @@
+{
+ "measuredAt": "2026-11-28T13:21:02.597Z",
+ "upstream": "three@0.187.0",
+ "target": "es2022",
+ "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
+ "sourceFiles": 757,
+ "boundaries": {
+  "full": {
+   "entry": "src/Three.js",
+   "files": [
+    "src/Three.js"
+   ],
+   "expectedExports": 443,
+   "lanes": [
+    {
+     "lane": "vite",
+     "tool": "Vite (Rolldown + Oxc)",
+     "version": "vite 8.3.8 (rolldown 1.3.3)",
+     "artifacts": [
+      "comparison/original/full/vite.mjs"
+     ],
+     "sizes": {
+      "raw": 743027,
+      "gzip9": 185541,
+      "brotli11": 150517
+     },
+     "sha256": "59c0965748e6dade7cc310ebf0086243326dbb994fc1396689c13d2e01b55674",
+     "buildSeconds": 0.432,
+     "minified": true,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "rolldown",
+     "tool": "Rolldown",
+     "version": "rolldown 1.3.3",
+     "artifacts": [
+      "comparison/original/full/rolldown.mjs"
+     ],
+     "sizes": {
+      "raw": 748209,
+      "gzip9": 185692,
+      "brotli11": 150733
+     },
+     "sha256": "1a116055064db42b7ea6ad32433d0e07ec3ef6217d6e350625d13ea61564450b",
+     "buildSeconds": 0.391,
+     "minified": true,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "esbuild",
+     "tool": "esbuild",
+     "version": "esbuild 0.28.2",
+     "artifacts": [
+      "comparison/original/full/esbuild.mjs"
+     ],
+     "sizes": {
+      "raw": 750080,
+      "gzip9": 191071,
+      "brotli11": 155657
+     },
+     "sha256": "7f2133b7d8e47fb2fd43a9a03aa459747af132c48465026a38a7ea1ad7696f48",
+     "buildSeconds": 0.077,
+     "minified": true,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "terser",
+     "tool": "Terser",
+     "version": "esbuild 0.28.2 link + terser 5.51.4 (compress.passes 2)",
+     "artifacts": [
+      "comparison/original/full/terser.mjs"
+     ],
+     "sizes": {
+      "raw": 756796,
+      "gzip9": 186215,
+      "brotli11": 150480
+     },
+     "sha256": "92556c9f391c68994d8c970f61160f4903b9400b143dfb42849a0ee81acaa214",
+     "buildSeconds": 1.827,
+     "minified": true,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "oxc",
+     "tool": "Oxc",
+     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
+     "artifacts": [
+      "comparison/original/full/oxc.mjs"
+     ],
+     "sizes": {
+      "raw": 742144,
+      "gzip9": 185182,
+      "brotli11": 150563
+     },
+     "sha256": "e50f915bfed94ae43cf37cff2f5c624f186f4e3cd5138c3338c120d4d576360f",
+     "buildSeconds": 0.264,
+     "minified": true,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "shipped",
+     "tool": "shipped three.module.js + three.core.js",
+     "version": "three@0.187.0 build/ (unminified; r187 ships no .min.js)",
+     "artifacts": [
+      "comparison/original/full/three.module.js",
+      "comparison/original/full/three.core.js"
+     ],
+     "sizes": {
+      "raw": 2133699,
+      "gzip9": 420158,
+      "brotli11": 314539
+     },
+     "sha256": "2b6762cc39071917fce7ab6410007aaa621257634e93db2a0d0f8c46216f4211",
+     "buildSeconds": 0.006,
+     "minified": false,
+     "exports": 443,
+     "missingExports": [],
+     "extraExports": []
+    }
+   ],
+   "best": {
+    "raw": {
+     "lane": "oxc",
+     "bytes": 742144
+    },
+    "gzip9": {
+     "lane": "oxc",
+     "bytes": 185182
+    },
+    "brotli11": {
+     "lane": "terser",
+     "bytes": 150480
+    }
+   }
+  },
+  "converted": {
+   "entry": "converted-entry.js",
+   "files": [
+    "src/constants.js",
+    "src/core/BufferAttribute.js",
+    "src/core/Clock.js",
+    "src/core/EventDispatcher.js",
+    "src/core/GLBufferAttribute.js",
+    "src/core/InstancedBufferAttribute.js",
+    "src/core/InstancedInterleavedBuffer.js",
+    "src/core/InterleavedBuffer.js",
+    "src/core/InterleavedBufferAttribute.js",
+    "src/core/Layers.js",
+    "src/core/Timer.js",
+    "src/core/Uniform.js",
+    "src/core/UniformsGroup.js",
+    "src/extras/DataUtils.js",
+    "src/math/Box2.js",
+    "src/math/Box3.js",
+    "src/math/Color.js",
+    "src/math/ColorManagement.js",
+    "src/math/Cylindrical.js",
+    "src/math/Euler.js",
+    "src/math/Frustum.js",
+    "src/math/FrustumArray.js",
+    "src/math/Interpolant.js",
+    "src/math/Line3.js",
+    "src/math/MathUtils.js",
+    "src/math/Matrix2.js",
+    "src/math/Matrix3.js",
+    "src/math/Matrix4.js",
+    "src/math/Plane.js",
+    "src/math/Quaternion.js",
+    "src/math/Ray.js",
+    "src/math/Sphere.js",
+    "src/math/Spherical.js",
+    "src/math/SphericalHarmonics3.js",
+    "src/math/Triangle.js",
+    "src/math/Vector2.js",
+    "src/math/Vector3.js",
+    "src/math/Vector4.js",
+    "src/math/interpolants/BezierInterpolant.js",
+    "src/math/interpolants/CubicInterpolant.js",
+    "src/math/interpolants/DiscreteInterpolant.js",
+    "src/math/interpolants/LinearInterpolant.js",
+    "src/math/interpolants/QuaternionLinearInterpolant.js",
+    "src/utils.js"
+   ],
+   "expectedExports": 269,
+   "lanes": [
+    {
+     "lane": "vite",
+     "tool": "Vite (Rolldown + Oxc)",
+     "version": "vite 8.3.8 (rolldown 1.3.3)",
+     "artifacts": [
+      "comparison/original/converted/vite.mjs"
+     ],
+     "sizes": {
+      "raw": 105275,
+      "gzip9": 30420,
+      "brotli11": 24513
+     },
+     "sha256": "0a2e36dc6a846f29e5bce2c2053618d4cbf84d09346036ce86320709142e14d2",
+     "buildSeconds": 0.056,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "rolldown",
+     "tool": "Rolldown",
+     "version": "rolldown 1.3.3",
+     "artifacts": [
+      "comparison/original/converted/rolldown.mjs"
+     ],
+     "sizes": {
+      "raw": 106534,
+      "gzip9": 30440,
+      "brotli11": 24719
+     },
+     "sha256": "05fd8dd0dd1eee79270cc412615d2d91af69268081d1e617b950829e5021faee",
+     "buildSeconds": 0.017,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "esbuild",
+     "tool": "esbuild",
+     "version": "esbuild 0.28.2",
+     "artifacts": [
+      "comparison/original/converted/esbuild.mjs"
+     ],
+     "sizes": {
+      "raw": 106161,
+      "gzip9": 30650,
+      "brotli11": 24701
+     },
+     "sha256": "6673be00c8820da6dace71c71d86e24d3f139f3f48d632ddeff5fd47dd476161",
+     "buildSeconds": 0.01,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "terser",
+     "tool": "Terser",
+     "version": "esbuild 0.28.2 link + terser 5.51.4 (compress.passes 2)",
+     "artifacts": [
+      "comparison/original/converted/terser.mjs"
+     ],
+     "sizes": {
+      "raw": 106458,
+      "gzip9": 30474,
+      "brotli11": 24421
+     },
+     "sha256": "1e15679d5a43d80543dd8594614107173651ca4d4c685e0eb53036ca8c3eba94",
+     "buildSeconds": 0.399,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    },
+    {
+     "lane": "oxc",
+     "tool": "Oxc",
+     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
+     "artifacts": [
+      "comparison/original/converted/oxc.mjs"
+     ],
+     "sizes": {
+      "raw": 105160,
+      "gzip9": 30306,
+      "brotli11": 24481
+     },
+     "sha256": "5ea28e3963e3542411824a15d690106b4b7d9be5dd016dd999630ba5907ce809",
+     "buildSeconds": 0.016,
+     "minified": true,
+     "exports": 269,
+     "missingExports": [],
+     "extraExports": []
+    }
+   ],
+   "best": {
+    "raw": {
+     "lane": "oxc",
+     "bytes": 105160
+    },
+    "gzip9": {
+     "lane": "oxc",
+     "bytes": 30306
+    },
+    "brotli11": {
+     "lane": "terser",
+     "bytes": 24421
+    }
+   }
+  }
+ }
+}
