@@ -39,6 +39,8 @@ import { PlaneGeometry, BoxGeometry, SphereGeometry } from "../geometries/Primit
 import { CircleGeometry, RingGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, TorusKnotGeometry } from "../geometries/Radial.lil";
 import { LatheGeometry, CapsuleGeometry } from "../geometries/Profiles.lil";
 import { PolyhedronGeometry, TetrahedronGeometry, OctahedronGeometry, IcosahedronGeometry, DodecahedronGeometry } from "../geometries/Polyhedra.lil";
+import { EdgesGeometry, WireframeGeometry, TubeGeometry } from "../geometries/Derived.lil";
+import { ShapeGeometry, ExtrudeGeometry } from "../geometries/Shapes.lil";
 import { Fog } from "../scenes/Fog.lil";
 import { FogExp2 } from "../scenes/FogExp2.lil";
 import { Scene } from "../scenes/Scene.lil";
@@ -68,7 +70,7 @@ extern JsValue HTMLImageElement;
 
 // Geometry classes by type. Upstream checks `type in Geometries` (the geometries module namespace, no prototype
 // keys) first, then the registered classes (a plain object, so `in` sees prototype keys as upstream's `{}` does).
-// The built-in table holds the geometry lane's converted classes; add each one as it lands.
+// The built-in table is the whole Geometries.js barrel (all 21 classes are LilScript since geometry round 8).
 JsValue builtinGeometry(JsValue type) {
   if (type === "BoxGeometry") return BoxGeometry as JsValue;
   if (type === "PlaneGeometry") return PlaneGeometry as JsValue;
@@ -86,6 +88,11 @@ JsValue builtinGeometry(JsValue type) {
   if (type === "OctahedronGeometry") return OctahedronGeometry as JsValue;
   if (type === "IcosahedronGeometry") return IcosahedronGeometry as JsValue;
   if (type === "DodecahedronGeometry") return DodecahedronGeometry as JsValue;
+  if (type === "EdgesGeometry") return EdgesGeometry as JsValue;
+  if (type === "WireframeGeometry") return WireframeGeometry as JsValue;
+  if (type === "TubeGeometry") return TubeGeometry as JsValue;
+  if (type === "ShapeGeometry") return ShapeGeometry as JsValue;
+  if (type === "ExtrudeGeometry") return ExtrudeGeometry as JsValue;
   return undefined;
 }
 JsValue _customGeometries = JS.object();

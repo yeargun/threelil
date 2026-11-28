@@ -33,6 +33,19 @@ points, exact and sub-threshold repeats, degenerate (empty, 1-2 points, spikes),
 and arrays; Extrude options with 0/fractional/negative/NaN steps, depth, bevel values and segments, truthy/falsy
 `bevelEnabled`, `extrudePath` on each side's curves (closed CatmullRom included), a recording `UVGenerator`;
 clone/copy/toJSON/fromJSON, JS subclasses (setIndex/setAttribute/addGroup/computeVertexNormals), statics.
+With both classes converted the Geometries.js barrel is fully LilScript, so threelil's ObjectLoader is now
+redirected in the upstream tests; its `builtinGeometry` table lists all 21 barrel classes (with only Box/Plane/
+Sphere listed, 13 "Standard geometry tests" died in the JSON round trip).
+
+**Speed** (prod, ratio threelil/upstream, lower is better; machine load ~19): ShapeGeometry(star 200 + 6 holes)
+0.85, ExtrudeGeometry(heart, bevel 8, steps 4) 0.38, ExtrudeGeometry() x20 0.61, ExtrudeGeometry(star 40 along
+CatmullRom, 100 steps) 0.40. **Loss:** ShapeGeometry() x200 1.92, all in core's constructors (BufferGeometry
+0.66 vs 0.28 us, Uint16BufferAttribute 0.34 vs 0.12, Float32BufferAttribute 0.40 vs 0.13; this file's own work
+~0.2 vs ~0.3 us): a core-lane item.
+
+**Size** (delta of the two exports, prod vs esbuild --minify of upstream's files; raw/gzip/brotli): threelil
+6,750 / 2,865 / 2,485, upstream 7,348 / 2,675 / 2,272. Raw wins by 598 B; gzip loses by 190 B and brotli by
+213 B, mostly compiler issue 11 (dissolved Outline/Extruder literals write every key twice) and issue 4 (`|0`).
 
 ## Edges, Wireframe, Tube (round 7)
 
