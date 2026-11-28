@@ -44,7 +44,7 @@ ExtrudeGeometry tests run on threelil's ShapeUtils).
 
 **Speed** (`node benchmarks/run.mjs geometry`, prod effort 16, threelil time / upstream time, machine noise
 about ±0.1): 40-gon x100 0.72-0.76, 2000-pt star (hashed path) 0.91-1.0, 600 pts + 24 holes 0.89-0.99,
-area/isClockWise 0.97-0.99. Path to get there: the first plain SoA port ran at 1.16 / 1.58 / 1.44. The point test in
+area/isClockWise 0.97-0.99 (1.08-1.12 after the round-1 rebase, measured while other lanes were compiling; the code is upstream's loop, still open). Path to get there: the first plain SoA port ran at 1.16 / 1.58 / 1.44. The point test in
 `isEar`/`isEarHashed` (pointInTriangleExceptFirst + area) is written out inline in each loop, and so are
 `sign`/`area` in `intersectsPolygon` and `equals` in `findHoleBridge`. That brought it to 0.75 / 1.03 / 0.87 and
 then to the current numbers. V8 does not inline calls through the module-level `let` bindings (compiler issue 4).
