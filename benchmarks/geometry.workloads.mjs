@@ -1,4 +1,4 @@
-// Geometry lane workloads: ShapeUtils/Earcut triangulation, DataUtils half floats, curves.
+// Geometry lane workloads: ShapeUtils/Earcut triangulation, DataUtils half floats, curves, paths/shapes.
 // Each workload returns a batch function whose result is a checksum both sides must agree on.
 function star(T, n, cx, cy, rad, cw) {
   const pts = [];
@@ -56,5 +56,41 @@ export const workloads = {
     const pts = []; for (let i = 0; i < 30; i++) pts.push(new T.Vector2(i, Math.sin(i * 0.7) * 4));
     const c = new T.SplineCurve(pts);
     return () => { c.updateArcLengths(); const p = c.getSpacedPoints(500); return p[123].y; };
+  },
+  'Shape glyph build + extractPoints(12)': (T) => () => {
+    let s = 0;
+    for (let g = 0; g < 20; g++) {
+      const sh = new T.Shape();
+      sh.moveTo(0, 0);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, b = ((i + 0.5) / 12) * Math.PI * 2;
+        if (i % 3 === 0) sh.lineTo(Math.cos(a) * 10, Math.sin(a) * 10 + g);
+        else if (i % 3 === 1) sh.quadraticCurveTo(Math.cos(b) * 12, Math.sin(b) * 12, Math.cos(a) * 10, Math.sin(a) * 10);
+        else sh.bezierCurveTo(Math.cos(b) * 13, Math.sin(b) * 11, Math.cos(a) * 9, Math.sin(b) * 9, Math.cos(a) * 10, Math.sin(a) * 10);
+      }
+      const hole = new T.Path();
+      hole.absarc(0, 0, 3, 0, Math.PI * 2, true);
+      sh.holes.push(hole);
+      const e = sh.extractPoints(12);
+      s += e.shape.length + e.holes[0].length + e.shape[7].x;
+    }
+    return s;
+  },
+  'Path getSpacedPoints(400) mixed curves': (T) => {
+    const p = new T.Path();
+    p.moveTo(0, 0); p.lineTo(5, 0); p.quadraticCurveTo(8, 2, 6, 6); p.bezierCurveTo(4, 9, 0, 8, -2, 5);
+    p.splineThru([new T.Vector2(-4, 3), new T.Vector2(-3, 0), new T.Vector2(-5, -2)]); p.absarc(0, -3, 2, Math.PI, 0, false);
+    return () => { p.updateArcLengths(); for (const c of p.curves) c.updateArcLengths(); const a = p.getSpacedPoints(400); return a[200].x + a[399].y + p.getLength(); };
+  },
+  'ShapePath.toShapes 120 sub-paths (nested)': (T) => {
+    const sp = new T.ShapePath();
+    for (let i = 0; i < 40; i++) {
+      const x = (i % 8) * 30, y = Math.floor(i / 8) * 30;
+      sp.moveTo(x, y); sp.lineTo(x + 24, y); sp.lineTo(x + 24, y + 24); sp.lineTo(x, y + 24);
+      sp.moveTo(x + 4, y + 4); sp.lineTo(x + 4, y + 20); sp.lineTo(x + 20, y + 20); sp.lineTo(x + 20, y + 4);
+      sp.moveTo(x + 12, y + 8); sp.quadraticCurveTo(x + 16, y + 8, x + 16, y + 12); sp.quadraticCurveTo(x + 16, y + 16, x + 12, y + 16);
+      sp.quadraticCurveTo(x + 8, y + 16, x + 8, y + 12); sp.quadraticCurveTo(x + 8, y + 8, x + 12, y + 8);
+    }
+    return () => { const sh = sp.toShapes(); return sh.length * 100 + sh[3].holes.length; };
   },
 };

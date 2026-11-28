@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 131 | 208,770 |
-| converted | 167 | 1,186,495 |
-| todo | 89 | 831,945 |
+| converted | 171 | 1,214,487 |
+| todo | 85 | 803,953 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -71,11 +71,11 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/extras/ShapeUtils.js` | 2,312 | converted | ShapeUtils.diff.mjs 6,000 random shapes (holes, self-intersections, duplicates, NaN/±0, >80 pts hashed path; every earcut function reached) faces/areas/input mutation bit-equal; upstream suite same list with ShapeUtils redirected (ShapeGeometry/ExtrudeGeometry tests run on it); SoA node pool redesign |
 | `src/extras/TextureUtils.js` | 10,486 | todo |  |
 | `src/extras/core/Curve.js` | 12,458 | converted | `src/extras/core/Curve.lil`; Curve.tests.js + every curves/*.tests.js green (redirected, upstream CurvePath/Path/Shape subclass it); Curves.diff.mjs 42,000 random ops bit-equal (all public methods, targets/no target, Frenet frames, JSON, copy/clone, warnings) + class shape + plain-JS subclasses; bench 0.69-0.99 of upstream |
-| `src/extras/core/CurvePath.js` | 5,960 | todo |  |
+| `src/extras/core/CurvePath.js` | 5,960 | converted | `src/extras/core/Paths.lil`; CurvePath/Path/Shape/ShapePath tests + extras/geometries suites green (redirected); Paths.diff.mjs 55,000 random ops bit-equal (drawing commands, arcs with partial args, closePath, arc-length queries, holes, clone/copy/JSON, toShapes nested/overlapping/degenerate under both fill rules; every upstream block reached) + class shapes + plain-JS subclasses; toShapes on flat typed slots; bench 0.80-1.05 of upstream |
 | `src/extras/core/Interpolations.js` | 2,417 | converted | `src/extras/core/Interpolations.lil` (internal, not a `three` export); CatmullRom written out in SplineCurve; covered by Curves.diff.mjs (Spline/Bezier curves bit-equal) |
-| `src/extras/core/Path.js` | 9,306 | todo |  |
-| `src/extras/core/Shape.js` | 3,257 | todo |  |
-| `src/extras/core/ShapePath.js` | 9,469 | todo |  |
+| `src/extras/core/Path.js` | 9,306 | converted | `src/extras/core/Paths.lil`; CurvePath/Path/Shape/ShapePath tests + extras/geometries suites green (redirected); Paths.diff.mjs 55,000 random ops bit-equal (drawing commands, arcs with partial args, closePath, arc-length queries, holes, clone/copy/JSON, toShapes nested/overlapping/degenerate under both fill rules; every upstream block reached) + class shapes + plain-JS subclasses; toShapes on flat typed slots; bench 0.80-1.05 of upstream |
+| `src/extras/core/Shape.js` | 3,257 | converted | `src/extras/core/Paths.lil`; CurvePath/Path/Shape/ShapePath tests + extras/geometries suites green (redirected); Paths.diff.mjs 55,000 random ops bit-equal (drawing commands, arcs with partial args, closePath, arc-length queries, holes, clone/copy/JSON, toShapes nested/overlapping/degenerate under both fill rules; every upstream block reached) + class shapes + plain-JS subclasses; toShapes on flat typed slots; bench 0.80-1.05 of upstream |
+| `src/extras/core/ShapePath.js` | 9,469 | converted | `src/extras/core/Paths.lil`; CurvePath/Path/Shape/ShapePath tests + extras/geometries suites green (redirected); Paths.diff.mjs 55,000 random ops bit-equal (drawing commands, arcs with partial args, closePath, arc-length queries, holes, clone/copy/JSON, toShapes nested/overlapping/degenerate under both fill rules; every upstream block reached) + class shapes + plain-JS subclasses; toShapes on flat typed slots; bench 0.80-1.05 of upstream |
 | `src/extras/curves/ArcCurve.js` | 1,064 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
 | `src/extras/curves/CatmullRomCurve3.js` | 7,372 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |
 | `src/extras/curves/CubicBezierCurve.js` | 2,830 | converted | `src/extras/curves/Curves.lil`; upstream curves tests green (redirected); Curves.diff.mjs 42,000 random ops bit-equal + class shape; scalar getPoint, fresh point built directly when no target; bench 0.69-1.03 of upstream |

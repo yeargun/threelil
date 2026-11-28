@@ -32,7 +32,10 @@ export sealed class Curve {
     return self.getPoint(t, optionalTarget);
   }
 
-  JsValue getPoints(float divisions = 5.0) {
+  // getPoints/getSpacedPoints/getLength/updateArcLengths are virtual: CurvePath overrides them (with other
+  // default divisions, hence `undefined` defaults resolved in the body; `length` stays 0 as upstream).
+  virtual JsValue getPoints(JsValue divisions_ = undefined) {
+    float divisions = if (divisions_ === undefined) { 5.0 } else { JS.assume(divisions_) };
     JsValue self = this as JsValue;
     JsValue points = [] as JsValue;
     for (float d = 0.0; d <= divisions; d += 1.0) {
@@ -42,7 +45,8 @@ export sealed class Curve {
   }
 
   // Get sequence of points using getPointAt( u )
-  JsValue getSpacedPoints(float divisions = 5.0) {
+  virtual JsValue getSpacedPoints(JsValue divisions_ = undefined) {
+    float divisions = if (divisions_ === undefined) { 5.0 } else { JS.assume(divisions_) };
     JsValue self = this as JsValue;
     JsValue points = [] as JsValue;
     for (float d = 0.0; d <= divisions; d += 1.0) {
@@ -51,7 +55,7 @@ export sealed class Curve {
     return points;
   }
 
-  JsValue getLength() {
+  virtual JsValue getLength() {
     JsValue lengths = (this as JsValue).getLengths();
     return lengths[lengths.length - 1];
   }
@@ -83,7 +87,7 @@ export sealed class Curve {
     return cache; // { sums: cache, sum: sum }; Sum is in the last element.
   }
 
-  void updateArcLengths() {
+  virtual void updateArcLengths() {
     this.needsUpdate = true;
     (this as JsValue).getLengths();
   }

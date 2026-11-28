@@ -1,0 +1,630 @@
+// Port of src/extras/core/CurvePath.js, Path.js, Shape.js and ShapePath.js (three r187), one module.
+// CurvePath/Path/Shape are public classes users build, subclass and serialise: fields, key order, `type`,
+// JSON shapes and the calls made on user-visible values (curves, points, holes) are upstream's. Calls on the
+// curves array go through the values (users push their own Curve subclasses). `super.copy/toJSON/fromJSON`
+// are the module functions below, as in Curves.lil.
+// ShapePath.toShapes keeps its working set flat: one typed slot per sub-path (bounding box and interior point
+// as scalars, winding, container index, role) instead of upstream's entry objects, Box2s, Vector2 and Map.
+import { generateUUID } from "../../math/MathUtils.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+import { Color } from "../../math/Color.lil";
+import { Curve, curveCopy, curveToJSON, curveFromJSON } from "./Curve.lil";
+import { ArcCurve, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, EllipseCurve, LineCurve, LineCurve3,
+  QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve } from "../curves/Curves.lil";
+import { shapeArea } from "../ShapeUtils.lil";
+import { warn } from "../../utils.lil";
+
+// upstream's `import * as Curves`, looked up by `json.type` in CurvePath.fromJSON
+JsValue _curves = JS.object("ArcCurve", ArcCurve as JsValue, "CatmullRomCurve3", CatmullRomCurve3 as JsValue,
+  "CubicBezierCurve", CubicBezierCurve as JsValue, "CubicBezierCurve3", CubicBezierCurve3 as JsValue,
+  "EllipseCurve", EllipseCurve as JsValue, "LineCurve", LineCurve as JsValue, "LineCurve3", LineCurve3 as JsValue,
+  "QuadraticBezierCurve", QuadraticBezierCurve as JsValue, "QuadraticBezierCurve3", QuadraticBezierCurve3 as JsValue,
+  "SplineCurve", SplineCurve as JsValue);
+
+// ---------------------------------------------------------------- CurvePath
+
+export sealed class CurvePath extends Curve {
+  JsValue curves;
+  JsValue autoClose;
+  JsValue cacheLengths;
+
+  init() {
+    super();
+    this.type = "CurvePath";
+    this.curves = [] as JsValue;
+    this.autoClose = false;
+    this.cacheLengths = null;
+  }
+
+  void add(JsValue curve) {
+    this.curves.push(curve);
+  }
+
+  CurvePath closePath() {
+    // Add a line curve if start and end of lines are not connected
+    JsValue curves = this.curves;
+    JsValue startPoint = curves[0].getPoint(0);
+    JsValue endPoint = curves[curves.length - 1].getPoint(1);
+    if (!startPoint.equals(endPoint).truthy()) {
+      if (startPoint.isVector2 === true) {
+        curves.push(new LineCurve(JS.assume(endPoint), JS.assume(startPoint)));
+      } else {
+        curves.push(new LineCurve3(JS.assume(endPoint), JS.assume(startPoint)));
+      }
+    }
+    return this;
+  }
+
+  JsValue getPoint(JsValue t, JsValue optionalTarget) {
+    // the curve at the arc length t * total, then curve.getPointAt(t') on it
+    JsValue self = this as JsValue;
+    JsValue d = t * self.getLength();
+    JsValue curveLengths = self.getCurveLengths();
+    float n = curveLengths.length;
+    for (float i = 0.0; i < n; i += 1.0) {
+      JsValue len = curveLengths[i];
+      if (len >= d) {
+        JsValue diff = len - d;
+        JsValue curve = this.curves[i];
+        JsValue segmentLength = curve.getLength();
+        JsValue u = if (segmentLength === 0) { 0 as JsValue } else { 1 - diff / segmentLength };
+        return curve.getPointAt(u, optionalTarget);
+      }
+    }
+    return null;
+  }
+
+  override JsValue getLength() {
+    // Curve's getLength depends on getPoint, which here depends on getLength
+    JsValue lens = (this as JsValue).getCurveLengths();
+    return lens[lens.length - 1];
+  }
+
+  override void updateArcLengths() {
+    this.needsUpdate = true;
+    this.cacheLengths = null;
+    (this as JsValue).getCurveLengths();
+  }
+
+  JsValue getCurveLengths() {
+    // cached while the curve count is unchanged (getLengths stays Curve's: the UtoT mapping uses it)
+    JsValue cached = this.cacheLengths;
+    JsValue curves = this.curves;
+    if (cached.truthy() && cached.length === curves.length) {
+      return cached;
+    }
+    JsValue lengths = [] as JsValue;
+    JsValue sums = 0;
+    float l = curves.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      sums = sums + curves[i].getLength();
+      lengths.push(sums);
+    }
+    this.cacheLengths = lengths;
+    return lengths;
+  }
+
+  override JsValue getSpacedPoints(JsValue divisions_ = undefined) {
+    float divisions = if (divisions_ === undefined) { 40.0 } else { JS.assume(divisions_) };
+    JsValue self = this as JsValue;
+    JsValue points = [] as JsValue;
+    for (float i = 0.0; i <= divisions; i += 1.0) {
+      points.push(self.getPoint(i / divisions));
+    }
+    if (this.autoClose.truthy()) {
+      points.push(points[0]);
+    }
+    return points;
+  }
+
+  override JsValue getPoints(JsValue divisions_ = undefined) {
+    JsValue divisions = if (divisions_ === undefined) { 12 as JsValue } else { divisions_ };
+    JsValue points = [] as JsValue;
+    JsValue last = undefined;
+    JsValue curves = this.curves;
+    for (float i = 0.0; i < curves.length; i += 1.0) {
+      JsValue curve = curves[i];
+      JsValue resolution = divisions;
+      if (curve.isEllipseCurve.truthy()) {
+        resolution = divisions * 2;
+      } else if (curve.isLineCurve.truthy() || curve.isLineCurve3.truthy()) {
+        resolution = 1;
+      } else if (curve.isSplineCurve.truthy()) {
+        resolution = divisions * curve.points.length;
+      }
+      JsValue pts = curve.getPoints(resolution);
+      for (float j = 0.0; j < pts.length; j += 1.0) {
+        JsValue point = pts[j];
+        // ensures no consecutive points are duplicates
+        if (!(last.truthy() && last.equals(point).truthy())) {
+          points.push(point);
+          last = point;
+        }
+      }
+    }
+    float n = points.length;
+    if (this.autoClose.truthy() && n > 1.0 && !points[n - 1.0].equals(points[0]).truthy()) {
+      points.push(points[0]);
+    }
+    return points;
+  }
+
+  override Curve copy(JsValue source) {
+    curvePathCopy(this, source);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    return curvePathToJSON(this);
+  }
+
+  override Curve fromJSON(JsValue json) {
+    curvePathFromJSON(this, json);
+    return this;
+  }
+}
+export constructor CurvePath;
+
+void curvePathCopy(CurvePath c, JsValue source) {
+  curveCopy(c, source);
+  JsValue curves = [] as JsValue;
+  c.curves = curves;
+  JsValue from = source.curves;
+  float l = from.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    curves.push(from[i].clone());
+  }
+  c.autoClose = source.autoClose;
+  c.cacheLengths = null;
+}
+
+JsValue curvePathToJSON(CurvePath c) {
+  JsValue data = curveToJSON(c);
+  data.autoClose = c.autoClose;
+  JsValue list = [] as JsValue;
+  data.curves = list;
+  JsValue curves = c.curves;
+  float l = curves.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    list.push(curves[i].toJSON());
+  }
+  return data;
+}
+
+void curvePathFromJSON(CurvePath c, JsValue json) {
+  curveFromJSON(c, json);
+  c.autoClose = json.autoClose;
+  JsValue curves = [] as JsValue;
+  c.curves = curves;
+  JsValue from = json.curves;
+  float l = from.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    JsValue curve = from[i];
+    JsValue ctor = _curves[curve.type];
+    curves.push(new ctor().fromJSON(curve));
+  }
+  c.cacheLengths = null;
+}
+
+// ---------------------------------------------------------------- Path
+
+export sealed class Path extends CurvePath {
+  Vector2 currentPoint;
+
+  init(JsValue points) {
+    super();
+    this.type = "Path";
+    this.currentPoint = new Vector2();
+    if (points.truthy()) {
+      (this as JsValue).setFromPoints(points);
+    }
+  }
+
+  // moveTo/lineTo through the instance, as upstream's this.m() (subclasses override them)
+  Path setFromPoints(JsValue points) {
+    JsValue self = this as JsValue;
+    JsValue p0 = points[0];
+    self.moveTo(p0.x, p0.y);
+    float l = points.length;
+    for (float i = 1.0; i < l; i += 1.0) {
+      JsValue p = points[i];
+      self.lineTo(p.x, p.y);
+    }
+    return this;
+  }
+
+  Path moveTo(float x, float y) {
+    this.currentPoint.set(x, y);
+    return this;
+  }
+
+  Path lineTo(float x, float y) {
+    Vector2 cp = this.currentPoint;
+    this.curves.push(new LineCurve(new Vector2(cp.x, cp.y), new Vector2(x, y)));
+    cp.set(x, y);
+    return this;
+  }
+
+  Path quadraticCurveTo(float aCPx, float aCPy, float aX, float aY) {
+    Vector2 cp = this.currentPoint;
+    this.curves.push(new QuadraticBezierCurve(new Vector2(cp.x, cp.y), new Vector2(aCPx, aCPy), new Vector2(aX, aY)));
+    cp.set(aX, aY);
+    return this;
+  }
+
+  Path bezierCurveTo(float aCP1x, float aCP1y, float aCP2x, float aCP2y, float aX, float aY) {
+    Vector2 cp = this.currentPoint;
+    this.curves.push(new CubicBezierCurve(new Vector2(cp.x, cp.y), new Vector2(aCP1x, aCP1y),
+      new Vector2(aCP2x, aCP2y), new Vector2(aX, aY)));
+    cp.set(aX, aY);
+    return this;
+  }
+
+  Path splineThru(JsValue pts) {
+    Vector2 cp = this.currentPoint;
+    JsValue npts = ([new Vector2(cp.x, cp.y)] as JsValue).concat(pts);
+    this.curves.push(new SplineCurve(npts));
+    cp.copy(JS.assume(pts[pts.length - 1]));
+    return this;
+  }
+
+  Path arc(float aX, float aY, JsValue aRadius, JsValue aStartAngle, JsValue aEndAngle, JsValue aClockwise) {
+    Vector2 cp = this.currentPoint;
+    (this as JsValue).absarc(aX + cp.x, aY + cp.y, aRadius, aStartAngle, aEndAngle, aClockwise);
+    return this;
+  }
+
+  Path absarc(JsValue aX, JsValue aY, JsValue aRadius, JsValue aStartAngle, JsValue aEndAngle, JsValue aClockwise) {
+    (this as JsValue).absellipse(aX, aY, aRadius, aRadius, aStartAngle, aEndAngle, aClockwise);
+    return this;
+  }
+
+  Path ellipse(float aX, float aY, JsValue xRadius, JsValue yRadius, JsValue aStartAngle, JsValue aEndAngle,
+               JsValue aClockwise, JsValue aRotation) {
+    Vector2 cp = this.currentPoint;
+    (this as JsValue).absellipse(aX + cp.x, aY + cp.y, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
+    return this;
+  }
+
+  Path absellipse(JsValue aX, JsValue aY, JsValue xRadius, JsValue yRadius, JsValue aStartAngle, JsValue aEndAngle,
+                  JsValue aClockwise, JsValue aRotation) {
+    // through the constructor value, so `undefined` arguments take EllipseCurve's defaults
+    JsValue ellipseCtor = EllipseCurve as JsValue;
+    JsValue curve = new ellipseCtor(aX, aY, xRadius, yRadius, aStartAngle, aEndAngle, aClockwise, aRotation);
+    Vector2 cp = this.currentPoint;
+    JsValue curves = this.curves;
+    if (curves.length > 0) {
+      // if a previous curve is present, attempt to join
+      JsValue firstPoint = curve.getPoint(0);
+      if (!firstPoint.equals(cp).truthy()) {
+        (this as JsValue).lineTo(firstPoint.x, firstPoint.y);
+      }
+    }
+    curves.push(curve);
+    cp.copy(JS.assume(curve.getPoint(1)));
+    return this;
+  }
+
+  override Curve copy(JsValue source) {
+    pathCopy(this, source);
+    return this;
+  }
+
+  override JsValue toJSON() {
+    return pathToJSON(this);
+  }
+
+  override Curve fromJSON(JsValue json) {
+    pathFromJSON(this, json);
+    return this;
+  }
+}
+export constructor Path;
+
+void pathCopy(Path p, JsValue source) {
+  curvePathCopy(p, source);
+  p.currentPoint.copy(JS.assume(source.currentPoint));
+}
+
+JsValue pathToJSON(Path p) {
+  JsValue data = curvePathToJSON(p);
+  data.currentPoint = p.currentPoint.toArray();
+  return data;
+}
+
+void pathFromJSON(Path p, JsValue json) {
+  curvePathFromJSON(p, json);
+  p.currentPoint.fromArray(json.currentPoint);
+}
+
+// ---------------------------------------------------------------- Shape
+
+export class Shape extends Path {
+  JsValue uuid;
+  JsValue holes;
+
+  init(JsValue points) {
+    super(points);
+    this.uuid = generateUUID();
+    this.type = "Shape";
+    this.holes = [] as JsValue;
+  }
+
+  JsValue getPointsHoles(JsValue divisions) {
+    JsValue holesPts = [] as JsValue;
+    JsValue holes = this.holes;
+    float l = holes.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      holesPts[i] = holes[i].getPoints(divisions);
+    }
+    return holesPts;
+  }
+
+  // get points of shape and holes (keypoints based on segments parameter)
+  JsValue extractPoints(JsValue divisions) {
+    JsValue self = this as JsValue;
+    return JS.object("shape", self.getPoints(divisions), "holes", self.getPointsHoles(divisions));
+  }
+
+  override Curve copy(JsValue source) {
+    pathCopy(this, source);
+    JsValue holes = [] as JsValue;
+    this.holes = holes;
+    JsValue from = source.holes;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      holes.push(from[i].clone());
+    }
+    return this;
+  }
+
+  override JsValue toJSON() {
+    JsValue data = pathToJSON(this);
+    data.uuid = this.uuid;
+    JsValue list = [] as JsValue;
+    data.holes = list;
+    JsValue holes = this.holes;
+    float l = holes.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      list.push(holes[i].toJSON());
+    }
+    return data;
+  }
+
+  override Curve fromJSON(JsValue json) {
+    pathFromJSON(this, json);
+    this.uuid = json.uuid;
+    JsValue holes = [] as JsValue;
+    this.holes = holes;
+    JsValue from = json.holes;
+    float l = from.length;
+    for (float i = 0.0; i < l; i += 1.0) {
+      holes.push(new Path(undefined).fromJSON(from[i]));
+    }
+    return this;
+  }
+}
+export constructor Shape;
+
+// ---------------------------------------------------------------- ShapePath
+
+export class ShapePath {
+  string type;
+  Color color;
+  JsValue subPaths;
+  JsValue currentPath;
+  JsValue userData;
+
+  init() {
+    this.type = "ShapePath";
+    this.color = new Color(undefined, undefined, undefined);
+    this.subPaths = [] as JsValue;
+    this.currentPath = null;
+    this.userData = JS.object();
+  }
+
+  ShapePath moveTo(JsValue x, JsValue y) {
+    JsValue path = new Path(undefined) as JsValue;
+    this.currentPath = path;
+    this.subPaths.push(path);
+    path.moveTo(x, y);
+    return this;
+  }
+
+  ShapePath lineTo(JsValue x, JsValue y) {
+    this.currentPath.lineTo(x, y);
+    return this;
+  }
+
+  ShapePath quadraticCurveTo(JsValue aCPx, JsValue aCPy, JsValue aX, JsValue aY) {
+    this.currentPath.quadraticCurveTo(aCPx, aCPy, aX, aY);
+    return this;
+  }
+
+  ShapePath bezierCurveTo(JsValue aCP1x, JsValue aCP1y, JsValue aCP2x, JsValue aCP2y, JsValue aX, JsValue aY) {
+    this.currentPath.bezierCurveTo(aCP1x, aCP1y, aCP2x, aCP2y, aX, aY);
+    return this;
+  }
+
+  ShapePath splineThru(JsValue pts) {
+    this.currentPath.splineThru(pts);
+    return this;
+  }
+
+  JsValue toShapes() {
+    // Resolve fill-rule. Defaults to 'nonzero'.
+    JsValue style = this.userData.style;
+    JsValue fillRule = if (style.truthy()) { style.fillRule } else { style };
+    if (!fillRule.truthy()) fillRule = "nonzero";
+    if (fillRule !== "nonzero" && fillRule !== "evenodd") {
+      warn("Fill-rule \"" + fillRule + "\" is not supported, falling back to \"nonzero\".");
+      fillRule = "nonzero";
+    }
+    bool evenOdd = fillRule === "evenodd";
+
+    // One slot per usable sub-path (upstream's entries). Self-winding follows ShapeUtils: counter-clockwise
+    // (signed area > 0) contributes +1 at an interior point, clockwise -1.
+    JsValue subPaths = this.subPaths;
+    int cap = JS.assume(subPaths.length);
+    JsValue entryPath = [] as JsValue;
+    JsValue entryPoints = [] as JsValue;
+    Float64Array box = new Float64Array(cap * 4); // minX, minY, maxX, maxY
+    Float64Array interior = new Float64Array(cap * 2);
+    JsValue absArea = [] as JsValue;
+    Int32Array winding = new Int32Array(cap);
+    int n = 0;
+    JsValue order = [] as JsValue;
+
+    for (int s = 0; s < cap; s += 1) {
+      JsValue subPath = subPaths[s];
+      JsValue points = subPath.getPoints();
+      float np = points.length;
+      if (np < 3.0) continue;
+      float area = shapeArea(points);
+      if (area == 0.0) continue;
+
+      float minX = 1.0 / 0.0;
+      float minY = 1.0 / 0.0;
+      float maxX = -1.0 / 0.0;
+      float maxY = -1.0 / 0.0;
+      for (float i = 0.0; i < np; i += 1.0) {
+        JsValue p = points[i];
+        float px = JS.assume(p.x);
+        float py = JS.assume(p.y);
+        minX = minX.min(px);
+        minY = minY.min(py);
+        maxX = maxX.max(px);
+        maxY = maxY.max(py);
+      }
+      int b = n * 4;
+      box[b] = minX;
+      box[b + 1] = minY;
+      box[b + 2] = maxX;
+      box[b + 3] = maxY;
+
+      // Interior point (paper.js Path#getInteriorPoint): the bounding-box center, or if that is outside,
+      // the midpoint of the first two sorted crossings of a horizontal ray at the center's y.
+      float cx = 0.0;
+      float cy = 0.0;
+      if (!(maxX < minX || maxY < minY)) {
+        cx = (minX + maxX) * 0.5;
+        cy = (minY + maxY) * 0.5;
+      }
+      if (!pointInPolygon(cx, cy, points)) {
+        JsValue intercepts = [] as JsValue;
+        for (float i = 0.0; i < np; i += 1.0) {
+          JsValue a = points[i];
+          JsValue c = points[(i + 1.0) % np];
+          float ay = JS.assume(a.y);
+          float by = JS.assume(c.y);
+          // Half-open crossing rule: counts each vertex exactly once and skips horizontal edges.
+          if ((ay > cy) != (by > cy)) {
+            float ax = JS.assume(a.x);
+            float bx = JS.assume(c.x);
+            intercepts.push(ax + (cy - ay) * (bx - ax) / (by - ay));
+          }
+        }
+        if (intercepts.length > 1) {
+          intercepts.sort(((JsValue p, JsValue q) => p - q) as JsValue);
+          cx = ((intercepts[0] as float) + (intercepts[1] as float)) / 2.0;
+        }
+      }
+      interior[n * 2] = cx;
+      interior[n * 2 + 1] = cy;
+
+      entryPath.push(subPath);
+      entryPoints.push(points);
+      absArea.push(area.abs());
+      winding[n] = if (area < 0.0) { -1 } else { 1 };
+      order.push(n);
+      n += 1;
+    }
+
+    // Sort by area descending (same comparator through Array.prototype.sort, so ties and NaN order as
+    // upstream): any sub-path that could contain entry i sits before it. Port of paper.js reorientPaths().
+    order.sort(((JsValue p, JsValue q) => absArea[q] - absArea[p]) as JsValue);
+
+    // container: entry index or -1; role: 0 none, 1 outer, 2 hole; exclude: 1
+    Int32Array container = new Int32Array(cap);
+    Uint8Array exclude = new Uint8Array(cap);
+    Uint8Array role = new Uint8Array(cap);
+
+    // Walk processed entries from closest-in-size to largest, stopping at the innermost container; the
+    // container's winding accumulates into this entry's. An entry whose crossing doesn't flip insideness
+    // under the fill rule is a redundant overlap and is excluded.
+    for (int oi = 0; oi < n; oi += 1) {
+      int e = JS.assume(order[oi]);
+      int containerWinding = 0;
+      container[e] = -1;
+      for (int oj = oi - 1; oj >= 0; oj -= 1) {
+        int c = JS.assume(order[oj]);
+        int eb = e * 4;
+        int cb = c * 4;
+        if (!(box[cb] <= box[eb] && box[eb + 2] <= box[cb + 2] && box[cb + 1] <= box[eb + 1] && box[eb + 3] <= box[cb + 3])) continue;
+        if (!pointInPolygon(interior[e * 2], interior[e * 2 + 1], entryPoints[c])) continue;
+        container[e] = if (exclude[c] != 0) { container[c] } else { c };
+        containerWinding = winding[c];
+        winding[e] = winding[e] + containerWinding;
+        break;
+      }
+      int w = winding[e];
+      bool inside = if (evenOdd) { (w & 1) != 0 } else { w != 0 };
+      bool containerInside = if (evenOdd) { (containerWinding & 1) != 0 } else { containerWinding != 0 };
+      if (inside == containerInside) exclude[e] = 1;
+    }
+
+    // Classify retained entries: outer if no container or the container is a hole, else a hole of it.
+    for (int oi = 0; oi < n; oi += 1) {
+      int e = JS.assume(order[oi]);
+      if (exclude[e] != 0) continue;
+      int c = container[e];
+      role[e] = if (c == -1 || role[c] == 2) { 1 } else { 2 };
+    }
+
+    // Shapes for outers first, then holes attached to their container's Shape.
+    JsValue shapes = [] as JsValue;
+    JsValue shapeOf = [] as JsValue;
+    for (int oi = 0; oi < n; oi += 1) {
+      int e = JS.assume(order[oi]);
+      if (exclude[e] != 0 || role[e] != 1) continue;
+      Shape shape = new Shape(undefined);
+      shape.curves = entryPath[e].curves;
+      shapes.push(shape);
+      shapeOf[e] = shape;
+    }
+    for (int oi = 0; oi < n; oi += 1) {
+      int e = JS.assume(order[oi]);
+      if (exclude[e] != 0 || role[e] != 2) continue;
+      int c = container[e];
+      if (c == -1) continue;
+      JsValue shape = shapeOf[c];
+      if (!shape.truthy()) continue;
+      Path hole = new Path(undefined);
+      hole.curves = entryPath[e].curves;
+      shape.holes.push(hole);
+    }
+    return shapes;
+  }
+}
+export constructor ShapePath;
+
+// Point-in-polygon test, even-odd ray casting. Valid for simple (non self-intersecting) polygons.
+bool pointInPolygon(float px, float py, JsValue polygon) {
+  bool inside = false;
+  float n = polygon.length;
+  float j = n - 1.0;
+  for (float i = 0.0; i < n; i += 1.0) {
+    JsValue a = polygon[i];
+    JsValue b = polygon[j];
+    float ax = JS.assume(a.x);
+    float ay = JS.assume(a.y);
+    float by = JS.assume(b.y);
+    if ((ay > py) != (by > py)) {
+      float bx = JS.assume(b.x);
+      if (px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside;
+    }
+    j = i;
+  }
+  return inside;
+}

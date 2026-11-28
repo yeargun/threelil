@@ -2,6 +2,60 @@
 
 Decisions with their measurements, newest first within a section.
 
+## CurvePath, Path, Shape, ShapePath (round 3)
+
+**Public surface.** All four are public classes users build, subclass and serialise (FontLoader/SVGLoader and
+ExtrudeGeometry/ShapeGeometry consume them). Kept: class names, constructor `length` (Path/Shape take `points`
+with no default, so 1), prototype members and their `length`, instance key order, `type` strings, JSON shapes,
+the warning text, and every call upstream makes on user-visible values: curves in `curves` are called through
+the value (`getPoint`, `getLength`, `getPoints`, `equals`, `clone`, `toJSON`), `setFromPoints` and
+`absellipse` call `moveTo`/`lineTo` through the instance (a JS subclass overriding `lineTo` sees every call,
+checked in the differential), ShapePath forwards to `currentPath` dynamically. `fromJSON` looks the curve type up
+in a module object of the ten curve constructors (upstream's `import * as Curves`).
+
+**Native shape** (`src/extras/core/Paths.lil`, one module):
+
+- Path drawing commands build the curves directly (`new LineCurve(new Vector2(cp.x, cp.y), new Vector2(x, y))`
+  where upstream does `currentPoint.clone()`); `currentPoint` is a typed Vector2.
+- `absellipse` constructs EllipseCurve through the constructor value, so `undefined` arguments (`absarc(x, y, r)`)
+  take EllipseCurve's defaults as upstream.
+- Curve's `getPoints`/`getSpacedPoints`/`getLength`/`updateArcLengths` became `virtual` so CurvePath overrides
+  them. Their `divisions` default is `undefined` resolved in the body (5 for Curve, 12/40 for CurvePath): an
+  override must keep the base default, and `length` stays 0 as upstream.
+- `ShapePath.toShapes`: upstream builds one entry object per sub-path with a Box2, a Vector2 interior point, a
+  container reference and a string role, then a `Map` from entry to Shape. Here: bounding boxes and interior
+  points in `Float64Array`s, winding/container index in `Int32Array`, exclude/role (0 none, 1 outer, 2 hole) in
+  `Uint8Array`, shapes per entry in an index array. The area sort keeps `Array.prototype.sort` with upstream's
+  comparator on an index array (same comparator results, same TimSort order, NaN areas included); the ray
+  intercepts keep their JS sort too. Box2 isEmpty/getCenter/containsBox are written out on the scalars.
+
+**Known deviation.** A CurvePath that mixes 2D and 3D curves closes with a `LineCurve` holding a Vector3 (upstream
+picks the class from the start point). The 2D curves' fields are typed Vector2, so its `toJSON` writes two
+coordinates where upstream writes three. Mixed-dimension paths are invalid input; the differential keeps each
+random CurvePath to one dimension.
+
+**Evidence.** Upstream CurvePath/Path/Shape/ShapePath tests and the extras+geometries suites green (210/210)
+with the four files redirected. `test/differential/Paths.diff.mjs`: 2,500 sequences x 14 ops over random
+CurvePath/Path/Shape (every drawing command, arcs/ellipses with partial argument lists, setFromPoints,
+closePath including its throw on an empty path, all arc-length queries with and without targets, autoClose,
+holes, extractPoints, clone/copy/JSON round trips) and 2,500 x 8 over ShapePath (nested/overlapping/touching
+rectangles, quadratic circles, concave C shapes whose box centre is outside, random scribbles, bezier lobes;
+both fill rules plus unsupported/falsy ones): 55,000 operations, results and state equal with `Object.is`,
+console output equal, Math.random reseeded per op so Shape uuids match. V8 coverage of upstream's four files over
+the run: every block reached except one unreachable `continue`. Plus class shapes and a plain-JS Path subclass
+with a user Curve inside.
+
+**Speed** (prod effort 16, load average 25-30 on 12 cores, so about ±0.1): ShapePath.toShapes 120 nested
+sub-paths 0.80-0.93 (one run 1.13), Path getSpacedPoints(400) over mixed curves 0.91-0.93, Shape glyph build +
+extractPoints(12) 0.99-1.05. The glyph split: building 20 shapes 18.6 vs 18.1 us, extractPoints 78.3 vs 76.2 us;
+both are dominated by curve construction and `getPoints`, at parity within noise.
+
+**Size.** Bundle delta (same tree built with and without the four exports, Curve's virtual change included):
++7,744 raw / +2,233 gzip / +1,689 brotli. Upstream's four files through esbuild --minify: 7,215 / 2,338 / 2,160.
+Gzip wins by 105 B, brotli by 471 B; raw loses 529 B, of which about 110 B is the derived-constructor pre-fill
+(`this.curves=null;this.autoClose=null;...`, compiler issue 6) and about 210 B the curve-constructor table
+that upstream gets free from its namespace import.
+
 ## Curve + the ten curves + Interpolations (round 2)
 
 **Public surface.** `Curve` is a base class users subclass (`class MyCurve extends Curve { getPoint(t, target) }`)

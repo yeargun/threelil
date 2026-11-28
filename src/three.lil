@@ -334,6 +334,12 @@ export constructor LineCurve3;
 export constructor QuadraticBezierCurve;
 export constructor QuadraticBezierCurve3;
 export constructor SplineCurve;
+import { CurvePath, Path, Shape, ShapePath } from "./extras/core/Paths.lil";
+export { CurvePath, Path, Shape, ShapePath };
+export constructor CurvePath;
+export constructor Path;
+export constructor Shape;
+export constructor ShapePath;
 // --- end lane geometry ---
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";
