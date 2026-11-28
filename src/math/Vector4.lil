@@ -1,0 +1,298 @@
+// Port of src/math/Vector4.js (three r187).
+import { Math, Error, defineMethod, defineAccessor, iteratorKey } from "../host.lil";
+import { clamp } from "./MathUtils.lil";
+import { Matrix4 } from "./Matrix4.lil";
+
+export class Vector4 {
+  float x;
+  float y;
+  float z;
+  float w;
+
+  init(float x = 0.0, float y = 0.0, float z = 0.0, float w = 1.0) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.w = w;
+  }
+
+  Vector4 set(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  Vector4 setScalar(float scalar) { this.x = scalar; this.y = scalar; this.z = scalar; this.w = scalar; return this; }
+  Vector4 setX(float x) { this.x = x; return this; }
+  Vector4 setY(float y) { this.y = y; return this; }
+  Vector4 setZ(float z) { this.z = z; return this; }
+  Vector4 setW(float w) { this.w = w; return this; }
+
+  Vector4 setComponent(JsValue index, float value) {
+    if (JS.strictEqual(index, 0)) { this.x = value; }
+    else if (JS.strictEqual(index, 1)) { this.y = value; }
+    else if (JS.strictEqual(index, 2)) { this.z = value; }
+    else if (JS.strictEqual(index, 3)) { this.w = value; }
+    else { throw JS.construct(Error, "THREE.Vector4: index is out of range: " + index); }
+    return this;
+  }
+
+  float getComponent(JsValue index) {
+    if (JS.strictEqual(index, 0)) return this.x;
+    if (JS.strictEqual(index, 1)) return this.y;
+    if (JS.strictEqual(index, 2)) return this.z;
+    if (JS.strictEqual(index, 3)) return this.w;
+    throw JS.construct(Error, "THREE.Vector4: index is out of range: " + index);
+  }
+
+  Vector4 clone() {
+    Vector4 c = JS.assume(JS.construct(JS.get(this, "constructor"), this.x, this.y, this.z, this.w));
+    return c;
+  }
+
+  // `( v.w !== undefined ) ? v.w : 1`: a Vector3 copies with w = 1.
+  Vector4 copy(Vector4 v) {
+    this.x = v.x;
+    this.y = v.y;
+    this.z = v.z;
+    JsValue w = JS.get(v, "w");
+    this.w = if (JS.strictNotEqual(w, JS.undefined())) { JS.assume(w) } else { 1.0 };
+    return this;
+  }
+
+  Vector4 add(Vector4 v) { this.x += v.x; this.y += v.y; this.z += v.z; this.w += v.w; return this; }
+  Vector4 addScalar(float s) { this.x += s; this.y += s; this.z += s; this.w += s; return this; }
+  Vector4 addVectors(Vector4 a, Vector4 b) { this.x = a.x + b.x; this.y = a.y + b.y; this.z = a.z + b.z; this.w = a.w + b.w; return this; }
+  Vector4 addScaledVector(Vector4 v, float s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; this.w += v.w * s; return this; }
+  Vector4 sub(Vector4 v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; this.w -= v.w; return this; }
+  Vector4 subScalar(float s) { this.x -= s; this.y -= s; this.z -= s; this.w -= s; return this; }
+  Vector4 subVectors(Vector4 a, Vector4 b) { this.x = a.x - b.x; this.y = a.y - b.y; this.z = a.z - b.z; this.w = a.w - b.w; return this; }
+  Vector4 multiply(Vector4 v) { this.x *= v.x; this.y *= v.y; this.z *= v.z; this.w *= v.w; return this; }
+  Vector4 multiplyScalar(float scalar) { this.x *= scalar; this.y *= scalar; this.z *= scalar; this.w *= scalar; return this; }
+
+  Vector4 applyMatrix4(Matrix4 m) {
+    float x = this.x;
+    float y = this.y;
+    float z = this.z;
+    float w = this.w;
+    float[] e = m.elements;
+    this.x = e[0] * x + e[4] * y + e[8] * z + e[12] * w;
+    this.y = e[1] * x + e[5] * y + e[9] * z + e[13] * w;
+    this.z = e[2] * x + e[6] * y + e[10] * z + e[14] * w;
+    this.w = e[3] * x + e[7] * y + e[11] * z + e[15] * w;
+    return this;
+  }
+
+  Vector4 divide(Vector4 v) { this.x /= v.x; this.y /= v.y; this.z /= v.z; this.w /= v.w; return this; }
+  Vector4 divideScalar(float scalar) { return this.multiplyScalar(1.0 / scalar); }
+
+  // Reads q.x... through the property names (Quaternion's accessors, or a plain object).
+  Vector4 setAxisAngleFromQuaternion(JsValue q) {
+    float qw = JS.assume(JS.get(q, "w"));
+    this.w = 2.0 * qw.acos();
+    float s = (1.0 - qw * qw).sqrt();
+    if (s < 0.0001) {
+      this.x = 1.0;
+      this.y = 0.0;
+      this.z = 0.0;
+    } else {
+      float qx = JS.assume(JS.get(q, "x"));
+      float qy = JS.assume(JS.get(q, "y"));
+      float qz = JS.assume(JS.get(q, "z"));
+      this.x = qx / s;
+      this.y = qy / s;
+      this.z = qz / s;
+    }
+    return this;
+  }
+
+  Vector4 setAxisAngleFromRotationMatrix(Matrix4 m) {
+    float epsilon = 0.01;
+    float epsilon2 = 0.1;
+    float[] te = m.elements;
+    float m11 = te[0];
+    float m12 = te[4];
+    float m13 = te[8];
+    float m21 = te[1];
+    float m22 = te[5];
+    float m23 = te[9];
+    float m31 = te[2];
+    float m32 = te[6];
+    float m33 = te[10];
+
+    if ((m12 - m21).abs() < epsilon && (m13 - m31).abs() < epsilon && (m23 - m32).abs() < epsilon) {
+      if ((m12 + m21).abs() < epsilon2 && (m13 + m31).abs() < epsilon2 && (m23 + m32).abs() < epsilon2 &&
+          (m11 + m22 + m33 - 3.0).abs() < epsilon2) {
+        // this.set( 1, 0, 0, 0 ): zero angle, arbitrary axis
+        this.x = 1.0;
+        this.y = 0.0;
+        this.z = 0.0;
+        this.w = 0.0;
+        return this;
+      }
+      float angle = 3.141592653589793;
+      float xx = (m11 + 1.0) / 2.0;
+      float yy = (m22 + 1.0) / 2.0;
+      float zz = (m33 + 1.0) / 2.0;
+      float xy = (m12 + m21) / 4.0;
+      float xz = (m13 + m31) / 4.0;
+      float yz = (m23 + m32) / 4.0;
+      float x = 0.0;
+      float y = 0.0;
+      float z = 0.0;
+      if (xx > yy && xx > zz) {
+        if (xx < epsilon) {
+          x = 0.0;
+          y = 0.707106781;
+          z = 0.707106781;
+        } else {
+          x = xx.sqrt();
+          y = xy / x;
+          z = xz / x;
+        }
+      } else if (yy > zz) {
+        if (yy < epsilon) {
+          x = 0.707106781;
+          y = 0.0;
+          z = 0.707106781;
+        } else {
+          y = yy.sqrt();
+          x = xy / y;
+          z = yz / y;
+        }
+      } else {
+        if (zz < epsilon) {
+          x = 0.707106781;
+          y = 0.707106781;
+          z = 0.0;
+        } else {
+          z = zz.sqrt();
+          x = xz / z;
+          y = yz / z;
+        }
+      }
+      // this.set( x, y, z, angle ): 180 degree rotation
+      this.x = x;
+      this.y = y;
+      this.z = z;
+      this.w = angle;
+      return this;
+    }
+
+    float s = ((m32 - m23) * (m32 - m23) + (m13 - m31) * (m13 - m31) + (m21 - m12) * (m21 - m12)).sqrt();
+    if (s.abs() < 0.001) s = 1.0;
+    this.x = (m32 - m23) / s;
+    this.y = (m13 - m31) / s;
+    this.z = (m21 - m12) / s;
+    this.w = ((m11 + m22 + m33 - 1.0) / 2.0).acos();
+    return this;
+  }
+
+  Vector4 setFromMatrixPosition(Matrix4 m) {
+    float[] e = m.elements;
+    this.x = e[12];
+    this.y = e[13];
+    this.z = e[14];
+    this.w = e[15];
+    return this;
+  }
+
+  Vector4 min(Vector4 v) { this.x = this.x.min(v.x); this.y = this.y.min(v.y); this.z = this.z.min(v.z); this.w = this.w.min(v.w); return this; }
+  Vector4 max(Vector4 v) { this.x = this.x.max(v.x); this.y = this.y.max(v.y); this.z = this.z.max(v.z); this.w = this.w.max(v.w); return this; }
+
+  Vector4 clamp(Vector4 min, Vector4 max) {
+    this.x = clamp(this.x, min.x, max.x);
+    this.y = clamp(this.y, min.y, max.y);
+    this.z = clamp(this.z, min.z, max.z);
+    this.w = clamp(this.w, min.w, max.w);
+    return this;
+  }
+
+  Vector4 clampScalar(float minVal, float maxVal) {
+    this.x = clamp(this.x, minVal, maxVal);
+    this.y = clamp(this.y, minVal, maxVal);
+    this.z = clamp(this.z, minVal, maxVal);
+    this.w = clamp(this.w, minVal, maxVal);
+    return this;
+  }
+
+  Vector4 clampLength(float min, float max) {
+    float length = this.length();
+    return this.divideScalar(orOne(length)).multiplyScalar(clamp(length, min, max));
+  }
+
+  Vector4 floor() { this.x = this.x.floor(); this.y = this.y.floor(); this.z = this.z.floor(); this.w = this.w.floor(); return this; }
+  Vector4 ceil() { this.x = this.x.ceil(); this.y = this.y.ceil(); this.z = this.z.ceil(); this.w = this.w.ceil(); return this; }
+  Vector4 round() { this.x = this.x.round(); this.y = this.y.round(); this.z = this.z.round(); this.w = this.w.round(); return this; }
+  Vector4 roundToZero() { this.x = Math.trunc(this.x); this.y = Math.trunc(this.y); this.z = Math.trunc(this.z); this.w = Math.trunc(this.w); return this; }
+  Vector4 negate() { this.x = -this.x; this.y = -this.y; this.z = -this.z; this.w = -this.w; return this; }
+
+  float dot(Vector4 v) { return this.x * v.x + this.y * v.y + this.z * v.z + this.w * v.w; }
+  float lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w; }
+  float length() { return (this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w).sqrt(); }
+  float manhattanLength() { return this.x.abs() + this.y.abs() + this.z.abs() + this.w.abs(); }
+  Vector4 normalize() { return this.divideScalar(orOne(this.length())); }
+  Vector4 setLength(float length) { return this.normalize().multiplyScalar(length); }
+
+  Vector4 lerp(Vector4 v, float alpha) {
+    this.x += (v.x - this.x) * alpha;
+    this.y += (v.y - this.y) * alpha;
+    this.z += (v.z - this.z) * alpha;
+    this.w += (v.w - this.w) * alpha;
+    return this;
+  }
+
+  Vector4 lerpVectors(Vector4 v1, Vector4 v2, float alpha) {
+    this.x = v1.x + (v2.x - v1.x) * alpha;
+    this.y = v1.y + (v2.y - v1.y) * alpha;
+    this.z = v1.z + (v2.z - v1.z) * alpha;
+    this.w = v1.w + (v2.w - v1.w) * alpha;
+    return this;
+  }
+
+  bool equals(Vector4 v) { return v.x == this.x && v.y == this.y && v.z == this.z && v.w == this.w; }
+
+  Vector4 fromArray(JsValue array, float offset = 0.0) {
+    this.x = JS.assume(array[offset]);
+    this.y = JS.assume(array[offset + 1.0]);
+    this.z = JS.assume(array[offset + 2.0]);
+    this.w = JS.assume(array[offset + 3.0]);
+    return this;
+  }
+
+  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+    array[offset] = this.x;
+    array[offset + 1.0] = this.y;
+    array[offset + 2.0] = this.z;
+    array[offset + 3.0] = this.w;
+    return array;
+  }
+
+  Vector4 fromBufferAttribute(JsValue attribute, JsValue index) {
+    this.x = JS.assume(JS.invoke(attribute, "getX", index));
+    this.y = JS.assume(JS.invoke(attribute, "getY", index));
+    this.z = JS.assume(JS.invoke(attribute, "getZ", index));
+    this.w = JS.assume(JS.invoke(attribute, "getW", index));
+    return this;
+  }
+
+  Vector4 random() { this.x = Math.random(); this.y = Math.random(); this.z = Math.random(); this.w = Math.random(); return this; }
+}
+export constructor Vector4;
+
+// `length || 1`: 0 and NaN become 1.
+float orOne(float v) {
+  return if (v == 0.0 || v != v) { 1.0 } else { v };
+}
+
+generator float components(Vector4 v) {
+  yield v.x;
+  yield v.y;
+  yield v.z;
+  yield v.w;
+}
+
+JsValue proto = JS.get(Vector4, "prototype");
+JS.set(proto, "isVector4", true);
+defineAccessor(proto, "width",
+  JS.method0((JsValue self) => JS.get(self, "z")),
+  JS.method1((JsValue self, JsValue value) => { JS.set(self, "z", value); return JS.undefined(); }));
+defineAccessor(proto, "height",
+  JS.method0((JsValue self) => JS.get(self, "w")),
+  JS.method1((JsValue self, JsValue value) => { JS.set(self, "w", value); return JS.undefined(); }));
+defineMethod(proto, iteratorKey(), JS.method0((JsValue self) => { Vector4 v = JS.assume(self); return components(v); }));

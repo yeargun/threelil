@@ -23,7 +23,7 @@ if (only.length) files = files.filter((f) => only.some((o) => f.includes(o)));
 
 const args = baselineMode ? ['--no-warnings'] : ['--no-warnings', '--import', join(root, 'test/register-loader.mjs')];
 mkdirSync(join(root, 'test-output'), { recursive: true });
-const resultsPath = join(root, 'test-output', baselineMode ? 'upstream-baseline-run.json' : 'upstream-run.json');
+const resultsPath = join(root, 'test-output', baselineMode ? 'upstream-baseline-run.json' : `upstream-run-${process.pid}.json`);
 execFileSync(process.execPath, [...args, join(root, 'test/upstream-runner.mjs'), ...files],
   { cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, THREELIL_RESULTS: resultsPath } });
 const run = JSON.parse(readFileSync(resultsPath, 'utf8'));
@@ -51,6 +51,6 @@ if (baselineMode) {
   for (const [f, e] of Object.entries(run.loadErrors)) console.log('load error', f, e);
   for (const d of diffs.slice(0, 50)) console.log(JSON.stringify(d));
   console.log(diffs.length ? `${diffs.length} tests differ from upstream` : 'same pass/fail list as upstream');
-  writeFileSync(join(root, 'test-output/upstream-diff.json'), JSON.stringify({ summary, diffs }, null, 1));
+  writeFileSync(join(root, only.length ? `test-output/upstream-diff-${process.pid}.json` : 'test-output/upstream-diff.json'), JSON.stringify({ summary, diffs }, null, 1));
   process.exitCode = diffs.length ? 1 : 0;
 }

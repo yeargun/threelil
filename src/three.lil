@@ -1,5 +1,18 @@
 // Public entry: the `three` module API. Converted files are exported from LilScript;
 // the rest is still upstream (see PORT_STATUS.md) until every file is converted.
 import { Vector2 } from "./math/Vector2.lil";
-export { Vector2 };
+import { Vector3 } from "./math/Vector3.lil";
+import { Vector4 } from "./math/Vector4.lil";
+import { Quaternion } from "./math/Quaternion.lil";
+import { Euler } from "./math/Euler.lil";
+import { Matrix3 } from "./math/Matrix3.lil";
+import { Matrix4 } from "./math/Matrix4.lil";
+import { MathUtils } from "./math/MathUtils.lil";
+export { Vector2, Vector3, Vector4, Quaternion, Euler, Matrix3, Matrix4, MathUtils };
 export constructor Vector2;
+export constructor Vector3;
+export constructor Vector4;
+export constructor Quaternion;
+export constructor Euler;
+export constructor Matrix3;
+export constructor Matrix4;

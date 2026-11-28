@@ -38,3 +38,55 @@ language's contract, but for a *published* class the prototype is public ABI tha
 patch. Wanted: a declaration (e.g. `open` method) meaning "dispatch through the prototype". Workaround:
 `JS.invoke(n, "raycast", a)` plus `JS.assume` on the result at override points (docs/design.md,
 Dispatch rule).
+
+## 4. Module-level bindings emitted as `let` make hot helper calls 1.4–3× slower in V8 (Node 26)
+
+The JS backend emits module helpers, classes and scratch objects as one `let a=…,b=…,C=class …` list,
+with class methods calling helpers declared later in the list (`getNormalMatrix(a){return m(l(i(this,a)))}`).
+V8 (Node 26.13) does not optimize calls through such `let` context slots as well as through `var`,
+`function` or class declarations. Pure-JS repro (scratch, 1e6 calls of a 2-deep helper chain):
+
+```js
+let h = (a, b, c, d) => { let k = a.e; k[0] = b; k[1] = c; k[2] = d; return a; },
+    i = (a, b) => { let c = b.e; h(a, c[0], c[4], c[8]); return a; };
+class M { constructor() { this.e = [1,0,0,0,1,0,0,0,1]; } g(m) { return i(this, m); } }
+```
+
+`let` 6.1–6.3 ms; the same with `const` separate statements 4.3 ms, `var` 4.1 ms, `function h(){}` 4.1 ms,
+methods calling `this.set` 4.1 ms. On threelil's build (math core, round 2), rewriting the 7 top-level
+`let` lists of dist/three.module.js to `var` (no other change): `Matrix3.setFromMatrix4` 0.072 → 0.026 ms
+per 20k calls (upstream 0.024), `Vector3.applyMatrix4/normalize` ratio vs upstream 1.32 → 0.96. Same
+bytes. Wanted: `var` (or hoisted `function`) for module bindings that are never read before
+initialization, or a declared speed objective that picks it. No workaround in the port (emission).
+
+## 5. Second `extern ... Math;` in another module conflicts
+
+`extern MathHost Math;` lives in `src/host.lil`; any other module declaring `extern X Math;` (with a
+different extern class, to reach `Math.asin`, `Math.pow`, `Math.imul`) fails with "conflicting extern
+contracts for `Math`", and with host's `Math` in scope the builtin `Math` intrinsics are gone
+("unknown identifier `Math`"). Floats have `acos` but no `asin`/`pow`. Workaround: MathUtils.lil reaches
+them through `extern GlobalHost globalThis` and exports `mathAsin`; the cleanup is to grow `MathHost`
+in host.lil.
+
+## 6. Module values declared after a class cannot be read in its methods
+
+```lil
+export class M { float v = 0.0; init() {} float twice() { return _m.v * 2.0; } }
+export constructor M;
+M _m = new M();   // error: cannot read `_m` before its declaration (in twice)
+```
+
+Upstream declares scratch objects (`_v1`, `_m1`) after the class; methods run later. Workaround: declare
+them above the class (the emitted code is correct).
+
+## 7. Optional parameters without a default (arity)
+
+`fn.length` counts parameters before the first default, so `Matrix4`'s 16 optional constructor arguments
+(`length === 16` upstream) must be required `JsValue` parameters, and LilScript code then cannot write
+`new Matrix4()`. Workaround: exported `newMatrix4()` / `newMatrix3()` factories. Wanted: an optional
+parameter (`JsValue? n11`) that counts toward `length` and may be omitted.
+
+## 8. `JS.isFalse(x)` is `x === false`, not falsiness
+
+Easy to misread as a truthiness test (`reversedDepth = 0`, `makeTranslation(number)` differed). The port
+uses `bool b = JS.assume(v); if (b)`, which emits plain JS truthiness. Documentation gap more than a bug.

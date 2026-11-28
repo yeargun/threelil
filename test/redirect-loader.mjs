@@ -20,18 +20,35 @@ for (const [file, names] of Object.entries(upstreamExports)) {
     redirected.set(pathToFileURL(resolvePath(root, 'vendor/three', file)).href, names);
   }
 }
+// Namespace modules: upstream exports functions both by name and as one object (`MathUtils`). threelil
+// publishes the object only (as `three` does); the named exports resolve to its properties, and names
+// the object lacks (internal helpers such as getNormalizationScale) come from upstream's own file.
+const namespaces = { 'src/math/MathUtils.js': 'MathUtils' };
+const namespaced = new Map();
+for (const [file, ns] of Object.entries(namespaces)) {
+  if (provided.has(ns) && !redirected.has(pathToFileURL(resolvePath(root, 'vendor/three', file)).href)) {
+    namespaced.set(pathToFileURL(resolvePath(root, 'vendor/three', file)).href, { ns, names: upstreamExports[file] });
+  }
+}
 if (process.env.THREELIL_LIST_REDIRECTS) console.error('redirected:', [...redirected.keys()].map((u) => relative(root, fileURLToPath(u))).join(' '));
 
 export async function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith('threelil-shim:')) return { url: specifier, shortCircuit: true };
   if (context.parentURL?.startsWith('file:') && specifier.startsWith('.')) {
     const url = new URL(specifier, context.parentURL).href;
-    if (redirected.has(url)) return { url: 'threelil-shim:' + url, shortCircuit: true };
+    if (redirected.has(url) || namespaced.has(url)) return { url: 'threelil-shim:' + url, shortCircuit: true };
   }
   return nextResolve(specifier, context);
 }
 
 export async function load(url, context, nextLoad) {
+  if (url.startsWith('threelil-shim:') && namespaced.has(url.slice('threelil-shim:'.length))) {
+    const original = url.slice('threelil-shim:'.length);
+    const { ns, names } = namespaced.get(original);
+    const lines = [`import { ${ns} as __ns } from ${JSON.stringify(artifactUrl)};`, `import * as __up from ${JSON.stringify(original + '?upstream')};`];
+    for (const n of names) lines.push(n === ns ? `export { __ns as ${ns} };` : `export const ${n} = ${JSON.stringify(n)} in __ns ? __ns.${n} : __up.${n};`);
+    return { format: 'module', shortCircuit: true, source: lines.join('\n') };
+  }
   if (url.startsWith('threelil-shim:')) {
     const names = redirected.get(url.slice('threelil-shim:'.length));
     return { format: 'module', shortCircuit: true, source: `export { ${names.join(', ')} } from ${JSON.stringify(artifactUrl)};` };

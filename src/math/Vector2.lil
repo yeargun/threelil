@@ -1,6 +1,7 @@
 // Port of src/math/Vector2.js (three r187).
 import { Math, Error, defineMethod, defineAccessor, iteratorKey } from "../host.lil";
 import { clamp } from "./MathUtils.lil";
+import { Matrix3 } from "./Matrix3.lil";
 
 export class Vector2 {
   float x;
@@ -47,14 +48,12 @@ export class Vector2 {
   Vector2 divide(Vector2 v) { this.x /= v.x; this.y /= v.y; return this; }
   Vector2 divideScalar(float scalar) { return this.multiplyScalar(1.0 / scalar); }
 
-  Vector2 applyMatrix3(JsValue m) {
+  Vector2 applyMatrix3(Matrix3 m) {
     float x = this.x;
     float y = this.y;
-    JsValue e = JS.get(m, "elements");
-    float e0 = JS.assume(e[0]); float e1 = JS.assume(e[1]); float e3 = JS.assume(e[3]);
-    float e4 = JS.assume(e[4]); float e6 = JS.assume(e[6]); float e7 = JS.assume(e[7]);
-    this.x = e0 * x + e3 * y + e6;
-    this.y = e1 * x + e4 * y + e7;
+    float[] e = m.elements;
+    this.x = e[0] * x + e[3] * y + e[6];
+    this.y = e[1] * x + e[4] * y + e[7];
     return this;
   }
 

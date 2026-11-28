@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 0 | 0 |
-| converted | 1 | 18,289 |
-| todo | 386 | 2,208,921 |
+| converted | 8 | 169,399 |
+| todo | 379 | 2,057,811 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -175,25 +175,25 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/math/Color.js` | 26,003 | todo |  |
 | `src/math/ColorManagement.js` | 5,042 | todo |  |
 | `src/math/Cylindrical.js` | 2,601 | todo |  |
-| `src/math/Euler.js` | 9,275 | todo |  |
+| `src/math/Euler.js` | 9,275 | converted | 1334 upstream unit tests, same list as upstream (Euler.tests.js 18/18, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/Frustum.js` | 8,165 | todo |  |
 | `src/math/FrustumArray.js` | 5,516 | todo |  |
 | `src/math/Interpolant.js` | 6,138 | todo |  |
 | `src/math/Line3.js` | 7,928 | todo |  |
-| `src/math/MathUtils.js` | 22,261 | todo |  |
+| `src/math/MathUtils.js` | 22,261 | converted | 1334 upstream unit tests, same list as upstream (MathUtils.tests.js 18/18, every importer redirected); 24,000 differential steps bit-equal; named exports via `MathUtils` object (loader namespace shim), `getNormalizationScale` internal |
 | `src/math/Matrix2.js` | 2,959 | todo |  |
-| `src/math/Matrix3.js` | 14,247 | todo |  |
-| `src/math/Matrix4.js` | 33,863 | todo |  |
+| `src/math/Matrix3.js` | 14,247 | converted | 1334 upstream unit tests, same list as upstream (Matrix3.tests.js 20/20, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
+| `src/math/Matrix4.js` | 33,863 | converted | 1334 upstream unit tests, same list as upstream (Matrix4.tests.js 36/36, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/Plane.js` | 9,836 | todo |  |
-| `src/math/Quaternion.js` | 20,496 | todo |  |
+| `src/math/Quaternion.js` | 20,496 | converted | 1334 upstream unit tests, same list as upstream (Quaternion.tests.js 37/37, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/Ray.js` | 17,568 | todo |  |
 | `src/math/Sphere.js` | 8,846 | todo |  |
 | `src/math/Spherical.js` | 3,095 | todo |  |
 | `src/math/SphericalHarmonics3.js` | 7,921 | todo |  |
 | `src/math/Triangle.js` | 15,230 | todo |  |
 | `src/math/Vector2.js` | 18,289 | converted | 1334 upstream unit tests, same list as upstream (Vector2.tests.js and every importer redirected); 24,000 differential steps bit-equal; prototype shape equal |
-| `src/math/Vector3.js` | 28,211 | todo |  |
-| `src/math/Vector4.js` | 22,757 | todo |  |
+| `src/math/Vector3.js` | 28,211 | converted | 1334 upstream unit tests, same list as upstream (Vector3.tests.js 48/48, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
+| `src/math/Vector4.js` | 22,757 | converted | 1334 upstream unit tests, same list as upstream (Vector4.tests.js 35/35, every importer redirected); 24,000 differential steps bit-equal; prototype/static shape equal |
 | `src/math/interpolants/BezierInterpolant.js` | 3,015 | todo |  |
 | `src/math/interpolants/CubicInterpolant.js` | 3,315 | todo |  |
 | `src/math/interpolants/DiscreteInterpolant.js` | 831 | todo |  |

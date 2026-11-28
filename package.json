@@ -12,6 +12,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --dev",
     "status": "node scripts/port-status.mjs",
     "test": "npm run test:upstream && npm run test:differential",
     "test:upstream": "node scripts/test-upstream.mjs",

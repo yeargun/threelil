@@ -1,0 +1,289 @@
+// Port of src/math/Matrix3.js (three r187).
+import { Error } from "../host.lil";
+import { Vector3 } from "./Vector3.lil";
+import { Matrix4 } from "./Matrix4.lil";
+
+extern JsValue console;
+
+// `new Matrix3()` for LilScript callers: the constructor keeps upstream arity (9, no defaults).
+export Matrix3 newMatrix3() {
+  return new Matrix3(JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined(),
+    JS.undefined(), JS.undefined(), JS.undefined(), JS.undefined());
+}
+
+Matrix3 _m3 = newMatrix3();
+
+export class Matrix3 {
+  float[] elements = [
+    1.0, 0.0, 0.0,
+    0.0, 1.0, 0.0,
+    0.0, 0.0, 1.0
+  ];
+
+  init(JsValue n11, JsValue n12, JsValue n13, JsValue n21, JsValue n22, JsValue n23, JsValue n31, JsValue n32, JsValue n33) {
+    if (!JS.isUndefined(n11)) {
+      this.set(JS.assume(n11), JS.assume(n12), JS.assume(n13), JS.assume(n21), JS.assume(n22), JS.assume(n23),
+        JS.assume(n31), JS.assume(n32), JS.assume(n33));
+    }
+  }
+
+  Matrix3 set(float n11, float n12, float n13, float n21, float n22, float n23, float n31, float n32, float n33) {
+    float[] te = this.elements;
+    te[0] = n11; te[1] = n21; te[2] = n31;
+    te[3] = n12; te[4] = n22; te[5] = n32;
+    te[6] = n13; te[7] = n23; te[8] = n33;
+    return this;
+  }
+
+  Matrix3 identity() {
+    this.set(
+      1.0, 0.0, 0.0,
+      0.0, 1.0, 0.0,
+      0.0, 0.0, 1.0);
+    return this;
+  }
+
+  Matrix3 copy(Matrix3 m) {
+    float[] te = this.elements;
+    float[] me = m.elements;
+    te[0] = me[0]; te[1] = me[1]; te[2] = me[2];
+    te[3] = me[3]; te[4] = me[4]; te[5] = me[5];
+    te[6] = me[6]; te[7] = me[7]; te[8] = me[8];
+    return this;
+  }
+
+  Matrix3 extractBasis(Vector3 xAxis, Vector3 yAxis, Vector3 zAxis) {
+    xAxis.setFromMatrix3Column(this, 0.0);
+    yAxis.setFromMatrix3Column(this, 1.0);
+    zAxis.setFromMatrix3Column(this, 2.0);
+    return this;
+  }
+
+  Matrix3 setFromMatrix4(Matrix4 m) {
+    float[] me = m.elements;
+    this.set(
+      me[0], me[4], me[8],
+      me[1], me[5], me[9],
+      me[2], me[6], me[10]);
+    return this;
+  }
+
+  Matrix3 multiply(Matrix3 m) { return this.multiplyMatrices(this, m); }
+  Matrix3 premultiply(Matrix3 m) { return this.multiplyMatrices(m, this); }
+
+  Matrix3 multiplyMatrices(Matrix3 a, Matrix3 b) {
+    float[] ae = a.elements;
+    float[] be = b.elements;
+    float[] te = this.elements;
+
+    float a11 = ae[0]; float a12 = ae[3]; float a13 = ae[6];
+    float a21 = ae[1]; float a22 = ae[4]; float a23 = ae[7];
+    float a31 = ae[2]; float a32 = ae[5]; float a33 = ae[8];
+
+    float b11 = be[0]; float b12 = be[3]; float b13 = be[6];
+    float b21 = be[1]; float b22 = be[4]; float b23 = be[7];
+    float b31 = be[2]; float b32 = be[5]; float b33 = be[8];
+
+    te[0] = a11 * b11 + a12 * b21 + a13 * b31;
+    te[3] = a11 * b12 + a12 * b22 + a13 * b32;
+    te[6] = a11 * b13 + a12 * b23 + a13 * b33;
+
+    te[1] = a21 * b11 + a22 * b21 + a23 * b31;
+    te[4] = a21 * b12 + a22 * b22 + a23 * b32;
+    te[7] = a21 * b13 + a22 * b23 + a23 * b33;
+
+    te[2] = a31 * b11 + a32 * b21 + a33 * b31;
+    te[5] = a31 * b12 + a32 * b22 + a33 * b32;
+    te[8] = a31 * b13 + a32 * b23 + a33 * b33;
+
+    return this;
+  }
+
+  Matrix3 multiplyScalar(float s) {
+    float[] te = this.elements;
+    te[0] *= s; te[3] *= s; te[6] *= s;
+    te[1] *= s; te[4] *= s; te[7] *= s;
+    te[2] *= s; te[5] *= s; te[8] *= s;
+    return this;
+  }
+
+  float determinant() {
+    float[] te = this.elements;
+    float a = te[0]; float b = te[1]; float c = te[2];
+    float d = te[3]; float e = te[4]; float f = te[5];
+    float g = te[6]; float h = te[7]; float i = te[8];
+    return a * e * i - a * f * h - b * d * i + b * f * g + c * d * h - c * e * g;
+  }
+
+  Matrix3 invert() {
+    float[] te = this.elements;
+    float n11 = te[0]; float n21 = te[1]; float n31 = te[2];
+    float n12 = te[3]; float n22 = te[4]; float n32 = te[5];
+    float n13 = te[6]; float n23 = te[7]; float n33 = te[8];
+
+    float t11 = n33 * n22 - n32 * n23;
+    float t12 = n32 * n13 - n33 * n12;
+    float t13 = n23 * n12 - n22 * n13;
+
+    float det = n11 * t11 + n21 * t12 + n31 * t13;
+
+    if (det == 0.0) return this.set(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+
+    float detInv = 1.0 / det;
+
+    te[0] = t11 * detInv;
+    te[1] = (n31 * n23 - n33 * n21) * detInv;
+    te[2] = (n32 * n21 - n31 * n22) * detInv;
+
+    te[3] = t12 * detInv;
+    te[4] = (n33 * n11 - n31 * n13) * detInv;
+    te[5] = (n31 * n12 - n32 * n11) * detInv;
+
+    te[6] = t13 * detInv;
+    te[7] = (n21 * n13 - n23 * n11) * detInv;
+    te[8] = (n22 * n11 - n21 * n12) * detInv;
+
+    return this;
+  }
+
+  Matrix3 transpose() {
+    float[] m = this.elements;
+    float tmp = m[1]; m[1] = m[3]; m[3] = tmp;
+    tmp = m[2]; m[2] = m[6]; m[6] = tmp;
+    tmp = m[5]; m[5] = m[7]; m[7] = tmp;
+    return this;
+  }
+
+  Matrix3 getNormalMatrix(Matrix4 matrix4) {
+    return this.setFromMatrix4(matrix4).invert().transpose();
+  }
+
+  Matrix3 transposeIntoArray(JsValue r) {
+    float[] m = this.elements;
+    r[0] = m[0];
+    r[1] = m[3];
+    r[2] = m[6];
+    r[3] = m[1];
+    r[4] = m[4];
+    r[5] = m[7];
+    r[6] = m[2];
+    r[7] = m[5];
+    r[8] = m[8];
+    return this;
+  }
+
+  Matrix3 setUvTransform(float tx, float ty, float sx, float sy, float rotation, float cx, float cy) {
+    float c = rotation.cos();
+    float s = rotation.sin();
+    this.set(
+      sx * c, sx * s, -sx * (c * cx + s * cy) + cx + tx,
+      -sy * s, sy * c, -sy * (-s * cx + c * cy) + cy + ty,
+      0.0, 0.0, 1.0);
+    return this;
+  }
+
+  Matrix3 scale(float sx, float sy) {
+    warnOnce("Matrix3: .scale() is deprecated. Use .makeScale() instead.");
+    this.premultiply(_m3.makeScale(sx, sy));
+    return this;
+  }
+
+  Matrix3 rotate(float theta) {
+    warnOnce("Matrix3: .rotate() is deprecated. Use .makeRotation() instead.");
+    this.premultiply(_m3.makeRotation(-theta));
+    return this;
+  }
+
+  Matrix3 translate(float tx, float ty) {
+    warnOnce("Matrix3: .translate() is deprecated. Use .makeTranslation() instead.");
+    this.premultiply(_m3.makeTranslation(JS.assume(tx), ty));
+    return this;
+  }
+
+  Matrix3 makeTranslation(JsValue x, float y) {
+    bool isVector = JS.assume(JS.get(x, "isVector2"));
+    if (isVector) {
+      float vx = JS.assume(JS.get(x, "x"));
+      float vy = JS.assume(JS.get(x, "y"));
+      this.set(
+        1.0, 0.0, vx,
+        0.0, 1.0, vy,
+        0.0, 0.0, 1.0);
+    } else {
+      float sx = JS.assume(x);
+      this.set(
+        1.0, 0.0, sx,
+        0.0, 1.0, y,
+        0.0, 0.0, 1.0);
+    }
+    return this;
+  }
+
+  Matrix3 makeRotation(float theta) {
+    float c = theta.cos();
+    float s = theta.sin();
+    this.set(
+      c, -s, 0.0,
+      s, c, 0.0,
+      0.0, 0.0, 1.0);
+    return this;
+  }
+
+  Matrix3 makeScale(float x, float y) {
+    this.set(
+      x, 0.0, 0.0,
+      0.0, y, 0.0,
+      0.0, 0.0, 1.0);
+    return this;
+  }
+
+  bool equals(Matrix3 matrix) {
+    float[] te = this.elements;
+    float[] me = matrix.elements;
+    for (int i = 0; i < 9; i++) {
+      if (te[i] != me[i]) return false;
+    }
+    return true;
+  }
+
+  Matrix3 fromArray(JsValue array, float offset = 0.0) {
+    float[] te = this.elements;
+    for (int i = 0; i < 9; i++) {
+      te[i] = JS.assume(array[i + offset]);
+    }
+    return this;
+  }
+
+  JsValue toArray(JsValue array = JS.array(), float offset = 0.0) {
+    float[] te = this.elements;
+    array[offset] = te[0];
+    array[offset + 1.0] = te[1];
+    array[offset + 2.0] = te[2];
+
+    array[offset + 3.0] = te[3];
+    array[offset + 4.0] = te[4];
+    array[offset + 5.0] = te[5];
+
+    array[offset + 6.0] = te[6];
+    array[offset + 7.0] = te[7];
+    array[offset + 8.0] = te[8];
+    return array;
+  }
+
+  Matrix3 clone() {
+    Matrix3 c = JS.assume(JS.construct(JS.get(this, "constructor")));
+    return c.fromArray(this.elements);
+  }
+}
+export constructor Matrix3;
+
+
+// utils.js warnOnce: one console.warn per distinct message, prefixed with 'THREE.'.
+JsValue _warnCache = JS.object();
+void warnOnce(string message) {
+  if (JS.in(message, _warnCache)) return;
+  JS.set(_warnCache, message, true);
+  JS.invoke(console, "warn", "THREE." + message);
+}
+
+JS.set(JS.get(Matrix3, "prototype"), "isMatrix3", true);

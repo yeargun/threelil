@@ -65,3 +65,31 @@ their class is converted; then they take the LilScript class type.
 - `npm run test:differential`: random operation sequences through upstream and threelil classes,
   every number compared with `Object.is` after every step, plus prototype names, descriptors and arity.
 - Browser runs of the unit page and the rendering suite come later (puppeteer, own Chrome).
+
+## Math core (round 2): Vector3/4, Quaternion, Euler, Matrix3/4, MathUtils
+
+Converted by three parallel agents against a shared machine-wide compiler lock (`scripts/build.mjs`,
+`--dev` for iteration). Cyclic imports between the class files link fine. Choices:
+
+- `Matrix3`/`Matrix4` constructors keep upstream arity (9/16) with required `JsValue` parameters;
+  LilScript callers use `newMatrix3()`/`newMatrix4()` (compiler issue 7).
+- Quaternion/Euler keep `_x/_y/_z/_w/_order` fields and install the `x/y/z/w/order` accessors;
+  `_onChangeCallback` is a prototype method as upstream; statics (`slerpFlat`,
+  `multiplyQuaternionsFlat`, `Euler.DEFAULT_ORDER`) set on the constructor with upstream descriptors.
+- Arguments that users pass as plain objects (`applyQuaternion({x,y,z,w})`, `makeRotationFromEuler`)
+  are read through the property names upstream reads.
+- Warnings go to `console.warn('THREE.' + msg)` directly (same output as upstream's `warn`), and
+  `warnOnce` keeps its own cache until `src/utils.js` is converted; `setConsoleFunction` is not yet
+  honoured by converted files.
+- MathUtils publishes the `MathUtils` object (as `three` does) and typed module functions for internal
+  static calls. `test/redirect-loader.mjs` maps MathUtils.js named exports to the object's properties.
+
+Size (production build, effort 13, math core + Vector2): 42,019 B raw, 12,211 gzip, 9,707 brotli.
+
+Speed (`node benchmarks/run.mjs math`, Node 26.13, ms per batch, median of 5 alternating processes,
+upstream = `build/three.module.js`): Matrix4 multiply 0.98, invert 1.00, compose/decompose 1.01,
+Euler<->Quaternion 1.00, slerp 1.03, applyQuaternion 1.06, Vector3 add/scale/dot 1.10,
+applyMatrix4/normalize 1.32, lookAt/makePerspective 1.42, Matrix3 getNormalMatrix 1.43 (threelil/upstream).
+The losses trace to module-level `let` bindings (compiler issue 4): the same build with its top-level
+`let` rewritten to `var` gives applyMatrix4/normalize 0.96 and setFromMatrix4 at upstream speed;
+lookAt (1.26) and getNormalMatrix (1.40) still lose after that and are the next thing to profile.
