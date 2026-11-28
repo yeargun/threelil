@@ -139,8 +139,10 @@ export constructor AudioContext;
 // --- end lane loaders ---
 // --- lane shaders ---
 import { ShaderChunk } from "./renderers/shaders/ShaderChunk.lil";
+import { UniformsLib } from "./renderers/shaders/UniformsLib.lil";
+import { ShaderLib } from "./renderers/shaders/ShaderLib.lil";
 import { UniformsUtils } from "./renderers/shaders/UniformsUtils.lil";
-export { ShaderChunk, UniformsUtils };
+export { ShaderChunk, UniformsLib, ShaderLib, UniformsUtils };
 // --- end lane shaders ---
 // --- lane core ---
 // --- core G (Object3D) ---

@@ -1,0 +1,124 @@
+// Port of src/renderers/shaders/ShaderLib.js (three r187).
+// ShaderLib is public and mutable (users read ShaderLib.x.uniforms/vertexShader and add entries). The uniforms are
+// built at module start with mergeUniforms as upstream, so every material entry owns its clones; the shader strings
+// are the ShaderChunk `*_vert`/`*_frag` values (the same strings, not copies).
+import { shaderChunk } from "./ShaderChunk.lil";
+import { mergeUniforms } from "./UniformsUtils.lil";
+import { newMatrix3 } from "../../math/Matrix3.lil";
+import { UniformsLib } from "./UniformsLib.lil";
+import { Color } from "../../math/Color.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector3 } from "../../math/Vector3.lil";
+
+// Read at module start, so the chunks are still the shipped strings: `<name>_vert` and `<name>_frag`.
+JsValue lib(JsValue uniforms, string name) {
+  return object{ uniforms: uniforms, vertexShader: shaderChunk(name + "_vert"), fragmentShader: shaderChunk(name + "_frag") };
+}
+
+JsValue L = UniformsLib;
+
+JsValue _standard = lib(mergeUniforms([
+  L.common, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap, L.displacementmap,
+  L.roughnessmap, L.metalnessmap, L.fog, L.lights,
+  object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, roughness: object{ value: 1 }, metalness: object{ value: 0 }, envMapIntensity: object{ value: 1 } }
+]), "meshphysical");
+
+export JsValue ShaderLib = object{
+  basic: lib(mergeUniforms([L.common, L.specularmap, L.envmap, L.aomap, L.lightmap, L.fog]), "meshbasic"),
+  lambert: lib(mergeUniforms([
+    L.common, L.specularmap, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap,
+    L.displacementmap, L.fog, L.lights,
+    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, envMapIntensity: object{ value: 1 } }
+  ]), "meshlambert"),
+  phong: lib(mergeUniforms([
+    L.common, L.specularmap, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap,
+    L.displacementmap, L.fog, L.lights,
+    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, specular: object{ value: new Color(0x111111, undefined, undefined) }, shininess: object{ value: 30 }, envMapIntensity: object{ value: 1 } }
+  ]), "meshphong"),
+  standard: _standard,
+  toon: lib(mergeUniforms([
+    L.common, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap, L.displacementmap, L.gradientmap,
+    L.fog, L.lights,
+    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) } }
+  ]), "meshtoon"),
+  matcap: lib(mergeUniforms([
+    L.common, L.bumpmap, L.normalmap, L.displacementmap, L.fog,
+    object{ matcap: object{ value: null } }
+  ]), "meshmatcap"),
+  points: lib(mergeUniforms([L.points, L.fog]), "points"),
+  dashed: lib(mergeUniforms([
+    L.common, L.fog,
+    object{ scale: object{ value: 1 }, dashSize: object{ value: 1 }, totalSize: object{ value: 2 } }
+  ]), "linedashed"),
+  depth: lib(mergeUniforms([L.common, L.displacementmap]), "depth"),
+  normal: lib(mergeUniforms([
+    L.common, L.bumpmap, L.normalmap, L.displacementmap,
+    object{ opacity: object{ value: 1 } }
+  ]), "meshnormal"),
+  sprite: lib(mergeUniforms([L.sprite, L.fog]), "sprite"),
+  background: lib(object{ uvTransform: object{ value: newMatrix3() }, t2D: object{ value: null }, backgroundIntensity: object{ value: 1 } }, "background"),
+  backgroundCube: lib(object{ envMap: object{ value: null }, backgroundBlurriness: object{ value: 0 }, backgroundIntensity: object{ value: 1 }, backgroundRotation: object{ value: newMatrix3() } }, "backgroundCube"),
+  cube: lib(object{ tCube: object{ value: null }, tFlip: object{ value: -1 }, opacity: object{ value: 1 } }, "cube"),
+  equirect: lib(object{ tEquirect: object{ value: null } }, "equirect"),
+  distance: lib(mergeUniforms([
+    L.common, L.displacementmap,
+    object{ referencePosition: object{ value: new Vector3(0, 0, 0) }, nearDistance: object{ value: 1 }, farDistance: object{ value: 1000 } }
+  ]), "distance"),
+  shadow: lib(mergeUniforms([
+    L.lights, L.fog,
+    object{ color: object{ value: new Color(0x000000, undefined, undefined) }, opacity: object{ value: 1 } }
+  ]), "shadow"),
+  physical: lib(mergeUniforms([
+    _standard.uniforms,
+    object{
+      clearcoat: object{ value: 0 },
+      clearcoatMap: object{ value: null },
+      clearcoatMapTransform: object{ value: newMatrix3() },
+      clearcoatNormalMap: object{ value: null },
+      clearcoatNormalMapTransform: object{ value: newMatrix3() },
+      clearcoatNormalScale: object{ value: new Vector2(1, 1) },
+      clearcoatRoughness: object{ value: 0 },
+      clearcoatRoughnessMap: object{ value: null },
+      clearcoatRoughnessMapTransform: object{ value: newMatrix3() },
+      diffuseRoughness: object{ value: 0 },
+      diffuseRoughnessMap: object{ value: null },
+      diffuseRoughnessMapTransform: object{ value: newMatrix3() },
+      dispersion: object{ value: 0 },
+      retroreflectivity: object{ value: 0 },
+      iridescence: object{ value: 0 },
+      iridescenceMap: object{ value: null },
+      iridescenceMapTransform: object{ value: newMatrix3() },
+      iridescenceIOR: object{ value: 1.3 },
+      iridescenceThicknessMinimum: object{ value: 100 },
+      iridescenceThicknessMaximum: object{ value: 400 },
+      iridescenceThicknessMap: object{ value: null },
+      iridescenceThicknessMapTransform: object{ value: newMatrix3() },
+      sheen: object{ value: 0 },
+      sheenColor: object{ value: new Color(0x000000, undefined, undefined) },
+      sheenColorMap: object{ value: null },
+      sheenColorMapTransform: object{ value: newMatrix3() },
+      sheenRoughness: object{ value: 1 },
+      sheenRoughnessMap: object{ value: null },
+      sheenRoughnessMapTransform: object{ value: newMatrix3() },
+      transmission: object{ value: 0 },
+      transmissionMap: object{ value: null },
+      transmissionMapTransform: object{ value: newMatrix3() },
+      transmissionSamplerSize: object{ value: new Vector2(0, 0) },
+      transmissionSamplerMap: object{ value: null },
+      thickness: object{ value: 0 },
+      thicknessMap: object{ value: null },
+      thicknessMapTransform: object{ value: newMatrix3() },
+      attenuationDistance: object{ value: 0 },
+      attenuationColor: object{ value: new Color(0x000000, undefined, undefined) },
+      specularColor: object{ value: new Color(1, 1, 1) },
+      specularColorMap: object{ value: null },
+      specularColorMapTransform: object{ value: newMatrix3() },
+      specularIntensity: object{ value: 1 },
+      specularIntensityMap: object{ value: null },
+      specularIntensityMapTransform: object{ value: newMatrix3() },
+      anisotropyVector: object{ value: new Vector2(0, 0) },
+      anisotropyMap: object{ value: null },
+      anisotropyMapTransform: object{ value: newMatrix3() }
+    }
+  ]), "meshphysical")
+};

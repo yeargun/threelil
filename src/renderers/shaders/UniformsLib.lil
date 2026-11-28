@@ -1,0 +1,132 @@
+// Port of src/renderers/shaders/UniformsLib.js (three r187).
+// UniformsLib is public, mutable user-visible data: plain objects of `{ value }` uniforms in upstream's key order,
+// every value object and every math object distinct, as upstream builds them. Written as inline `{ value }` literals:
+// constructor helpers (u(v) = { value: v }) were 36 B larger in brotli (docs/design/shaders.md, round 2).
+import { Color } from "../../math/Color.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { newMatrix3 } from "../../math/Matrix3.lil";
+
+export JsValue UniformsLib = object{
+  common: object{
+    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    opacity: object{ value: 1 },
+    map: object{ value: null },
+    mapTransform: object{ value: newMatrix3() },
+    alphaMap: object{ value: null },
+    alphaMapTransform: object{ value: newMatrix3() },
+    alphaTest: object{ value: 0 }
+  },
+  specularmap: object{
+    specularMap: object{ value: null },
+    specularMapTransform: object{ value: newMatrix3() }
+  },
+  envmap: object{
+    envMap: object{ value: null },
+    envMapRotation: object{ value: newMatrix3() },
+    reflectivity: object{ value: 1 },
+    ior: object{ value: 1.5 },
+    refractionRatio: object{ value: 0.98 },
+    dfgLUT: object{ value: null }
+  },
+  aomap: object{
+    aoMap: object{ value: null },
+    aoMapIntensity: object{ value: 1 },
+    aoMapTransform: object{ value: newMatrix3() }
+  },
+  lightmap: object{
+    lightMap: object{ value: null },
+    lightMapIntensity: object{ value: 1 },
+    lightMapTransform: object{ value: newMatrix3() }
+  },
+  bumpmap: object{
+    bumpMap: object{ value: null },
+    bumpMapTransform: object{ value: newMatrix3() },
+    bumpScale: object{ value: 1 }
+  },
+  normalmap: object{
+    normalMap: object{ value: null },
+    normalMapTransform: object{ value: newMatrix3() },
+    normalScale: object{ value: new Vector2(1, 1) }
+  },
+  displacementmap: object{
+    displacementMap: object{ value: null },
+    displacementMapTransform: object{ value: newMatrix3() },
+    displacementScale: object{ value: 1 },
+    displacementBias: object{ value: 0 }
+  },
+  emissivemap: object{
+    emissiveMap: object{ value: null },
+    emissiveMapTransform: object{ value: newMatrix3() }
+  },
+  metalnessmap: object{
+    metalnessMap: object{ value: null },
+    metalnessMapTransform: object{ value: newMatrix3() }
+  },
+  roughnessmap: object{
+    roughnessMap: object{ value: null },
+    roughnessMapTransform: object{ value: newMatrix3() }
+  },
+  gradientmap: object{
+    gradientMap: object{ value: null }
+  },
+  fog: object{
+    fogDensity: object{ value: 0.00025 },
+    fogNear: object{ value: 1 },
+    fogFar: object{ value: 2000 },
+    fogColor: object{ value: new Color(0xffffff, undefined, undefined) }
+  },
+  lights: object{
+    ambientLightColor: object{ value: [] },
+    lightProbe: object{ value: [] },
+    sunLights: object{ value: [], properties: object{ direction: object{}, color: object{} } },
+    sunLightShadows: object{ value: [], properties: object{ shadowIntensity: 1, shadowBias: object{}, shadowNormalBias: object{}, shadowRadius: object{}, shadowMapSize: object{} } },
+    sunShadowMatrix: object{ value: [] },
+    sunShadowCascade: object{ value: [] },
+    directionalLights: object{ value: [], properties: object{ direction: object{}, color: object{} } },
+    directionalLightShadows: object{ value: [], properties: object{ shadowIntensity: 1, shadowBias: object{}, shadowNormalBias: object{}, shadowRadius: object{}, shadowMapSize: object{} } },
+    directionalShadowMatrix: object{ value: [] },
+    spotLights: object{ value: [], properties: object{
+      color: object{}, position: object{}, direction: object{}, distance: object{}, coneCos: object{},
+      penumbraCos: object{}, decay: object{}
+    } },
+    spotLightShadows: object{ value: [], properties: object{ shadowIntensity: 1, shadowBias: object{}, shadowNormalBias: object{}, shadowRadius: object{}, shadowMapSize: object{} } },
+    spotLightMap: object{ value: [] },
+    spotLightMatrix: object{ value: [] },
+    pointLights: object{ value: [], properties: object{ color: object{}, position: object{}, decay: object{}, distance: object{} } },
+    pointLightShadows: object{ value: [], properties: object{
+      shadowIntensity: 1, shadowBias: object{}, shadowNormalBias: object{}, shadowRadius: object{},
+      shadowMapSize: object{}, shadowCameraNear: object{}, shadowCameraFar: object{}
+    } },
+    pointShadowMatrix: object{ value: [] },
+    hemisphereLights: object{ value: [], properties: object{ direction: object{}, skyColor: object{}, groundColor: object{} } },
+    rectAreaLights: object{ value: [], properties: object{ color: object{}, position: object{}, width: object{}, height: object{} } },
+    ltc_1: object{ value: null },
+    ltc_2: object{ value: null },
+    probesSH: object{ value: [] },
+    probesMin: object{ value: [] },
+    probesMax: object{ value: [] },
+    probesResolution: object{ value: [] }
+  },
+  points: object{
+    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    opacity: object{ value: 1 },
+    size: object{ value: 1 },
+    scale: object{ value: 1 },
+    map: object{ value: null },
+    alphaMap: object{ value: null },
+    alphaMapTransform: object{ value: newMatrix3() },
+    alphaTest: object{ value: 0 },
+    uvTransform: object{ value: newMatrix3() }
+  },
+  sprite: object{
+    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    opacity: object{ value: 1 },
+    center: object{ value: new Vector2(0.5, 0.5) },
+    rotation: object{ value: 0 },
+    map: object{ value: null },
+    mapTransform: object{ value: newMatrix3() },
+    alphaMap: object{ value: null },
+    alphaMapTransform: object{ value: newMatrix3() },
+    alphaTest: object{ value: 0 }
+  }
+};

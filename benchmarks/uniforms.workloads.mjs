@@ -21,3 +21,6 @@ export const workloads = {
   'clone basic uniforms x1000': (T) => { const u = rebuild(T, ShaderLib.basic.uniforms); return () => { let s = 0; for (let i = 0; i < 1000; i++) s += sum(T.UniformsUtils.clone(u)); return s; }; },
   'merge 4 groups x300': (T) => { const p = rebuild(T, ShaderLib.physical.uniforms); const ks = Object.keys(p); const g = [0, 1, 2, 3].map((j) => Object.fromEntries(ks.filter((_, i) => i % 4 === j).map((k) => [k, p[k]]))); return () => { let s = 0; for (let i = 0; i < 300; i++) s += sum(T.UniformsUtils.merge(g)); return s; }; },
 };
+// Each side's own ShaderLib (threelil ships its own since shaders round 2): what ShaderMaterial/WebGLPrograms clone.
+workloads['clone own ShaderLib.physical x100'] = (T) => () => { let s = 0; for (let i = 0; i < 100; i++) s += sum(T.UniformsUtils.clone(T.ShaderLib.physical.uniforms)); return s; };
+workloads['clone own ShaderLib.lambert x100'] = (T) => () => { let s = 0; for (let i = 0; i < 100; i++) s += sum(T.UniformsUtils.clone(T.ShaderLib.lambert.uniforms)); return s; };

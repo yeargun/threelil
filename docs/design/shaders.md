@@ -2,6 +2,40 @@
 
 ShaderChunk, ShaderLib, UniformsLib, UniformsUtils, DFGLUTData. Decisions with their measurements, newest first.
 
+## UniformsLib and ShaderLib (round 2)
+
+Both are public, mutable plain objects, so they stay `JsValue` `object{...}` data built at module start exactly as
+upstream: UniformsLib's literal, then ShaderLib's `mergeUniforms` calls (each entry owns its clones; `properties`
+objects of the light arrays are shared by reference between UniformsLib and every ShaderLib entry, as upstream's
+merge leaves them). `physical` is last in key order and merges `standard.uniforms`. The math values are threelil's
+own Color/Vector2/Vector3/Matrix3. Shader strings come from the chunk table by name at module start
+(`shaderChunk(name + "_vert")`), so they are the same string values as `ShaderChunk.*_vert/_frag`.
+
+Source shape, measured as the bundle delta over the round-1 dist (effort 16, brotli q11); upstream's two files cost
+1,233 B (esbuild minified, entry with vs without them, same math classes and ShaderChunk):
+
+| Variant | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| helpers `u(v)`, `un()`, `um3()`, `uc(hex)` per file + `lib(u, vert, frag)` | 5,341 | 1,563 | 1,267 |
+| helpers shared between the files, `lib(u, "name")` | 4,740 | 1,523 | 1,270 |
+| shared helpers, `lib(u, ShaderChunk.x_vert, ShaderChunk.x_frag)` | 5,263 | 1,532 | 1,269 |
+| inline `{ value: … }` literals, light-array helpers kept | 5,680 | 1,484 | 1,234 |
+| **all inline (light arrays too), `lib(u, "name")`** | 6,009 | 1,439 | **1,218** |
+| all inline, `lib` inlined as `{ uniforms, vertexShader: ShaderChunk.x_vert, … }` | 9,140 | 1,507 | 1,291 |
+
+Brotli rewards the repeated literal text (`{value:null}`) over short helper calls, so the shipped form is the
+all-inline one with only `lib()` kept: −15 B vs upstream. Remaining visible waste: `new Color(hex)` is emitted as
+`new Ri(16777215,void 0,void 0)` because LilScript constructors have no optional arity (core lane's issue 7).
+
+Test: `test/differential/ShaderLib.diff.mjs` walks UniformsLib then ShaderLib on both sides (`three`'s build and
+dist), numbering each object the first time it is seen: every key in order, every number, each math object's class and
+components, plain-object/array kind, extensibility, descriptors, and the shared/distinct pattern must match line
+for line (1442 lines); all 36 shader strings `===` the build's and are ShaderChunk values; the math values are
+threelil's classes. A changed number or an unshared `properties` object fails it (checked).
+
+Speed (`node benchmarks/run.mjs uniforms --runs 9`, ratio threelil / upstream; shared machine): clone physical-shaped
+0.83, basic-shaped 0.93, merge 0.98, clone each side's own ShaderLib.physical 0.94, ShaderLib.lambert 0.89.
+
 ## The ABI is the built strings, not the source files (round 1)
 
 `three`'s published `build/three.module.js` minifies the GLSL of every `*.glsl.js` at build time (template literal
