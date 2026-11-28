@@ -441,4 +441,10 @@ initTextureUtilsABI();
 // --- lane webgl ---
 import { WebGLUtils } from "./renderers/webgl/Context.lil";
 export { WebGLUtils };
+import { WebGLRenderTarget, WebGLArrayRenderTarget, WebGL3DRenderTarget, WebGLCubeRenderTarget } from "./renderers/WebGLRenderTarget.lil";
+export { WebGLRenderTarget, WebGLArrayRenderTarget, WebGL3DRenderTarget, WebGLCubeRenderTarget };
+export constructor WebGLRenderTarget;
+export constructor WebGLArrayRenderTarget;
+export constructor WebGL3DRenderTarget;
+export constructor WebGLCubeRenderTarget;
 // --- end lane webgl ---

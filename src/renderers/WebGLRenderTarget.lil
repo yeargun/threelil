@@ -1,0 +1,99 @@
+// Port of src/renderers/WebGLRenderTarget.js, WebGLArrayRenderTarget.js, WebGL3DRenderTarget.js and
+// WebGLCubeRenderTarget.js (three r187). No prototype installs at top level.
+// Own-key order and texture handling are upstream's: the array/3D/cube targets replace `textures[0]` through the
+// `texture` accessor without setting `renderTarget` on the new texture, as upstream does.
+import { RenderTarget } from "../core/RenderTarget.lil";
+import { Data3DTexture, DataArrayTexture } from "../textures/DataTexture.lil";
+import { CubeTexture } from "../textures/CubeTexture.lil";
+import { Mesh } from "../objects/Mesh.lil";
+import { BoxGeometry } from "../geometries/Primitives.lil";
+import { ShaderMaterial } from "../materials/ShaderMaterial.lil";
+import { CubeCamera } from "../cameras/CubeCamera.lil";
+import { BackSide, LinearFilter, LinearMipmapLinearFilter, NoBlending } from "../constants.lil";
+
+export class WebGLRenderTarget extends RenderTarget {
+  init(JsValue width = 1, JsValue height = 1, JsValue options = object {}) {
+    super(width, height, options);
+    (this as JsValue).isWebGLRenderTarget = true;
+  }
+}
+
+// The array and 3D targets differ only in their flag and texture class.
+void initLayered(JsValue self, JsValue texture, JsValue options) {
+  self.texture = texture;
+  self._setTextureOptions(options);
+  self.texture.isRenderTargetTexture = true;
+}
+
+export class WebGLArrayRenderTarget extends WebGLRenderTarget {
+  init(JsValue width = 1, JsValue height = 1, JsValue depth = 1, JsValue options = object {}) {
+    super(width, height, options);
+    JsValue self = this as JsValue;
+    self.isWebGLArrayRenderTarget = true;
+    self.depth = depth;
+    initLayered(self, new DataArrayTexture(null, width, height, depth) as JsValue, options);
+  }
+}
+
+export class WebGL3DRenderTarget extends WebGLRenderTarget {
+  init(JsValue width = 1, JsValue height = 1, JsValue depth = 1, JsValue options = object {}) {
+    super(width, height, options);
+    JsValue self = this as JsValue;
+    self.isWebGL3DRenderTarget = true;
+    self.depth = depth;
+    initLayered(self, new Data3DTexture(null, width, height, depth) as JsValue, options);
+  }
+}
+
+export class WebGLCubeRenderTarget extends WebGLRenderTarget {
+  init(JsValue size = 1, JsValue options = object {}) {
+    super(size, size, options);
+    JsValue self = this as JsValue;
+    self.isWebGLCubeRenderTarget = true;
+    JsValue image = object { width: size, height: size, depth: 1 };
+    initLayered(self, new CubeTexture([image, image, image, image, image, image] as JsValue) as JsValue, options);
+  }
+
+  WebGLCubeRenderTarget fromEquirectangularTexture(JsValue renderer, JsValue texture) {
+    JsValue self = this as JsValue;
+    JsValue target = self.texture;
+    target.type = texture.type;
+    target.colorSpace = texture.colorSpace;
+    target.generateMipmaps = texture.generateMipmaps;
+    target.minFilter = texture.minFilter;
+    target.magFilter = texture.magFilter;
+    // Upstream's GLSL with indentation and blank lines dropped (same program, fewer bytes); the uniforms object is
+    // built directly, which is what upstream's cloneUniforms of `{ tEquirect: { value: null } }` plus the assignment gives.
+    JsValue material = new ShaderMaterial(object {
+      name: "CubemapFromEquirect",
+      uniforms: object { tEquirect: object { value: texture } },
+      vertexShader: "varying vec3 vWorldDirection;\nvec3 transformDirection( in vec3 dir, in mat4 matrix ) {\nreturn normalize( ( matrix * vec4( dir, 0.0 ) ).xyz );\n}\nvoid main() {\nvWorldDirection = transformDirection( position, modelMatrix );\n#include <begin_vertex>\n#include <project_vertex>\n}",
+      fragmentShader: "uniform sampler2D tEquirect;\nvarying vec3 vWorldDirection;\n#include <common>\nvoid main() {\nvec3 direction = normalize( vWorldDirection );\nvec2 sampleUV = equirectUv( direction );\ngl_FragColor = texture2D( tEquirect, sampleUV );\n}",
+      side: BackSide,
+      blending: NoBlending
+    }) as JsValue;
+    JsValue mesh = new Mesh(new BoxGeometry(5, 5, 5) as JsValue, material) as JsValue;
+    JsValue currentMinFilter = texture.minFilter;
+    // Avoid blurred poles
+    if (texture.minFilter === LinearMipmapLinearFilter) texture.minFilter = LinearFilter;
+    JsValue camera = new CubeCamera(1, 10, self) as JsValue;
+    camera.update(renderer, mesh);
+    texture.minFilter = currentMinFilter;
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    return this;
+  }
+
+  void clear(JsValue renderer, JsValue color = true, JsValue depth = true, JsValue stencil = true) {
+    JsValue currentRenderTarget = renderer.getRenderTarget();
+    for (int i = 0; i < 6; i += 1) {
+      renderer.setRenderTarget(this as JsValue, i);
+      renderer.clear(color, depth, stencil);
+    }
+    renderer.setRenderTarget(currentRenderTarget);
+  }
+}
+export constructor WebGLRenderTarget;
+export constructor WebGLArrayRenderTarget;
+export constructor WebGL3DRenderTarget;
+export constructor WebGLCubeRenderTarget;

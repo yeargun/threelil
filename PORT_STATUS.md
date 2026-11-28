@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 202 | 685,504 |
-| converted | 153 | 1,235,725 |
-| todo | 32 | 305,981 |
+| converted | 157 | 1,243,756 |
+| todo | 28 | 297,950 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -212,10 +212,10 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/objects/Skeleton.js` | 8,434 | converted | Skeleton.lil; Skeleton.tests.js green; ObjectsCore.diff.mjs 43,200 steps equal (Skeleton.update 0.57x upstream), shape |
 | `src/objects/SkinnedMesh.js` | 9,101 | converted | SkinnedMesh.lil; SkinnedMesh.tests.js green; ObjectsMesh.diff.mjs 7,000 steps equal, shape; computeBoundingBox 1.23x faster |
 | `src/objects/Sprite.js` | 6,787 | converted | Sprite.lil; Sprite.tests.js green; ObjectsLinePointsSprite.diff.mjs 9,600 steps equal, shape |
-| `src/renderers/WebGL3DRenderTarget.js` | 1,166 | todo |  |
-| `src/renderers/WebGLArrayRenderTarget.js` | 1,194 | todo |  |
-| `src/renderers/WebGLCubeRenderTarget.js` | 4,932 | todo |  |
-| `src/renderers/WebGLRenderTarget.js` | 739 | todo |  |
+| `src/renderers/WebGL3DRenderTarget.js` | 1,166 | converted | native `src/renderers/WebGLRenderTarget.lil` (four classes, public in dist); WebGL3DRenderTarget.tests.js green against dist; `test/differential/WebGLRenderTarget` (800 sequences, 11,200 steps, class shapes/descriptors/inheritance; mutants 17/17) |
+| `src/renderers/WebGLArrayRenderTarget.js` | 1,194 | converted | native `src/renderers/WebGLRenderTarget.lil` (four classes, public in dist); WebGLArrayRenderTarget.tests.js green against dist; `test/differential/WebGLRenderTarget` (800 sequences, 11,200 steps, class shapes/descriptors/inheritance; mutants 17/17) |
+| `src/renderers/WebGLCubeRenderTarget.js` | 4,932 | converted | native `src/renderers/WebGLRenderTarget.lil` (four classes, public in dist); WebGLCubeRenderTarget.tests.js green against dist; `test/differential/WebGLRenderTarget` (800 sequences, 11,200 steps (fromEquirectangularTexture and clear through a recording fake renderer: render target/face/mip calls, the temporary mesh, pole minFilter, disposes), class shapes/descriptors/inheritance; mutants 17/17) |
+| `src/renderers/WebGLRenderTarget.js` | 739 | converted | native `src/renderers/WebGLRenderTarget.lil` (four classes, public in dist); WebGLRenderTarget.tests.js green against dist; `test/differential/WebGLRenderTarget` (800 sequences, 11,200 steps, class shapes/descriptors/inheritance; mutants 17/17) |
 | `src/renderers/WebGLRenderer.js` | 113,072 | todo |  |
 | `src/renderers/shaders/DFGLUTData.js` | 4,949 | converted | generated `DFGLUTData.lil` (scripts/gen/dfglut.mjs, two-pass delta code); internal (WebGLRenderer only), tested through test/shaders build: DFGLUTData.diff.mjs 512 half floats equal, texture keys/values equal, version 1, shared instance |
 | `src/renderers/shaders/ShaderChunk.js` | 15,488 | verified | ShaderChunk.lil (generated: scripts/gen/shaders.mjs); differential ShaderChunk (141 keys, order, strings byte-equal to build); upstream ShaderChunk tests; rendering suite (shaders lane r5, dist 92712465): all 43 examples program sets equal with upstream WebGLRenderer reading threelil ShaderChunk, 43/43 pixels equal once core BufferGeometry module-load randoms are restored (32/43 as is, 11 traced to that) |

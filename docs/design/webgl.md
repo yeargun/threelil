@@ -396,6 +396,18 @@ and its nullable `get` turned a cached `null` (fake GL's `getParameter` result f
 `convertFormat` treats an `undefined` colour space as upstream's `NoColorSpace` default. And `typeof X` on an
 extern throws for an undeclared global (compiler issue W10), so the DOM classes are read off `globalThis`.
 
+### Render targets (round 12, `src/renderers/WebGLRenderTarget.lil`)
+
+`WebGLRenderTarget`, `WebGLArrayRenderTarget`, `WebGL3DRenderTarget` and `WebGLCubeRenderTarget` are public classes
+(exported from dist), plain LilScript subclasses of core's `RenderTarget` with upstream's own-key order. The
+array, 3D and cube targets share one helper (`initLayered`: set `texture`, `_setTextureOptions`, flag
+`isRenderTargetTexture`); like upstream, the replaced `textures[0]` is not given `renderTarget`.
+`fromEquirectangularTexture` builds the uniforms object directly (equal to upstream's `cloneUniforms` plus
+assignment, so no UniformsUtils import) and ships the equirect GLSL without indentation or blank lines. The
+program differs only in whitespace; the brief does not fix the assembled program source. Methods are not
+`virtual`: the compiler accepts `virtual` only on a sealed class, and subclass overrides from JS still work
+because calls go through the prototype.
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -699,3 +711,25 @@ test entry's upstream-shaped wrapper object.
 - Bench `texture frame 1k` (resets texture units, makes 1,000 `setTexture2D` calls over 100 textures and
   re-uploads 10 data textures per frame; GL methods do nothing after setup): 0.0556 → 0.0313 ms, ratio 0.56,
   load 14.
+
+### Round 12: render targets
+
+- Differential `WebGLRenderTarget`: 800 sequences, 11,200 steps over the four classes and JS subclasses
+  (random options, setSize, clone, copy, texture swaps, `_setTextureOptions`, dispose, and the cube target's
+  `fromEquirectangularTexture`/`clear` on a recording fake renderer). Compared: snapshots of every target and
+  texture (key order, flags, images, filters, version), and the call log (setRenderTarget face/mip, clear
+  arguments, each CubeCamera render with the mesh, box parameters, material fields, normalised GLSL, the source
+  texture's minFilter during the render, the camera matrices, xr/mipmapsAutoUpdate state), plus dispose events.
+  Mutants 17/17 caught via `UPSTREAM_MODULE` copies; the no-op control passes. The upstream
+  `WebGL*RenderTarget.tests.js` now run against dist (the redirect covers all four files).
+- Size: marginal bytes over the same tree without the four exports (557,791 / 143,340 / 117,623), effort 16.
+  Upstream is the four files esbuild-minified with imports external, appended to that bundle.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +2,836 | +839 | +928 |
+| threelil | +1,937 | +597 | +440 |
+| ratio | 0.68 | 0.71 | 0.47 |
+
+- Constructor speed (Node, min of 40 runs × 2,000 constructions, load 7.6): 0.95 / 1.00 / 1.00 / 1.00
+  (2D / array / 3D / cube). The time is in core's `RenderTarget` and `Texture` constructors, which another lane owns.
