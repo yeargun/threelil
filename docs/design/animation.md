@@ -351,7 +351,7 @@ brotli; raw stays 3.8% over Oxc (method bodies use `this.` and prototype calls i
 module function), and the rest of the raw gap is the A1/A4 field pre-fill. No source change needed on our side: the
 gain lands when the binary is installed. The closed app still fails A6 on the new binary
 (`_mixer._activateAction is not a function`), so the closed-world runtime row stays blocked. Deps in the slice
-entry (Quaternion, interpolants, EventDispatcher, MathUtils, Object3D pulled in by PropertyBinding) are 35,051 /
+entry (Quaternion, interpolants, EventDispatcher, MathUtils, plus Vector3, Matrix3, Matrix4 and Euler that the converted Quaternion drags in; no Object3D) are 35,051 /
 11,811 / 9,376 against Oxc's 11,353 / 4,261 / 3,397; those files belong to the core and math owners.
 Benchmarks not rerun (load 12).
 
