@@ -8,7 +8,7 @@ import { newMatrix3 } from "../../math/Matrix3.lil";
 
 export JsValue UniformsLib = object{
   common: object{
-    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    diffuse: object{ value: new Color(1, 1, 1) },
     opacity: object{ value: 1 },
     map: object{ value: null },
     mapTransform: object{ value: newMatrix3() },
@@ -73,7 +73,7 @@ export JsValue UniformsLib = object{
     fogDensity: object{ value: 0.00025 },
     fogNear: object{ value: 1 },
     fogFar: object{ value: 2000 },
-    fogColor: object{ value: new Color(0xffffff, undefined, undefined) }
+    fogColor: object{ value: new Color(1, 1, 1) }
   },
   lights: object{
     ambientLightColor: object{ value: [] },
@@ -108,7 +108,7 @@ export JsValue UniformsLib = object{
     probesResolution: object{ value: [] }
   },
   points: object{
-    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    diffuse: object{ value: new Color(1, 1, 1) },
     opacity: object{ value: 1 },
     size: object{ value: 1 },
     scale: object{ value: 1 },
@@ -119,7 +119,7 @@ export JsValue UniformsLib = object{
     uvTransform: object{ value: newMatrix3() }
   },
   sprite: object{
-    diffuse: object{ value: new Color(0xffffff, undefined, undefined) },
+    diffuse: object{ value: new Color(1, 1, 1) },
     opacity: object{ value: 1 },
     center: object{ value: new Vector2(0.5, 0.5) },
     rotation: object{ value: 0 },

@@ -20,7 +20,7 @@ JsValue L = UniformsLib;
 ShaderLibEntry _standard = ShaderLibEntry{ uniforms: mergeUniforms([
   L.common, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap, L.displacementmap,
   L.roughnessmap, L.metalnessmap, L.fog, L.lights,
-  object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, roughness: object{ value: 1 }, metalness: object{ value: 0 }, envMapIntensity: object{ value: 1 } }
+  object{ emissive: object{ value: new Color(0, 0, 0) }, roughness: object{ value: 1 }, metalness: object{ value: 0 }, envMapIntensity: object{ value: 1 } }
 ]), vertexShader: ShaderChunk.meshphysical_vert, fragmentShader: ShaderChunk.meshphysical_frag };
 
 export ShaderLibKeys ShaderLib = ShaderLibKeys{
@@ -28,18 +28,18 @@ export ShaderLibKeys ShaderLib = ShaderLibKeys{
   lambert: ShaderLibEntry{ uniforms: mergeUniforms([
     L.common, L.specularmap, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap,
     L.displacementmap, L.fog, L.lights,
-    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, envMapIntensity: object{ value: 1 } }
+    object{ emissive: object{ value: new Color(0, 0, 0) }, envMapIntensity: object{ value: 1 } }
   ]), vertexShader: ShaderChunk.meshlambert_vert, fragmentShader: ShaderChunk.meshlambert_frag },
   phong: ShaderLibEntry{ uniforms: mergeUniforms([
     L.common, L.specularmap, L.envmap, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap,
     L.displacementmap, L.fog, L.lights,
-    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) }, specular: object{ value: new Color(0x111111, undefined, undefined) }, shininess: object{ value: 30 }, envMapIntensity: object{ value: 1 } }
+    object{ emissive: object{ value: new Color(0, 0, 0) }, specular: object{ value: new Color(0x111111, undefined, undefined) }, shininess: object{ value: 30 }, envMapIntensity: object{ value: 1 } }
   ]), vertexShader: ShaderChunk.meshphong_vert, fragmentShader: ShaderChunk.meshphong_frag },
   standard: _standard,
   toon: ShaderLibEntry{ uniforms: mergeUniforms([
     L.common, L.aomap, L.lightmap, L.emissivemap, L.bumpmap, L.normalmap, L.displacementmap, L.gradientmap,
     L.fog, L.lights,
-    object{ emissive: object{ value: new Color(0x000000, undefined, undefined) } }
+    object{ emissive: object{ value: new Color(0, 0, 0) } }
   ]), vertexShader: ShaderChunk.meshtoon_vert, fragmentShader: ShaderChunk.meshtoon_frag },
   matcap: ShaderLibEntry{ uniforms: mergeUniforms([
     L.common, L.bumpmap, L.normalmap, L.displacementmap, L.fog,
@@ -66,7 +66,7 @@ export ShaderLibKeys ShaderLib = ShaderLibKeys{
   ]), vertexShader: ShaderChunk.distance_vert, fragmentShader: ShaderChunk.distance_frag },
   shadow: ShaderLibEntry{ uniforms: mergeUniforms([
     L.lights, L.fog,
-    object{ color: object{ value: new Color(0x000000, undefined, undefined) }, opacity: object{ value: 1 } }
+    object{ color: object{ value: new Color(0, 0, 0) }, opacity: object{ value: 1 } }
   ]), vertexShader: ShaderChunk.shadow_vert, fragmentShader: ShaderChunk.shadow_frag },
   physical: ShaderLibEntry{ uniforms: mergeUniforms([
     _standard.uniforms,
@@ -94,7 +94,7 @@ export ShaderLibKeys ShaderLib = ShaderLibKeys{
       iridescenceThicknessMap: object{ value: null },
       iridescenceThicknessMapTransform: object{ value: newMatrix3() },
       sheen: object{ value: 0 },
-      sheenColor: object{ value: new Color(0x000000, undefined, undefined) },
+      sheenColor: object{ value: new Color(0, 0, 0) },
       sheenColorMap: object{ value: null },
       sheenColorMapTransform: object{ value: newMatrix3() },
       sheenRoughness: object{ value: 1 },
@@ -109,7 +109,7 @@ export ShaderLibKeys ShaderLib = ShaderLibKeys{
       thicknessMap: object{ value: null },
       thicknessMapTransform: object{ value: newMatrix3() },
       attenuationDistance: object{ value: 0 },
-      attenuationColor: object{ value: new Color(0x000000, undefined, undefined) },
+      attenuationColor: object{ value: new Color(0, 0, 0) },
       specularColor: object{ value: new Color(1, 1, 1) },
       specularColorMap: object{ value: null },
       specularColorMapTransform: object{ value: newMatrix3() },

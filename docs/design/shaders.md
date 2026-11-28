@@ -396,3 +396,36 @@ export JsValue progChunks() { return ShaderChunk as JsValue; }
 
 Exporting the object keeps it observable in the internal build the same way the public `ShaderChunk` export
 does in `dist`, so the test covers what users can patch.
+
+## Round 14: slice size re-measured, white/black `Color` constants
+
+`scripts/gen/measure-shaders-slice.mjs` (new) repeats the round-6 method as a script: the slice entry and the
+deps-only entry on both sides, upstream with its rollup `glsl()` transform through esbuild, Terser and Oxc,
+LilScript through the root `lilscript.toml` (effort 16, compiler 02035fd0). It also writes a measurement-only
+"tl" variant (string literals with a newline as template literals, compiler issue 1) and checks that its
+ShaderChunk equals upstream's build. The upstream rows match round 6 byte for byte.
+
+| Build (slice only, raw / gz / br) | round 6 | round 14, before | round 14, Color edit |
+| --- | --- | --- | --- |
+| Oxc | 159,098 / 28,638 / 24,044 | 159,098 / 28,638 / 24,044 | same |
+| LilScript | 166,873 / 29,269 / 24,216 | 167,883 / 29,316 / 24,194 | 169,609 / 29,348 / 24,289 |
+| LilScript, tl | 158,679 / 28,955 / 24,023 | 159,689 / 28,945 / 24,120 | 161,415 / 28,980 / 24,189 |
+
+- The compiler again emits the chunk table pooled, `wc("k1|k2|…","v1~v2~…")` (round 6 saw a plain object
+  literal). Rewritten into an object literal in the same output it is larger on every codec (+174 / +92 / +181),
+  so the pooled form is the better one.
+- GLSL bytes, once issue 1's quoting is fixed, are even with Oxc: 147,627 B of chunk literals (the 2,740 B key
+  string excluded) vs Oxc's 147,767. The rest of the gap is code. One cause in this slice is core issue 7:
+  `new Color(0xffffff, undefined, undefined)` is emitted as `new Eb(16777215,void 0,void 0)`.
+- Change: the 11 white and black constants in UniformsLib/ShaderLib are now `new Color(1, 1, 1)` /
+  `new Color(0, 0, 0)`. The values are the same (setHex → SRGBToLinear(1) = 1 and SRGBToLinear(0) = 0 exactly,
+  and ColorManagement is in its default state at module load) and construction skips setHex.
+  `0x111111` (phong specular) stays as a hex constant because its linear value is not a short literal. Full public dist:
+  539,394 / 136,643 / 111,580 → 539,241 / 136,618 / 111,507 (−153 / −25 / −73). In the small slice app the same
+  edit makes the compiler inline `newMatrix3()` at all 34 call sites (+1,726 raw), which is filed as shaders
+  compiler issue 5. Kept because the public package gets smaller; the slice app is a proxy.
+- Speed after the change (`benchmarks/run.mjs uniforms --runs 9`, ratio threelil / upstream): clone physical-shaped
+  0.915, basic-shaped 0.896, merge 0.890, own ShaderLib.physical 0.886, own ShaderLib.lambert 0.880.
+- npm test: same pass/fail list as upstream; ShaderChunk 141 equal; ShaderLib/UniformsLib 1442 graph lines equal;
+  UniformsUtils, internals and closed world equal; ShaderChunk-program still skipped (webgl's Program.lil is on
+  `lane/webgl` efb7285, not on main, and its entry has `progNew` but no `progChunks`).

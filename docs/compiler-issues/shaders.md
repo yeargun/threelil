@@ -106,3 +106,19 @@ Regression guard (shaders round 12): `test/differential/UniformsUtils-closed.dif
 `test/shaders/closed` (cloneUniforms/mergeUniforms called from LilScript) and compares it with upstream, render-target
 textures included. On main it passes. With round 11's `utils.lil` counterfactual applied, it fails (the app emits
 `let i="THREE."+a.shift()`), so the compiler fix can be checked by running it on that counterfactual.
+
+## 5. A shared 9-argument factory gets inlined at every call site after an unrelated edit (size, closed world)
+
+Compiler 02035fd0, root `lilscript.toml`, effort 16. Repro: `node scripts/gen/measure-shaders-slice.mjs`
+(entry = ShaderChunk, UniformsLib, ShaderLib, UniformsUtils + Color/Vector2/Vector3/Matrix3/ColorManagement).
+UniformsLib calls `newMatrix3()` 34 times. At b5e8b56 the output keeps one helper and emits
+`{value:m()}` at each site. After changing the 11 `new Color(0xffffff|0x000000, undefined, undefined)` in
+UniformsLib/ShaderLib to `new Color(1, 1, 1)` / `new Color(0, 0, 0)` (shaders round 14), the same app inlines the
+helper 34 times as `new l(void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0)` (66 B each instead of 3):
+slice 167,883 / 29,316 / 24,194 → 169,609 / 29,348 / 24,289 (raw / gz / br), although the Color edit itself saves
+~200 raw. The full public `dist/three.module.js` does not flip (2 such `new` calls before and after) and gets
+smaller: 539,394 / 136,643 / 111,580 → 539,241 / 136,618 / 111,507.
+
+Expected: inlining a call whose body is larger than the call (here a 9-argument `new` with `void 0` padding,
+compiler issue 7 of the core lane) is never chosen when the callee stays shared, whatever else changed in the
+module. The `void 0` padding itself is core issue 7 (optional parameters without defaults).
