@@ -701,3 +701,40 @@ prints the GLSL literals left in each output (count / bytes as printed). That co
   `mergeUniforms` call stays as a side effect) and prints basic's strings twice (issue 8 again).
 - Next: the same waits (e07d89fd on `~/lilscript`; issues 3, 4, 7 and 8 on the compiler lane). After issue 8,
   re-run `measure-shaders-closed.mjs`: GLSL should be 34 / 34,863, as in Terser's output.
+
+## Round 25: what keeps Matrix4 and Euler in app c (for the core lane), measured by counterfactual
+
+No `src` or dist change. Binaries are the same as rounds 22–24 (`~/lilscript` 62a4d082, 19:04, still without
+e07d89fd; compiler lane 23:57), so the slice, placement and closed-world numbers stand. Round 24 blamed
+`Vector3.lil`'s imports. That was wrong: an acorn walk of app c's output (`lil-c/dist/out.js`, each top-level
+binding, long strings excluded) shows that nothing reachable from the app references `Euler` or `Matrix4`. Two
+anchors in core's math files keep them:
+
+- **Euler** (`src/math/Euler.lil:176-190`): the top-level `defineAccessor(_eProto, "x"|"y"|"z"|"order")`,
+  `_onChangeCallback` and `DEFAULT_ORDER` installs. They are the only references to the class in the output. This is
+  the general issue materials filed (`docs/compiler-issues/materials.md` §3, top-level prototype installs anchor a
+  class). Euler's `setFromQuaternion` then reaches `newMatrix4()`.
+- **Matrix4** (`src/math/Matrix4.lil:20`): the eager scratch `Matrix4 _m1 = newMatrix4();`, emitted as `ma=ka()`.
+  With Euler gone it is the only reference left. The file's header comment says "lazy _m1", but `_m1` has been eager
+  since f9f8512. A minimal repro of the same shape (`.tmp/shaders-issues/9`: factory, scratch declared before the
+  class, read only by the class's own method) is pruned on both binaries, so this is not a general compiler gap.
+  The lazy form (`JsValue _m1 = null;` and `if (_m1 === null) _m1 = newMatrix4()` in `decompose`, as Euler.lil
+  already does for `_matrix`) is the port-side fix.
+
+Cumulative counterfactuals in this worktree (reverted, effort 16, `~/lilscript` 19:04,
+`node scripts/gen/measure-shaders-closed.mjs c`). App c raw / gzip / brotli:
+
+| Step | App c | Δ vs previous |
+| --- | --- | --- |
+| as landed (round 24) | 91,742 / 20,108 / 16,224 | |
+| + drop the 21 leaf `export constructor` lines in `src/math` (three.lil has them all) | 91,478 / 20,145 / 16,198 | −264 / +37 / −26 |
+| + Euler's installs moved into `initEulerABI()` | 88,809 / 19,517 / 15,702 | −2,669 / −628 / −496 |
+| + lazy `_m1` in Matrix4.lil | **79,114 / 16,254 / 13,215** | −9,695 / −3,263 / −2,487 |
+| Terser (best JS) | 71,878 / 14,857 / 12,333 | |
+
+Total −12,628 / −3,854 / −3,009. What remains versus Terser is +7,236 / +1,397 / +882. Issue 8 (the duplicated
+meshphysical pair, −5,617 / −614 / +26) accounts for most of the raw part. Moving Euler's accessors is not
+behaviour-neutral in a closed-world app that uses `Euler` from JS, so that step needs core's call, or the compiler
+fix from materials §3. The lazy `_m1` is neutral (one null check per `decompose`). Both files belong to core: this
+is a note for core, not a shaders change. `measure-shaders-closed.mjs` now takes app names (`... c`) so one app can
+be re-measured alone.

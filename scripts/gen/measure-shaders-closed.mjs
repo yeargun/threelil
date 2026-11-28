@@ -1,5 +1,5 @@
 // Shaders lane: closed-world apps of the slice against tree-shaken JS twins, all three codecs
-// (docs/design/shaders.md rounds 7, 12 and 23). node scripts/gen/measure-shaders-closed.mjs
+// (docs/design/shaders.md rounds 7, 12, 23 and 25). node scripts/gen/measure-shaders-closed.mjs [a|b|c ...]
 // Each app is written once in LilScript (built with test/shaders/closed/lilscript.toml: effort 16, Brotli objective,
 // closed world) and once in JS against upstream's src (rollup glsl() transform as scripts/infra/build-original.mjs),
 // bundled by esbuild with tree shaking, then minified by esbuild, Terser and Oxc. Apps return the strings and
@@ -85,7 +85,9 @@ const lanes = {
 const toml = readFileSync(join(root, 'test/shaders/closed/lilscript.toml'), 'utf8').replace('"shaders-closed.js"', '"out.js"');
 const fmt = (r) => r.map((n) => n.toLocaleString('en-US')).join(' / ');
 console.log('| App | LilScript | Oxc | esbuild | Terser | GLSL lil | GLSL Terser |\n| --- | --- | --- | --- | --- | --- | --- |');
+const only = process.argv.slice(2);
 for (const [name, app] of Object.entries(apps)) {
+  if (only.length && !only.includes(name)) continue;
   const entry = join(tree, `app-${name}.js`);
   writeFileSync(entry, app.js);
   const js = {};
