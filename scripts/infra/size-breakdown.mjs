@@ -13,8 +13,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, resolve, relative, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
-import { SourceMapConsumer } from 'source-map-js';
+import { laneOf, attribute, place, size, lilClassifier } from './sourcemap-attr.mjs';
 
 const root = resolve(new URL('../..', import.meta.url).pathname);
 const args = process.argv.slice(2);
@@ -22,18 +21,7 @@ const topN = args.includes('--top') ? Number(args[args.indexOf('--top') + 1]) : 
 const lilDir = join(root, '.tmp/size-breakdown/lil');
 const tree = join(root, '.tmp/original-src');
 
-// Lane ownership (shared brief, lanes table), by upstream path.
-export function laneOf(f) {
-  if (f.startsWith('(')) return f;
-  if (f === 'src/extras/PMREMGenerator.js') return 'webgl';
-  if (/^src\/animation\//.test(f)) return 'animation';
-  if (/^src\/(materials|textures)\//.test(f)) return 'materials';
-  if (/^src\/(extras|geometries|helpers)\//.test(f)) return 'geometry';
-  if (/^src\/renderers\/shaders\//.test(f)) return 'shaders';
-  if (/^src\/renderers\/(webgl|webxr)\//.test(f) || /^src\/renderers\/WebGL[^/]*\.js$/.test(f)) return 'webgl';
-  if (/^src\/(loaders|audio)\//.test(f)) return 'loaders';
-  return 'core'; // core, objects, scenes, cameras, lights, math, utils, constants, entry, host glue
-}
+export { laneOf };
 
 // 1. threelil with maps.
 if (!args.includes('--no-build')) {
@@ -58,46 +46,6 @@ const lilJs = join(lilDir, 'dist/three.module.js');
 const lil = { code: readFileSync(lilJs, 'utf8').replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''),
   map: JSON.parse(readFileSync(lilJs + '.map', 'utf8')), dir: join(lilDir, 'dist') };
 
-// Fragments per source file (source paths normalized to the repo-relative upstream name, src/x/Y.js). A segment runs
-// until the next one, across line breaks (multi-line template strings). Segments without a source come back as
-// `loose` pieces with the last file a mapped segment named before them.
-function attribute({ code, map, dir }, normalize) {
-  const lines = code.split('\n');
-  const frags = new Map(); // file -> string[]
-  const loose = []; // { text, prev }
-  const add = (f, s) => { if (!s) return; if (typeof f !== 'string') { f.text += s; return; } let a = frags.get(f); if (!a) frags.set(f, a = []); a.push(s); };
-  const byLine = lines.map(() => []);
-  const c = new SourceMapConsumer(typeof map === 'string' ? JSON.parse(map) : map);
-  c.eachMapping((m) => { if (m.generatedLine <= lines.length) byLine[m.generatedLine - 1].push(m); }, null, SourceMapConsumer.GENERATED_ORDER);
-  let last = null, cur = '(unmapped)';
-  lines.forEach((line, i) => {
-    const segs = byLine[i].sort((a, b) => a.generatedColumn - b.generatedColumn);
-    add(cur, line.slice(0, segs.length ? segs[0].generatedColumn : line.length));
-    segs.forEach((m, j) => {
-      const end = j + 1 < segs.length ? segs[j + 1].generatedColumn : line.length;
-      if (m.source) cur = last = normalize(m.source, dir);
-      else if (typeof cur === 'string') loose.push(cur = { text: '', prev: last });
-      add(cur, line.slice(m.generatedColumn, end));
-    });
-    if (i < lines.length - 1) add(cur, '\n');
-  });
-  return { frags, loose };
-}
-// Where a loose piece goes: `classify` may name a group; otherwise the preceding mapped file (most are statement
-// heads, class headers and constants next to mapped code whose segment lost its origin).
-function place({ frags, loose }, classify, kinds) {
-  // The export statement can share a loose piece with the tail of the code before it (`return this});export{…}`):
-  // split it off so the statement goes to the facade, not to the last mapped file (it was 9.6 KB on Helpers).
-  loose = loose.flatMap((p) => { const i = p.text.search(/;\s*export\s*\{/); return i > 0 ? [{ text: p.text.slice(0, i), prev: p.prev }, { text: p.text.slice(i), prev: p.prev }] : [p]; });
-  for (const { text, prev } of loose) {
-    const k = classify?.(text);
-    const to = k?.to ?? prev ?? '(unmapped)';
-    const kind = k?.kind ?? 'carried', e = kinds[kind] ??= { bytes: 0, pieces: 0 };
-    e.bytes += text.length; e.pieces++;
-    let arr = frags.get(to); if (!arr) frags.set(to, arr = []); arr.push(text);
-  }
-  return frags;
-}
 // The compiler writes sources relative to the entry's directory (src/); several threelil files merge upstream files
 // (Materials.lil, Curves.lil, ...), so per-file rows pair by name and lane rows are the fair comparison.
 const lilAttr = attribute(lil, (p) => relative(root, resolve(root, 'src', p)).replace(/\.lil$/, '.js'));
@@ -105,32 +53,13 @@ const lilAttr = attribute(lil, (p) => relative(root, resolve(root, 'src', p)).re
 // ShaderChunk GLSL) go to the .lil file that holds their first key as a literal; the export statement is the facade;
 // method shells that only forward to a module function (`m(a){return f(this,a)}`) are their own group; the rest is
 // carried to the preceding mapped file.
-const lilSources = [];
-(function walk(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name);
-  if (e.isDirectory()) walk(f); else if (f.endsWith('.lil')) lilSources.push([relative(root, f).replace(/\.lil$/, '.js'), readFileSync(f, 'utf8')]); } })(join(root, 'src'));
-const word = (src, w) => new RegExp(`(^|[^\\w$])${w.replace(/[$]/g, '\\$')}([^\\w$]|$)`).test(src);
 const unmappedKinds = {};
-const lilFrags = place(lilAttr, (frag) => {
-  const t = /^[,;]?[\w$]+=[\w$]+\("([^"\\]{2,200})/.exec(frag);
-  // Keys are `k|k|…` or prefix-delta `0key~9suffix~…` (digits = length shared with the previous key).
-  let keys = t?.[1].split('|').slice(0, 3);
-  if (t && !t[1].includes('|') && /^\d/.test(t[1])) {
-    let prev = '';
-    keys = t[1].split('~').slice(0, 3).map((k) => { const m = /^(\d+)(.*)$/.exec(k); return prev = m ? prev.slice(0, +m[1]) + m[2] : k; });
-  }
-  keys = keys?.filter((k) => /^[\w$]+$/.test(k));
-  const owner = keys?.length ? lilSources.filter(([, src]) => keys.every((k) => word(src, k))) : [];
-  if (owner.length === 1) return { kind: 'table', to: owner[0][0] };
-  if (/^[,;]?\s*export\s*\{/.test(frag)) return { kind: 'facade', to: '(export facade)' };
-  if (/return [\w$]+\(this[,)]/.test(frag)) return { kind: 'shells', to: '(method shells)' };
-}, unmappedKinds);
+const lilFrags = place(lilAttr, lilClassifier(root), unmappedKinds);
 // Rolldown writes sources relative to its default output dir; the part after .tmp/original-src/ is the upstream path.
 const upAttr = attribute(up, (p) => { const i = p.indexOf('original-src/'); if (i < 0) throw Error('unexpected source ' + p); return p.slice(i + 13); });
 const upUnmappedKinds = {};
 const upFrags = place(upAttr, (frag) => /^[,;]?\s*export\s*\{/.test(frag) ? { kind: 'facade', to: '(export facade)' } : null, upUnmappedKinds);
 
-const brotli = (b) => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }).length;
-const size = (parts) => { const b = Buffer.from(parts.join('')); return b.length ? { raw: b.length, gzip9: gzipSync(b, { level: 9 }).length, brotli11: brotli(b) } : { raw: 0, gzip9: 0, brotli11: 0 }; };
 const whole = (s) => size([s]);
 
 // Files outside the boundary (threelil-only helpers such as src/host.lil keep their lane; a threelil file whose

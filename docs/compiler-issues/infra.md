@@ -85,3 +85,50 @@ ConeGeometry) compiles. Upstream's semantics need no particular order here: the 
 the app resolves to upstream through its import map. Wanted: hoist the foreign import above the source
 initializers when the foreign module cannot observe them (it imports nothing from this program), or say which
 initializer forces the order. Repro: apply the switch above, then `node scripts/infra/build-examples.mjs --only skinned-gltf`.
+
+## 5. The installed compiler predates A7: every closed-world example app carries ~100 forwarding methods (size)
+
+Round 16, `node scripts/infra/build-examples.mjs --maps` (reports/examples-breakdown.json). The installed
+`~/lilscript/target/release/lilscript` (built 28 Nov 19:04; `~/lilscript` HEAD 62a4d082) does not contain 82a6b587
+("Keep published methods in the class when LilScript code also calls them", animation A7), which is on lilscript
+`origin/main` since 28 Nov 22:30. Every example app compiled with it keeps 100–127 forwarding methods
+(`set(a,b,c){return Q(this,a,b,c)}`) on the math classes that reach upstream's WebGLRenderer through `import extern`:
+Vector3 36, Matrix4 19, Quaternion 16, Vector2 9, Matrix3 8, Color 6, Object3D 3 in rotating-cube. Cutting them
+out of the output (not runnable) saves 3,437–4,413 raw / 762–1,000 gzip / 569–777 Brotli per app, 30,502 / 6,903 /
+5,186 for all eight.
+
+Same source, the compiler-lane binary (36d9992e = e07d89fd + one commit, built 29 Nov 06:16, clean tree): forwarders
+down to 139–167 B Brotli per app, totals 1,069,300 / 313,114 / 258,246 against the installed binary's 1,067,708 /
+323,651 / 267,710 (twin 1,108,097 / 304,626 / 246,094). The Brotli gap goes from +8.8% to +4.9% and gzip from +6.3%
+to +2.8%; raw is +1,592 and still wins 8/8. Not a new compiler bug: the ask is to install a landed binary that
+carries A7 (the compiler lane holds A6/A15 for the owner's decision). Pixels with the lane binary not checked
+(`--maps` builds are not run).
+
+## 6. Top-level initialisation of a module-private array is kept when nothing reads the array (size, closed world)
+
+`src/extras/DataUtils.lil` fills its half-float tables with a top-level `generateTables();`. In every closed-world
+example app the tables and their generation loop are emitted (990 raw / 425 Brotli per app, by source map), but
+nothing reads them: `toHalfFloat`/`fromHalfFloat`, Float16BufferAttribute and the `DataUtils` statics are not in the
+output. The JS twins have none of it: upstream writes `const _tables = /*@__PURE__*/ _generateTables();` and Rolldown
+drops it. Repro, both the installed binary and 36d9992e, effort 16:
+
+```lilscript
+// tables.lil
+Uint32Array _table = new Uint32Array(512);
+void generate() {
+  for (int i = 0; i < 256; i++) { _table[i] = i << 10; _table[i | 256] = (i << 10) | 32768; }
+}
+generate();
+export func(int)->int lookup = (int i) => _table[i];
+// main.lil
+import { lookup } from "./tables.lil";
+extern class Console { void log(JsValue v); }
+extern Console console;
+console.log("no table read" as JsValue);
+```
+
+Output: `let a=new Uint32Array(512);for(let b=0;b<256;++b)a[b]=b<<10,a[b|256]=b<<10|32768;console.log("no table read");`.
+Expected: `console.log("no table read");`. The array is module-private, its only uses are writes from code that
+touches nothing else, and its readers are dead, so the allocation and the loop are dead too. Cost: 425 B Brotli in
+each of the eight apps (3,400 B in all). Geometry lane: no source change asked; the file is written the way it
+should be.

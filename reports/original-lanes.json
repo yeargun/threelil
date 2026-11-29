@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-29T01:20:06.841Z",
+ "measuredAt": "2026-11-29T02:44:26.540Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -194,6 +194,7 @@
     "src/extras/DataUtils.js",
     "src/extras/Earcut.js",
     "src/extras/ImageUtils.js",
+    "src/extras/PMREMGenerator.js",
     "src/extras/ShapeUtils.js",
     "src/extras/TextureUtils.js",
     "src/extras/core/Curve.js",
@@ -481,6 +482,7 @@
     "src/renderers/webgl/WebGLBufferRenderer.js",
     "src/renderers/webgl/WebGLCapabilities.js",
     "src/renderers/webgl/WebGLClipping.js",
+    "src/renderers/webgl/WebGLEnvironments.js",
     "src/renderers/webgl/WebGLExtensions.js",
     "src/renderers/webgl/WebGLGeometries.js",
     "src/renderers/webgl/WebGLIndexedBufferRenderer.js",
@@ -525,7 +527,7 @@
     "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 440,
+   "expectedExports": 441,
    "lanes": [
     {
      "lane": "vite",
@@ -535,14 +537,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 551477,
-      "gzip9": 132214,
-      "brotli11": 107243
+      "raw": 562589,
+      "gzip9": 135889,
+      "brotli11": 110080
      },
-     "sha256": "4793321ea7925f3bd46177d15f9ea029d00c123d39080c81273e91dcbfe8e638",
-     "buildSeconds": 0.187,
+     "sha256": "e56d7d99fa7fc05adcf79c81480d333d2519a2842f823081965972a1bf44c40e",
+     "buildSeconds": 0.313,
      "minified": true,
-     "exports": 440,
+     "exports": 441,
      "missingExports": [],
      "extraExports": []
     },
@@ -554,14 +556,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 555834,
-      "gzip9": 132380,
-      "brotli11": 107493
+      "raw": 566958,
+      "gzip9": 136066,
+      "brotli11": 110249
      },
-     "sha256": "91f69587edfe38e8c05349dde64cad8fcfa7b107c8c75315b14dc51dd53af675",
-     "buildSeconds": 0.148,
+     "sha256": "fd199e05c9e2b93202749b37e507af1d2bc8ae23de84112c9ef429ee92012b0b",
+     "buildSeconds": 0.205,
      "minified": true,
-     "exports": 440,
+     "exports": 441,
      "missingExports": [],
      "extraExports": []
     },
@@ -573,14 +575,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 555125,
-      "gzip9": 135455,
-      "brotli11": 109819
+      "raw": 566248,
+      "gzip9": 139080,
+      "brotli11": 112699
      },
-     "sha256": "b108d352ea37de2806e32c082cd17d34d9881131290e19d89f244f7a1b2708ca",
-     "buildSeconds": 0.082,
+     "sha256": "504b7519e7da5a4e1727dd5c175f06e249bcd7f7cbef6267b97fe551500729e7",
+     "buildSeconds": 0.102,
      "minified": true,
-     "exports": 440,
+     "exports": 441,
      "missingExports": [],
      "extraExports": []
     },
@@ -592,14 +594,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 563497,
-      "gzip9": 132769,
-      "brotli11": 107345
+      "raw": 575205,
+      "gzip9": 136523,
+      "brotli11": 110340
      },
-     "sha256": "ca0cf705fbed545be0032d1c3420da27d82bb928eb081e83ce8305abe5b45433",
-     "buildSeconds": 1.076,
+     "sha256": "1fb9a31e5214162c85205dbf27cce6274a2937033bd89bbd0754c50232f0f3fa",
+     "buildSeconds": 1.614,
      "minified": true,
-     "exports": 440,
+     "exports": 441,
      "missingExports": [],
      "extraExports": []
     },
@@ -611,14 +613,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 550682,
-      "gzip9": 131913,
-      "brotli11": 107244
+      "raw": 561790,
+      "gzip9": 135595,
+      "brotli11": 109933
      },
-     "sha256": "dd837a753d8078056c9d1ee030df500e3203e7da6b7b1ed6ac671c66edde4fc4",
-     "buildSeconds": 0.064,
+     "sha256": "0088a9c813a5dcb2c523e84c3f50c97b5c02f6422c45d3865090d7ed35d662b2",
+     "buildSeconds": 0.123,
      "minified": true,
-     "exports": 440,
+     "exports": 441,
      "missingExports": [],
      "extraExports": []
     }
@@ -626,15 +628,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 550682
+     "bytes": 561790
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 131913
+     "bytes": 135595
     },
     "brotli11": {
-     "lane": "vite",
-     "bytes": 107243
+     "lane": "oxc",
+     "bytes": 109933
     }
    }
   }

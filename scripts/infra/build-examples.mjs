@@ -12,12 +12,17 @@
 // reports/examples.json.
 //
 //   node scripts/infra/build-examples.mjs [--only id,id] [--dev] [--no-lil]
+//   node scripts/infra/build-examples.mjs --maps [--only id,id]   -> reports/examples-breakdown.json only (site and
+//     reports/examples.json untouched): both sides rebuilt with source maps (threelil: examples/lilscript.toml plus
+//     source_maps = "external"; twin: the same-boundary Vite build with sourcemap), every byte attributed to its lane
+//     (scripts/infra/sourcemap-attr.mjs) or to the app's own source "(app)".
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { resolve, dirname, join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { withCompilerLock } from './compiler-lock.mjs';
+import { laneOf, attribute, place, size, lilClassifier } from './sourcemap-attr.mjs';
 
 const root = resolve(new URL('../..', import.meta.url).pathname);
 const vendor = join(root, 'vendor/three');
@@ -25,6 +30,7 @@ const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const dev = args.includes('--dev');
 const noLil = args.includes('--no-lil');
+const maps = args.includes('--maps');
 const apps = JSON.parse(readFileSync(join(root, 'examples/apps.json'), 'utf8'));
 const only = opt('--only')?.split(',');
 const selected = only ? apps.filter((a) => only.includes(a.id)) : apps;
@@ -82,13 +88,14 @@ function parseJs(file) {
 }
 
 const { build } = await import('vite');
-async function vite(input, { external = [], plugins = [], treeshake, library = false } = {}) {
+async function vite(input, { external = [], plugins = [], treeshake, library = false, sourcemap = false } = {}) {
   const dir = join(tmp, 'vite-out');
   await build({ configFile: false, logLevel: 'silent', root, publicDir: false, plugins,
-    build: { outDir: dir, emptyOutDir: true, target: TARGET, minify: 'oxc', modulePreload: false, reportCompressedSize: false,
+    build: { outDir: dir, emptyOutDir: true, sourcemap, target: TARGET, minify: 'oxc', modulePreload: false, reportCompressedSize: false,
       rolldownOptions: { input, external, ...(treeshake ? { treeshake } : {}), ...(library ? { preserveEntrySignatures: 'strict' } : {}),
         output: { format: 'es', entryFileNames: 'out.js', codeSplitting: false } } } });
-  return readFileSync(join(dir, 'out.js'));
+  return sourcemap ? { code: readFileSync(join(dir, 'out.js')), map: JSON.parse(readFileSync(join(dir, 'out.js.map'), 'utf8')), dir }
+    : readFileSync(join(dir, 'out.js'));
 }
 // `three` resolved to a module that re-exports each name from its upstream source file, except the names the
 // LilScript app takes from upstream `three` (`import extern`), which come from the external `three`.
@@ -113,16 +120,22 @@ function boundaryPlugin(externNames) {
 
 function compileLil(app) {
   const entry = join(root, 'examples', app.id, 'threelil/main.lil');
-  const out = join(tmp, app.id, 'threelil.js');
+  const out = join(tmp, app.id, maps ? 'threelil-maps.js' : 'threelil.js');
   mkdirSync(dirname(out), { recursive: true });
+  let config = join(root, 'examples/lilscript.toml');
+  if (maps) {
+    const toml = readFileSync(config, 'utf8').replace(/^host_modules = "external"$/m, '$&\nsource_maps = "external"\nsources_content = false');
+    if (!toml.includes('source_maps')) throw Error('examples/lilscript.toml shape changed');
+    writeFileSync(config = join(tmp, 'lilscript-maps.toml'), toml);
+  }
   return withCompilerLock((waited) => {
     const t0 = performance.now();
-    const r = spawnSync(compiler, [entry, '--target', 'js-module', '--config', join(root, 'examples/lilscript.toml'), '--cache', 'off',
+    const r = spawnSync(compiler, [entry, '--target', 'js-module', '--config', config, '--cache', 'off',
       '--output', out, ...(dev ? ['--mode', 'development'] : [])], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
     const seconds = (performance.now() - t0) / 1000;
     if (r.status !== 0) throw new Error(`${app.id}: lilscript failed\n${(r.stderr || r.stdout).split('\n').filter((l) => !l.startsWith('warning:')).join('\n')}`);
     console.log(`  lilscript ${seconds.toFixed(1)} s (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)`);
-    return { code: readFileSync(out), seconds };
+    return { code: readFileSync(out), seconds, ...(maps ? { map: JSON.parse(readFileSync(out + '.map', 'utf8')) } : {}) };
   });
 }
 
@@ -138,6 +151,37 @@ const reportFile = join(root, 'reports/examples.json');
 const previous = existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, 'utf8')) : { apps: [] };
 const results = new Map(previous.apps.map((a) => [a.id, a]));
 const addonSpecifiers = new Set();
+const breakdown = [];
+
+// --maps: one app's bytes by lane on both sides. threelil map sources are relative to the compiler's cwd (root); the
+// twin's are relative to Vite's output directory (upstream files in the src-tree copy, the virtual boundary module).
+async function breakdownApp(app, externThree, jsFile) {
+  const twin = await vite(jsFile, { plugins: [boundaryPlugin(externThree)], treeshake: { moduleSideEffects: false }, sourcemap: true,
+    external: (id, importer) => (id === 'three' && importer === '\0three-boundary') || id.startsWith('three/addons/') });
+  const lil = compileLil(app);
+  const group = (abs) => {
+    const r = relative(root, abs);
+    if (r.startsWith('examples/')) return '(app)';
+    if (r.startsWith('src/')) return r.replace(/\.lil$/, '.js');
+    const t = relative(tree, abs);
+    return t.startsWith('src/') ? t : `(other) ${r}`;
+  };
+  const lilKinds = {}, twinKinds = {};
+  const lilFrags = place(attribute({ code: lil.code.toString().replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''), map: lil.map, dir: root },
+    (p, dir) => group(resolve(dir, p))), lilClassifier(root), lilKinds);
+  const twinFrags = place(attribute({ code: twin.code.toString().replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''), map: twin.map, dir: twin.dir },
+    (p, dir) => p.includes('three-boundary') ? '(export facade)' : group(resolve(dir, p))), null, twinKinds);
+  const byLane = (frags) => { const m = new Map(); for (const [f, parts] of frags) { const l = f === '(app)' ? f : laneOf(f); m.set(l, [...(m.get(l) ?? []), ...parts]); } return m; };
+  const L = byLane(lilFrags), T = byLane(twinFrags);
+  const lanes = [...new Set([...L.keys(), ...T.keys()])].map((lane) => ({ lane, threelil: size(L.get(lane) ?? []), twin: size(T.get(lane) ?? []) }))
+    .sort((a, b) => (b.threelil.brotli11 - b.twin.brotli11) - (a.threelil.brotli11 - a.twin.brotli11));
+  const files = [...new Set([...lilFrags.keys(), ...twinFrags.keys()])].map((file) => ({ file, threelil: size(lilFrags.get(file) ?? []), twin: size(twinFrags.get(file) ?? []) }))
+    .sort((a, b) => (b.threelil.brotli11 - b.twin.brotli11) - (a.threelil.brotli11 - a.twin.brotli11));
+  const row = { id: app.id, threelil: size([lil.code.toString()]), twin: size([twin.code.toString()]), sourceless: { threelil: lilKinds, twin: twinKinds }, lanes, files };
+  console.log(`  whole threelil ${fmt(row.threelil)} · twin ${fmt(row.twin)}  (maps builds; lane rows compress each group alone)`);
+  for (const l of lanes) console.log(`  ${l.lane.padEnd(16)} ${fmt(l.threelil).padStart(26)} vs ${fmt(l.twin).padStart(26)}  Δbr ${l.threelil.brotli11 - l.twin.brotli11}`);
+  return row;
+}
 
 for (const app of selected) {
   console.log(`${app.id}`);
@@ -152,6 +196,7 @@ for (const app of selected) {
   if (mismatch.length) throw new Error(`${app.id}: the JS twin imports ${mismatch.join(', ')} that the LilScript app neither imports nor externs`);
   const staleExterns = [...externThree].filter((n) => ['converted', 'verified'].includes(status.get(definedIn.get(n))));
   if (staleExterns.length) console.log(`  note: now converted, switch from import extern to the threelil module: ${staleExterns.join(', ')}`);
+  if (maps) { breakdown.push(await breakdownApp(app, externThree, jsFile)); continue; }
   const out = join(siteDir, app.id);
   mkdirSync(out, { recursive: true });
 
@@ -192,6 +237,17 @@ iframe{width:100%;height:calc(100vh - 110px);border:0;display:block}@media(max-w
 <div class="pair"><div><h2>three (JS twin, Vite) · ${fmt(row.full)} B whole · ${fmt(row.boundary)} B same boundary</h2><iframe src="./three.html" title="three"></iframe></div>
 <div><h2>threelil (LilScript, closed world) · ${lil ? fmt(lil) : '-'} B</h2><iframe src="./threelil.html" title="threelil"></iframe></div></div></body></html>
 `);
+}
+
+if (maps) {
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+  const file = join(root, 'reports/examples-breakdown.json');
+  const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).apps : [];
+  const byId = new Map([...prev, ...breakdown].map((r) => [r.id, r]));
+  writeFileSync(file, JSON.stringify({ measuredAt: new Date().toISOString(), commit: git('rev-parse', '--short', 'HEAD'),
+    method: 'source maps on both sides of each app: threelil closed-world build (examples/lilscript.toml + external maps) vs the JS twin on the same boundary (Vite, sourcemap); every byte to its source file, files to lanes, the app source as "(app)"; per-group gzip/Brotli compress that group alone',
+    apps: apps.map((a) => byId.get(a.id)).filter(Boolean) }, null, 2) + '\n');
+  process.exit(0);
 }
 
 // Runtime for the LilScript pages' import map: upstream `three` and the addons they extern.

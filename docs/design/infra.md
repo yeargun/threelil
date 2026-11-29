@@ -527,3 +527,55 @@ core lane), Vector3 add/scale/dot 1.16, Raycast 10k-mesh scene 1.13, Vector3 fro
 Headless browser scenes (SwiftShader-free ANGLE Metal, not published as rendering performance): 1/6 faster,
 geomean 1.014 (r12 5/6, 0.982); every scene is within 4% and the run overlapped load 40+, so this is noise
 until a quiet re-run; both sides still render through upstream WebGLRenderer.
+
+## Re-measured on 5dc1139, closed-world apps by lane (round 16)
+
+At origin/main 5dc1139 (webgl r15 PMREMGenerator and loaders r20 in; 441 of 443 exports), committed dist, installed
+compiler (`~/lilscript/target/release/lilscript`, built 28 Nov 19:04), effort 16.
+
+`build:comparison`, all 8 artifacts pass 1331/1334:
+
+| Build | raw | gzip | Brotli |
+| --- | --- | --- | --- |
+| best original (Oxc on all three) | 561,790 | 135,595 | 109,933 |
+| Vite (Rolldown + Oxc) | 562,589 | 135,889 | 110,080 |
+| threelil drop-in, per-codec compile | 573,657 (+2.1%) | 149,522 (+10.3%) | 123,067 (+11.9%) |
+| threelil native, same boundary | 563,929 (+0.4%) | 146,581 (+8.1%) | 120,650 (+9.7%) |
+
+r14 (4206a8d): drop-in +2.8 / +11.9 / +12.9%, native +1.0 / +9.5 / +10.8%. Oxc is now the best lane on Brotli too.
+Size breakdown, Brotli threelil / upstream: core 46,799 / 39,798 (1.176), geometry 22,351 / 18,066 (1.237), loaders
+10,239 / 9,087 (1.127), animation 9,376 / 8,651 (1.084), materials 8,578 / 8,029 (1.068), shaders 24,257 / 24,081
+(1.007), webgl 3,907 / 4,467 (0.875; PMREMGenerator is in the boundary now). (method shells) 11,764 raw / 2,521 br.
+
+`build:examples` totals threelil 1,067,849 / 323,504 / 267,331 vs the same-boundary twin 1,107,841 / 304,405 /
+245,852: wins raw 8/8, gzip 0, Brotli 0 (Brotli +8.7%; r13 +8.8%). `test:examples` 8/8 equal frames, 0 px.
+skinned-gltf still externs PlaneGeometry (issue 4).
+
+**Where the app bytes go.** New `node scripts/infra/build-examples.mjs --maps [--only id]` rebuilds both sides with
+source maps (threelil: examples/lilscript.toml plus `source_maps = "external"`; twin: the same-boundary Vite build
+with `sourcemap`) and attributes every byte to its source file, then to a lane, or to the app's own source "(app)";
+`reports/examples-breakdown.json`. Site and reports/examples.json are not touched. The attribution code now lives
+in `scripts/infra/sourcemap-attr.mjs`, shared with size-breakdown (its report is byte-identical after the move).
+Brotli Δ threelil − twin per group, installed compiler (groups compressed alone, so they don't add up to the whole):
+
+| app | whole | method shells | materials | geometry | core | (app) | animation | webgl |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rotating-cube | 1946 | 1229 | 887 | 594 | 75 | 19 | 0 | 0 |
+| lit-shadows | 3130 | 1342 | 722 | 792 | 1188 | 21 | 0 | 0 |
+| instanced-field | 2738 | 1291 | 999 | 469 | 780 | 17 | 0 | 0 |
+| skinned-gltf | 2600 | 1504 | 843 | 429 | 1124 | 89 | -295 | 0 |
+| particles | 2356 | 1242 | 1034 | 426 | 490 | 12 | 0 | 0 |
+| raycast-picking | 3185 | 1358 | 852 | 613 | 1243 | 35 | 0 | 0 |
+| render-target | 2883 | 1268 | 1110 | 390 | 828 | 2 | 0 | 25 |
+| animation-mixer | 2778 | 1516 | 743 | 591 | 1234 | 51 | -283 | 0 |
+
+- The apps' own code is a tie (2–89 B). The loss is library code: method shells, materials, geometry, core.
+- Method shells are the forwarding methods A7 removes (compiler issue 5). The installed binary predates A7, so each
+  app keeps 100–127 of them (569–777 B Brotli in place). With the compiler-lane binary 36d9992e (A7 in, built 06:16),
+  totals are 1,069,300 / 313,114 / 258,246: Brotli gap +4.9%, gzip +2.8%, raw still wins 8/8. Every app drops
+  1.1–1.4 KB Brotli. With that binary the remaining groups are materials +731 to +1,104, geometry +403 to +793,
+  core −72 to +966, shells 139–167 per app.
+- DataUtils' half-float tables are in every app (990 raw / 425 Brotli) though nothing reads them (compiler issue 6,
+  repro filed). Upstream's twin drops them through `/*@__PURE__*/`.
+- Per-file rows mislead wherever threelil merges upstream files (Materials.lil, Primitives.lil): the twin books those
+  bytes under the original names. Read the lane rows.
