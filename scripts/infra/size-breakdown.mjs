@@ -86,6 +86,9 @@ function attribute({ code, map, dir }, normalize) {
 // Where a loose piece goes: `classify` may name a group; otherwise the preceding mapped file (most are statement
 // heads, class headers and constants next to mapped code whose segment lost its origin).
 function place({ frags, loose }, classify, kinds) {
+  // The export statement can share a loose piece with the tail of the code before it (`return this});export{…}`):
+  // split it off so the statement goes to the facade, not to the last mapped file (it was 9.6 KB on Helpers).
+  loose = loose.flatMap((p) => { const i = p.text.search(/;\s*export\s*\{/); return i > 0 ? [{ text: p.text.slice(0, i), prev: p.prev }, { text: p.text.slice(i), prev: p.prev }] : [p]; });
   for (const { text, prev } of loose) {
     const k = classify?.(text);
     const to = k?.to ?? prev ?? '(unmapped)';

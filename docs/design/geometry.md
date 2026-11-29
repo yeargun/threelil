@@ -2,6 +2,38 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Size attribution and the last near-1.0 rows (round 13)
+
+**The breakdown blamed Helpers for the export statement.** `scripts/infra/size-breakdown.mjs` (root build, effort 16,
+source maps) gave the geometry lane +14,448 raw (86,421 vs Rolldown 71,973) and Helpers.lil +5,602. The bundle
+ends in a loose piece `return this});export{...}` (9,652 B). The facade test only matched a piece that *starts* with
+`export{`, so the whole statement was carried to the last mapped file, Helpers.lil. Fix (small, in `place()`): split a
+loose piece at `;export{` before classifying. Threelil's facade is now 9,598 vs upstream 9,601.
+Corrected geometry lane: **76,823 vs 71,973 raw (+4,850, 1.067), brotli of the lane's fragments 22,556 vs 18,007
+(+4,549, 1.25)**. Groups (raw Δ / br Δ, each group compressed alone): Earcut +2,453 / +752, Shapes +1,812 / +626,
+Curve.js +153 / +184, ShapeUtils +193 / +128, LightHelpers +1,059 / +102, Derived +497 / +92, Controls +235 / +75,
+Paths +575 / +31; wins: Helpers -3,996 / -1,839, Curves +1,632 / -1,142, Radial +654 / -743, Polyhedra +271 / -319,
+TextureUtils -1,228 / +20. The groups net to about -2.1 KB br, while the whole lane compressed together loses 4.5 KB:
+upstream's generators compress better across files (the same push/setAttribute patterns in every geometry). So the
+lane-level number is the one to read.
+
+**Small causes measured and closed:**
+- `|0`: Earcut emits 37 (74 raw / 24 br), Shapes 140 (280 raw / 64 br). Not where the loss is.
+- Shared hit test in isEarHashed, measured on a patched copy of the dist (the four copies replaced by one 13-argument
+  arrow): -448 raw, -10 gz, +11 br. The copies compress almost for free. Third time measured (rounds 1, 9, 13); dropped.
+- V8 inlining through module `let` arrows (old issue 3/4 premise): on node 26.13 `--trace-turbo-inlining` over a
+  2000-point hashed triangulation shows `equals`, `signedArea`, `removeNode`, `zOrder` and `pushTri` inlined into
+  their callers, and a toy `let f = () =>` call inlines too. The old slowdowns of outlined helpers were budget/shape,
+  not the binding kind.
+
+**Speed, re-benched at load 7-12 (two passes, threelil/upstream):** CatmullRom spaced 0.71/0.74, Frenet 0.64/0.67,
+Circle x50 0.74/0.75, Cubic 0.86/0.87, Line 0.88/0.86, Spline 0.97/0.93, Path mixed 0.90/0.91; ties:
+ShapePath.toShapes 0.985/1.042 (standalone 30k calls: 88.6 vs 99.7 us, 0.89; profile: getPoints and toShapes on both
+sides, generateUUID 9-11%), EllipseCurve getPoints 1.113/0.988, Shape glyph 1.023/0.989, Controls 1.008/1.005,
+area/isClockWise 1.001/1.006. For Ellipse, Controls and area the emitted JS is upstream's own code (same getPoint
+body, same constructor/connect, same shoelace loop), so those are ties by construction. None of these rows loses
+in both passes.
+
 ## Rendering evidence (round 12)
 
 `scripts/geometry/render-geometry.mjs` (headless Chrome, SwiftShader, 160x100): each view (/upstream = r187,

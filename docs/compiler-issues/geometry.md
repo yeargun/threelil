@@ -7,6 +7,9 @@
 3. **Issue 4 also hits small helpers and table reads.** On earcut, V8 doesn't inline `sign(x)` or `equals(a,b)`
    called through module `let` bindings: 1.58x→0.91x on the hashed path once inlined by hand. DataUtils.fromHalfFloat
    reading 3 module `Uint32Array` tables ran 3.7x slower than with the same tables as closure parameters.
+   **Round 13: the inlining half is stale on node 26.13.** `--trace-turbo-inlining` on a hashed triangulation of the
+   current dist shows `equals`, `signedArea`, `removeNode`, `zOrder`, `pushTri` inlined into their callers. The
+   table-read half (module `let` typed arrays) was not re-measured.
 4. **`|0` on every int expression costs size.** It's the main reason the earcut port is about 15% larger than
    esbuild's output of upstream (7.6 KB vs 6.6 KB raw). Int sums that can't overflow (indices < 2^31) don't need it.
 5. **An object default parameter is lowered to `= void 0` plus a test.** `JsValue f(JsValue o = new V()) {...}`
