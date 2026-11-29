@@ -2,6 +2,49 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Leave-one-out brotli per group; brotli noise is alignment; Helpers de-factoring (round 22, dropped)
+
+Compilers unchanged (installed 19:04 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30). No build: the
+source-mapped build from round 21 (`.tmp/size-breakdown/lil`, same tree, Shapes 8,845 / Earcut 8,106 raw as
+then) and Rolldown on the converted boundary.
+
+**New measure, `scripts/agent/marginal.mjs`.** size-breakdown compresses each group alone. This one charges a
+group what it adds to its own whole bundle: br(bundle) − br(bundle without the group's bytes), on both sides.
+`--shifts 8` takes the mean over 8 byte offsets (see below). Result (raw / gz / br, ours − upstream):
+
+| group | raw Δ | gz Δ | br Δ (mean of 8) |
+| --- | --- | --- | --- |
+| whole slice cut at once | +4,014 | +5,093 | **+3,825** |
+| Shapes | +1,812 | +1,074 | +750 |
+| Earcut | +1,953 | +896 | +428 |
+| Radial | +327 | +472 | +384 |
+| Curves | +1,632 | +609 | +343 |
+| Paths | +721 | +524 | +331 |
+| Helpers | −540 | +470 | +230 |
+| Primitives | +929 | +139 | +206 |
+| Derived | +342 | +447 | +186 |
+| Profiles, Polyhedra, ShapeUtils, Curve, Controls | +1,001 | +461 | +257 |
+| ImageUtils, TextureUtils, LightHelpers, DataUtils, Interpolations | −4,163 | −218 | −245 |
+
+The single-group cuts add up to +2,870 br. The other ~955 B is text our groups share only with each other:
+the generator helpers (`at`/`bt`/`ct`/`dt`/`et`/`Zs`/`_s`) and the typed-array index code (`n=n+3|0`). Brotli
+pays for that vocabulary once per slice. Upstream's slice text (`.push(`, `setAttribute("position",new O(`,
+`new Vector3`) repeats across its whole bundle. Radial and Helpers lose brotli at near-equal or smaller raw size
+(Helpers −540 raw, +230 br). Shapes and Earcut lose because they have more bytes.
+
+**Brotli-11 deltas on this bundle swing by ±170 B with alignment alone.** The same edit (inlining the
+`zx()` material factory at its 3 Helpers sites, +58 raw) measured −45, −142, +79, +103, +100, +86, +153, −195 br
+behind `/*x…*/` prefixes of 0, 1, 3, 7, 13, 29, 61 and 127 bytes. Mean +17. This is why rounds 16–21 saw
+±250 B flips from sub-500 B edits. Any commit from any lane re-rolls the alignment of the published number, so
+single-shot br deltas below about 200 B carry no information. Judge them by the shift mean, as `marginal.mjs
+--shifts N` does.
+
+**Tried: undo the Helpers wrappers** (dist-level simulation): put the bodies of `zx`, `Ax`, `Wx`, `Xx` (material
+factories) and `Bx` (`geometry.dispose(); material.dispose()`) back at their call sites, as upstream writes
+them. Single shot, one at a time: +171, +47, +50, +25 br. All five together: +463 raw / −2 gz, and the 8-shift
+mean is −45 br (range −237 to +119). Dropped: brotli is inside the noise and raw goes up by 463. So the Helpers
+loss isn't "factored text compresses worse". It is the denser per-byte information of the native code.
+
 ## Re-baseline on current main; Shapes `|0` edit flips both binaries the opposite way (round 21, dropped)
 
 Compilers unchanged (installed 19:04 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30). The same-tree build of
