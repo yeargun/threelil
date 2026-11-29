@@ -765,3 +765,22 @@ Compiler state this round: installed ~/lilscript binary unchanged (Nov 28 19:04,
 still the 03:55 wip (b5a19772, not landed); its round-7 log lists A15 (the 34 forwarders) as next item (3), so the
 round-25 note was read. It is now working on dead constructor pre-fill (P3, which includes A1: AnimationMixer's
 289 B), uncommitted in `src/js/initializers.rs`. Nothing to re-measure until a binary changes.
+
+## Round 28: compiler-lane wip binary of 29 Nov 04:11 measured (no source change)
+
+Compiler lane b5a19772 plus uncommitted `src/js/initializers.rs` / `src/build_tests.rs` (its P3 work: dead constructor
+pre-fill), binary built 29 Nov 04:11 (sha1 e25a672576cc), effort 16, load 6–12. Same source as round 27 (main ed1b1da).
+The installed ~/lilscript binary is unchanged (02035fd0, Nov 28 19:04).
+
+| build | installed 02035fd0 | wip 03:55 | wip 04:11 | best original |
+| --- | --- | --- | --- | --- |
+| slice (`test/animation/size`) | 46,780 / 14,220 / 12,605 | 46,882 / 13,806 / 12,242 | 46,972 / 13,815 / 12,246 | Oxc 46,953 / 13,829 / 11,956 |
+| closed app (`test/animation/closed`) | throws (A6) | 75,734 / 22,227 / 19,091 | 76,089 / 22,226 / 19,080 | esbuild twin 76,502 / 21,931 / 18,657 |
+
+- Slice: +90 / +9 / +4 against 03:55. Raw goes from a win to +19 B over Oxc (1.000); gzip still wins (0.999); brotli
+  +290 (1.024). Every lane gives the same exports and the same mixer result.
+- Closed app: +355 / −1 / −11. It still runs and its output is byte-equal to the twin. 33 hosted-class forwarders
+  (1,213 B raw), was 34 (1,250 B), so A15 is still open. The A1 pre-fill (289 B) does not show up as a raw drop.
+- Sent to the compiler-lane session (threelil-compiler-8a). Nothing to change in the source, and
+  reports/animation-size.json stays on the installed binary. test/animation/{size,closed}/dist (untracked) now hold
+  04:11-wip builds.
