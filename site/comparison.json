@@ -2,7 +2,7 @@
  "schemaVersion": 4,
  "name": "threelil",
  "package": "threelil",
- "measuredAt": "2026-11-28T23:02:24.532Z",
+ "measuredAt": "2026-11-29T01:13:31.237Z",
  "compiler": {
   "baseRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
   "binarySha256": "9fc7abec6a9b07b1c5fa9485ca3b540574a2752d8b371d7efc669545f955cd4c",
@@ -32,12 +32,14 @@
    "AnimationUtils",
    "ArcCurve",
    "ArrayCamera",
+   "ArrowHelper",
    "AttachedBindMode",
    "Audio",
    "AudioAnalyser",
    "AudioContext",
    "AudioListener",
    "AudioLoader",
+   "AxesHelper",
    "BackSide",
    "BasicDepthPacking",
    "BasicShadowMap",
@@ -47,13 +49,16 @@
    "BooleanKeyframeTrack",
    "Box2",
    "Box3",
+   "Box3Helper",
    "BoxGeometry",
+   "BoxHelper",
    "BufferAttribute",
    "BufferGeometry",
    "BufferGeometryLoader",
    "ByteType",
    "Cache",
    "Camera",
+   "CameraHelper",
    "CanvasTexture",
    "CapsuleGeometry",
    "CatmullRomCurve3",
@@ -105,6 +110,7 @@
    "DepthTexture",
    "DetachedBindMode",
    "DirectionalLight",
+   "DirectionalLightHelper",
    "DiscreteInterpolant",
    "DodecahedronGeometry",
    "DoubleSide",
@@ -123,6 +129,7 @@
    "Euler",
    "EventDispatcher",
    "ExternalTexture",
+   "ExtrudeGeometry",
    "FileLoader",
    "Float16BufferAttribute",
    "Float32BufferAttribute",
@@ -142,10 +149,12 @@
    "GreaterEqualDepth",
    "GreaterEqualStencilFunc",
    "GreaterStencilFunc",
+   "GridHelper",
    "Group",
    "HTMLTexture",
    "HalfFloatType",
    "HemisphereLight",
+   "HemisphereLightHelper",
    "IcosahedronGeometry",
    "ImageBitmapLoader",
    "ImageLoader",
@@ -271,9 +280,12 @@
    "PerspectiveCamera",
    "Plane",
    "PlaneGeometry",
+   "PlaneHelper",
    "PointLight",
+   "PointLightHelper",
    "Points",
    "PointsMaterial",
+   "PolarGridHelper",
    "PolyhedronGeometry",
    "PositionalAudio",
    "PropertyBinding",
@@ -351,10 +363,12 @@
    "ShaderMaterial",
    "ShadowMaterial",
    "Shape",
+   "ShapeGeometry",
    "ShapePath",
    "ShapeUtils",
    "ShortType",
    "Skeleton",
+   "SkeletonHelper",
    "SkinnedMesh",
    "Source",
    "Sphere",
@@ -363,6 +377,7 @@
    "SphericalHarmonics3",
    "SplineCurve",
    "SpotLight",
+   "SpotLightHelper",
    "Sprite",
    "SpriteMaterial",
    "SrcAlphaFactor",
@@ -418,7 +433,11 @@
    "VectorKeyframeTrack",
    "VideoFrameTexture",
    "VideoTexture",
+   "WebGL3DRenderTarget",
+   "WebGLArrayRenderTarget",
    "WebGLCoordinateSystem",
+   "WebGLCubeRenderTarget",
+   "WebGLRenderTarget",
    "WebGLUtils",
    "WebGPUCoordinateSystem",
    "WireframeGeometry",
@@ -436,33 +455,11 @@
    "warnOnce"
   ],
   "excludedExports": [
-   "ArrowHelper",
-   "AxesHelper",
-   "Box3Helper",
-   "BoxHelper",
-   "CameraHelper",
-   "DirectionalLightHelper",
-   "ExtrudeGeometry",
-   "GridHelper",
-   "HemisphereLightHelper",
    "PMREMGenerator",
-   "PlaneHelper",
-   "PointLightHelper",
-   "PolarGridHelper",
-   "ShapeGeometry",
-   "SkeletonHelper",
-   "SpotLightHelper",
-   "WebGL3DRenderTarget",
-   "WebGLArrayRenderTarget",
-   "WebGLCubeRenderTarget",
-   "WebGLRenderTarget",
    "WebGLRenderer",
    "WebXRController"
   ],
-  "additionalExports": [
-   "ExtrudeGeometry",
-   "ShapeGeometry"
-  ],
+  "additionalExports": [],
   "resolution": {
    "platform": "neutral",
    "conditions": [
@@ -478,7 +475,7 @@
    "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped"
   }
  },
- "scope": "Converted part of three r187: the 355 upstream files PORT_STATUS.md marks converted (421 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
+ "scope": "Converted part of three r187: the 378 upstream files PORT_STATUS.md marks converted (440 of the 443 exports of the `three` entry), both sides measured on that same export list. Not yet the complete three entry; the row grows as the port lands.",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -493,12 +490,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-raw.mjs",
     "sizes": {
-     "raw": 553116,
-     "gzip9": 145039,
-     "brotli11": 119716
+     "raw": 566009,
+     "gzip9": 149168,
+     "brotli11": 123137
     },
-    "sha256": "5eff108d87d1da53cdfa2498a949502a41273e59e95f7a96982984c61f0f91ea",
-    "buildSeconds": 17.400457167,
+    "sha256": "b15af916f67c8ae474d9d289430a27c3e2e43838827862d14e84ffb2a5d0b7ac",
+    "buildSeconds": 18.271603708,
     "config": "./comparison-artifacts/lilscript-raw.toml",
     "configSha256": "be5ac061d9fd705b43247fb5b9aabcf3e2952076cd5c1b1d1c68297e9d640bc8"
    },
@@ -507,14 +504,14 @@
     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
     "artifact": "./comparison-artifacts/original-oxc.mjs",
     "sizes": {
-     "raw": 533955,
-     "gzip9": 127318,
-     "brotli11": 103949
+     "raw": 550682,
+     "gzip9": 131913,
+     "brotli11": 107244
     },
-    "sha256": "600adaf6d86b68e6b10315effba133c27d08bbbc5aa848c7359ec5534cfe02c4",
-    "buildSeconds": 0.078
+    "sha256": "dd837a753d8078056c9d1ee030df500e3203e7da6b7b1ed6ac671c66edde4fc4",
+    "buildSeconds": 0.085
    },
-   "ratio": 1.0358850464926819
+   "ratio": 1.0278327601047428
   },
   {
    "objective": "gzip",
@@ -522,12 +519,12 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-gzip.mjs",
     "sizes": {
-     "raw": 557303,
-     "gzip9": 143191,
-     "brotli11": 117537
+     "raw": 570331,
+     "gzip9": 147570,
+     "brotli11": 121410
     },
-    "sha256": "eeebf021f36ff3f5348568bb65345cceecc9dea8584b9e05bd8b53a59f02b091",
-    "buildSeconds": 13.80314225,
+    "sha256": "8a0be66e1a2dd55623cca439e9775723b6b0d31d4beea10f16abcfcf59fad109",
+    "buildSeconds": 14.40483325,
     "config": "./comparison-artifacts/lilscript-gzip.toml",
     "configSha256": "6fb3521628236ed0acf3e06a29118360abccfdca75562df9da544587006ee778"
    },
@@ -536,14 +533,14 @@
     "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
     "artifact": "./comparison-artifacts/original-oxc.mjs",
     "sizes": {
-     "raw": 533955,
-     "gzip9": 127318,
-     "brotli11": 103949
+     "raw": 550682,
+     "gzip9": 131913,
+     "brotli11": 107244
     },
-    "sha256": "600adaf6d86b68e6b10315effba133c27d08bbbc5aa848c7359ec5534cfe02c4",
-    "buildSeconds": 0.078
+    "sha256": "dd837a753d8078056c9d1ee030df500e3203e7da6b7b1ed6ac671c66edde4fc4",
+    "buildSeconds": 0.085
    },
-   "ratio": 1.1246720809312116
+   "ratio": 1.118691865092902
   },
   {
    "objective": "brotli",
@@ -551,28 +548,28 @@
    "lilscript": {
     "artifact": "./comparison-artifacts/lilscript-brotli.mjs",
     "sizes": {
-     "raw": 557601,
-     "gzip9": 143240,
-     "brotli11": 117568
+     "raw": 570473,
+     "gzip9": 147499,
+     "brotli11": 121090
     },
-    "sha256": "888f4d9a0ed43b5a62331145ead4e862e216cc9cf88f4e856c0acea71279c3c4",
-    "buildSeconds": 21.952982541,
+    "sha256": "df4736488a1aac815f0f0311bd735bcce0f01006c64d151b27e23bc9f7bf7ee7",
+    "buildSeconds": 26.14322125,
     "config": "./comparison-artifacts/lilscript-brotli.toml",
     "configSha256": "53a497d9ae343023f9e8eb0d2932c706ca2a4b56ef0b96788ff7722a4d24b9fc"
    },
    "original": {
-    "tool": "Oxc",
-    "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
-    "artifact": "./comparison-artifacts/original-oxc.mjs",
+    "tool": "Vite (Rolldown + Oxc)",
+    "version": "vite 8.3.8 (rolldown 1.3.3)",
+    "artifact": "./comparison-artifacts/original-vite.mjs",
     "sizes": {
-     "raw": 533955,
-     "gzip9": 127318,
-     "brotli11": 103949
+     "raw": 551477,
+     "gzip9": 132214,
+     "brotli11": 107243
     },
-    "sha256": "600adaf6d86b68e6b10315effba133c27d08bbbc5aa848c7359ec5534cfe02c4",
-    "buildSeconds": 0.078
+    "sha256": "4793321ea7925f3bd46177d15f9ea029d00c123d39080c81273e91dcbfe8e638",
+    "buildSeconds": 0.219
    },
-   "ratio": 1.1310161713917402
+   "ratio": 1.1291179843905896
   }
  ],
  "minifiers": [
@@ -581,60 +578,60 @@
    "version": "vite 8.3.8 (rolldown 1.3.3)",
    "artifact": "./comparison-artifacts/original-vite.mjs",
    "sizes": {
-    "raw": 534743,
-    "gzip9": 127618,
-    "brotli11": 103978
+    "raw": 551477,
+    "gzip9": 132214,
+    "brotli11": 107243
    },
-   "sha256": "d88cf99c87bd862fd459002fa7d796f11abdfd4167ac1a47cc7a4f5fd0fb012c",
-   "buildSeconds": 0.221
+   "sha256": "4793321ea7925f3bd46177d15f9ea029d00c123d39080c81273e91dcbfe8e638",
+   "buildSeconds": 0.219
   },
   {
    "tool": "Rolldown",
    "version": "rolldown 1.3.3",
    "artifact": "./comparison-artifacts/original-rolldown.mjs",
    "sizes": {
-    "raw": 538822,
-    "gzip9": 127770,
-    "brotli11": 104287
+    "raw": 555834,
+    "gzip9": 132380,
+    "brotli11": 107493
    },
-   "sha256": "85606ea63ef1d50ae323ba932ca447a6f2f634d79140744ae93ca7379ba24d99",
-   "buildSeconds": 0.108
+   "sha256": "91f69587edfe38e8c05349dde64cad8fcfa7b107c8c75315b14dc51dd53af675",
+   "buildSeconds": 0.118
   },
   {
    "tool": "esbuild",
    "version": "esbuild 0.28.2",
    "artifact": "./comparison-artifacts/original-esbuild.mjs",
    "sizes": {
-    "raw": 538291,
-    "gzip9": 130762,
-    "brotli11": 106357
+    "raw": 555125,
+    "gzip9": 135455,
+    "brotli11": 109819
    },
-   "sha256": "f1ca16d16b23c33ea33d7a9c416f52c8facf5897ee70426b8048a631c00fff80",
-   "buildSeconds": 0.071
+   "sha256": "b108d352ea37de2806e32c082cd17d34d9881131290e19d89f244f7a1b2708ca",
+   "buildSeconds": 0.069
   },
   {
    "tool": "Terser",
    "version": "esbuild 0.28.2 link + terser 5.51.4 (compress.passes 2)",
    "artifact": "./comparison-artifacts/original-terser.mjs",
    "sizes": {
-    "raw": 546622,
-    "gzip9": 128222,
-    "brotli11": 104181
+    "raw": 563497,
+    "gzip9": 132769,
+    "brotli11": 107345
    },
-   "sha256": "feba00b31324c51a1cc14899d8da93404a6e2749320cd839d67354be7e50d130",
-   "buildSeconds": 1.183
+   "sha256": "ca0cf705fbed545be0032d1c3420da27d82bb928eb081e83ce8305abe5b45433",
+   "buildSeconds": 1.146
   },
   {
    "tool": "Oxc",
    "version": "esbuild 0.28.2 link + oxc-minify 0.159.0",
    "artifact": "./comparison-artifacts/original-oxc.mjs",
    "sizes": {
-    "raw": 533955,
-    "gzip9": 127318,
-    "brotli11": 103949
+    "raw": 550682,
+    "gzip9": 131913,
+    "brotli11": 107244
    },
-   "sha256": "600adaf6d86b68e6b10315effba133c27d08bbbc5aa848c7359ec5534cfe02c4",
-   "buildSeconds": 0.078
+   "sha256": "dd837a753d8078056c9d1ee030df500e3203e7da6b7b1ed6ac671c66edde4fc4",
+   "buildSeconds": 0.085
   }
  ],
  "validation": {
@@ -762,7 +759,7 @@
   "native": {
    "label": "LilScript-native (closed-world)",
    "entry": "./comparison-artifacts/lilscript-native-entry.lil",
-   "description": "LilScript-native closed-world surface: all 421 boundary exports kept live in one array from src/three.lil, JS named-export facade removed, same compiler settings; the artifact is checked to load and yield every value. Example apps (reports/examples.json) are the closed-world app comparison.",
+   "description": "LilScript-native closed-world surface: all 440 boundary exports kept live in one array from src/three.lil, JS named-export facade removed, same compiler settings; the artifact is checked to load and yield every value. Example apps (reports/examples.json) are the closed-world app comparison.",
    "objectives": [
     {
      "objective": "raw",
@@ -770,16 +767,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-raw.mjs",
       "sizes": {
-       "raw": 543723,
-       "gzip9": 142233,
-       "brotli11": 117154
+       "raw": 556435,
+       "gzip9": 146111,
+       "brotli11": 120696
       },
-      "sha256": "335f525ed1b850c13044046ee02e2039bfc0d6a7d3e96a8bd2bd20f631a124a0",
-      "buildSeconds": 18.724356167,
+      "sha256": "63d2e0e005929c0dc7dcd1ac06715404958764217308a0304e7c3062861f2f62",
+      "buildSeconds": 16.808324,
       "config": "./comparison-artifacts/lilscript-native-raw.toml",
       "configSha256": "b6a9b19090326f3b2a7cd51009f1ea19b798cbc6e5efebd36741ea830383dceb"
      },
-     "ratio": 1.0182936764334074
+     "ratio": 1.0104470456633774
     },
     {
      "objective": "gzip",
@@ -787,16 +784,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-gzip.mjs",
       "sizes": {
-       "raw": 547777,
-       "gzip9": 140239,
-       "brotli11": 115379
+       "raw": 560508,
+       "gzip9": 144385,
+       "brotli11": 118831
       },
-      "sha256": "625b969ed23c1bd33a6b56402a90061861d60baf8539acb2e91a6c14cf3871de",
-      "buildSeconds": 13.76105325,
+      "sha256": "47fbcd98bca7658cf19a826b39a59fd639786347ac107e1ab6bb10e04708ba80",
+      "buildSeconds": 14.078376375,
       "config": "./comparison-artifacts/lilscript-native-gzip.toml",
       "configSha256": "fc7ffae2d03f057744c92a55e6dde0e2bb523634e585f9214b7423a91091eea8"
      },
-     "ratio": 1.1014860428219104
+     "ratio": 1.0945471636608977
     },
     {
      "objective": "brotli",
@@ -804,16 +801,16 @@
      "lilscript": {
       "artifact": "./comparison-artifacts/lilscript-native-brotli.mjs",
       "sizes": {
-       "raw": 547899,
-       "gzip9": 140276,
-       "brotli11": 115281
+       "raw": 560742,
+       "gzip9": 144464,
+       "brotli11": 118784
       },
-      "sha256": "4a0d40ff729ed0d5265ed0af37f02f6d34bd533810de55484fc4cb592446fffb",
-      "buildSeconds": 18.679110667,
+      "sha256": "7e26c1b7e8d6a9c88aa406fd5fb752cae4d916937d81e82551bf1bda15a870a2",
+      "buildSeconds": 24.416047208,
       "config": "./comparison-artifacts/lilscript-native-brotli.toml",
       "configSha256": "35f1be3d8811802840f55d19809f9a439faecf785f7f79fc24c11913b75ed9d9"
      },
-     "ratio": 1.109014997739276
+     "ratio": 1.1076154154583515
     }
    ]
   }

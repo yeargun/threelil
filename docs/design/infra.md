@@ -483,3 +483,27 @@ raycast-picking 0.720 / 0.730, render-target 0.095 / 0.100, animation-mixer 0.33
 (2 of 8 faster), GPU-inclusive 0.979 (6 of 8 faster), first frame 1.074. Both sides still render through
 upstream's WebGLRenderer (todo), so most of the CPU frame is the same code. lit-shadows (1.23) is the one gap larger
 than the 5 us step plus noise, and it is the row to profile once WebGLRenderer lands.
+
+## Re-measured on 4206a8d (round 14)
+
+At origin/main 4206a8d (webgl round 14's native WebGLOutput/WebGLBackground in; 440 of 443 exports, r12 421),
+compiler base 3cbdfd53 (`LILSCRIPT_REVISION`), effort 16. All 8 artifacts pass 1331/1334 upstream tests.
+devDependency pins are each still the newest release at least 7 days old (vite 8.3.8, rolldown 1.3.3, esbuild
+0.28.2, terser 5.51.4, oxc-minify 0.159.0, puppeteer-core 25.18.1), so nothing was bumped.
+
+| Build | raw | gzip | Brotli |
+| --- | --- | --- | --- |
+| best original (Oxc raw/gzip, Vite Brotli) | 550,682 | 131,913 | 107,243 |
+| Vite (Rolldown + Oxc) | 551,477 | 132,214 | 107,243 |
+| threelil drop-in, per-codec compile | 566,009 (+2.8%) | 147,570 (+11.9%) | 121,090 (+12.9%) |
+| threelil native, same boundary | 556,435 (+1.0%) | 144,385 (+9.5%) | 118,784 (+10.8%) |
+
+Round 12: drop-in +3.6 / +12.5 / +13.1%, native +1.8 / +10.1 / +10.9%. The raw gap halved; Brotli is about the same.
+
+Size breakdown (Brotli threelil / upstream; ratio raw / gz / br): core 46,843 / 39,730 (0.986 / 1.195 / 1.179,
++7,113 B, still the largest loss), geometry 22,472 / 18,007 (1.059 / 1.260 / 1.248, +4,465), loaders 10,463 / 9,090
+(1.151), animation 9,378 / 8,651 (1.084), materials 8,582 / 8,013 (1.071), shaders 24,213 / 24,050 (1.007),
+webgl 1,397 / 1,497 (0.933). The "(method shells)" row has not changed: 11,711 raw / 2,517 br, 134 pieces. Compared with
+r12, every lane is within ±85 B Brotli. Geometry's merged files (Shapes, Radial, Curves, Paths, Helpers) show as
+"vs 0" per file because their upstream bytes are attributed to the original file names. The lane totals are the
+numbers to read.
