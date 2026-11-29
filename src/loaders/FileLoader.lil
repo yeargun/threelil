@@ -47,49 +47,6 @@ bool noReadableStream() {
   }
 }
 
-// State of one progress-reporting stream (upstream's closure locals of `start`).
-class StreamRead {
-  JsValue reader;
-  JsValue controller;
-  JsValue callbacks;
-  float total;
-  bool lengthComputable;
-  float loaded;
-  init(JsValue reader, JsValue controller, JsValue callbacks, float total, bool lengthComputable) {
-    this.reader = reader;
-    this.controller = controller;
-    this.callbacks = callbacks;
-    this.total = total;
-    this.lengthComputable = lengthComputable;
-    this.loaded = 0.0;
-  }
-}
-
-void readData(StreamRead s) {
-  s.reader.read().then((JsValue result) => {
-    JsValue done = result.done;
-    JsValue value = result.value;
-    if (done as bool) {
-      s.controller.close();
-    } else {
-      s.loaded = s.loaded + (value.byteLength as float);
-      JsValue event = new ProgressEvent("progress", JS.object("lengthComputable", s.lengthComputable, "loaded", s.loaded, "total", s.total));
-      JsValue callbacks = s.callbacks;
-      float il = callbacks.length;
-      for (float i = 0.0; i < il; i += 1.0) {
-        JsValue callback = callbacks[i];
-        if (callback.onProgress as bool) callback.onProgress(event);
-      }
-      s.controller.enqueue(value);
-      readData(s);
-    }
-    return undefined;
-  }, (JsValue e) => {
-    s.controller.error(e);
-    return undefined;
-  });
-}
-
 JsValue checkResponse(JsValue url, JsValue response) {
   if (response.status === 200 || response.status === 0) {
     if (response.status === 0) {
@@ -105,7 +62,33 @@ JsValue checkResponse(JsValue url, JsValue response) {
     bool lengthComputable = total != 0.0;
     JsValue stream = new ReadableStream(JS.object(
       "start", (this JsValue self, JsValue controller) => {
-        readData(new StreamRead(reader, controller, callbacks, total, lengthComputable));
+        // Upstream's closure: `loaded` and the recursive `readData` live in this scope.
+        float loaded = 0.0;
+        func()->void readData = () => {};
+        readData = () => {
+          reader.read().then((JsValue result) => {
+            JsValue done = result.done;
+            JsValue value = result.value;
+            if (done as bool) {
+              controller.close();
+            } else {
+              loaded = loaded + (value.byteLength as float);
+              JsValue event = new ProgressEvent("progress", JS.object("lengthComputable", lengthComputable, "loaded", loaded, "total", total));
+              float il = callbacks.length;
+              for (float i = 0.0; i < il; i += 1.0) {
+                JsValue callback = callbacks[i];
+                if (callback.onProgress as bool) callback.onProgress(event);
+              }
+              controller.enqueue(value);
+              readData();
+            }
+            return undefined;
+          }, (JsValue e) => {
+            controller.error(e);
+            return undefined;
+          });
+        };
+        readData();
         return undefined;
       }
     ));

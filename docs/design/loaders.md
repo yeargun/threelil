@@ -665,3 +665,26 @@ geometry 1250, material 2617, object 1400, texture 500, all equal.
 - Re-landed on fe3b8cf (webgl round 15) against main's committed dist: 578,652/149,808/123,241 →
   578,288/149,631/123,117 (−364/−177/−124, all three codecs win); npm test green again (same lists, 7 loaders
   differentials equal), async-ticks 10/10.
+
+## Round 20: FileLoader's progress stream as upstream's closure; where the ObjectLoader closed gap really is
+
+**Closed ObjectLoader fragment, per method** (`closed-breakdown.mjs --dump`, gzip -9 per method slice): the
+methods are at parity or better (parseImages 361 vs 462, parseImagesAsync 272 vs 418, parseTextures 619 vs 676,
+bindLightTargets 198 vs 284; parseObject 2,020 vs 1,980). The gap sits in the module head: 1,212 gz against the
+twin's head + `parse` + `registerGeometry` 728. 221 gz of it (427 raw) is the built-in geometry table
+`Object.setPrototypeOf({BoxGeometry:…},null)`; the twin has the same table as Vite's `Geometries` namespace
+object, which the source map attributes to the geometry files, not ObjectLoader. Net of that the fragment gap is
+about +260 gz, spread over the small module helpers.
+
+**FileLoader stream.** The progress-reporting `ReadableStream` used a `StreamRead` class plus a module
+`readData(s)`, which the closed app emitted as a struct literal and an argument-spilling constructor IIFE
+(`H((b={c:null,…},((a,b,c,d,e,f)=>{a.c=b;…})(b,d,a,c,i,f),b))`, L5). It is now upstream's closure: `loaded` and a
+recursive `readData` lambda local to `start` (LilScript has no local function declarations; a `func()->void`
+local assigned a placeholder, then the body, emits `e=()=>{};e=()=>{…}`, closures share the binding).
+- Public, against main's committed dist (same tree, 52020db): 578,288/149,631/123,117 → 578,052/149,563/123,067
+  (−236/−68/−50).
+- Closed app (`closed-breakdown.mjs`): 291,210/86,076/70,423 → 291,253/85,845/70,273 (+43/−231/−150); FileLoader
+  fragment 2,869/1,286/1,122 → 2,739/1,215/1,062 (twin 2,558/1,136/985).
+
+npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802 (mocked fetch with progress streams),
+file 601 + probe, geometry 1250, material 2617, object 1400, texture 500, all equal; async-ticks 10/10.
