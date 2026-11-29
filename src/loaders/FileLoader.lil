@@ -47,76 +47,6 @@ bool noReadableStream() {
   }
 }
 
-JsValue checkResponse(JsValue url, JsValue response) {
-  if (response.status === 200 || response.status === 0) {
-    if (response.status === 0) {
-      warn("FileLoader: HTTP Status 0 received.");
-    }
-    if (noReadableStream() || response.body === undefined || response.body.getReader === undefined) {
-      return response;
-    }
-    JsValue callbacks = loading[url];
-    JsValue reader = response.body.getReader();
-    JsValue contentLength = response.headers.get("X-File-Size") || response.headers.get("Content-Length");
-    float total = if (contentLength as bool) { parseInt(contentLength) as float } else { 0.0 };
-    bool lengthComputable = total != 0.0;
-    JsValue stream = new ReadableStream(JS.object(
-      "start", (this JsValue self, JsValue controller) => {
-        // Upstream's closure: `loaded` and the recursive `readData` live in this scope.
-        float loaded = 0.0;
-        func()->void readData = () => {};
-        readData = () => {
-          reader.read().then((JsValue result) => {
-            JsValue done = result.done;
-            JsValue value = result.value;
-            if (done as bool) {
-              controller.close();
-            } else {
-              loaded = loaded + (value.byteLength as float);
-              JsValue event = new ProgressEvent("progress", JS.object("lengthComputable", lengthComputable, "loaded", loaded, "total", total));
-              float il = callbacks.length;
-              for (float i = 0.0; i < il; i += 1.0) {
-                JsValue callback = callbacks[i];
-                if (callback.onProgress as bool) callback.onProgress(event);
-              }
-              controller.enqueue(value);
-              readData();
-            }
-            return undefined;
-          }, (JsValue e) => {
-            controller.error(e);
-            return undefined;
-          });
-        };
-        readData();
-        return undefined;
-      }
-    ));
-    return new Response(stream);
-  }
-  throw new HttpError("fetch for \"" + response.url + "\" responded with " + response.status + ": " + response.statusText, response) as JsValue;
-}
-
-JsValue readBody(JsValue response, JsValue responseType, JsValue mimeType) {
-  if (responseType === "arraybuffer") return response.arrayBuffer();
-  if (responseType === "blob") return response.blob();
-  if (responseType === "document") {
-    return response.text().then((JsValue text) => {
-      JsValue parser = new DOMParser();
-      return parser.parseFromString(text, mimeType);
-    });
-  }
-  if (responseType === "json") return response.json();
-  if (mimeType === "") {
-    return response.text();
-  }
-  JsValue exec = (_charset as JsValue).exec(mimeType);
-  JsValue label = undefined;
-  if ((exec as bool) && (exec[1] as bool)) label = exec[1].toLowerCase();
-  JsValue decoder = new TextDecoder(label);
-  return response.arrayBuffer().then((JsValue ab) => decoder.decode(ab));
-}
-
 export class FileLoader extends Loader {
   init(JsValue manager) {
     super(manager);
@@ -171,8 +101,74 @@ export class FileLoader extends Loader {
     JsValue responseType = (this as JsValue).responseType;
 
     fetch(req)
-      .then((JsValue response) => checkResponse(u, response))
-      .then((JsValue response) => readBody(response, responseType, mimeType))
+      .then((JsValue response) => {
+        if (response.status === 200 || response.status === 0) {
+          if (response.status === 0) {
+            warn("FileLoader: HTTP Status 0 received.");
+          }
+          if (noReadableStream() || response.body === undefined || response.body.getReader === undefined) {
+            return response;
+          }
+          JsValue callbacks = loading[u];
+          JsValue reader = response.body.getReader();
+          JsValue contentLength = response.headers.get("X-File-Size") || response.headers.get("Content-Length");
+          float total = if (contentLength as bool) { parseInt(contentLength) as float } else { 0.0 };
+          bool lengthComputable = total != 0.0;
+          JsValue stream = new ReadableStream(JS.object(
+            "start", (this JsValue self, JsValue controller) => {
+              // Upstream's closure: `loaded` and the recursive `readData` live in this scope.
+              float loaded = 0.0;
+              func()->void readData = () => {};
+              readData = () => {
+                reader.read().then((JsValue result) => {
+                  JsValue done = result.done;
+                  JsValue value = result.value;
+                  if (done as bool) {
+                    controller.close();
+                  } else {
+                    loaded = loaded + (value.byteLength as float);
+                    JsValue event = new ProgressEvent("progress", JS.object("lengthComputable", lengthComputable, "loaded", loaded, "total", total));
+                    float il = callbacks.length;
+                    for (float i = 0.0; i < il; i += 1.0) {
+                      JsValue callback = callbacks[i];
+                      if (callback.onProgress as bool) callback.onProgress(event);
+                    }
+                    controller.enqueue(value);
+                    readData();
+                  }
+                  return undefined;
+                }, (JsValue e) => {
+                  controller.error(e);
+                  return undefined;
+                });
+              };
+              readData();
+              return undefined;
+            }
+          ));
+          return new Response(stream);
+        }
+        throw new HttpError("fetch for \"" + response.url + "\" responded with " + response.status + ": " + response.statusText, response) as JsValue;
+      })
+      .then((JsValue response) => {
+        if (responseType === "arraybuffer") return response.arrayBuffer();
+        if (responseType === "blob") return response.blob();
+        if (responseType === "document") {
+          return response.text().then((JsValue text) => {
+            JsValue parser = new DOMParser();
+            return parser.parseFromString(text, mimeType);
+          });
+        }
+        if (responseType === "json") return response.json();
+        if (mimeType === "") {
+          return response.text();
+        }
+        JsValue exec = (_charset as JsValue).exec(mimeType);
+        JsValue label = undefined;
+        if ((exec as bool) && (exec[1] as bool)) label = exec[1].toLowerCase();
+        JsValue decoder = new TextDecoder(label);
+        return response.arrayBuffer().then((JsValue ab) => decoder.decode(ab));
+      })
       .then((JsValue data) => {
         Cache.add("file:" + u, data);
         JsValue callbacks = loading[u];

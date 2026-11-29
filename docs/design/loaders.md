@@ -713,3 +713,26 @@ ObjectLoader fragment is now 14,063/4,576/4,061 against the twin's 14,059/4,161/
 
 npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802, file 601 + probe, geometry 1250,
 material 2617, object 1400, texture 500, all equal; async-ticks 10/10; closed-skin equal.
+
+## Round 22: FileLoader's response steps written in the `.then` lambdas; `for in` in ObjectLoader.parse
+
+FileLoader's two response steps were the module functions `checkResponse(url, response)` and
+`readBody(response, responseType, mimeType)`, called from forwarding lambdas. Each is used once, so the compiler
+inlined them as IIFEs (`.then(a=>((a,b)=>{…})(f,a))`, L2/L5). Their bodies now sit in the lambdas, as upstream
+writes them. ObjectLoader.parse looks for HTMLImageElement images with upstream's `for (const uuid in images)`
+(`for (string uuid in images)`), not `Object.keys` and an index loop. `for in` also sees inherited keys, as
+upstream does. Base: the round-21 tree. Public is main's committed dist (same tree). Closed is the
+`closed-breakdown.mjs` map build, rebuilt this round. Sizes are whole files without the source-map comment, gzip -9 / brotli 11.
+
+| variant | public raw/gz/br | closed app raw/gz/br |
+| --- | --- | --- |
+| base | 580,154/149,506/123,055 | 290,976/84,961/70,011 |
+| A+B+C: inline steps, `typeof globalThis.ReadableStream` in place of the try/catch probe, `for in` | 577,470/149,382/123,080 (−2,684/−124/+25) | 290,521/84,858/69,838 (−455/−103/−173) |
+| A+C: inline steps, `for in`; `noReadableStream()` try/catch kept | 577,060/149,332/123,015 (−3,094/−174/−40) | 290,777/84,846/69,915 (−199/−115/−96) |
+
+A+C is taken: it wins all three codecs in both worlds. The `globalThis` probe (B) wins the closed app again
+(round 16 measured it +73 br there, when StreamRead still existed) but costs public brotli +25, so it stays out.
+
+npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802, file 601 + probe, geometry 1250,
+material 2617, object 1400, texture 500, all equal; async-ticks 10/10; closed-skin equal. Rebased on 1e90e2d: a
+fresh base build equals main's committed dist, and the new build is byte-identical to the tested one.
