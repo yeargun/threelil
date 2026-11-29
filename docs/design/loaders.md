@@ -688,3 +688,28 @@ local assigned a placeholder, then the body, emits `e=()=>{};e=()=>{…}`, closu
 
 npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802 (mocked fetch with progress streams),
 file 601 + probe, geometry 1250, material 2617, object 1400, texture 500, all equal; async-ticks 10/10.
+
+## Round 21: one `fileLoaderFor` instead of eight copies of the FileLoader setup
+
+Seven loaders (Animation, Audio, BufferGeometry, CompressedTexture, DataTexture, Material, and Object twice, in
+`load` and `loadAsync`) each built a FileLoader and copied the settings with five setter calls:
+`setPriority`, `setCache`, `setPath`, `setRequestHeader`, `setWithCredentials`. Upstream writes the same six lines
+per loader. All of it is now one `FileLoader fileLoaderFor(Loader scope)` in FileLoader.lil, which writes the five fields
+directly. The order the inner FileLoader's setters run in is internal and not observable. The two ImageLoader
+sites in ObjectLoader's parseImages and parseImagesAsync set no path, so they keep their own calls. Base: round 20
+tree, main's committed dist (same tree) and the round-20 closed app (`closed-breakdown.mjs` map build). Sizes are
+whole files, gzip -9 / brotli 11.
+
+| variant | public raw/gz/br | closed app raw/gz/br |
+| --- | --- | --- |
+| base | 578,052/149,563/123,067 | 291,253/85,027/70,120 |
+| A: `shareSettings(from, to)` in Loader.lil, `new FileLoader` kept at each site | 577,337/149,427/123,076 (−715/−136/+9) | 291,210/85,021/70,028 (−43/−6/−92) |
+| B: `fileLoaderFor(scope)` in FileLoader.lil, which also constructs | 580,154/149,506/123,055 (+2,102/−57/−12) | 290,976/84,961/70,011 (−277/−66/−109) |
+
+B is taken: gzip and brotli win in both worlds. Its public raw growth is the L6 plan shift. The emitted FileLoader
+slice (class + helper) grows only 2,632 → 2,793 B, and ObjectLoader shrinks 12,434 → 12,375. The extra raw is
+longer mangled names across the bundle (the 4-character identifier count rises 10,118 → 10,476). The closed
+ObjectLoader fragment is now 14,063/4,576/4,061 against the twin's 14,059/4,161/3,708: raw parity, +415 gz.
+
+npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802, file 601 + probe, geometry 1250,
+material 2617, object 1400, texture 500, all equal; async-ticks 10/10; closed-skin equal.

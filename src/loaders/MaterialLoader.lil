@@ -6,7 +6,7 @@
 // prototype key ("constructor", "toString") resolves the same way upstream's literal does.
 import { Object, defineMethod } from "../host.lil";
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { Material } from "../materials/Material.lil";
 import { ShaderMaterial, RawShaderMaterial } from "../materials/ShaderMaterial.lil";
 import { LineBasicMaterial, LineDashedMaterial, PointsMaterial, SpriteMaterial, ShadowMaterial, MeshBasicMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshLambertMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshPhongMaterial, MeshToonMaterial, MeshStandardMaterial, MeshPhysicalMaterial } from "../materials/Materials.lil";
@@ -59,12 +59,7 @@ export class MaterialLoader extends Loader {
 
   JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
     JsValue scope = this as JsValue;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
-    loader.setPath(this.path);
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
+    FileLoader loader = fileLoaderFor(this);
     (loader as JsValue).load(url, (JsValue text) => {
       try {
         onLoad(scope.parse(JSON.parse(text)));

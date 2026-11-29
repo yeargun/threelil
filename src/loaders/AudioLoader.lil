@@ -2,7 +2,7 @@
 // The file is fetched by a FileLoader as an array buffer and decoded by the shared WebAudio context; the
 // decode is tracked as its own manager item (`url + '#decode'`) as upstream does (#33378).
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { getContext } from "../audio/AudioContext.lil";
 import { error } from "../utils.lil";
 
@@ -13,13 +13,8 @@ export class AudioLoader extends Loader {
 
   JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
     JsValue scope = this as JsValue;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
+    FileLoader loader = fileLoaderFor(this);
     loader.setResponseType("arraybuffer");
-    loader.setPath(this.path);
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
 
     JsValue handleError = (JsValue e) => {
       if (onError as bool) {

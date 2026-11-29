@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 123067,
-          "raw_row": 578052
+          "row": 123055,
+          "raw_row": 580154
         }
       ],
       "files": [
@@ -188,16 +188,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 578052,
-          "codec_bytes": 123067,
-          "sha256": "a4dbf80248d37901f0f703e602df212812cebb454b298341dc26a1c6cbb41c05"
+          "bytes": 580154,
+          "codec_bytes": 123055,
+          "sha256": "dc2db05bea7f3e283e974482b1fab8e122c3cf7a41050f496d8031a9b8067d16"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 123067,
-      "rows_total": 123067,
+      "codec_total": 123055,
+      "rows_total": 123055,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -248,7 +248,7 @@
       ]
     }
   ],
-  "source_sha256": "7de77858b3dd0097a346ba599ee8f1ca6d4478a43c4961857d17adf496ea05d4",
+  "source_sha256": "5b6371b4ff232021add6ec8fc30b34277b158e68f44f92d6d87300144a5f534c",
   "inputs": {
     "root": 0,
     "entries": [
@@ -943,8 +943,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/FileLoader.lil",
-        "bytes": 7879,
-        "sha256": "6d114607aead1a3d159ddf3b1a684fe1f80620708c07eee5ebe062bc41fb8b6e",
+        "bytes": 8421,
+        "sha256": "562df353b8782686beefffd7e69f17fe69b56d021c5fa2fbe0a00a6567af9a02",
         "dependencies": [
           48,
           50,
@@ -974,8 +974,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/AudioLoader.lil",
-        "bytes": 1947,
-        "sha256": "1f823ebe4a82230b2feffb1aac167641b4578f8ffe6bd627d7347f6c481c1b9f",
+        "bytes": 1748,
+        "sha256": "d625a3b0d52f258142764e75431fdd421daac49d208b7800bdd42c57038d90e1",
         "dependencies": [
           50,
           52,
@@ -998,8 +998,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/AnimationLoader.lil",
-        "bytes": 1590,
-        "sha256": "568e15256565f26a8ca68463fa1652d1e812df7677b6d97133b656bd04cce854",
+        "bytes": 1391,
+        "sha256": "bd2623f3857b6b12dd504f213fdb7289d2212852cc6905e12b57391dc0c6a12d",
         "dependencies": [
           50,
           52,
@@ -1204,8 +1204,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/DataTextureLoader.lil",
-        "bytes": 3923,
-        "sha256": "bfc8fbaba6d53cbd62517df64ed53b065af9e4a3c82f4b30a193272043d4cd9f",
+        "bytes": 3724,
+        "sha256": "f32d81a821fd8076c22eb9e6ece30aa933f5b43fe1d5273c5bd9b673ef6176a5",
         "dependencies": [
           50,
           52,
@@ -1228,8 +1228,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/CompressedTextureLoader.lil",
-        "bytes": 3574,
-        "sha256": "63f112671ad0435555e94650590ff47c2a9c89eab46ce6bbc4ee4fcdb184e779",
+        "bytes": 3375,
+        "sha256": "ba1c6c2f9977daee843484690905ed7246f67bed6b677866e247aff28065cde9",
         "dependencies": [
           2,
           50,
@@ -1251,8 +1251,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/BufferGeometryLoader.lil",
-        "bytes": 5981,
-        "sha256": "a209a19754e5589e75884aed08c97c4233a6ecf0be711944d943ce02afc2d7b5",
+        "bytes": 5782,
+        "sha256": "2cd21f0b97ef1ca762b67c5a2b304adb2aa4f71d7677a0d7a38ed09da519e56f",
         "dependencies": [
           50,
           52,
@@ -1297,8 +1297,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/MaterialLoader.lil",
-        "bytes": 4800,
-        "sha256": "63a413aa979837947fd0fbc651c83759ddef8d159377b20f57368e8339d33908",
+        "bytes": 4601,
+        "sha256": "cec602b0cef15897ed6eb223c4b318ec2f0724a0f960a4f42e901c8727dccdc1",
         "dependencies": [
           2,
           50,
@@ -1372,8 +1372,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/loaders/src/loaders/ObjectLoader.lil",
-        "bytes": 36280,
-        "sha256": "01fd8b49ed0e74e006053664e699258d8456b543f89ba599f49e5810b54bbf5b",
+        "bytes": 35873,
+        "sha256": "f4d024eb78402991e0035fe0a4dd478d2ad508ea6536e20d07167d057362688e",
         "dependencies": [
           2,
           50,

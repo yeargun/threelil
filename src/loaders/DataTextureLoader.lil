@@ -3,7 +3,7 @@
 // this class fetches the bytes and applies the parsed description to a DataTexture. `parse` is reached
 // through the object (subclasses define it); `_applyTexData` is called directly.
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { Texture } from "../textures/Texture.lil";
 import { DataTexture } from "../textures/DataTexture.lil";
 import { LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping } from "../constants.lil";
@@ -18,13 +18,8 @@ export class DataTextureLoader extends Loader {
     DataTextureLoader self = this;
     JsValue scope = this as JsValue;
     DataTexture texture = new DataTexture();
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
+    FileLoader loader = fileLoaderFor(this);
     loader.setResponseType("arraybuffer");
-    loader.setRequestHeader(this.requestHeader);
-    loader.setPath(this.path);
-    loader.setWithCredentials(this.withCredentials);
     (loader as JsValue).load(url, (JsValue buffer) => {
       JsValue texData = undefined;
       bool failed = false;

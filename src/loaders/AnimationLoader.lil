@@ -2,7 +2,7 @@
 // JSON text through a FileLoader, then `AnimationClip.parse` per entry. Both `this.parse` and the static
 // `AnimationClip.parse` are called through their objects, as upstream (users override or patch them).
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { AnimationClip } from "../animation/AnimationClip.lil";
 import { error } from "../utils.lil";
 
@@ -15,12 +15,7 @@ export class AnimationLoader extends Loader {
 
   JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
     JsValue scope = this as JsValue;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
-    loader.setPath(this.path);
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
+    FileLoader loader = fileLoaderFor(this);
     (loader as JsValue).load(url, (JsValue text) => {
       try {
         onLoad(scope.parse(JSON.parse(text)));

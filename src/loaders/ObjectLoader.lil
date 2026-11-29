@@ -7,7 +7,7 @@
 // No top-level statements: the `registerGeometry` static is installed by `initObjectLoaderABI` (src/three.lil).
 import { Math, Object, Error, defineMethod } from "../host.lil";
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { ImageLoader } from "./ImageLoader.lil";
 import { LoadingManager } from "./LoadingManager.lil";
 import { extractUrlBase } from "./LoaderUtils.lil";
@@ -175,15 +175,10 @@ JsValue cubeImage(JsValue deserialized) {
 
 // The body of upstream's async `loadAsync`. The method stays a non-async override (an override keeps
 // Loader.loadAsync's contract, and that one builds its promise itself, as upstream), returning this task.
-async JsValue loadAsyncBody(JsValue scope, JsValue url, JsValue onProgress) {
+async JsValue loadAsyncBody(Loader scope, JsValue url, JsValue onProgress) {
   JsValue path = if (scope.path === "") { extractUrlBase(url) } else { scope.path };
   if (!(scope.resourcePath as bool)) scope.resourcePath = path;
-  FileLoader loader = new FileLoader(scope.manager);
-  loader.setPriority(scope.priority);
-  loader.setCache(scope.cache);
-  loader.setPath(scope.path);
-  loader.setRequestHeader(scope.requestHeader);
-  loader.setWithCredentials(scope.withCredentials);
+  FileLoader loader = fileLoaderFor(scope);
   JsValue text = await ((loader as JsValue).loadAsync(url, onProgress) as Task<JsValue>);
   JsValue json = undefined;
   try {
@@ -192,7 +187,7 @@ async JsValue loadAsyncBody(JsValue scope, JsValue url, JsValue onProgress) {
     throw new Error(("THREE.ObjectLoader: Can't parse " as JsValue) + url + ". " + (e as JsValue)["message"]);
   }
   if (isGeometryDocument(json.metadata)) throw new Error("THREE.ObjectLoader: Can't load " + url);
-  return await (scope.parseAsync(json) as Task<JsValue>);
+  return await ((scope as JsValue).parseAsync(json) as Task<JsValue>);
 }
 
 bool isGeometryDocument(JsValue metadata) {
@@ -208,12 +203,7 @@ export class ObjectLoader extends Loader {
     JsValue scope = this as JsValue;
     JsValue path = if (this.path === "") { extractUrlBase(url) } else { this.path };
     if (!(this.resourcePath as bool)) this.resourcePath = path;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
-    loader.setPath(this.path);
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
+    FileLoader loader = fileLoaderFor(this);
     (loader as JsValue).load(url, (JsValue text) => {
       JsValue json = null;
       try {
@@ -235,7 +225,7 @@ export class ObjectLoader extends Loader {
   }
 
   override JsValue loadAsync(JsValue url, JsValue onProgress) {
-    return loadAsyncBody(this as JsValue, url, onProgress) as JsValue;
+    return loadAsyncBody(this, url, onProgress) as JsValue;
   }
 
   JsValue parse(JsValue json, JsValue onLoad) {

@@ -226,3 +226,15 @@ export class FileLoader extends Loader {
   }
 }
 export constructor FileLoader;
+
+// The FileLoader every loader reads through, with its settings: upstream's `new FileLoader(this.manager)` and five
+// setter calls per `load` (setPriority, setCache, setPath, setRequestHeader, setWithCredentials), one write each.
+export FileLoader fileLoaderFor(Loader scope) {
+  FileLoader loader = new FileLoader(scope.manager);
+  loader.priority = scope.priority;
+  loader.cache = scope.cache;
+  loader.path = scope.path;
+  loader.requestHeader = scope.requestHeader;
+  loader.withCredentials = scope.withCredentials;
+  return loader;
+}

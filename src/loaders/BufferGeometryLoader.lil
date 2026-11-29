@@ -3,7 +3,7 @@
 // typed arrays straight from the JSON arrays (one `new TypedArray(jsonArray)` per attribute) and the converted
 // attribute and geometry classes directly; the two uuid caches are plain objects local to one parse, as upstream.
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { Sphere } from "../math/Sphere.lil";
 import { BufferAttribute } from "../core/BufferAttribute.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
@@ -64,12 +64,7 @@ export class BufferGeometryLoader extends Loader {
 
   JsValue load(JsValue url, JsValue onLoad, JsValue onProgress, JsValue onError) {
     JsValue scope = this as JsValue;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
-    loader.setPath(this.path);
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
+    FileLoader loader = fileLoaderFor(this);
     (loader as JsValue).load(url, (JsValue text) => {
       try {
         onLoad(scope.parse(JSON.parse(text)));

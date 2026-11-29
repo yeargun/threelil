@@ -4,7 +4,7 @@
 // CompressedTexture; face descriptions keep upstream's key order.
 import { Object } from "../host.lil";
 import { Loader } from "./Loader.lil";
-import { FileLoader } from "./FileLoader.lil";
+import { FileLoader, fileLoaderFor } from "./FileLoader.lil";
 import { CompressedTexture } from "../textures/CompressedTexture.lil";
 import { LinearFilter } from "../constants.lil";
 
@@ -21,13 +21,8 @@ export class CompressedTextureLoader extends Loader {
     JsValue images = [];
     CompressedTexture tex = new CompressedTexture();
     JsValue texture = tex as JsValue;
-    FileLoader loader = new FileLoader(this.manager);
-    loader.setPriority(this.priority);
-    loader.setCache(this.cache);
-    loader.setPath(this.path);
+    FileLoader loader = fileLoaderFor(this);
     loader.setResponseType("arraybuffer");
-    loader.setRequestHeader(this.requestHeader);
-    loader.setWithCredentials(this.withCredentials);
     JsValue dyn = loader as JsValue;
 
     if (_Array["isArray"](url) as bool) {
