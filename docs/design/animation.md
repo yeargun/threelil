@@ -821,3 +821,14 @@ each branch it builds. Effort 16.
   step (a known callee that stores before it reads), which is next on the compiler lane's A10. The lane will
   check the +90 raw (likely issue-14 path noise) after its gates.
 - reports/animation-size.json stays on the installed binary (02035fd0, unchanged).
+
+## Round 31: compiler-lane binary of 29 Nov 04:26 measured (no source change)
+
+Binary sha1 61c5ec96fe30, branch `lane/p3-super-defaults` (e07d89fd + uncommitted initializers.rs/build_tests.rs,
+221 lines), pinned as scratchpad `lilscript-p3-0426`. Effort 16.
+
+- Slice: 46,972 / 13,815 / 12,246, byte-identical to 04:11, 04:15 and 04:21. Against Oxc 46,953 / 13,829 / 11,956:
+  raw 1.000 (+19 B), gzip 0.999, brotli 1.024. Every lane gives all exports and the same result.
+- Closed app: 69,548 / 20,789 / 17,793, byte-identical to 04:15/04:21, still throws `Vb._mixer._activateAction is
+  not a function` (A6, not landed; waits on the owner). The twin prints `29.99999999999996 0.7070999741554254`.
+- Installed ~/lilscript binary unchanged (Nov 28 19:04); reports/animation-size.json stays on it.
