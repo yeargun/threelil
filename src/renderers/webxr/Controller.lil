@@ -1,0 +1,157 @@
+// Native redesign of three r187's WebXRController (docs/design/webgl.md §7 "WebXR controllers and depth sensing",
+// round 16). The controller is internal (WebXRManager hands users only its three groups), so it is a record with
+// module functions. The groups are public Groups with upstream's expando fields in upstream's order; they and the
+// XR objects stay dynamic (users read and reassign every field). The events omit upstream's `target: this`:
+// EventDispatcher overwrites `target` before any listener sees the event and nulls it after, so the key order
+// and every value a listener can observe are the same.
+import { Vector3 } from "../../math/Vector3.lil";
+import { Group } from "../../objects/Group.lil";
+
+JsValue _moveEvent = object { type: "move" };
+
+export class GLXRController {
+  JsValue targetRay = null;
+  JsValue grip = null;
+  JsValue hand = null;
+}
+
+JsValue spaceGroup() {
+  JsValue g = new Group() as JsValue;
+  g.matrixAutoUpdate = false;
+  g.visible = false;
+  return g;
+}
+
+JsValue velocityGroup() {
+  JsValue g = spaceGroup();
+  g.hasLinearVelocity = false;
+  g.linearVelocity = new Vector3() as JsValue;
+  g.hasAngularVelocity = false;
+  g.angularVelocity = new Vector3() as JsValue;
+  return g;
+}
+
+export JsValue xrcHandSpace(GLXRController c) {
+  if (c.hand === null) {
+    JsValue g = spaceGroup();
+    g.joints = object {};
+    g.inputState = object { pinching: false };
+    c.hand = g;
+  }
+  return c.hand;
+}
+
+export JsValue xrcTargetRaySpace(GLXRController c) {
+  if (c.targetRay === null) c.targetRay = velocityGroup();
+  return c.targetRay;
+}
+
+export JsValue xrcGripSpace(GLXRController c) {
+  if (c.grip === null) {
+    JsValue g = velocityGroup();
+    g.eventsEnabled = false;
+    c.grip = g;
+  }
+  return c.grip;
+}
+
+export void xrcDispatch(GLXRController c, JsValue event) {
+  if (c.targetRay !== null) c.targetRay.dispatchEvent(event);
+  if (c.grip !== null) c.grip.dispatchEvent(event);
+  if (c.hand !== null) c.hand.dispatchEvent(event);
+}
+
+export void xrcConnect(GLXRController c, JsValue inputSource) {
+  if (inputSource.truthy() && inputSource.hand.truthy()) {
+    JsValue hand = c.hand;
+    // initialise the hand with its joints when connected
+    if (hand.truthy()) for (JsValue joint of inputSource.hand.values()) handJoint(hand, joint);
+  }
+  xrcDispatch(c, object { type: "connected", data: inputSource });
+}
+
+export void xrcDisconnect(GLXRController c, JsValue inputSource) {
+  xrcDispatch(c, object { type: "disconnected", data: inputSource });
+  if (c.targetRay !== null) c.targetRay.visible = false;
+  if (c.grip !== null) c.grip.visible = false;
+  if (c.hand !== null) c.hand.visible = false;
+}
+
+// Copies an XR pose into a space group (matrix, decomposed transform, velocities).
+void applyPose(JsValue g, JsValue pose) {
+  g.matrix.fromArray(pose.transform.matrix);
+  g.matrix.decompose(g.position, g.quaternion, g.scale);
+  g.matrixWorldNeedsUpdate = true;
+  JsValue v = pose.linearVelocity;
+  g.hasLinearVelocity = v.truthy();
+  if (v.truthy()) g.linearVelocity.copy(v);
+  v = pose.angularVelocity;
+  g.hasAngularVelocity = v.truthy();
+  if (v.truthy()) g.angularVelocity.copy(v);
+}
+
+export void xrcUpdate(GLXRController c, JsValue inputSource, JsValue frame, JsValue referenceSpace) {
+  JsValue inputPose = null;
+  JsValue gripPose = null;
+  bool handPose = false;
+  JsValue targetRay = c.targetRay;
+  JsValue grip = c.grip;
+  JsValue hand = c.hand;
+  if (inputSource.truthy() && frame.session.visibilityState !== "visible-blurred") {
+    if (hand.truthy() && inputSource.hand.truthy()) {
+      handPose = true;
+      for (JsValue inputjoint of inputSource.hand.values()) {
+        // the joint groups take the XRJoint poses every frame
+        JsValue jointPose = frame.getJointPose(inputjoint, referenceSpace);
+        JsValue joint = handJoint(hand, inputjoint);
+        if (jointPose !== null) {
+          joint.matrix.fromArray(jointPose.transform.matrix);
+          joint.matrix.decompose(joint.position, joint.quaternion, joint.scale);
+          joint.matrixWorldNeedsUpdate = true;
+          joint.jointRadius = jointPose.radius;
+        }
+        joint.visible = jointPose !== null;
+      }
+      // pinch events: start at 0.015, end above 0.025
+      JsValue joints = hand.joints;
+      JsValue distance = joints["index-finger-tip"].position.distanceTo(joints["thumb-tip"].position);
+      JsValue state = hand.inputState;
+      if (state.pinching.truthy() && distance > 0.025) {
+        state.pinching = false;
+        xrcDispatch(c, object { type: "pinchend", handedness: inputSource.handedness });
+      } else if (!state.pinching.truthy() && distance <= 0.015) {
+        state.pinching = true;
+        xrcDispatch(c, object { type: "pinchstart", handedness: inputSource.handedness });
+      }
+    } else if (grip !== null && inputSource.gripSpace.truthy()) {
+      gripPose = frame.getPose(inputSource.gripSpace, referenceSpace);
+      if (gripPose !== null) {
+        applyPose(grip, gripPose);
+        if (grip.eventsEnabled.truthy()) grip.dispatchEvent(object { type: "gripUpdated", data: inputSource });
+      }
+    }
+    if (targetRay !== null) {
+      inputPose = frame.getPose(inputSource.targetRaySpace, referenceSpace);
+      // some runtimes (Vive Cosmos with the Vive OpenXR runtime) only have the grip space, the ray space equals it
+      if (inputPose === null && gripPose !== null) inputPose = gripPose;
+      if (inputPose !== null) {
+        applyPose(targetRay, inputPose);
+        xrcDispatch(c, _moveEvent);
+      }
+    }
+  }
+  if (targetRay !== null) targetRay.visible = inputPose !== null;
+  if (grip !== null) grip.visible = gripPose !== null;
+  if (hand !== null) hand.visible = handPose;
+}
+
+JsValue handJoint(JsValue hand, JsValue inputjoint) {
+  JsValue joints = hand.joints;
+  JsValue name = inputjoint.jointName;
+  if (joints[name] === undefined) {
+    JsValue joint = spaceGroup();
+    joints[name] = joint;
+    hand.add(joint);
+  }
+  return joints[name];
+}

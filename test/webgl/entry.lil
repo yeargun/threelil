@@ -365,3 +365,20 @@ export JsValue envNew(JsValue renderer) {
   o.dispose = (() => { envDispose(e); }) as JsValue;
   return o;
 }
+
+import { GLXRController, xrcHandSpace, xrcTargetRaySpace, xrcGripSpace, xrcDispatch, xrcConnect, xrcDisconnect, xrcUpdate } from "../../src/renderers/webxr/Controller.lil";
+export JsValue xrcNew() { return new GLXRController() as JsValue; }
+export JsValue xrcHand(JsValue c) { return xrcHandSpace(c as GLXRController); }
+export JsValue xrcRay(JsValue c) { return xrcTargetRaySpace(c as GLXRController); }
+export JsValue xrcGrip(JsValue c) { return xrcGripSpace(c as GLXRController); }
+export void xrcEvent(JsValue c, JsValue event) { xrcDispatch(c as GLXRController, event); }
+export void xrcOn(JsValue c, JsValue s) { xrcConnect(c as GLXRController, s); }
+export void xrcOff(JsValue c, JsValue s) { xrcDisconnect(c as GLXRController, s); }
+export void xrcStep(JsValue c, JsValue s, JsValue frame, JsValue space) { xrcUpdate(c as GLXRController, s, frame, space); }
+
+import { GLXRDepthSensing, xrdInit, xrdGetMesh, xrdReset } from "../../src/renderers/webxr/DepthSensing.lil";
+export JsValue xrdNew() { return new GLXRDepthSensing() as JsValue; }
+export void xrdStart(JsValue d, JsValue depthData, JsValue renderState) { xrdInit(d as GLXRDepthSensing, depthData, renderState); }
+export JsValue xrdMesh(JsValue d, JsValue cameraXR) { return xrdGetMesh(d as GLXRDepthSensing, cameraXR); }
+export void xrdClear(JsValue d) { xrdReset(d as GLXRDepthSensing); }
+export JsValue xrdState(JsValue dv) { GLXRDepthSensing d = dv as GLXRDepthSensing; return [d.texture, d.mesh, d.depthNear, d.depthFar] as JsValue; }

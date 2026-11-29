@@ -1,0 +1,47 @@
+// Native redesign of three r187's WebXRDepthSensing (docs/design/webgl.md §7 "WebXR controllers and depth
+// sensing", round 16): a record with module functions (WebXRManager owns it; users see only the texture and the
+// mesh). The occlusion material's GLSL is upstream's byte for byte (the mesh is handed to the user).
+import { PlaneGeometry } from "../../geometries/Primitives.lil";
+import { ShaderMaterial } from "../../materials/ShaderMaterial.lil";
+import { Mesh } from "../../objects/Mesh.lil";
+import { ExternalTexture } from "../../textures/CubeTexture.lil";
+
+export class GLXRDepthSensing {
+  JsValue texture = null;
+  JsValue mesh = null;
+  JsValue depthNear = 0;
+  JsValue depthFar = 0;
+}
+
+export void xrdInit(GLXRDepthSensing d, JsValue depthData, JsValue renderState) {
+  if (d.texture === null) {
+    JsValue texture = new ExternalTexture(depthData.texture) as JsValue;
+    if (depthData.depthNear !== renderState.depthNear || depthData.depthFar !== renderState.depthFar) {
+      d.depthNear = depthData.depthNear;
+      d.depthFar = depthData.depthFar;
+    }
+    d.texture = texture;
+  }
+}
+
+export JsValue xrdGetMesh(GLXRDepthSensing d, JsValue cameraXR) {
+  if (d.texture !== null && d.mesh === null) {
+    JsValue viewport = cameraXR.cameras[0].viewport;
+    JsValue material = new ShaderMaterial(object {
+      vertexShader: "\nvoid main() {\n\n\tgl_Position = vec4( position, 1.0 );\n\n}",
+      fragmentShader: "\nuniform sampler2DArray depthColor;\nuniform float depthWidth;\nuniform float depthHeight;\n\nvoid main() {\n\n\tvec2 coord = vec2( gl_FragCoord.x / depthWidth, gl_FragCoord.y / depthHeight );\n\n\tif ( coord.x >= 1.0 ) {\n\n\t\tgl_FragDepth = texture( depthColor, vec3( coord.x - 1.0, coord.y, 1 ) ).r;\n\n\t} else {\n\n\t\tgl_FragDepth = texture( depthColor, vec3( coord.x, coord.y, 0 ) ).r;\n\n\t}\n\n}",
+      uniforms: object {
+        depthColor: object { value: d.texture },
+        depthWidth: object { value: viewport.z },
+        depthHeight: object { value: viewport.w }
+      }
+    }) as JsValue;
+    d.mesh = new Mesh(new PlaneGeometry(20, 20) as JsValue, material) as JsValue;
+  }
+  return d.mesh;
+}
+
+export void xrdReset(GLXRDepthSensing d) {
+  d.texture = null;
+  d.mesh = null;
+}

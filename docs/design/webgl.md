@@ -469,6 +469,25 @@ A compare-before-store pass over the variant material's fields gave no gain (rat
 - Known differences: `fromScene(scene, sigma, near, far, null)` throws a TypeError with a different message
   (upstream destructures `options`); `lodToRoughness` and `sigma` are typed floats (same results for numbers).
 
+### WebXR controllers and depth sensing (round 16, `src/renderers/webxr/Controller.lil`, `DepthSensing.lil`)
+
+- Both classes are private upstream (WebXRManager hands users the controller's three groups, the depth texture
+  and the depth mesh), so each is a record with module functions: `GLXRController` (`targetRay`, `grip`, `hand`)
+  with `xrcHandSpace` / `xrcTargetRaySpace` / `xrcGripSpace` / `xrcDispatch` / `xrcConnect` / `xrcDisconnect` /
+  `xrcUpdate`, and `GLXRDepthSensing` (`texture`, `mesh`, `depthNear`, `depthFar`) with `xrdInit` / `xrdGetMesh`
+  / `xrdReset` (`getDepthTexture` is the `texture` field). The manager (still upstream JS) switches to them when
+  it is converted.
+- The groups are public `Group`s with upstream's expando fields written in upstream's order (`matrixAutoUpdate`,
+  `visible`, then `hasLinearVelocity`, `linearVelocity`, `hasAngularVelocity`, `angularVelocity`, grip's
+  `eventsEnabled`, hand's `joints` / `inputState`, joints' `jointRadius`). Users read and reassign all of them,
+  so the groups and the XR objects stay dynamic; one `applyPose` helper serves grip and target ray.
+- Events omit upstream's `target: this` (the controller): `EventDispatcher.dispatchEvent` overwrites `target`
+  before any listener runs and nulls it afterwards, and the key is appended at the same position, so a listener
+  sees the same keys in the same order and the same values. The pinch thresholds are folded
+  (`0.02 + 0.005 === 0.025`, `0.02 - 0.005 === 0.015` in doubles). `_moveEvent` stays one shared module object.
+- The depth mesh is handed to the user, so its GLSL is upstream's string byte for byte; material, geometry and
+  mesh are built in upstream's order (same uuids).
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -874,3 +893,21 @@ test entry's upstream-shaped wrapper object.
 - Speed, new workload `environments get 10k` (Node: 10,000 `get` calls over cached equirect-to-cube and PMREM
   conversions, a cube render-target texture, a plain texture and null, PMREM and cube lookups alternating):
   upstream 0.124 ms, threelil 0.107 ms (0.86) at load 7.
+
+### Round 16: WebXR controllers and depth sensing
+
+- Differential `webgl-WebXR` (400 cases, upstream `vendor/three/src/renderers/webxr` vs the internal build, each
+  side's own classes): 10,037 steps identical (1,838 updates, 232 listener events: move, connected, disconnected,
+  pinchstart, pinchend, gripUpdated, custom; 529 depth meshes; 18 throws from hands missing a pinch joint).
+  Compared after every step: return values, listener logs (type, target, own keys in order, data, handedness),
+  every group (uuid, own expando keys in order, visibility, matrix and decomposed transform, velocities, joints
+  with radius, children) and the depth mesh (uuids, geometry, uniforms, GLSL byte for byte). Mutants 27/29
+  caught; the two survivors are equivalent (a fresh `move` event object instead of the shared one, and clearing
+  `mesh` in `init`, where it is always null already); the no-op control passes. Half the hand cases put the
+  pinch joints at exact distances so the `>` / `<=` thresholds are tested (the `>=` mutant is caught).
+- Size, marginal in the internal test build (entry with vs without the XR block, effort 16; ours includes 13
+  test adapter exports): +3,919 / +1,242 / +990. Upstream, the two files minified alone with esbuild (imports
+  external, compressed separately, so the compressed sums are an upper bound): 4,847 / 1,689 / 1,486
+  (0.81 / 0.74 / 0.67). The manager's measurement replaces this when WebXRManager lands.
+- Speed, new workload `xr controllers update 1k` (Node: two controllers with ray + grip poses and velocities and
+  two 25-joint hands, one `update` per source): upstream 2.349 ms, threelil 2.002 ms (0.85) at load 36.

@@ -1,6 +1,7 @@
 // webgl lane: internal renderer pieces, upstream modules (vendor/three/src/renderers/webgl) vs threelil's
 // internal test build. Run: THREELIL_ARTIFACT=test/webgl/dist/webgl-internal.js node benchmarks/run.mjs webgl
 import { WebGLRenderLists } from '../vendor/three/src/renderers/webgl/WebGLRenderLists.js';
+import { WebXRController } from '../vendor/three/src/renderers/webxr/WebXRController.js';
 import { WebGLEnvironments } from '../vendor/three/src/renderers/webgl/WebGLEnvironments.js';
 import { WebGLCubeRenderTarget as UCubeRT } from '../vendor/three/src/renderers/WebGLCubeRenderTarget.js';
 import { WebGLState } from '../vendor/three/src/renderers/webgl/WebGLState.js';
@@ -503,8 +504,30 @@ const envFrame = (T, n) => {
     return k;
   };
 };
+// XR input: two tracked controllers (ray + grip poses with velocities) and two hands (25 joints, pinch check),
+// one update per source per iteration, as WebXRManager's per-frame loop.
+const xrFrame = (T, n) => {
+  const mk = () => {
+    if (!T.xrcNew) { const c = new WebXRController(); c.getTargetRaySpace(); c.getGripSpace(); c.getHandSpace(); return (s, f, r) => c.update(s, f, r); }
+    const c = T.xrcNew(); T.xrcRay(c); T.xrcGrip(c); T.xrcHand(c); return (s, f, r) => T.xrcStep(c, s, f, r);
+  };
+  const m = (i) => { const a = new Array(16).fill(0); a[0] = a[5] = a[10] = a[15] = 1; a[12] = i * 0.001; a[13] = 1; a[14] = -0.5; return a; };
+  const pose = { transform: { matrix: m(1) }, linearVelocity: { x: 0.1, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0.2, z: 0 } };
+  const names = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'];
+  for (const f of ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) for (const j of ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']) names.push(f + '-' + j);
+  const jointPoses = new Map(names.map((j, i) => [j, { transform: { matrix: m(i) }, radius: 0.01 }]));
+  const hand = new Map(names.map((j) => [j, { jointName: j }]));
+  const frame = { session: { visibilityState: 'visible' }, getPose: () => pose, getJointPose: (j) => jointPoses.get(j.jointName) };
+  const srcs = [{ handedness: 'left', targetRaySpace: {}, gripSpace: {} }, { handedness: 'right', targetRaySpace: {}, gripSpace: {} }, { handedness: 'left', hand, targetRaySpace: {} }, { handedness: 'right', hand, targetRaySpace: {} }];
+  const ctls = srcs.map(() => mk());
+  return () => {
+    for (let i = 0; i < n; i++) ctls[i & 3](srcs[i & 3], frame, null);
+    return n;
+  };
+};
 const UScene = Scene, UMesh = Mesh, UBufferGeometry = BufferGeometry, UBufferAttribute = BufferAttribute, UMeshStandardMaterial = MeshStandardMaterial, UTexture = Texture, UDirectionalLight = DirectionalLight, UPointLight = PointLight, UPerspectiveCamera = PerspectiveCamera;
 export const workloads = {
+  'xr controllers update 1k': (T) => xrFrame(T, 1000),
   'environments get 10k': (T) => envFrame(T, 10000),
   'background frame 1k': (T) => backgroundFrame(T, 1000),
   'shadow frame 1k': (T) => shadowFrame(T, 1000),
