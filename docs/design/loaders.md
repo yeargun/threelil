@@ -572,3 +572,37 @@ raw / gzip -9 / brotli 11. Base 290,224/84,499/69,669, prints `2 4 3 0.5 100`.
 npm test on this tree: upstream 1331 pass / 2 fail (upstream's list), every differential equal (loaders-object
 1400 steps, incl. registerGeometry with a prototype key). Bench at load avg 18 (5 runs), noise level: OL 10k 1.00,
 100k 1.088, 500 parametric 0.72, BGL 2k small 1.27 (code untouched). Not a measurement; rerun quiet.
+
+## Round 17: quiet re-bench; Audio rows trace to core math; Cache `named()` measured and dropped
+
+**Benchmarks** (`node benchmarks/run.mjs loaders --runs 9`, load avg 6.9–7.8, main 4d3c8cc, public dist):
+resolveURL 0.926, extractUrlBase 1.025 (1.003 at 15 runs), Cache 0.960, LoadingManager 0.989, Loader construct +
+setters 1.055 (1.038 at 15 runs), createDataTexture 0.995, BGL 100k 0.998, BGL 2k small 0.989 (round 16's 1.27
+was load), MaterialLoader 2k 0.834, ObjectLoader 10k 0.954, 100k 0.979, 500 parametric 0.610, Audio listener
+1.071, Audio construct 1.050.
+
+- **Audio rows are core's math.** Split of the listener row (9 runs): 201 plain Object3D 0.992; 200
+  PositionalAudio not playing (early return after `updateMatrixWorld`) 0.928; one AudioListener + 200 plain 1.047;
+  full row 1.069. With `decompose` + `applyQuaternion` cut from PositionalAudio on both sides (patched copies of
+  both builds) the row drops to 1.043, and the core math suite itself loses on those two calls:
+  `Vector3 applyQuaternion` 1.066, `Matrix4 compose/decompose` 1.032. A direct loop over `m.decompose` +
+  `applyQuaternion` is 1.15–1.27× upstream. The emitted `uf`/`ag` bodies are the same statements as upstream, and
+  shapes match (`%HasFastProperties`, same 49 keys in the same order). PositionalAudio/AudioListener already call
+  the module functions directly. This is for the lane that owns `src/math`.
+- **Loader construct** (3000 × FileLoader + 4 setters, 44 µs) is within 0.5 ns per object. A copy with the
+  setter trampolines (`setPath(a){return ul(this,a)}`) written inline: 1.008 against upstream, but head to head with
+  the real dist 1.000 and 0.968 (15 runs each), so not a measured gain. The devtools probe as upstream's
+  `typeof __THREE_DEVTOOLS__` is 1.037 (no gain; `globalThis.X` is 3.7 ns vs 5.0 ns per probe in a micro loop).
+  Dropping the probe gives 0.807, but the probe is behaviour.
+- **Cache without `named()`.** The emitted literal `{add:function(a,b){…}}` already names each method through
+  JavaScript's name inference (the loaders-base check `Cache[k].name === k` passes), so the four
+  `Object.defineProperty(fn, "name")` calls look redundant. Public build: 570,896/147,155/121,357 →
+  570,738/147,102/121,454 (−158/−53/+97; mangled names shift across the whole bundle, as L6). Closed app
+  against a same-tree rebuild: 289,965/84,038/69,702 → 290,267/84,051/69,792 (+302/+13/+90). Brotli loses in
+  both, so it stays. (gzip here is `gzip -9`; round 16's gzip column came from another tool. Two rebuilds of the
+  same tree are byte-identical, so the compiler is deterministic. The round-16 app file came from an earlier
+  tree.)
+
+npm test with the Cache change: upstream 1331 pass / 2 fail (upstream's list), loaders-base 23802, file 601 +
+devtools probe, geometry 1250, material 2617, object 1400, texture 500, all equal (the change is reverted; no
+src change lands this round).
