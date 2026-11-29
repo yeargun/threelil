@@ -606,3 +606,27 @@ was load), MaterialLoader 2k 0.834, ObjectLoader 10k 0.954, 100k 0.979, 500 para
 npm test with the Cache change: upstream 1331 pass / 2 fail (upstream's list), loaders-base 23802, file 601 +
 devtools probe, geometry 1250, material 2617, object 1400, texture 500, all equal (the change is reverted; no
 src change lands this round).
+
+## Round 18: closed-world crash on skinned and batched scenes (compiler issue L10)
+
+The per-method comparison of the closed app's ObjectLoader with the Vite twin (raw, after round 16's rewrite:
+14,915/4,864/4,344 against 14,059/4,161/3,708) showed five constructions emitted as dissolved literals:
+`new Skeleton()` in parseSkeletons, plus `new Box3()` and `new Sphere()` twice each in the BatchedMesh branch, each followed by a
+dynamic `.fromJSON`. A closed app over an upstream-toJSON scene with a SkinnedMesh and a BatchedMesh
+(`test/loaders/closed-skin`) threw `TypeError: (c , Kd(...) , c).fromJSON is not a function`. With typed calls
+on Box3 and Sphere it then threw `a.init is not a function` inside Skeleton's constructor, which calls
+`(this as JsValue).init()`. Minimal repro and impact: compiler issue L10.
+
+- Box3, Sphere, SphericalHarmonics3 (LightProbe) and Vector3 (pivot) are now created and filled with typed calls,
+  the native form, which needs no marker. As one expression (`new Box3().fromJSON(j) as JsValue`) the public build
+  spills the receiver into a comma sequence, `(c=new kh,Ph((d=j,c),d))` (L5): 570,473/147,499/121,090 →
+  570,969/147,595/121,181. As statements (`Box3 b = new Box3(); b.fromJSON(j); box = b as JsValue;`) it emits
+  `let c=new kh;Ph(c,j);b=c`: 570,631/147,559/121,042 (+158/+60/−48, same-tree base equal to main's dist). The
+  LightProbe site written as statements too gave 570,709/147,535/121,055 (brotli −13 worse), so it stays one expression.
+- Skeleton is `new (Skeleton as JsValue)().fromJSON(...)`, upstream's shape, with `// compiler-issue: L10`. The
+  class stays whole, so `init` dispatches.
+- `node scripts/loaders/closed-skin.mjs` builds the app and compares its output with upstream's ObjectLoader on the
+  same JSON: `1 b0 0.5 0.7071067811865476 -0.5` on both.
+- Closed app (`closed-breakdown.mjs`, gzip -9): 290,073/85,590/70,058 at the start of the round, when the build
+  was broken, → 292,323/86,455/70,563. The growth is Skeleton kept as a whole class (the twin keeps it too, 2,467 raw).
+  ObjectLoader's own fragment: 14,915/4,864/4,344 → 14,765/4,832/4,311 (twin 14,059/4,161/3,708).

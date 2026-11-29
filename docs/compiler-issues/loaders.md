@@ -118,3 +118,31 @@ Emitted: `let l;console.log((l={s:null},l.s={pts:[],holes:[]},l.s.add(1).pts.len
 field, so it has to keep its class and its methods. The loaders slice survives this only because ObjectLoader's
 objects also escape through calls the compiler cannot see through. A smaller closed app hits it.
 (With `virtual` on `add`, the same file fails to compile, with the error span on that method.)
+
+## L10. A class whose constructor calls `(this as JsValue).m()` is dissolved; the call throws
+
+Binary in `~/lilscript/target/release` (repo HEAD 62a4d082, 29 Nov), closed-app toml (`test/loaders/closed/lilscript.toml`):
+
+```
+extern JsValue console;
+class K {
+  float v;
+  init() { this.v = 1.0; (this as JsValue).m(); }
+  void m() { this.v = 2.0; }
+}
+K k = new K();
+console.log(k.v);
+```
+
+Emitted: `({v:1}).m();console.log(1);`, which throws `TypeError: {(intermediate value)}.m is not a function`.
+Expected `2`. Folding `k.v` to 1 is wrong as well: the dynamic call writes `v`. `this as JsValue` is an escape
+(`boundaries-escape.md`), so the class has to stay whole with its methods. The same thing happens with
+`(new Box3() as JsValue).fromJSON(j)`, which the compiler emits as `(c={isBox3:!1,min:null,max:null},Kd(c),c).fromJSON(j)`.
+This is L9's family.
+
+Port impact, measured in round 18: in a closed app, `ObjectLoader.parse` threw on any scene with a BatchedMesh
+(`Box3`/`Sphere` `fromJSON`) or a SkinnedMesh (`Skeleton`: core's `Skeleton.lil` calls `(this as JsValue).init()`
+in its constructor and in `fromJSON`). Repro app: `test/loaders/closed-skin`, check `node scripts/loaders/closed-skin.mjs`.
+ObjectLoader now calls Box3/Sphere/SphericalHarmonics3/Vector3 typed, which needs no workaround, and constructs
+Skeleton as `new (Skeleton as JsValue)()` with a `// compiler-issue: L10` marker. Any LilScript app that writes
+`new Skeleton(...)` itself still throws until this is fixed (core's file, compiler's fix).

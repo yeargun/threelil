@@ -378,7 +378,8 @@ export class ObjectLoader extends Loader {
     if (json !== undefined) {
       float l = json.length;
       for (float i = 0.0; i < l; i += 1.0) {
-        JsValue skeleton = (new Skeleton() as JsValue).fromJSON(json[i], bones);
+        // compiler-issue: L10 (a typed `new Skeleton()` is dissolved in a closed app; its `(this as JsValue).init()` then throws)
+        JsValue skeleton = new (Skeleton as JsValue)().fromJSON(json[i], bones);
         skeletons[skeleton.uuid] = skeleton;
       }
     }
@@ -620,8 +621,7 @@ export class ObjectLoader extends Loader {
     } else if (type === "HemisphereLight") {
       object = new (HemisphereLight as JsValue)(data.color, data.groundColor, data.intensity);
     } else if (type === "LightProbe") {
-      JsValue sh = (new SphericalHarmonics3() as JsValue).fromArray(data.sh);
-      object = new (LightProbe as JsValue)(sh, data.intensity);
+      object = new (LightProbe as JsValue)(new SphericalHarmonics3().fromArray(data.sh) as JsValue, data.intensity);
     } else if (type === "SkinnedMesh") {
       JsValue geometry = lookup(geometries, data.geometry, "geometry");
       JsValue material = getMaterial(materials, data.material);
@@ -654,8 +654,8 @@ export class ObjectLoader extends Loader {
       object._geometryInfo = data.geometryInfo.map((JsValue info) => {
         JsValue box = null;
         JsValue sphere = null;
-        if (info.boundingBox !== undefined) box = (new Box3() as JsValue).fromJSON(info.boundingBox);
-        if (info.boundingSphere !== undefined) sphere = (new Sphere() as JsValue).fromJSON(info.boundingSphere);
+        if (info.boundingBox !== undefined) { Box3 b = new Box3(); b.fromJSON(info.boundingBox); box = b as JsValue; }
+        if (info.boundingSphere !== undefined) { Sphere s = new Sphere(); s.fromJSON(info.boundingSphere); sphere = s as JsValue; }
         JsValue entry = Object.assign(JS.object(), info);
         entry.boundingBox = box;
         entry.boundingSphere = sphere;
@@ -674,8 +674,8 @@ export class ObjectLoader extends Loader {
       object._matricesTexture = lookup(textures, data.matricesTexture.uuid, "texture");
       object._indirectTexture = lookup(textures, data.indirectTexture.uuid, "texture");
       if (data.colorsTexture !== undefined) object._colorsTexture = lookup(textures, data.colorsTexture.uuid, "texture");
-      if (data.boundingSphere !== undefined) object.boundingSphere = (new Sphere() as JsValue).fromJSON(data.boundingSphere);
-      if (data.boundingBox !== undefined) object.boundingBox = (new Box3() as JsValue).fromJSON(data.boundingBox);
+      if (data.boundingSphere !== undefined) { Sphere s = new Sphere(); s.fromJSON(data.boundingSphere); object.boundingSphere = s as JsValue; }
+      if (data.boundingBox !== undefined) { Box3 b = new Box3(); b.fromJSON(data.boundingBox); object.boundingBox = b as JsValue; }
     } else if (type === "LOD") {
       object = new LOD() as JsValue;
     } else if (type === "Line") {
@@ -703,7 +703,7 @@ export class ObjectLoader extends Loader {
 
     object.uuid = data.uuid;
     if (data.name !== undefined) object.name = data.name;
-    if (data.pivot !== undefined) object.pivot = (new Vector3() as JsValue).fromArray(data.pivot);
+    if (data.pivot !== undefined) { Vector3 v = new Vector3(); v.fromArray(data.pivot); object.pivot = v as JsValue; }
     JsValue matrix = data.matrix;
     if (matrix !== undefined) {
       object.matrix.fromArray(matrix);
