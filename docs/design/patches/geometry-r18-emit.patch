@@ -1,0 +1,561 @@
+--- a/src/geometries/Primitives.lil	2026-11-29 05:09:56
++++ b/src/geometries/Primitives.lil	2026-11-29 05:09:56
+@@ -99,17 +99,70 @@
+   return k + 6;
+ }
+ 
+-// The quads of a (gridX + 1)-wide vertex grid starting at vertex `start`, written from `k`; returns the end.
+-int gridQuads(Float64Array indices, int k, float start, float gridX, float gridY) {
++// The attributes a generator fills: position, normal, uv (cursors o, t) and the index (cursor k), sized from the
++// parameters; one call per vertex and per face, as upstream's pushes, so every generator reads alike.
++export class Emit {
++  Float32Array p;
++  Float32Array n;
++  Float32Array u;
++  Float64Array ix;
++  int o;
++  int t;
++  int k;
++
++  init(float vertexCount, float indexCount) {
++    this.p = new Float32Array((vertexCount * 3.0).toInt());
++    this.n = new Float32Array((vertexCount * 3.0).toInt());
++    this.u = new Float32Array((vertexCount * 2.0).toInt());
++    this.ix = new Float64Array(indexCount.toInt());
++    this.o = 0;
++    this.t = 0;
++    this.k = 0;
++  }
++
++  void vert(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
++    put3(this.p, this.o, x, y, z);
++    put3(this.n, this.o, nx, ny, nz);
++    put2(this.u, this.t, u, v);
++    this.o += 3;
++    this.t += 2;
++  }
++
++  // A vertex whose normal is (nx, ny, nz) normalized as Vector3.normalize does: multiplyScalar(1 / (length() || 1)).
++  void unit(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
++    float len = (nx * nx + ny * ny + nz * nz).sqrt();
++    float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
++    this.vert(x, y, z, nx * inv, ny * inv, nz * inv, u, v);
++  }
++
++  void face(float a, float b, float c) {
++    this.k = tri(this.ix, this.k, a, b, c);
++  }
++
++  void face4(float a, float b, float c, float d) {
++    this.k = quad(this.ix, this.k, a, b, c, d);
++  }
++
++  void done(JsValue self) {
++    setBuffers(self, this.ix, this.p, this.n, this.u);
++  }
++}
++
++// One construction site: the dissolved class is built once here rather than as a literal at every caller.
++export Emit emit(float vertexCount, float indexCount) {
++  return new Emit(vertexCount, indexCount);
++}
++
++// The quads of a (gridX + 1)-wide vertex grid starting at vertex `start`.
++void gridQuads(Emit e, float start, float gridX, float gridY) {
+   float gridX1 = gridX + 1.0;
+   for (float iy = 0.0; iy < gridY; iy += 1.0) {
+     for (float ix = 0.0; ix < gridX; ix += 1.0) {
+       float a = start + ix + gridX1 * iy;
+       float b = start + ix + gridX1 * (iy + 1.0);
+-      k = quad(indices, k, a, b, b + 1.0, a + 1.0);
++      e.face4(a, b, b + 1.0, a + 1.0);
+     }
+   }
+-  return k;
+ }
+ 
+ // ---------------------------------------------------------------- PlaneGeometry
+@@ -129,30 +182,16 @@
+     float segmentWidth = w / gridX;
+     float segmentHeight = h / gridY;
+ 
+-    float vertexCount = upTo(gridX) * upTo(gridY);
+-    float indexCount = 6.0 * below(gridX) * below(gridY);
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((indexCount).toInt());
+-
+-    int o = 0;
+-    int t = 0;
++    Emit e = emit(upTo(gridX) * upTo(gridY), 6.0 * below(gridX) * below(gridY));
+     for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
+       float y = iy * segmentHeight - heightHalf;
+       float v = 1.0 - iy / gridY;
+       for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
+-        vertices[o] = ix * segmentWidth - widthHalf;
+-        vertices[o + 1] = -y;
+-        normals[o + 2] = 1.0;
+-        put2(uvs, t, ix / gridX, v);
+-        o += 3;
+-        t += 2;
++        e.vert(ix * segmentWidth - widthHalf, -y, 0.0, 0.0, 0.0, 1.0, ix / gridX, v);
+       }
+     }
+-    gridQuads(indices, 0, 0.0, gridX, gridY);
+-
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    gridQuads(e, 0.0, gridX, gridY);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -166,9 +205,8 @@
+ // ---------------------------------------------------------------- BoxGeometry
+ 
+ // One side of the box: u, v, w are component offsets 0..2 (x, y, z). Returns the index end.
+-int buildPlane(JsValue self, Float32Array vertices, Float32Array normals, Float32Array uvs, Float64Array indices,
+-                 int u, int v, int w, float udir, float vdir, float width, float height, float depth,
+-                 float gridX, float gridY, float materialIndex, float vertexStart, int indexStart) {
++void buildPlane(JsValue self, Emit e, int u, int v, int w, float udir, float vdir, float width, float height,
++                float depth, float gridX, float gridY, float materialIndex, float vertexStart) {
+   float segmentWidth = width / gridX;
+   float segmentHeight = height / gridY;
+   float widthHalf = width / 2.0;
+@@ -176,26 +214,25 @@
+   float depthHalf = depth / 2.0;
+   float normalW = if (depth > 0.0) { 1.0 } else { -1.0 };
+ 
+-  int o = (vertexStart * 3.0).toInt();
+-  int t = (vertexStart * 2.0).toInt();
++  int indexStart = e.k;
+   for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
+     float y = iy * segmentHeight - heightHalf;
+     float uvY = 1.0 - (iy / gridY);
+     for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
+-      vertices[o + u] = (ix * segmentWidth - widthHalf) * udir;
+-      vertices[o + v] = y * vdir;
+-      vertices[o + w] = depthHalf;
+-      normals[o + w] = normalW;
+-      put2(uvs, t, ix / gridX, uvY);
+-      o += 3;
+-      t += 2;
++      int o = e.o;
++      e.p[o + u] = (ix * segmentWidth - widthHalf) * udir;
++      e.p[o + v] = y * vdir;
++      e.p[o + w] = depthHalf;
++      e.n[o + w] = normalW;
++      put2(e.u, e.t, ix / gridX, uvY);
++      e.o += 3;
++      e.t += 2;
+     }
+   }
+ 
+-  int end = gridQuads(indices, indexStart, vertexStart, gridX, gridY);
++  gridQuads(e, vertexStart, gridX, gridY);
+   // add a group to the geometry. this will ensure multi material support
+-  self.addGroup(float(indexStart), float(end - indexStart), materialIndex);
+-  return end;
++  self.addGroup(float(indexStart), float(e.k - indexStart), materialIndex);
+ }
+ 
+ export class BoxGeometry extends BufferGeometry {
+@@ -217,20 +254,16 @@
+     float vz = upTo(ws) * upTo(hs);
+     float vertexCount = 2.0 * (vx + vy + vz);
+ 
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((2.0 * 6.0 * (below(ds) * below(hs) + below(ws) * below(ds) + below(ws) * below(hs))).toInt());
++    Emit e = emit(vertexCount, 2.0 * 6.0 * (below(ds) * below(hs) + below(ws) * below(ds) + below(ws) * below(hs)));
+ 
+     JsValue self = this as JsValue;
+-    int k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, -1.0, -1.0, d, h, w, ds, hs, 0.0, 0.0, 0); // px
+-    k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, 1.0, -1.0, d, h, -w, ds, hs, 1.0, vx, k); // nx
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, 1.0, w, d, h, ws, ds, 2.0, 2.0 * vx, k); // py
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, -1.0, w, d, -h, ws, ds, 3.0, 2.0 * vx + vy, k); // ny
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, 1.0, -1.0, w, h, d, ws, hs, 4.0, 2.0 * (vx + vy), k); // pz
+-    buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, -1.0, -1.0, w, h, -d, ws, hs, 5.0, 2.0 * (vx + vy) + vz, k); // nz
+-
+-    setBuffers(self, indices, vertices, normals, uvs);
++    buildPlane(self, e, 2, 1, 0, -1.0, -1.0, d, h, w, ds, hs, 0.0, 0.0); // px
++    buildPlane(self, e, 2, 1, 0, 1.0, -1.0, d, h, -w, ds, hs, 1.0, vx); // nx
++    buildPlane(self, e, 0, 2, 1, 1.0, 1.0, w, d, h, ws, ds, 2.0, 2.0 * vx); // py
++    buildPlane(self, e, 0, 2, 1, 1.0, -1.0, w, d, -h, ws, ds, 3.0, 2.0 * vx + vy); // ny
++    buildPlane(self, e, 0, 1, 2, 1.0, -1.0, w, h, d, ws, hs, 4.0, 2.0 * (vx + vy)); // pz
++    buildPlane(self, e, 0, 1, 2, -1.0, -1.0, w, h, -d, ws, hs, 5.0, 2.0 * (vx + vy) + vz); // nz
++    e.done(self);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -269,13 +302,7 @@
+       vertexCount = 0.0;
+       rows = 0.0;
+     }
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((3.0 * ws * rows).toInt());
+-
+-    int o = 0;
+-    int t = 0;
++    Emit e = emit(vertexCount, 3.0 * ws * rows);
+     for (float iy = 0.0; iy <= hs; iy += 1.0) {
+       float v = iy / hs;
+       float y = r * (t0 + v * tl).cos();
+@@ -292,33 +319,25 @@
+         float phi = p0 + u * pl;
+         float x = -ringRadius * phi.cos();
+         float z = ringRadius * phi.sin();
+-        put3(vertices, o, x, y, z);
+-        // Vector3.normalize: multiplyScalar(1 / (length() || 1))
+-        float len = (x * x + y * y + z * z).sqrt();
+-        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+-        put3(normals, o, x * inv, y * inv, z * inv);
+-        put2(uvs, t, u + uOffset, 1.0 - v);
+-        o += 3;
+-        t += 2;
++        e.unit(x, y, z, x, y, z, u + uOffset, 1.0 - v);
+       }
+     }
+ 
+     // grid[iy][ix] is iy * (ws + 1) + ix
+-    int k = 0;
+     for (float iy = 0.0; iy < hs; iy += 1.0) {
+       for (float ix = 0.0; ix < ws; ix += 1.0) {
+         float b = iy * (ws + 1.0) + ix;
+         float c = b + ws + 1.0;
+         if (iy != 0.0 || top) {
+-          k = tri(indices, k, b + 1.0, b, c + 1.0);
++          e.face(b + 1.0, b, c + 1.0);
+         }
+         if (iy != hs - 1.0 || bottom) {
+-          k = tri(indices, k, b, c, c + 1.0);
++          e.face(b, c, c + 1.0);
+         }
+       }
+     }
+ 
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+--- a/src/geometries/Radial.lil	2026-11-29 05:09:56
++++ b/src/geometries/Radial.lil	2026-11-29 05:09:56
+@@ -7,7 +7,7 @@
+ import { Object } from "../host.lil";
+ import { defineStatic } from "../extras/statics.lil";
+ import { BufferGeometry } from "../core/BufferGeometry.lil";
+-import { setBuffers, upTo, below, put2, put3, tri, quad } from "./Primitives.lil";
++import { Emit, emit, upTo, below } from "./Primitives.lil";
+ 
+ // ---------------------------------------------------------------- CircleGeometry
+ 
+@@ -24,36 +24,17 @@
+     // the center, then `s <= segments`; indices for 1 <= i <= segments
+     float ring = upTo(n);
+     float vertexCount = ring + 1.0;
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((3.0 * (0.0).max(ring - 1.0)).toInt());
+-
+-    normals[2] = 1.0;
+-    uvs[0] = 0.5;
+-    uvs[1] = 0.5;
+-    int o = 3;
+-    int t = 2;
++    Emit e = emit(vertexCount, 3.0 * (0.0).max(ring - 1.0));
++    e.vert(0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.5, 0.5);
+     for (float s = 0.0; s <= n; s += 1.0) {
+       float segment = t0 + s / n * tl;
+       float x = r * segment.cos();
+       float y = r * segment.sin();
+-      vertices[o] = x;
+-      vertices[o + 1] = y;
+-      normals[o + 2] = 1.0;
+       // upstream reads the uv back from its double `vertices` array
+-      put2(uvs, t, (x / r + 1.0) / 2.0, (y / r + 1.0) / 2.0);
+-      o += 3;
+-      t += 2;
++      e.vert(x, y, 0.0, 0.0, 0.0, 1.0, (x / r + 1.0) / 2.0, (y / r + 1.0) / 2.0);
+     }
+-    int k = 0;
+-    for (float i = 1.0; i <= n; i += 1.0) {
+-      indices[k] = i;
+-      indices[k + 1] = i + 1.0;
+-      k += 3;
+-    }
+-
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    for (float i = 1.0; i <= n; i += 1.0) e.face(i, i + 1.0, 0.0);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -81,43 +62,30 @@
+     float tl = float(thetaLength);
+ 
+     float vertexCount = upTo(ps) * upTo(ts);
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((6.0 * below(ps) * below(ts)).toInt());
+-
++    Emit e = emit(vertexCount, 6.0 * below(ps) * below(ts));
+     float radius = ri;
+     float radiusStep = (ro - ri) / ps;
+-    int o = 0;
+-    int t = 0;
+     for (float j = 0.0; j <= ps; j += 1.0) {
+       for (float i = 0.0; i <= ts; i += 1.0) {
+         // values are generated from the inside of the ring to the outside
+         float segment = t0 + i / ts * tl;
+         float x = radius * segment.cos();
+         float y = radius * segment.sin();
+-        vertices[o] = x;
+-        vertices[o + 1] = y;
+-        normals[o + 2] = 1.0;
+-        put2(uvs, t, (x / ro + 1.0) / 2.0, (y / ro + 1.0) / 2.0);
+-        o += 3;
+-        t += 2;
++        e.vert(x, y, 0.0, 0.0, 0.0, 1.0, (x / ro + 1.0) / 2.0, (y / ro + 1.0) / 2.0);
+       }
+       radius += radiusStep;
+     }
+ 
+-    int k = 0;
+     for (float j = 0.0; j < ps; j += 1.0) {
+       float level = j * (ts + 1.0);
+       for (float i = 0.0; i < ts; i += 1.0) {
+         float a = i + level;
+         float b = a + ts + 1.0;
+         float d = a + 1.0;
+-        k = quad(indices, k, a, b, a + ts + 2.0, d);
++        e.face4(a, b, a + ts + 2.0, d);
+       }
+     }
+-
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -130,39 +98,26 @@
+ 
+ // ---------------------------------------------------------------- CylinderGeometry, ConeGeometry
+ 
+-// One cap starting at vertex `start` (float) and index `k`: `rs` center vertices, then the rim. Returns the index end.
+-int cylinderCap(JsValue self, Float32Array vertices, Float32Array normals, Float32Array uvs, Float64Array indices,
+-                bool top, float radius, float halfHeight, float rs, float t0, float tl, float start, int k) {
++// One cap starting at vertex `start` (float): `rs` center vertices, then the rim.
++void cylinderCap(JsValue self, Emit e, bool top, float radius, float halfHeight, float rs, float t0, float tl,
++                 float start) {
+   float sign = if (top) { 1.0 } else { -1.0 };
+   float y = halfHeight * sign;
+-  int o = (start * 3.0).toInt();
+-  int t = (start * 2.0).toInt();
+   // one center vertex per segment, because the geometry needs one set of uvs per face
+-  for (float x = 1.0; x <= rs; x += 1.0) {
+-    vertices[o + 1] = y;
+-    normals[o + 1] = sign;
+-    put2(uvs, t, 0.5, 0.5);
+-    o += 3;
+-    t += 2;
+-  }
++  for (float x = 1.0; x <= rs; x += 1.0) e.vert(0.0, y, 0.0, 0.0, sign, 0.0, 0.5, 0.5);
+   float end = start + below(rs);
+   for (float x = 0.0; x <= rs; x += 1.0) {
+     float theta = x / rs * tl + t0;
+     float cosTheta = theta.cos();
+     float sinTheta = theta.sin();
+-    put3(vertices, o, radius * sinTheta, y, radius * cosTheta);
+-    normals[o + 1] = sign;
+-    put2(uvs, t, cosTheta * 0.5 + 0.5, sinTheta * 0.5 * sign + 0.5);
+-    o += 3;
+-    t += 2;
++    e.vert(radius * sinTheta, y, radius * cosTheta, 0.0, sign, 0.0, cosTheta * 0.5 + 0.5, sinTheta * 0.5 * sign + 0.5);
+   }
+-  int k0 = k;
++  int k0 = e.k;
+   for (float x = 0.0; x < rs; x += 1.0) {
+     float i = end + x;
+-    k = tri(indices, k, if (top) { i } else { i + 1.0 }, if (top) { i + 1.0 } else { i }, start + x);
++    e.face(if (top) { i } else { i + 1.0 }, if (top) { i + 1.0 } else { i }, start + x);
+   }
+-  self.addGroup(float(k0), float(k - k0), if (top) { 1.0 } else { 2.0 });
+-  return k;
++  self.addGroup(float(k0), float(e.k - k0), if (top) { 1.0 } else { 2.0 });
+ }
+ 
+ export class CylinderGeometry extends BufferGeometry {
+@@ -194,16 +149,11 @@
+     float rows = 0.0;
+     if (hs > 0.0) rows = 2.0 * hs - (if (rt > 0.0) { 0.0 } else { 1.0 }) - (if (rb > 0.0) { 0.0 } else { 1.0 });
+     float capIndices = 3.0 * below(rs);
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((3.0 * below(rs) * rows + (if (capTop) { capIndices } else { 0.0 })
+-      + (if (capBottom) { capIndices } else { 0.0 })).toInt());
++    Emit e = emit(vertexCount, 3.0 * below(rs) * rows + (if (capTop) { capIndices } else { 0.0 })
++      + (if (capBottom) { capIndices } else { 0.0 }));
+ 
+     // torso; the slope is used to calculate the normal
+     float slope = (rb - rt) / h;
+-    int o = 0;
+-    int t = 0;
+     for (float y = 0.0; y <= hs; y += 1.0) {
+       float v = y / hs;
+       float radius = v * (rb - rt) + rt;
+@@ -213,40 +163,31 @@
+         float theta = u * tl + t0;
+         float sinTheta = theta.sin();
+         float cosTheta = theta.cos();
+-        put3(vertices, o, radius * sinTheta, py, radius * cosTheta);
+-        // Vector3.normalize: multiplyScalar(1 / (length() || 1))
+-        float len = (sinTheta * sinTheta + slope * slope + cosTheta * cosTheta).sqrt();
+-        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+-        put3(normals, o, sinTheta * inv, slope * inv, cosTheta * inv);
+-        put2(uvs, t, u, 1.0 - v);
+-        o += 3;
+-        t += 2;
++        e.unit(radius * sinTheta, py, radius * cosTheta, sinTheta, slope, cosTheta, u, 1.0 - v);
+       }
+     }
+-    int k = 0;
+     for (float x = 0.0; x < rs; x += 1.0) {
+       for (float y = 0.0; y < hs; y += 1.0) {
+         float a = y * rim + x;
+         float b = (y + 1.0) * rim + x;
+         if (rt > 0.0 || y != 0.0) {
+-          k = tri(indices, k, a, b, a + 1.0);
++          e.face(a, b, a + 1.0);
+         }
+         if (rb > 0.0 || y != hs - 1.0) {
+-          k = tri(indices, k, b, b + 1.0, a + 1.0);
++          e.face(b, b + 1.0, a + 1.0);
+         }
+       }
+     }
+     JsValue self = this as JsValue;
+     // add a group to the geometry. this will ensure multi material support
+-    self.addGroup(0.0, float(k), 0.0);
++    self.addGroup(0.0, float(e.k), 0.0);
+     float start = torso;
+     if (capTop) {
+-      k = cylinderCap(self, vertices, normals, uvs, indices, true, rt, halfHeight, rs, t0, tl, start, k);
++      cylinderCap(self, e, true, rt, halfHeight, rs, t0, tl, start);
+       start += cap;
+     }
+-    if (capBottom) cylinderCap(self, vertices, normals, uvs, indices, false, rb, halfHeight, rs, t0, tl, start, k);
+-
+-    setBuffers(self, indices, vertices, normals, uvs);
++    if (capBottom) cylinderCap(self, e, false, rb, halfHeight, rs, t0, tl, start);
++    e.done(self);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -286,13 +227,7 @@
+     float tl = float(thetaLength);
+ 
+     float vertexCount = upTo(rs) * upTo(ts);
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((6.0 * below(rs) * below(ts)).toInt());
+-
+-    int o = 0;
+-    int t = 0;
++    Emit e = emit(vertexCount, 6.0 * below(rs) * below(ts));
+     for (float j = 0.0; j <= rs; j += 1.0) {
+       float v = t0 + (j / rs) * tl;
+       float ring = r + tb * v.cos();
+@@ -303,31 +238,21 @@
+         float su = u.sin();
+         float x = ring * cu;
+         float y = ring * su;
+-        put3(vertices, o, x, y, z);
+         // normal = (vertex - center).normalize(), center = (radius cos u, radius sin u, 0)
+-        float nx = x - r * cu;
+-        float ny = y - r * su;
+-        float len = (nx * nx + ny * ny + z * z).sqrt();
+-        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+-        put3(normals, o, nx * inv, ny * inv, z * inv);
+-        put2(uvs, t, i / ts, j / rs);
+-        o += 3;
+-        t += 2;
++        e.unit(x, y, z, x - r * cu, y - r * su, z, i / ts, j / rs);
+       }
+     }
+ 
+     float row = ts + 1.0;
+-    int k = 0;
+     for (float j = 1.0; j <= rs; j += 1.0) {
+       for (float i = 1.0; i <= ts; i += 1.0) {
+         float a = row * j + i - 1.0;
+         float b = row * (j - 1.0) + i - 1.0;
+         float d = row * j + i;
+-        k = quad(indices, k, a, b, row * (j - 1.0) + i, d);
++        e.face4(a, b, row * (j - 1.0) + i, d);
+       }
+     }
+-
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {
+@@ -368,13 +293,7 @@
+     float pi = 3.141592653589793;
+ 
+     float vertexCount = upTo(ts) * upTo(rs);
+-    Float32Array vertices = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array normals = new Float32Array((vertexCount * 3.0).toInt());
+-    Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+-    Float64Array indices = new Float64Array((6.0 * below(ts) * below(rs)).toInt());
+-
+-    int o = 0;
+-    int t = 0;
++    Emit e = emit(vertexCount, 6.0 * below(ts) * below(rs));
+     for (float i = 0.0; i <= ts; i += 1.0) {
+       // P1 is the current position on the curve, P2 a little farther ahead
+       float u = i / ts * pp * pi * 2.0;
+@@ -413,32 +332,21 @@
+         float x = p1x + (cx * nx + cy * bx);
+         float y = p1y + (cx * ny + cy * by);
+         float z = p1z + (cx * nz + cy * bz);
+-        put3(vertices, o, x, y, z);
+         // P1 is the center of the extrusion
+-        float ex = x - p1x;
+-        float ey = y - p1y;
+-        float ez = z - p1z;
+-        float len = (ex * ex + ey * ey + ez * ez).sqrt();
+-        float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
+-        put3(normals, o, ex * inv, ey * inv, ez * inv);
+-        put2(uvs, t, i / ts, j / rs);
+-        o += 3;
+-        t += 2;
++        e.unit(x, y, z, x - p1x, y - p1y, z - p1z, i / ts, j / rs);
+       }
+     }
+ 
+     float row = rs + 1.0;
+-    int k = 0;
+     for (float j = 1.0; j <= ts; j += 1.0) {
+       for (float i = 1.0; i <= rs; i += 1.0) {
+         float a = row * (j - 1.0) + (i - 1.0);
+         float b = row * j + (i - 1.0);
+         float d = row * (j - 1.0) + i;
+-        k = quad(indices, k, a, b, row * j + i, d);
++        e.face4(a, b, row * j + i, d);
+       }
+     }
+-
+-    setBuffers(this as JsValue, indices, vertices, normals, uvs);
++    e.done(this as JsValue);
+   }
+ 
+   override BufferGeometry copy(JsValue source) {

@@ -2,6 +2,54 @@
 
 Decisions with their measurements, newest first within a section.
 
+## One writer object for every generator (round 18, dropped)
+
+Round 17 read the slice's remaining ~3.2 KB br as code structure: our generators' index arithmetic differs from
+file to file, where upstream repeats the same `push` text. Test of that reading: one writer class in
+Primitives.lil, `Emit` (typed fields: position/normal/uv Float32Arrays, the Float64Array index, int cursors),
+with `vert(x, y, z, nx, ny, nz, u, v)`, `unit(...)` (the same vertex with the normal normalized as
+`Vector3.normalize` does, the 1 / (length || 1) block four generators repeat), `face(a, b, c)`, `face4(a, b, c, d)`
+and `done(self)` (setBuffers). Applied to Plane, Box, Sphere, Circle, Ring, Cylinder/Cone (caps too), Torus and
+TorusKnot: every vertex is one `pt(r, ...)` call with the same mangled name in every file, no per-file cursor
+arithmetic, no four-array allocation block, same values in the same store order (the reentrancy-safe form: the
+writer is an object, so a user `addGroup` override that builds another geometry mid-generation sees no shared state).
+
+Whole bundle against a same-tree build (578,652 / 149,808 / 123,241, byte-identical to the committed dist):
+
+| variant | raw | gz | br |
+| --- | --- | --- | --- |
+| `new Emit(...)` at the 8 call sites | -364 | -212 | -112 |
+| one factory `emit(...)` (one literal) | -353 | -142 | -22 |
+| factory, issue-11 pre-fill patched out of the dist (what a compiler fix would give) | -453 | -154 | -15 |
+
+Speed (benchmarks/run.mjs geometry, 3 runs, two alternations, ratio to upstream base -> factory variant): Plane
+0.397 -> 0.454-0.472, Box 0.132 -> 0.145, Sphere 0.58-0.59 -> 0.60-0.66, Sphere default 0.55 -> 0.53-0.57, Circle x50
+0.72 -> 0.80-0.88, Ring 0.56 -> 0.59-0.61, Cylinder 0.43 -> 0.44-0.53, Cone 0.55-0.57 -> 0.59, Torus 0.66-0.69 ->
+0.66-0.78, TorusKnot 0.61 -> 0.64-0.66. Cursors live in the object instead of registers, and the dissolved class
+allocates four dead typed arrays per geometry (compiler issue 11, third class; `face` also got `tri` inlined as an
+IIFE, issue 15 third repro).
+
+Dropped: 5-20% slower for a brotli change inside the noise (round 16: ±180 B per small edit). It also falsifies the
+round-17 reading for these groups: making the call text uniform across nine generators saves raw and gzip bytes but
+not brotli, which already matched the repeated `put3`/`put2` calls and allocation blocks across files. What is left
+of the slice's brotli gap is not "different text per file" in the generators. The experiment is kept as
+`docs/design/patches/geometry-r18-emit.patch` (`git apply` it to retry once issue 11 lands).
+
+New scripts: `scripts/agent/sz.mjs` (raw / gzip-9 / brotli-11 of files), `scripts/agent/range.mjs` (the generated
+text mapped to one .lil file in the source-mapped size-breakdown build), `scripts/agent/upmin.mjs` (Oxc-minify one
+upstream file). Earcut, for scale: our mapped Earcut text is 7,969 B against 6,581 B for upstream's `earcut.js`
+minified alone by Oxc; per function (perfn.mjs, mapped bytes only) the difference is +270, of which isEarHashed's
+hand-inlined hit tests are +399 (measured four times as brotli-neutral or worse to remove).
+
+Speed spot check, the one row that tied (600 pts + 24 holes, 3 s loops in fresh processes): upstream 1,105-1,338 us,
+ours 1,114-1,173 us. CPU profile: our isEarHashed 35% (upstream isEarHashed + pointInTriangle* 31.7%),
+earcutLinked with the inlined sortLinked 19% (upstream 4.5 + 15.7), intersectsPolygon 14% (upstream
+intersectsPolygon + intersects + sign 22%), findHoleBridge 7.7% (4.6%). Same profile shape; no speed lever found.
+
+Compiler issue 8 (pure-leaf `export constructor` only in src/three.lil) rechecked on both binaries (installed
+19:04 and compiler-lane 04:26): the two-file repro still fails with "constructor re-export requires an imported
+constructor value".
+
 ## What the compiler lane's P3 binary does to the slice; emitted-pattern attribution (round 17)
 
 No source change this round; measurements only, against a fresh source-mapped build of the same tree.

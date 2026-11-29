@@ -1,0 +1,3 @@
+// Geometry lane round 18: raw / gzip-9 / brotli-11 sizes of files. usage: node scripts/agent/sz.mjs <file>...
+import { readFileSync } from 'node:fs'; import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
+for (const f of process.argv.slice(2)) { const b = readFileSync(f); console.log(f.padEnd(28), b.length, gzipSync(b, { level: 9 }).length, brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }).length); }

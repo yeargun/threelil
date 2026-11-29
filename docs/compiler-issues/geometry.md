@@ -74,6 +74,11 @@
     once per shape.
     **Round 17: still there on the P3 binary (61c5ec96fe30)**: P3 handles constructor pre-fill, not this
     object-literal lowering (`{h:null,g:new Float32Array(0),...,h:c,g:Yp,...}` for Extruder, the same for Outline).
+    **Round 18, third class.** A 7-field writer `class Emit { Float32Array p, n, u; Float64Array ix; int o, t, k; }`
+    built through one factory (`Emit emit(float vc, float ic) { return new Emit(vc, ic); }`) emits
+    `it=(a,b)=>({d:new Float32Array(0),e:new Float32Array(0),f:new Float32Array(0),g:new Float64Array(0),b:0,c:0,a:0,d:new Float32Array(a*3|0),...})`:
+    +100 B raw and four dead typed-array allocations per geometry (CircleGeometry(1, 64) x50 0.72 -> 0.80-0.88 of
+    upstream's time; with `new Emit` at each of the 8 call sites the literal is repeated 8 times).
 12. **Consecutive `match` arms with the same result aren't merged, and the prod build lowers `==` on `int`
     parameters to JS `==` (round 10).** `int t = match (type) { 1009 => 9, 1010 => 9, 1012 => 17, ... }` emits
     `d==1009?9:d==1010?9:d==1012?17:...`, one comparison and one result per arm. `d==1009||d==1010?9:...` is
@@ -128,3 +133,8 @@
     change in Earcut) gives the same two flips. Base rebuilt from the clean tree is byte-identical to the committed
     dist, so the flips come from the edit.
 
+    **Round 18, third repro (IIFE inline).** A typed-field writer class in `Primitives.lil`
+    (`class Emit { Float64Array ix; int k; ... void face(float a, float b, float c) { this.k = tri(this.ix, this.k, a, b, c); } }`,
+    `tri` the existing module function) emits `face` as `qt=(a,b,c,d)=>{a.a=((a,b,c,d,e)=>{a[b]=c;a[b+1|0]=d;a[b+2|0]=e;return b+3|0})(a.g,a.a,b,c,d)}`:
+    `tri` is inlined as an IIFE inside `face` while its other callers (`face4` → `quad`) call it by name.
+    Experiment source kept in the round-18 notes of `docs/design/geometry.md`.
