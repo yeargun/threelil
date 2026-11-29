@@ -61,7 +61,7 @@ test('rendering suite report covers at least 25 upstream examples and is in the 
 test('benchmark report covers Node suites and browser scenes and is in the site', () => {
   const report = JSON.parse(readFileSync(join(root, 'reports/bench.json'), 'utf8'));
   assert.ok(report.summary.nodeWorkloads >= 40); assert.ok(report.summary.checksumsEqual);
-  assert.ok(report.suites.some((s) => s.mode === 'mixed'));
+  for (const s of report.suites) assert.ok(s.mode === 'build' || s.mode === 'mixed', s.suite);
   assert.ok(report.browser.rows.length >= 6); for (const r of report.browser.rows) assert.ok(r.sameWork && r.isolated, r.scene);
   assert.equal(readFileSync(join(root, '_site/bench.json'), 'utf8'), readFileSync(join(root, 'reports/bench.json'), 'utf8'));
   assert.match(readFileSync(join(root, 'site/index.html'), 'utf8'), /id="bench"/);

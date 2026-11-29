@@ -1,14 +1,14 @@
 {
- "generatedAt": "2026-11-29T13:44:04.554Z",
- "commit": "86f772334dff9fdf6664f7ef84962a96876cdc4e",
- "distSha256": "8d2f6c61cbc644b60b7618d080a7809119133b50575ddbd9bed2d8f7d72ac9c5",
+ "generatedAt": "2026-11-29T16:14:01.943Z",
+ "commit": "339e6e765b1282d618576d1e0f5722c4acbc5b6f",
+ "distSha256": "adf25c8c01f53f455b692f91ca74eacfa5cdb8a88ad7b8b598976610ab5c2bcf",
  "node": "v26.13.0",
  "machine": "Apple M3 Pro, 12 cores",
  "world": "open (threelil public build used from JavaScript); closed world joins with the examples/ apps",
  "summary": {
   "nodeWorkloads": 175,
-  "nodeWins": 134,
-  "nodeGeomeanRatio": 0.785,
+  "nodeWins": 136,
+  "nodeGeomeanRatio": 0.783,
   "checksumsEqual": true,
   "browserScenes": 6,
   "browserWins": 4,
@@ -937,125 +937,120 @@
   {
    "suite": "object3d",
    "mode": "build",
-   "runs": 15,
+   "runs": 25,
    "node": "v26.13.0",
    "rows": [
     {
      "workload": "updateMatrixWorld 10k",
-     "upstreamMs": 0.6496,
-     "threelilMs": 0.6104,
-     "ratio": 0.94,
-     "sameChecksum": true,
-     "runs": 25
+     "upstreamMs": 0.9567,
+     "threelilMs": 0.7392,
+     "ratio": 0.773,
+     "sameChecksum": true
     },
     {
      "workload": "updateMatrixWorld 100k",
-     "upstreamMs": 16.0232,
-     "threelilMs": 16.925,
-     "ratio": 1.056,
-     "sameChecksum": true,
-     "runs": 25
+     "upstreamMs": 17.1114,
+     "threelilMs": 17.1875,
+     "ratio": 1.004,
+     "sameChecksum": true
     },
     {
      "workload": "updateWorldMatrix(false,true) 10k",
-     "upstreamMs": 0.7863,
-     "threelilMs": 0.6885,
-     "ratio": 0.876,
+     "upstreamMs": 1.7486,
+     "threelilMs": 1.8806,
+     "ratio": 1.075,
      "sameChecksum": true
     },
     {
      "workload": "traverse 100k",
-     "upstreamMs": 0.5742,
-     "threelilMs": 0.6142,
-     "ratio": 1.07,
-     "sameChecksum": true,
-     "runs": 25
+     "upstreamMs": 1.0743,
+     "threelilMs": 0.991,
+     "ratio": 0.922,
+     "sameChecksum": true
     },
     {
      "workload": "add/remove churn",
-     "upstreamMs": 0.127,
-     "threelilMs": 0.1321,
-     "ratio": 1.04,
+     "upstreamMs": 0.1326,
+     "threelilMs": 0.1331,
+     "ratio": 1.004,
      "sameChecksum": true
     },
     {
      "workload": "lookAt + getWorldPosition",
-     "upstreamMs": 1.0104,
-     "threelilMs": 0.9788,
-     "ratio": 0.969,
+     "upstreamMs": 1.0239,
+     "threelilMs": 0.9791,
+     "ratio": 0.956,
      "sameChecksum": true
     },
     {
      "workload": "construct 10k",
-     "upstreamMs": 10.7485,
-     "threelilMs": 10.939,
-     "ratio": 1.018,
+     "upstreamMs": 10.7561,
+     "threelilMs": 10.8174,
+     "ratio": 1.006,
      "sameChecksum": true
     }
    ]
   },
   {
    "suite": "scene",
-   "mode": "mixed",
-   "runs": 15,
+   "mode": "build",
+   "runs": 25,
    "node": "v26.13.0",
    "rows": [
     {
      "workload": "Frustum cull 10k meshes",
-     "upstreamMs": 0.328,
-     "threelilMs": 0.3786,
-     "ratio": 1.154,
-     "sameChecksum": true,
-     "runs": 25
+     "upstreamMs": 0.3525,
+     "threelilMs": 0.3417,
+     "ratio": 0.969,
+     "sameChecksum": true
     },
     {
      "workload": "Raycast 1M-triangle mesh",
-     "upstreamMs": 28.8547,
-     "threelilMs": 16.0099,
-     "ratio": 0.555,
+     "upstreamMs": 28.1632,
+     "threelilMs": 15.4887,
+     "ratio": 0.55,
      "sameChecksum": true
     },
     {
      "workload": "Raycast 10k-mesh scene",
-     "upstreamMs": 0.3746,
-     "threelilMs": 0.3862,
-     "ratio": 1.031,
-     "sameChecksum": true,
-     "runs": 25
+     "upstreamMs": 0.473,
+     "threelilMs": 0.4535,
+     "ratio": 0.959,
+     "sameChecksum": true
     },
     {
      "workload": "computeVertexNormals TorusKnot 33k",
-     "upstreamMs": 3.1594,
-     "threelilMs": 0.7231,
-     "ratio": 0.229,
+     "upstreamMs": 3.7884,
+     "threelilMs": 0.8026,
+     "ratio": 0.212,
      "sameChecksum": true
     },
     {
      "workload": "AnimationMixer 1k skinned characters",
-     "upstreamMs": 3.3167,
-     "threelilMs": 3.456,
-     "ratio": 1.042,
+     "upstreamMs": 2.6696,
+     "threelilMs": 2.898,
+     "ratio": 1.086,
      "sameChecksum": true
     },
     {
      "workload": "ObjectLoader.parse 1k-object scene",
-     "upstreamMs": 1.5507,
-     "threelilMs": 1.504,
-     "ratio": 0.97,
+     "upstreamMs": 2.3246,
+     "threelilMs": 2.2272,
+     "ratio": 0.958,
      "sameChecksum": true
     },
     {
      "workload": "Box3.setFromObject 10k meshes",
-     "upstreamMs": 1.7325,
-     "threelilMs": 0.7335,
-     "ratio": 0.423,
+     "upstreamMs": 1.5818,
+     "threelilMs": 0.7825,
+     "ratio": 0.495,
      "sameChecksum": true
     },
     {
      "workload": "Scene.toJSON 1k objects",
-     "upstreamMs": 0.0976,
-     "threelilMs": 0.0833,
-     "ratio": 0.854,
+     "upstreamMs": 0.0898,
+     "threelilMs": 0.0814,
+     "ratio": 0.907,
      "sameChecksum": true
     }
    ]
@@ -1501,5 +1496,6 @@
    "scene: Raycast 10k-mesh scene (25 runs, first pass 1.081)",
    "browser: meshes 10000 (15 runs, first pass 1.147)"
   ]
- }
+ },
+ "partialRefresh": "29 Nov 19:20: object3d and scene re-run with 25 runs on this dist (scene now against the shipped builds); the other suites are from dist 8d2f6c61, whose only difference is the Object3D constructor and traverse."
 }

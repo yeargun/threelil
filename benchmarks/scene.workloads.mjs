@@ -1,8 +1,8 @@
 // Scene meso benchmarks (infra lane): the brief's Node list beyond the math and scene-graph micro suites.
 // Frustum culling, raycasting a 1M-triangle mesh, computeVertexNormals, an AnimationMixer driving 1k skinned
-// characters' clips, ObjectLoader.parse of a 1k-object scene, Box3.setFromObject. Needs unconverted classes
-// (Mesh, ObjectLoader, AnimationMixer...), so it runs in mixed mode (see run.mjs).
-export const mixed = true;
+// characters' clips, ObjectLoader.parse of a 1k-object scene, Box3.setFromObject. It ran in mixed mode (see
+// run.mjs) while Mesh, ObjectLoader and AnimationMixer were not converted; they are now, so it compares the shipped
+// builds like every other suite (29 Nov: mixed mode served per-module output and never measured dist/).
 
 // Deterministic placement (no Math.random: both sides must build the same scene).
 const lcg = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
