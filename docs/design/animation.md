@@ -804,3 +804,20 @@ The installed ~/lilscript binary is unchanged (02035fd0, Nov 28 19:04).
   the compiler lane.
 - Nothing to change in the source, and reports/animation-size.json stays on the installed binary.
   test/animation/{size,closed}/dist (untracked) now hold p3-04:15 builds.
+
+## Round 30: compiler-lane binary of 29 Nov 04:21 measured (no source change)
+
+Binary sha1 ab13baab3cdb, branch `lane/p3-super-defaults`: P3 plus a fix that stops counting stores into
+base-created fields as defaults. Pinned as a scratchpad copy, because the compiler lane's target binary changes with
+each branch it builds. Effort 16.
+
+- Slice: 46,972 / 13,815 / 12,246, byte-identical to 04:11 and 04:15. Against Oxc 46,953 / 13,829 / 11,956 that is
+  raw 1.000 (+19 B), gzip 0.999, brotli 1.024.
+- Closed app: 69,548 / 20,789 / 17,793, byte-identical to 04:15, and it still throws `_mixer._activateAction is
+  not a function` (A6). The compiler lane says A6 was never landed. It needs the owner's call because of its size
+  growth elsewhere.
+- P3 on AnimationMixer, per the compiler lane: the 12 pre-filled defaults stay, because the pre-fill analysis stops
+  at the inlined `_initMemoryManager()` call, which could read the fields. Removing them needs an interprocedural
+  step (a known callee that stores before it reads), which is next on the compiler lane's A10. The lane will
+  check the +90 raw (likely issue-14 path noise) after its gates.
+- reports/animation-size.json stays on the installed binary (02035fd0, unchanged).

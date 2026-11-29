@@ -345,3 +345,8 @@ uncommitted P3 in `src/js/initializers.rs`): this branch does not contain the A6
 e07d89fd), so the closed app throws `TypeError: <x>._mixer._activateAction is not a function` again, as on the
 installed 02035fd0. Its output is 69,548 / 20,789 / 17,793 (not runnable, so not a size result). If P3 lands without
 05356028, A6 is open again on the landed compiler.
+
+Round 30 (compiler-lane binary 29 Nov 04:21, sha1 ab13baab3cdb, same branch plus the base-created-field fix): closed
+app byte-identical to 04:15 and throws the same way. The compiler lane (round 8) confirms that A6's fix (05356028
+plus wip) was never on origin/main. It is waiting for the owner to decide on its size growth (motion +30 KB, monaco
++12 KB Brotli). The closed app ran only on unlanded wip binaries, so A6 stays open on every landed compiler.
