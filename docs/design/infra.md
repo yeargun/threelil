@@ -441,6 +441,9 @@ largest absolute loss), geometry 19,069 / 15,057 (1.266; 53 files, r10 1.246), l
 animation 9,411 / 8,652 (1.088), materials 8,572 / 8,003 (1.071, r10 1.092), shaders 24,202 / 24,068 (1.006),
 webgl 728 / 804. A new unattributed row, "(method shells)", is 11,638 raw / 2,511 br: 133 compiler-emitted
 pieces without a source origin. They are counted apart from the lanes because the compiler gives them no origin.
+The committed `reports/size-breakdown.json` is the geometry lane's regeneration at d515d4f (after the helpers
+landed and its fix that counts the export statement in the facade, fad5fa0): geometry 22,556 / 18,007 br
+(1.067 / 1.264 / 1.253), core 46,782 / 39,730, webgl 1,399 / 1,497, method shells 11,711 raw / 2,521 br.
 
 Rendering suite: 43/43 equal, 0 px in all 43; programs equal 42, frames 41 (the two DRACO examples, as before).
 
