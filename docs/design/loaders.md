@@ -630,3 +630,38 @@ on Box3 and Sphere it then threw `a.init is not a function` inside Skeleton's co
 - Closed app (`closed-breakdown.mjs`, gzip -9): 290,073/85,590/70,058 at the start of the round, when the build
   was broken, → 292,323/86,455/70,563. The growth is Skeleton kept as a whole class (the twin keeps it too, 2,467 raw).
   ObjectLoader's own fragment: 14,915/4,864/4,344 → 14,765/4,832/4,311 (twin 14,059/4,161/3,708).
+
+## Round 19: native `async`/`await` for ObjectLoader's async methods
+
+Round 9 wrote upstream's three async methods (`loadAsync`, `parseAsync`, `parseImagesAsync`, plus the
+`deserializeImage` closure) as hand-built Promise chains: an executor, one `Promise.resolve(v).then(next, reject)`
+per `await`, a try/catch per continuation, and a recursive step function with a state object for the image loop.
+LilScript has `async T f()` and `await` (language-v0.1 "Async tasks and exceptions"), emitted as native
+`async`/`await`, so the bodies are now upstream's own shape: a `for` loop with `await deserializeImage(...)`, and
+`await (jsPromise as Task<JsValue>)` for the dynamic calls.
+
+- `parseAsync` and `parseImagesAsync` are `async JsValue` methods (emitted `async parseAsync(a){…}`).
+  `loadAsync` overrides Loader's virtual, and an override must keep the contract (`async` changes the result to
+  `Task<JsValue>`: "a virtual override must preserve its parameter, result … contract"), so it stays a non-async
+  method returning a module-level `async` body (emitted as an async arrow IIFE, L5). Upstream's Loader.loadAsync is
+  not async either, so making the base async would add a tick.
+- Ticks: `scripts/loaders/async-ticks.mjs` (a microtask counter running beside each call) over ten paths (data
+  images, url and cube url images, empty, a throwing parse, bad/geometry/rejected `loadAsync`, a null cube face):
+  settle tick, outcome and message equal to upstream on all ten, as with the old chains.
+- `(e as JsValue).message` is typed `string?` (the catch-reason rule), so the parse error reads `["message"]`.
+- Public, same-tree base (round 18 dist, 570,631/147,559/121,042): with all three as async-body IIFEs
+  570,809/147,401/120,972 (+178/−158/−70); with `parseAsync`/`parseImagesAsync` as async methods
+  570,066/147,341/121,012 (−565/−218/−30). The second is taken (all three codecs win).
+- Closed app (`closed-breakdown.mjs`): 292,323/86,455/70,563 → 291,847/86,324/70,410 (−476/−131/−153).
+  ObjectLoader fragment 14,765/4,832/4,311 → 14,288/4,643/4,114 (twin 14,059/4,161/3,708): the gap is now
+  +229/+482/+406. `closed-skin` still equal (`1 b0 0.5 0.7071067811865476 -0.5`).
+- Landed on a300b3e (geometry round 15), against its fresh build (equal to main's committed dist):
+  570,123/147,335/120,900 → 571,418/147,184/120,859 (+1,295/−151/−41). No class but ObjectLoader changes size
+  (+27); the raw growth is renamed identifiers across the bundle, the plan shift of L6 (on the round-18 tree the same
+  change was −565 raw). gzip and brotli win on both trees.
+
+npm test on the landed tree: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802, file 601 + probe,
+geometry 1250, material 2617, object 1400, texture 500, all equal.
+- Re-landed on fe3b8cf (webgl round 15) against main's committed dist: 578,652/149,808/123,241 →
+  578,288/149,631/123,117 (−364/−177/−124, all three codecs win); npm test green again (same lists, 7 loaders
+  differentials equal), async-ticks 10/10.

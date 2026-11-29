@@ -3,8 +3,7 @@
 // as upstream, so a JS subclass (or a prototype patch) that replaces `parseObject` or `parseTextures` is seen.
 // The JSON is host data, read once per field; the objects are built through their published constructors (JS
 // argument semantics: an absent field is `undefined` and takes the constructor's default, as upstream).
-// Upstream's `async` methods are Promises settled in the same microtask as upstream's: the synchronous prefix
-// runs in the executor (a throw rejects, as in an async body) and each `await` is one `then` (one tick).
+// Upstream's `async` methods are LilScript async functions (native `async`/`await`, the same ticks).
 // No top-level statements: the `registerGeometry` static is installed by `initObjectLoaderABI` (src/three.lil).
 import { Math, Object, Error, defineMethod } from "../host.lil";
 import { Loader } from "./Loader.lil";
@@ -61,7 +60,6 @@ import { AnimationClip } from "../animation/AnimationClip.lil";
 import { getTypedArray, error, warn } from "../utils.lil";
 
 extern JsValue JSON;
-extern JsValue Promise;
 // %Array% read off a literal: a second `extern Array` contract conflicts (compiler issue 5).
 JsValue _Array = ([] as JsValue).constructor;
 extern JsValue Reflect;
@@ -161,22 +159,12 @@ JsValue getMaterial(JsValue materials, JsValue name) {
   return lookup(materials, name, "material");
 }
 
-// `await value` in an async body: one tick, then `next`, or the body's rejection.
-void awaitThen(JsValue value, JsValue next, JsValue reject) {
-  Promise.resolve(value).then(next, reject);
-}
-
-// Upstream's async `deserializeImage`: its task (rejected, not thrown, when the synchronous part throws),
-// settled one tick after `loadAsync`'s for a url, already settled for data.
-JsValue deserializeImageAsync(JsValue scope, JsValue loader, JsValue image) {
-  try {
-    if (typeof image === "string") {
-      return Promise.resolve(loader.loadAsync(imagePath(scope, image))).then((JsValue v) => v);
-    }
-    return Promise.resolve(imageData(image));
-  } catch (auto e) {
-    return Promise.reject(e);
+// Upstream's `deserializeImage` (an async closure in parseImagesAsync).
+async JsValue deserializeImage(JsValue scope, JsValue loader, JsValue image) {
+  if (typeof image === "string") {
+    return await (loader.loadAsync(imagePath(scope, image)) as Task<JsValue>);
   }
+  return imageData(image);
 }
 
 JsValue cubeImage(JsValue deserialized) {
@@ -185,54 +173,26 @@ JsValue cubeImage(JsValue deserialized) {
   return new (DataTexture as JsValue)(deserialized.data, deserialized.width, deserialized.height);
 }
 
-// Upstream's image loop in `parseImagesAsync`, one await at a time: image `i`, face `j` of a cube image.
-void imagesAsyncStep(JsValue st, float i, float j, JsValue imageArray) {
-  if (i >= (st.il as float)) {
-    st.resolve(st.images);
-    return;
-  }
-  JsValue image = st.json[i];
-  JsValue url = image.url;
-  JsValue reject = st.reject;
-  if ((_Array["isArray"](url) as bool)) {
-    // load array of images e.g CubeTexture
-    JsValue faces = if (j == 0.0) { [] as JsValue } else { imageArray };
-    if (j < url.length) {
-      awaitThen(deserializeImageAsync(st.scope, st.loader, url[j]), (JsValue deserialized) => {
-        try {
-          if (deserialized !== null) faces.push(cubeImage(deserialized));
-          imagesAsyncStep(st, i, j + 1.0, faces);
-        } catch (auto e) {
-          reject(e);
-        }
-        return undefined;
-      }, reject);
-      return;
-    }
-    st.images[image.uuid] = new TextureSource(faces) as JsValue;
-    imagesAsyncStep(st, i + 1.0, 0.0, undefined);
-    return;
-  }
-  // load single image
-  awaitThen(deserializeImageAsync(st.scope, st.loader, image.url), (JsValue deserialized) => {
-    try {
-      st.images[image.uuid] = new TextureSource(deserialized) as JsValue;
-      imagesAsyncStep(st, i + 1.0, 0.0, undefined);
-    } catch (auto e) {
-      reject(e);
-    }
-    return undefined;
-  }, reject);
-}
-
-JsValue parseJSONText(JsValue url, JsValue text) {
+// The body of upstream's async `loadAsync`. The method stays a non-async override (an override keeps
+// Loader.loadAsync's contract, and that one builds its promise itself, as upstream), returning this task.
+async JsValue loadAsyncBody(JsValue scope, JsValue url, JsValue onProgress) {
+  JsValue path = if (scope.path === "") { extractUrlBase(url) } else { scope.path };
+  if (!(scope.resourcePath as bool)) scope.resourcePath = path;
+  FileLoader loader = new FileLoader(scope.manager);
+  loader.setPriority(scope.priority);
+  loader.setCache(scope.cache);
+  loader.setPath(scope.path);
+  loader.setRequestHeader(scope.requestHeader);
+  loader.setWithCredentials(scope.withCredentials);
+  JsValue text = await ((loader as JsValue).loadAsync(url, onProgress) as Task<JsValue>);
+  JsValue json = undefined;
   try {
-    return JSON.parse(text);
+    json = JSON.parse(text);
   } catch (auto e) {
-    JsValue message = (e as JsValue)["message"];
-    JsValue text = ("THREE.ObjectLoader: Can't parse " as JsValue) + url + ". " + message;
-    throw new Error(text);
+    throw new Error(("THREE.ObjectLoader: Can't parse " as JsValue) + url + ". " + (e as JsValue)["message"]);
   }
+  if (isGeometryDocument(json.metadata)) throw new Error("THREE.ObjectLoader: Can't load " + url);
+  return await (scope.parseAsync(json) as Task<JsValue>);
 }
 
 bool isGeometryDocument(JsValue metadata) {
@@ -275,27 +235,7 @@ export class ObjectLoader extends Loader {
   }
 
   override JsValue loadAsync(JsValue url, JsValue onProgress) {
-    JsValue scope = this as JsValue;
-    return new Promise((JsValue resolve, JsValue reject) => {
-      JsValue path = if (scope.path === "") { extractUrlBase(url) } else { scope.path };
-      if (!(scope.resourcePath as bool)) scope.resourcePath = path;
-      FileLoader loader = new FileLoader(scope.manager);
-      loader.setPriority(scope.priority);
-      loader.setCache(scope.cache);
-      loader.setPath(scope.path);
-      loader.setRequestHeader(scope.requestHeader);
-      loader.setWithCredentials(scope.withCredentials);
-      awaitThen((loader as JsValue).loadAsync(url, onProgress), (JsValue text) => {
-        try {
-          JsValue json = parseJSONText(url, text);
-          if (isGeometryDocument(json.metadata)) throw new Error("THREE.ObjectLoader: Can't load " + url);
-          awaitThen(scope.parseAsync(json), resolve, reject);
-        } catch (auto e) {
-          reject(e);
-        }
-        return undefined;
-      }, reject);
-    });
+    return loadAsyncBody(this as JsValue, url, onProgress) as JsValue;
   }
 
   JsValue parse(JsValue json, JsValue onLoad) {
@@ -329,27 +269,19 @@ export class ObjectLoader extends Loader {
     return object;
   }
 
-  JsValue parseAsync(JsValue json) {
+  async JsValue parseAsync(JsValue json) {
     JsValue self = this as JsValue;
-    return new Promise((JsValue resolve, JsValue reject) => {
-      JsValue animations = self.parseAnimations(json.animations);
-      JsValue shapes = self.parseShapes(json.shapes);
-      JsValue geometries = self.parseGeometries(json.geometries, shapes);
-      awaitThen(self.parseImagesAsync(json.images), (JsValue images) => {
-        try {
-          JsValue textures = self.parseTextures(json.textures, images);
-          JsValue materials = self.parseMaterials(json.materials, textures);
-          JsValue object = self.parseObject(json.object, geometries, materials, textures, animations);
-          JsValue skeletons = self.parseSkeletons(json.skeletons, object);
-          self.bindSkeletons(object, skeletons);
-          self.bindLightTargets(object);
-          resolve(object);
-        } catch (auto e) {
-          reject(e);
-        }
-        return undefined;
-      }, reject);
-    });
+    JsValue animations = self.parseAnimations(json.animations);
+    JsValue shapes = self.parseShapes(json.shapes);
+    JsValue geometries = self.parseGeometries(json.geometries, shapes);
+    JsValue images = await (self.parseImagesAsync(json.images) as Task<JsValue>);
+    JsValue textures = self.parseTextures(json.textures, images);
+    JsValue materials = self.parseMaterials(json.materials, textures);
+    JsValue object = self.parseObject(json.object, geometries, materials, textures, animations);
+    JsValue skeletons = self.parseSkeletons(json.skeletons, object);
+    self.bindSkeletons(object, skeletons);
+    self.bindLightTargets(object);
+    return object;
   }
 
   // internals
@@ -489,21 +421,35 @@ export class ObjectLoader extends Loader {
     return images;
   }
 
-  JsValue parseImagesAsync(JsValue json) {
+  async JsValue parseImagesAsync(JsValue json) {
     JsValue scope = this as JsValue;
-    return new Promise((JsValue resolve, JsValue reject) => {
-      JsValue images = JS.object();
-      if (json !== undefined && json.length > 0.0) {
-        JsValue loader = new ImageLoader(scope.manager) as JsValue;
-        loader.setPriority(scope.priority);
-        loader.setCache(scope.cache);
-        loader.setCrossOrigin(scope.crossOrigin);
-        imagesAsyncStep(JS.object("scope", scope, "loader", loader, "json", json, "il", json.length, "images", images,
-          "resolve", resolve, "reject", reject), 0.0, 0.0, undefined);
-      } else {
-        resolve(images);
+    JsValue images = JS.object();
+    if (json !== undefined && json.length > 0.0) {
+      JsValue loader = new ImageLoader(scope.manager) as JsValue;
+      loader.setPriority(scope.priority);
+      loader.setCache(scope.cache);
+      loader.setCrossOrigin(scope.crossOrigin);
+      float il = json.length;
+      for (float i = 0.0; i < il; i += 1.0) {
+        JsValue image = json[i];
+        JsValue url = image.url;
+        if ((_Array["isArray"](url) as bool)) {
+          // load array of images e.g CubeTexture
+          JsValue imageArray = [];
+          float jl = url.length;
+          for (float j = 0.0; j < jl; j += 1.0) {
+            JsValue deserialized = await deserializeImage(scope, loader, url[j]);
+            if (deserialized !== null) imageArray.push(cubeImage(deserialized));
+          }
+          images[image.uuid] = new TextureSource(imageArray) as JsValue;
+        } else {
+          // load single image
+          JsValue deserialized = await deserializeImage(scope, loader, image.url);
+          images[image.uuid] = new TextureSource(deserialized) as JsValue;
+        }
       }
-    });
+    }
+    return images;
   }
 
   JsValue parseTextures(JsValue json, JsValue images) {
