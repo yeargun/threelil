@@ -81,6 +81,8 @@ a row at 1.0-1.1 needs three runs before any conclusion.
   while `updateMatrixWorld 10k` is 0.89. So the 100k loss is memory, not code. `--trace-pretenuring-statistics`
   on that workload: upstream tenures four sites, both threelil builds tenure three and leave one at "maybe tenure"
   (about 530 mementos against upstream's 1,066): find which literal that is; it is the next lead.
+  **29 Nov, evening: that lead is closed and the rule above is replaced.** See "Matrix arrays of a big scene" and
+  "Traverse without a call per leaf" below.
 - **object3d `updateMatrixWorld 100k` 1.069.** alt min 1.21 / p25 1.08 / med 1.19. Split probe: the animation part
   (rotation.y setter → Quaternion.setFromEuler) about 1.1x, the matrix-world walk 1.07-1.27x. Cause of the walk:
   `updateMatrixWorld(a){return lp(this,a)}` → `lp` → `Ro` (body in `object3DUpdateMatrixWorld`, Object3D.lil:559),
@@ -110,6 +112,85 @@ a row at 1.0-1.1 needs three runs before any conclusion.
 Other rows of the same math baseline that read above 1.0 on min and should be watched (all inside the noise on
 p25 or med): Vector3 applyMatrix4/normalize 1.216, Matrix4 multiply 1.055, Matrix3 getNormalMatrix 1.131,
 LinearInterpolant evaluate 1.096, BA applyNormalMatrix 1.445 (p25 0.774).
+
+## Matrix arrays of a big scene (29 Nov, evening)
+
+Rows: scene `Frustum cull 10k meshes` (published 1.154), object3d `updateMatrixWorld 100k` (1.056), and part of
+`Raycast 10k-mesh scene`.
+
+**Cause: an engine lottery, not slower code.** These workloads read the `elements` array of every node's matrices.
+They run in one of two modes, and the mode is decided while the scene is built: either V8's allocation-site
+pretenuring settles on "tenure" for the Matrix4 `elements` literal (the arrays are then allocated in old space, in
+build order, next to each other), or it does not (the arrays are promoted by the scavenger, scattered). In the same
+mode the original and threelil take the same time. `corr.mjs` (scratch script: one fresh process per round, the
+workload under `--trace-pretenuring-statistics`, time split by whether the site reached "tenure"), 16 rounds each:
+
+| Build | tenured | time when tenured (min / p25 / med, ms) | time when not |
+| --- | ---: | --- | --- |
+| upstream | 10 of 16 | 0.296 / 0.327 / 0.340 | 0.358 / 0.363 / 0.372 |
+| threelil ed21546 | 6 of 16 | 0.321 / 0.323 / 0.345 | 0.343 / 0.353 / 0.375 |
+| threelil, this change | 16 of 16 | 0.288 / 0.310 / 0.322 | never |
+
+Through `new Matrix4()` (upstream) or `newMatrix4()` (threelil before) the decision is a timing race: mementos are
+only written by unoptimized code, and after the "maybe tenure" deopt the site needs 100 more of them before the
+build loop is optimized again. Upstream wins that race more often than threelil's helper did, and the published
+ratio is a median of fresh processes, so the majority mode of each side decided the row.
+
+**Fix: the three 4x4 arrays are literals written in the `Object3D` constructor itself** and handed to
+`adoptMatrix4(elements)` (Matrix4.lil), which constructs a Matrix4 without an array of its own (`init` returns
+early on a private token) and stores the given one. A literal in the big constructor gets mementos in every GC
+window and tenures in every process. All array literals of the constructor that are pretenured land in one
+old-space block per node, in order (children, animations, three matrix headers: 160 B; a small-integer literal is
+a 32 B header over a shared copy-on-write store until its first write).
+
+Measured, interleaved rounds against upstream and ed21546 in the same run, load average 13-26 (min / p25 / med
+ratio to upstream):
+
+| Row | ed21546 | this change |
+| --- | --- | --- |
+| Frustum cull 10k meshes (14 rounds) | 1.086 / 1.081 / 1.073 | 0.948 / 0.937 / 0.916 |
+| Raycast 10k-mesh scene (14) | 1.097 / 1.213 / 1.164 | 1.035 / 1.027 / 0.984 |
+| updateMatrixWorld 100k (12, quieter run) | 1.121 / 1.178 / 1.110 | 1.011 / 0.997 / 0.961 |
+| updateMatrixWorld 100k (14 and 20, busy) | 1.133 / 0.917 / 0.899, 1.011 / 1.112 / 1.243 | 1.030 / 0.852 / 0.857, 1.044 / 1.002 / 1.069 |
+| updateMatrixWorld 10k (12, quieter run) | 1.000 / 1.007 / 1.010 | 0.992 / 0.994 / 1.038 |
+| construct 10k (14) | 1.006 / 0.988 / 0.995 | 1.000 / 0.983 / 1.025 |
+| add/remove churn (14) | 0.923 / 1.143 / 1.251 | 0.981 / 0.910 / 1.004 |
+| lookAt + getWorldPosition (14) | 0.959 / 0.946 / 1.465 | 0.966 / 0.934 / 1.164 |
+
+Size: +219 B raw, +161 gzip, +75 Brotli against ed21546 (both changes of this evening together).
+
+**Rules for this slice:**
+- The three `adoptMatrix4([...])` literals stay in the `Object3D` constructor body. Not in `installTransforms`, not
+  in a shared helper, not back to `new Matrix4()` / `newMatrix4()`.
+- `normalMatrix` stays a direct `new Matrix3(...)` in `installTransforms`.
+- After any change to that constructor or a compiler update: `corr.mjs`-style check that the cull workload tenures
+  in every process, and `traverse 100k` interleaved, before pushing.
+
+Tried and dropped (scratch builds, never committed):
+- **N4**: `new Matrix4(...)` written directly in the constructor, as upstream. Back to the lottery.
+- **HELP**: the literal inside a small shared helper called from the constructor. Lottery.
+- **The Matrix3 array adopted the same way** (four literals in the constructor, 192 B block): cull and update
+  fine, `traverse 100k` 1.26-1.6x. With only the 4x4 arrays adopted: 1.1-1.2 before the cheaper walk below.
+  Traverse time followed the size of that per-node block in every build, upstream included (upstream lands on 64,
+  96, 160 or 192 B by its own lottery), but re-making the child lists 32 to 608 B apart in a controlled test
+  (`pad.mjs`) changed nothing, so spacing alone is not the mechanism; it is not pinned down.
+- `children` elements kind (small-integer kind on leaves in some harnesses): does not explain traverse time.
+
+Not the compiler's doing, except that the 16-argument helper `newMatrix4()` made the race a little worse than a
+direct `new`. One size-only compiler wish came out of it: `docs/compiler-issues/core.md` issue 5.
+
+## Traverse without a call per leaf (29 Nov, evening)
+
+`traverse` / `traverseVisible` call the callback on `this`, then hand the child list to `walkChildren` /
+`walkVisibleChildren` (Object3D.lil). A child whose `traverse` is `Object3D.prototype.traverse` is visited in the
+loop: callback first, then its `children` read after the callback (as upstream's method reads them), recursing only
+when the list is not empty. A child with any other `traverse` (subclass or instance override) gets that method
+called, so overriding still works as upstream. Most nodes of a scene are leaves, so most method calls are gone.
+
+`traverse 100k`, interleaved, ratio to upstream (min / p25 / med): ed21546 1.034 / 0.932 / 1.209 and
+1.054 / 1.154 / 1.158; this change 1.002 / 0.971 / 1.039 and 0.983 / 1.036 / 0.997 (14 and 20 rounds, load 13-26).
+On a hand-patched build in a quieter hour the same walk read 0.905 / 0.849 / 0.813 (12 rounds), and 0.816 / 0.746
+/ 0.753 on the old constructor. It pays for what the 4x4 change costs this row (1.1-1.2 without it).
 
 ## Round 1 (29 Nov): the rows with a P0 compiler
 

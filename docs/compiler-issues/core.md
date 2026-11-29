@@ -67,3 +67,17 @@ two sides alternating (see `docs/design/core.md`, "How to measure").
    1.09 -> 1.00, the Audio row 1.04 -> 1.02 (within noise of a tie; not fully this cause).
    Still forwarded: a body that also has a dispatched or other static call (the repro's `both`), and a `super.m(...)`
    call from `init`.
+
+5. **Trailing `undefined` arguments are printed (size only, no speed cost measured).** LilScript has no optional
+   parameters for a published `init`, so a call that means "no arguments" writes them all, and the compiler prints
+   them all:
+   ```lil
+   Matrix4 m = new Matrix4(_adopt, undefined, undefined, /* ...13 more */ undefined);
+   ```
+   emits `new be(ee,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0,void 0)`
+   where `new be(ee)` means the same (the callee reads its parameters by name and never reads `arguments` or
+   `arguments.length`). In `dist/three.module.js` at 29 Nov evening: 322 B raw of such trailing runs of three or
+   more (`newMatrix4`, `newMatrix3`, `adoptMatrix4`, the direct `new Matrix3` in `Object3D`); they repeat, so Brotli
+   keeps little of it. Wanted: drop trailing literal-`undefined` arguments in `new` and calls when the callee is
+   known and does not use `arguments` (the place is the omission pass, `omit_trailing` in
+   `src/program/javascript.rs`, `src/program/defaults.rs`).

@@ -11,7 +11,7 @@ import { Object, defineReadOnly } from "../host.lil";
 import { Vector3 } from "../math/Vector3.lil";
 import { Quaternion } from "../math/Quaternion.lil";
 import { Euler } from "../math/Euler.lil";
-import { Matrix4, newMatrix4 } from "../math/Matrix4.lil";
+import { Matrix4, newMatrix4, adoptMatrix4 } from "../math/Matrix4.lil";
 import { Matrix3, newMatrix3 } from "../math/Matrix3.lil";
 import { generateUUID } from "../math/MathUtils.lil";
 import { error } from "../utils.lil";
@@ -56,9 +56,15 @@ export sealed class Object3D extends EventDispatcher {
     Euler rotation = new Euler();
     Quaternion quaternion = new Quaternion();
     Vector3 scale = new Vector3(1.0, 1.0, 1.0);
-    installTransforms(this as JsValue, position, rotation, quaternion, scale);
-    (this as JsValue).matrix = newMatrix4() as JsValue;
-    (this as JsValue).matrixWorld = newMatrix4() as JsValue;
+    // The three 4x4 matrices' arrays are literals written here, in the constructor itself (adoptMatrix4), not inside
+    // the Matrix4 constructor: the engine then places the matrix arrays of a big scene in long-lived memory, in
+    // order, every time. Through `new Matrix4()` it does so only when a timing race goes well, and culling or
+    // updating a scene built in one loop runs 10-15% slower when it does not. normalMatrix stays a plain
+    // `new Matrix3` (docs/design/core.md, "matrix arrays of a big scene").
+    Matrix4 modelViewMatrix = adoptMatrix4([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    installTransforms(this as JsValue, position, rotation, quaternion, scale, modelViewMatrix);
+    (this as JsValue).matrix = adoptMatrix4([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]) as JsValue;
+    (this as JsValue).matrixWorld = adoptMatrix4([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]) as JsValue;
     (this as JsValue).matrixAutoUpdate = (Object3D as JsValue).DEFAULT_MATRIX_AUTO_UPDATE;
     (this as JsValue).matrixWorldAutoUpdate = (Object3D as JsValue).DEFAULT_MATRIX_WORLD_AUTO_UPDATE;
     (this as JsValue).matrixWorldNeedsUpdate = false;
@@ -330,10 +336,7 @@ export sealed class Object3D extends EventDispatcher {
     JsValue self = this as JsValue;
     callback(self);
     JsValue children = self.children;
-    float l = children.length;
-    for (float i = 0.0; i < l; i += 1.0) {
-      children[i].traverse(callback);
-    }
+    if (children.length > 0) walkChildren(children, callback);
   }
 
   void traverseVisible(JsValue callback) {
@@ -341,10 +344,7 @@ export sealed class Object3D extends EventDispatcher {
     if (self.visible === false) return;
     callback(self);
     JsValue children = self.children;
-    float l = children.length;
-    for (float i = 0.0; i < l; i += 1.0) {
-      children[i].traverseVisible(callback);
-    }
+    if (children.length > 0) walkVisibleChildren(children, callback);
   }
 
   void traverseAncestors(JsValue callback) {
@@ -610,6 +610,44 @@ export Object3D object3DCopy(Object3D obj, JsValue source, JsValue recursive = t
 }
 
 JsValue _O3 = Object3D as JsValue;
+
+// traverse / traverseVisible without a call per node. A child whose `traverse` is this class's own is visited right
+// here: callback first, then its children, read after the callback exactly as upstream's method does. A child with
+// its own `traverse` (a subclass or an instance override) gets that method called, as upstream. Most nodes of a
+// scene are leaves, so most of the walk is now a loop instead of a method call per node (docs/design/core.md,
+// "traverse without a call per leaf").
+JsValue _ownTraverse = _O3.prototype.traverse;
+JsValue _ownTraverseVisible = _O3.prototype.traverseVisible;
+
+void walkChildren(JsValue children, JsValue callback) {
+  float l = children.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    JsValue child = children[i];
+    if (child.traverse === _ownTraverse) {
+      callback(child);
+      JsValue below = child.children;
+      if (below.length > 0) walkChildren(below, callback);
+    } else {
+      child.traverse(callback);
+    }
+  }
+}
+
+void walkVisibleChildren(JsValue children, JsValue callback) {
+  float l = children.length;
+  for (float i = 0.0; i < l; i += 1.0) {
+    JsValue child = children[i];
+    if (child.traverseVisible === _ownTraverseVisible) {
+      if (child.visible !== false) {
+        callback(child);
+        JsValue below = child.children;
+        if (below.length > 0) walkVisibleChildren(below, callback);
+      }
+    } else {
+      child.traverseVisible(callback);
+    }
+  }
+}
 _O3.DEFAULT_UP = new Vector3(0.0, 1.0, 0.0) as JsValue;
 _O3.DEFAULT_MATRIX_AUTO_UPDATE = true;
 _O3.DEFAULT_MATRIX_WORLD_AUTO_UPDATE = true;
@@ -618,7 +656,8 @@ if (false) _O3._ = Layers as JsValue;
 
 // position/rotation/quaternion/scale as upstream's defineProperties (enumerable, configurable, read-only), the
 // rotation<->quaternion sync closures, then the non-enumerable modelViewMatrix/normalMatrix.
-void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternion quaternion, Vector3 scale) {
+void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternion quaternion, Vector3 scale,
+                       Matrix4 modelViewMatrix) {
   rotation._onChange(() => { quaternion.setFromEuler(rotation as JsValue, false); });
   quaternion._onChange(() => { rotation.setFromQuaternion(quaternion, undefined, false); });
   Object.defineProperties(self, object {
@@ -626,10 +665,9 @@ void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternio
     rotation: object { configurable: true, enumerable: true, value: rotation as JsValue },
     quaternion: object { configurable: true, enumerable: true, value: quaternion as JsValue },
     scale: object { configurable: true, enumerable: true, value: scale as JsValue },
-    modelViewMatrix: object { value: newMatrix4() as JsValue },
-    // Constructed here, not through newMatrix3(): V8 then compiles this matrix's allocation into the constructor
-    // itself, as it does for upstream's `new Matrix3()`. Behind the helper the engine's allocation feedback for
-    // `children` never settles and walking a tree built in one loop costs 4x (docs/design/core.md, traverse 100k).
+    modelViewMatrix: object { value: modelViewMatrix as JsValue },
+    // Constructed here, not through newMatrix3() and not with an adopted array: with its array written in the
+    // constructor like the 4x4 ones, walking a tree built in one loop costs 1.3x (docs/design/core.md).
     normalMatrix: object { value: new Matrix3(undefined, undefined, undefined, undefined, undefined,
       undefined, undefined, undefined, undefined) as JsValue }
   });

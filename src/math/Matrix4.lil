@@ -16,21 +16,38 @@ export Matrix4 newMatrix4() {
     undefined, undefined, undefined, undefined);
 }
 
+// Token for adoptMatrix4(): the constructor leaves `elements` to the caller. Never leaves this module.
+JsValue _adopt = object {};
+
+// A Matrix4 around an array the caller has just written as a 16-number literal. Object3D builds its matrices this
+// way so the literal sits in its own constructor, where the engine keeps sampling it and then allocates the
+// arrays of a big scene in long-lived memory, in order (docs/design/core.md, "matrix arrays of a big scene").
+export Matrix4 adoptMatrix4(float[] elements) {
+  Matrix4 m = new Matrix4(_adopt, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined);
+  m.elements = elements;
+  return m;
+}
+
 JsValue _v1 = null;
 Matrix4 _m1 = newMatrix4();
 JsValue _zero = object { x: 0.0, y: 0.0, z: 0.0 };
 JsValue _one = object { x: 1.0, y: 1.0, z: 1.0 };
 
 export class Matrix4 {
-  float[] elements = [
-    1.0, 0.0, 0.0, 0.0,
-    0.0, 1.0, 0.0, 0.0,
-    0.0, 0.0, 1.0, 0.0,
-    0.0, 0.0, 0.0, 1.0
-  ];
+  float[] elements;
 
   init(JsValue n11, JsValue n12, JsValue n13, JsValue n14, JsValue n21, JsValue n22, JsValue n23, JsValue n24,
        JsValue n31, JsValue n32, JsValue n33, JsValue n34, JsValue n41, JsValue n42, JsValue n43, JsValue n44) {
+    if (n11 === _adopt) return;
+    this.elements = [
+      1.0, 0.0, 0.0, 0.0,
+      0.0, 1.0, 0.0, 0.0,
+      0.0, 0.0, 1.0, 0.0,
+      0.0, 0.0, 0.0, 1.0
+    ];
     if (n11 !== undefined) {
       this.set(n11 as float, n12 as float, n13 as float, n14 as float,
         n21 as float, n22 as float, n23 as float, n24 as float,

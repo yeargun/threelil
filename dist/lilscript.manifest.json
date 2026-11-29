@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 121257,
-          "raw_row": 575209
+          "row": 121197,
+          "raw_row": 575905
         }
       ],
       "files": [
@@ -189,16 +189,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 575209,
-          "codec_bytes": 121257,
-          "sha256": "8d2f6c61cbc644b60b7618d080a7809119133b50575ddbd9bed2d8f7d72ac9c5"
+          "bytes": 575905,
+          "codec_bytes": 121197,
+          "sha256": "adf25c8c01f53f455b692f91ca74eacfa5cdb8a88ad7b8b598976610ab5c2bcf"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 121257,
-      "rows_total": 121257,
+      "codec_total": 121197,
+      "rows_total": 121197,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -249,7 +249,7 @@
       ]
     }
   ],
-  "source_sha256": "d9e9b7343c3be7e28a1b28fb0c49b49a02a3fcdaff156e6b302757f449775db2",
+  "source_sha256": "c578b849bd31d15404793a6e3831a4a7eacbe33ec4952e7f6f09314dd8156b0a",
   "inputs": {
     "root": 0,
     "entries": [
@@ -501,8 +501,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/math/Matrix4.lil",
-        "bytes": 23017,
-        "sha256": "ed6bfeedc035023392bf71079733a5b0ffbdac844a6a567284c48d69e508adf2",
+        "bytes": 23846,
+        "sha256": "bb35dc7092195e51f5e97becce366062f1b50fcc1852c4c51d64b9561ae37129",
         "dependencies": [
           2,
           5,
@@ -1435,8 +1435,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/core/Object3D.lil",
-        "bytes": 25983,
-        "sha256": "666382a128bbffb563523134329e2edd2854cd3e3df681b5aadb03b4f3255cbd",
+        "bytes": 28094,
+        "sha256": "7e084660409e46584fe6e32a67355b3f1872e967403b61417e9c042af2c27d0d",
         "dependencies": [
           2,
           5,
