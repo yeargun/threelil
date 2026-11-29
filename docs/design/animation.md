@@ -727,3 +727,16 @@ source as round 24 (main 4206a8d). gzip -9 / brotli 11 through node zlib.
   02:47 binary, so the wip's A15 change does not remove them for this app yet. Without them the app would win on gzip as well
   (round 20 estimate: −331 gzip, −231 brotli).
 - reports/animation-size.json stays on the installed binary (the published one). Nothing to change in the source.
+
+
+## Round 26: benchmarks on main 4b018f5 (no source change)
+
+Compiler unchanged: installed 02035fd0 (Nov 28 19:04); compiler-lane binary still the 03:55 wip (sha1 48290434dc1f, now
+committed there as b5a19772 "WIP ... not landed"), so nothing new to measure for size. dist matches src (no src/dist change
+since 74874ed). Load 6.7 → 7.2 (lowest since round 21).
+
+`node benchmarks/run.mjs animation --runs 7`, threelil/upstream: parse 0.993, toJSON 0.996, clone 0.991, subclip 0.788,
+makeClipAdditive 1.011, optimize 0.994, mixer core 0.949, PropertyBinding create+bind 0.981, mixer.update 1k 0.878,
+mixer setup 0.939, tracks construct+validate 1.009. The two rows above 1.0 re-run twice at `--runs 15`: makeClipAdditive
+0.993 / 1.010, tracks 0.989 / 0.999, so they are parity (noise within ±1%), as in rounds 18 and 21. Every row is at parity or
+a win. Log: test-output/anim-bench-r26.log (ignored).
