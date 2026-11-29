@@ -832,3 +832,11 @@ Binary sha1 61c5ec96fe30, branch `lane/p3-super-defaults` (e07d89fd + uncommitte
 - Closed app: 69,548 / 20,789 / 17,793, byte-identical to 04:15/04:21, still throws `Vb._mixer._activateAction is
   not a function` (A6, not landed; waits on the owner). The twin prints `29.99999999999996 0.7070999741554254`.
 - Installed ~/lilscript binary unchanged (Nov 28 19:04); reports/animation-size.json stays on it.
+
+## Round 32: nothing new to measure
+
+The compiler lane committed its P3 work as 06d7ecff ("Skip a derived constructor's field defaults that a quiet base
+cannot expose") on `lane/p3-super-defaults`, but its binary is still the 04:26 build (sha1 61c5ec96fe30) measured in
+round 31, so slice and closed-app numbers stand: slice 46,972 / 13,815 / 12,246, closed app still throws (A6).
+Installed ~/lilscript binary unchanged (Nov 28 19:04, 02035fd0). A6 and A10's interprocedural pre-fill are not on
+lilscript main.
