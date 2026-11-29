@@ -2,6 +2,40 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Full speed audit of the slice (round 19)
+
+No compiler change since round 18 (installed 19:04 sha1 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30, lilscript
+origin/main e07d89fd), so no size remeasure. Instead the whole geometry suite, `node benchmarks/run.mjs geometry
+--runs 3` against the committed dist (578,288 / 149,631 / 123,117), load average 22-32 on 12 cores, fresh process
+per side and run: **53 rows, geomean 0.632, 51 below 1.0, 46 below 0.95.** The rows at or near 1.0:
+
+| row | ratio (3 runs) | rerun |
+| --- | --- | --- |
+| AxesHelper + Box3Helper + ArrowHelper x2000 | 1.047 | 0.987 (9 runs) |
+| Path getSpacedPoints(400) mixed curves | 1.002 | 0.906 (9 runs) |
+| Shape glyph build + extractPoints(12) | 0.997 | |
+| EllipseCurve getPoints(1000) | 0.990 | |
+| triangulate 600 pts + 24 holes | 0.985 | |
+| Controls new + connect x10k | 0.980 | |
+
+Everything else 0.13-0.96 (Box x20 0.131, Extrude rows 0.33-0.50, Edges/Wireframe 0.34-0.37, Grid 0.355).
+
+**The helper row is a constructor benchmark of other lanes' classes.** Split per helper (scratch script, 2,000
+constructions, median of 40 batches, two alternations, same load): Axes 5.0-5.8 vs 5.3-5.6 ms, Box3 4.8-8.6 vs
+5.1-5.6, Arrow 10.7-10.9 vs 10.4-10.8; underneath, `new Object3D` 2.2-2.5 vs 2.2-2.3 ms per 2,000, a
+LineSegments with geometry and material 4.0-4.4 vs 3.7-3.9, LineBasicMaterial 0.8 vs 0.8-1.0, MeshBasicMaterial
+0.9-1.1 vs 0.9-1.0, BufferGeometry 0.6-0.7 vs 0.6-0.9, Float32BufferAttribute from a 6-array 0.29 vs 0.28. Arrow
+builds three Object3Ds (itself, Line, Mesh) and two materials; its own code (setDirection, setLength, the shared
+line/cone geometry) is a few percent of the row. So the row ties because Object3D/Material construction (core and
+materials lanes, uuid generation included) ties, and the helper code has nothing left to take: adopting a
+Float32Array for AxesHelper's two 18-float attributes would save one array copy (~2% of the Axes case, below this
+machine's noise) and was not built. Box3Helper's `computeBoundingSphere()` on the fixed unit box could be a
+constant (radius `Math.sqrt(3)`), but it is a public method a user can patch on `BufferGeometry.prototype`, and it
+costs well under 5% of the case; kept.
+
+Ties by construction (round 13's reading still holds): Ellipse getPoint, Controls and the glyph row emit upstream's
+own code; the holes row was profiled in round 18 (same shape).
+
 ## One writer object for every generator (round 18, dropped)
 
 Round 17 read the slice's remaining ~3.2 KB br as code structure: our generators' index arithmetic differs from
