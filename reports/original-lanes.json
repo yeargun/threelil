@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-29T02:44:26.540Z",
+ "measuredAt": "2026-11-29T14:06:02.636Z",
  "upstream": "three@0.187.0",
  "target": "es2022",
  "transforms": "upstream rollup glsl() on *.glsl.js; console kept; legal comments dropped",
@@ -505,6 +505,8 @@
     "src/renderers/webgl/WebGLUniforms.js",
     "src/renderers/webgl/WebGLUniformsGroups.js",
     "src/renderers/webgl/WebGLUtils.js",
+    "src/renderers/webxr/WebXRController.js",
+    "src/renderers/webxr/WebXRDepthSensing.js",
     "src/scenes/Fog.js",
     "src/scenes/FogExp2.js",
     "src/scenes/Scene.js",
@@ -527,7 +529,7 @@
     "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 441,
+   "expectedExports": 442,
    "lanes": [
     {
      "lane": "vite",
@@ -537,14 +539,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 562589,
-      "gzip9": 135889,
-      "brotli11": 110080
+      "raw": 565985,
+      "gzip9": 136789,
+      "brotli11": 110829
      },
-     "sha256": "e56d7d99fa7fc05adcf79c81480d333d2519a2842f823081965972a1bf44c40e",
-     "buildSeconds": 0.313,
+     "sha256": "9070c6ff4e88e1bf212dd19594056f8aecbb95d37a21f47f0cc939782fafe3cf",
+     "buildSeconds": 0.178,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -556,14 +558,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 566958,
-      "gzip9": 136066,
-      "brotli11": 110249
+      "raw": 570360,
+      "gzip9": 136950,
+      "brotli11": 110963
      },
-     "sha256": "fd199e05c9e2b93202749b37e507af1d2bc8ae23de84112c9ef429ee92012b0b",
-     "buildSeconds": 0.205,
+     "sha256": "e527a152768ddf0d7c8e6aba6cac086b88452846f3d137917ea283fb09b52b0b",
+     "buildSeconds": 0.11,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -575,14 +577,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 566248,
-      "gzip9": 139080,
-      "brotli11": 112699
+      "raw": 569659,
+      "gzip9": 140008,
+      "brotli11": 113375
      },
-     "sha256": "504b7519e7da5a4e1727dd5c175f06e249bcd7f7cbef6267b97fe551500729e7",
-     "buildSeconds": 0.102,
+     "sha256": "c1dbba7a635eba28e0ba37e2994beaa14dda1c0aa718e5eba9b87b6995f3bc6d",
+     "buildSeconds": 0.075,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -594,14 +596,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 575205,
-      "gzip9": 136523,
-      "brotli11": 110340
+      "raw": 578634,
+      "gzip9": 137448,
+      "brotli11": 110937
      },
-     "sha256": "1fb9a31e5214162c85205dbf27cce6274a2937033bd89bbd0754c50232f0f3fa",
-     "buildSeconds": 1.614,
+     "sha256": "53850b5c8838d266b386a86ebdb25a5020152f8f3d791b045c5a672bbc2757cf",
+     "buildSeconds": 1.19,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -613,14 +615,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 561790,
-      "gzip9": 135595,
-      "brotli11": 109933
+      "raw": 565186,
+      "gzip9": 136496,
+      "brotli11": 110765
      },
-     "sha256": "0088a9c813a5dcb2c523e84c3f50c97b5c02f6422c45d3865090d7ed35d662b2",
-     "buildSeconds": 0.123,
+     "sha256": "5b372f17a7ec3a83f67609192326eef0b31f6053e5f7dbf0024176364de538fe",
+     "buildSeconds": 0.064,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     }
@@ -628,15 +630,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 561790
+     "bytes": 565186
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 135595
+     "bytes": 136496
     },
     "brotli11": {
      "lane": "oxc",
-     "bytes": 109933
+     "bytes": 110765
     }
    }
   }

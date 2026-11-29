@@ -1,5 +1,5 @@
 {
- "measuredAt": "2026-11-29T02:42:57.160Z",
+ "measuredAt": "2026-11-29T14:05:22.294Z",
  "machine": {
   "cpu": "Apple M3 Pro",
   "logicalCpus": 12,
@@ -8,8 +8,8 @@
   "node": "v26.13.0"
  },
  "compiler": {
-  "baseRevision": "3cbdfd53acaa91cdfe874bc4c4f7ee62528d0c46",
-  "binarySha256": "9fc7abec6a9b07b1c5fa9485ca3b540574a2752d8b371d7efc669545f955cd4c",
+  "baseRevision": "71efbd2fcd5662f4138240bc6a1cc6bf11944417",
+  "binarySha256": "78eed609f20568e3641d884afc5f47849f4d30965505b21db3a2cc614018c01b",
   "hasLocalSourceChanges": false
  },
  "lilscript": [
@@ -28,7 +28,7 @@
     "--out-dir",
     ".tmp/comparison/raw"
    ],
-   "buildSeconds": 20.489048416,
+   "buildSeconds": 17.381273917,
    "config": "./comparison-artifacts/lilscript-raw.toml"
   },
   {
@@ -46,7 +46,7 @@
     "--out-dir",
     ".tmp/comparison/gzip"
    ],
-   "buildSeconds": 16.60121425,
+   "buildSeconds": 15.012196334,
    "config": "./comparison-artifacts/lilscript-gzip.toml"
   },
   {
@@ -64,7 +64,7 @@
     "--out-dir",
     ".tmp/comparison/brotli"
    ],
-   "buildSeconds": 41.295953208,
+   "buildSeconds": 20.478695542,
    "config": "./comparison-artifacts/lilscript-brotli.toml"
   }
  ],
@@ -86,7 +86,7 @@
     "--out-dir",
     ".tmp/comparison/native-raw"
    ],
-   "buildSeconds": 33.450378375,
+   "buildSeconds": 17.650513625,
    "config": "./comparison-artifacts/lilscript-native-raw.toml"
   },
   {
@@ -106,7 +106,7 @@
     "--out-dir",
     ".tmp/comparison/native-gzip"
    ],
-   "buildSeconds": 30.254091917,
+   "buildSeconds": 16.509222167,
    "config": "./comparison-artifacts/lilscript-native-gzip.toml"
   },
   {
@@ -126,7 +126,7 @@
     "--out-dir",
     ".tmp/comparison/native-brotli"
    ],
-   "buildSeconds": 27.581940083,
+   "buildSeconds": 23.024446125,
    "config": "./comparison-artifacts/lilscript-native-brotli.toml"
   }
  ],
@@ -499,6 +499,8 @@
     "src/renderers/webgl/WebGLUniforms.js",
     "src/renderers/webgl/WebGLUniformsGroups.js",
     "src/renderers/webgl/WebGLUtils.js",
+    "src/renderers/webxr/WebXRController.js",
+    "src/renderers/webxr/WebXRDepthSensing.js",
     "src/scenes/Fog.js",
     "src/scenes/FogExp2.js",
     "src/scenes/Scene.js",
@@ -521,7 +523,7 @@
     "src/textures/VideoTexture.js",
     "src/utils.js"
    ],
-   "expectedExports": 441,
+   "expectedExports": 442,
    "lanes": [
     {
      "lane": "vite",
@@ -531,14 +533,14 @@
       "comparison/original/converted/vite.mjs"
      ],
      "sizes": {
-      "raw": 562589,
-      "gzip9": 135889,
-      "brotli11": 110080
+      "raw": 565985,
+      "gzip9": 136789,
+      "brotli11": 110829
      },
-     "sha256": "e56d7d99fa7fc05adcf79c81480d333d2519a2842f823081965972a1bf44c40e",
-     "buildSeconds": 0.635,
+     "sha256": "9070c6ff4e88e1bf212dd19594056f8aecbb95d37a21f47f0cc939782fafe3cf",
+     "buildSeconds": 0.192,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -550,14 +552,14 @@
       "comparison/original/converted/rolldown.mjs"
      ],
      "sizes": {
-      "raw": 566958,
-      "gzip9": 136066,
-      "brotli11": 110249
+      "raw": 570360,
+      "gzip9": 136950,
+      "brotli11": 110963
      },
-     "sha256": "fd199e05c9e2b93202749b37e507af1d2bc8ae23de84112c9ef429ee92012b0b",
-     "buildSeconds": 0.159,
+     "sha256": "e527a152768ddf0d7c8e6aba6cac086b88452846f3d137917ea283fb09b52b0b",
+     "buildSeconds": 0.12,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -569,14 +571,14 @@
       "comparison/original/converted/esbuild.mjs"
      ],
      "sizes": {
-      "raw": 566248,
-      "gzip9": 139080,
-      "brotli11": 112699
+      "raw": 569659,
+      "gzip9": 140008,
+      "brotli11": 113375
      },
-     "sha256": "504b7519e7da5a4e1727dd5c175f06e249bcd7f7cbef6267b97fe551500729e7",
-     "buildSeconds": 0.213,
+     "sha256": "c1dbba7a635eba28e0ba37e2994beaa14dda1c0aa718e5eba9b87b6995f3bc6d",
+     "buildSeconds": 0.062,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -588,14 +590,14 @@
       "comparison/original/converted/terser.mjs"
      ],
      "sizes": {
-      "raw": 575205,
-      "gzip9": 136523,
-      "brotli11": 110340
+      "raw": 578634,
+      "gzip9": 137448,
+      "brotli11": 110937
      },
-     "sha256": "1fb9a31e5214162c85205dbf27cce6274a2937033bd89bbd0754c50232f0f3fa",
-     "buildSeconds": 1.765,
+     "sha256": "53850b5c8838d266b386a86ebdb25a5020152f8f3d791b045c5a672bbc2757cf",
+     "buildSeconds": 1.223,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     },
@@ -607,14 +609,14 @@
       "comparison/original/converted/oxc.mjs"
      ],
      "sizes": {
-      "raw": 561790,
-      "gzip9": 135595,
-      "brotli11": 109933
+      "raw": 565186,
+      "gzip9": 136496,
+      "brotli11": 110765
      },
-     "sha256": "0088a9c813a5dcb2c523e84c3f50c97b5c02f6422c45d3865090d7ed35d662b2",
-     "buildSeconds": 0.138,
+     "sha256": "5b372f17a7ec3a83f67609192326eef0b31f6053e5f7dbf0024176364de538fe",
+     "buildSeconds": 0.085,
      "minified": true,
-     "exports": 441,
+     "exports": 442,
      "missingExports": [],
      "extraExports": []
     }
@@ -622,15 +624,15 @@
    "best": {
     "raw": {
      "lane": "oxc",
-     "bytes": 561790
+     "bytes": 565186
     },
     "gzip9": {
      "lane": "oxc",
-     "bytes": 135595
+     "bytes": 136496
     },
     "brotli11": {
      "lane": "oxc",
-     "bytes": 109933
+     "bytes": 110765
     }
    }
   }

@@ -4,10 +4,10 @@ $ npm pack --dry-run --json
     "id": "threelil@0.0.0",
     "name": "threelil",
     "version": "0.0.0",
-    "size": 143990,
-    "unpackedSize": 557899,
-    "shasum": "de77b49a2574d741bd73fde30aeb407cc54783b3",
-    "integrity": "sha512-w+Ll3RQdG7M25LDSLfWOp1I21uD0TGbWnGA/bkxPrdFXzw51+EWJ4ZeQz13JSixje41MSWYDkf0rNDO7B7NKwA==",
+    "size": 148806,
+    "unpackedSize": 577755,
+    "shasum": "b04ebaad78682f2d58a7da938e690781eedfa1eb",
+    "integrity": "sha512-ClO0QNKEx+xwGmLh20xzG+z2qsJou/DksTAFeCM8YjGtRR0zWGaDUdBtfVnRJcG1xjRauzgzq9tNVT0J1ASZ/A==",
     "filename": "threelil-0.0.0.tgz",
     "files": [
       {
@@ -27,7 +27,7 @@ $ npm pack --dry-run --json
       },
       {
         "path": "dist/three.module.js",
-        "size": 555353,
+        "size": 575209,
         "mode": 420
       },
       {
