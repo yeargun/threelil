@@ -683,3 +683,28 @@ bodies are the define-helper static installs (AnimationUtils' `makeClipAdditive`
 PropertyBinding's and AnimationClip's statics, all through the `init*ABI()` pure-leaf rule), Quaternion's four
 `Object.defineProperty` accessors (math, not this slice), and QuaternionKeyframeTrack's `JS.method1` +
 `defineProperty(name)` override.
+
+## Round 24: class-body `InterpolantFactoryMethodLinear` override in QuaternionKeyframeTrack (measured, dropped)
+
+Variant: `export sealed class KeyframeTrack`, `virtual JsValue InterpolantFactoryMethodLinear(...)` in the base,
+`override JsValue InterpolantFactoryMethodLinear(...) { return new QuaternionLinearInterpolant(...) }` in the class
+body, and no `JS.method1` / `Object.defineProperty(name)` / `defineMethod` install (A3 workaround). The compiler
+accepts it (plain unsealed bases still refuse an override). The public shape is unchanged: own, non-enumerable, writable
+`InterpolantFactoryMethodLinear` on `QuaternionKeyframeTrack.prototype` with `name` and `length` 1, the base method
+untouched, `createInterpolant` gives `QuaternionLinearInterpolant` with the same values, a JS subclass override wins.
+
+Same tree (main 74874ed), installed 02035fd0, effort 16:
+
+| build | raw | gzip -9 | brotli 11 |
+| --- | --- | --- | --- |
+| slice, baseline | 46,780 | 14,220 | 12,605 |
+| slice, variant | 46,995 (+215) | 14,357 (+137) | 12,646 (+41) |
+| public dist, baseline | 570,473 | 147,499 | 121,090 |
+| public dist, variant | 570,751 (+278) | 147,494 (−5) | 121,147 (+57) |
+
+The edited code itself shrinks from 206 B to 95 B. The rest is the search: the variant's build renames the whole
+file from another naming start, which ends larger (A14, round 24 data point). Dropped by the size-neutral-or-smaller
+rule; the slice would also lose its raw win over Oxc (46,953). The diff is 6 lines (KeyframeTrack: `sealed`, `virtual`;
+QuaternionKeyframeTrack: the class method, drop the install and the `Object`/`defineMethod` import). Retry it
+whenever the binary changes, together with the round-19 typing.
+

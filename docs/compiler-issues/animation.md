@@ -27,6 +27,11 @@ A JS-visible base class whose methods any subclass may replace (KeyframeTrack's 
 be `sealed`-free and still let a LilScript subclass override a member. Workaround: install the override on the
 subclass prototype with `defineMethod` (same descriptor as a class method).
 
+Round 24: not a blocker any more. `export sealed class KeyframeTrack` + `virtual` on the base method + `override` in
+QuaternionKeyframeTrack compiles (installed 02035fd0) and emits a plain class method with upstream's descriptor and
+`name`; JS subclasses still override it and `getInterpolation` identity checks still work. The glue is kept only
+because of the A14 search outcome below (the variant is larger as a whole build).
+
 ## A4. Prod build: declared-field pre-fill reorders an instance's own keys
 
 ```lil
@@ -290,6 +295,15 @@ by +318 / +51 / +25, but the typed code itself moves only ±70 B. The rest comes
 the inline candidate against the codec objective (brotli is worse here, 12,669 vs 12,644), or offer a
 `noinline` pin for module helpers. Until then a small source change can't be judged by its own bytes: the
 whole-build number moves by a few hundred bytes from the search alone.
+
+Round 24 data point (same tree, same binary 02035fd0, effort 16): replacing QuaternionKeyframeTrack's `JS.method1` +
+`defineProperty(name)` + `defineMethod` glue (206 B in the slice output) by a sealed/virtual/override class method
+(95 B) saves ~111 B where the code changed, but the search keeps a different naming start for the whole file
+(base: `e,t,a,i` params; variant: `a,b,c,d`) and the build ends larger: slice 46,780/14,220/12,605 →
+46,995/14,357/12,646, public dist 570,473/147,499/121,090 → 570,751/147,494/121,147. The objective is brotli, so the
+search scored the variant's best candidate at +41 / +57 B over the baseline's. Ask, as above: a source edit that
+shrinks the code should not lose the naming start that won before it (try the previous winner's naming on the
+new tree before settling).
 
 ## A15. A hosted (not published) class gets forwarding methods again: the A7 shape comes back (size, closed world)
 
