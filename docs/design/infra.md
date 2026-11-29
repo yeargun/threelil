@@ -459,3 +459,27 @@ Bench (`npm run bench`, load 20–48, shared machine): Node 164 workloads, 113 f
 0.838), checksums equal. Worst: traverse 100k 2.82 (r9 3.01), tracks construct + validate 1.20, Vector3
 add/scale/dot 1.14, ShapeGeometry() x200 1.12, AnimationMixer 1k characters 1.12 (r9 1.41). Headless SwiftShader
 scenes 5/6 faster, geomean 0.982 (unpublished, iteration only).
+
+## Examples rebuilt, closed-world app timing (round 13)
+
+`npm run build:examples` on af1af3b (compiler ~/lilscript 62a4d082, effort 16), raw / gzip / Brotli, all 8 apps:
+threelil 1,070,145 / 323,614 / 267,425 vs the JS twin on the same boundary 1,107,841 / 304,405 / 245,852 (wins raw
+8/8, gzip 0, Brotli 0; Brotli +8.8%, r11 +7.9%). `test:examples` 8/8 equal frames, 0 px.
+
+- render-target now imports the converted `src/renderers/WebGLRenderTarget.lil` instead of `import extern` from
+  upstream. Its build went 117,318 / 36,048 / 29,765 to 135,036 / 40,245 / 33,101 and its twin's same boundary
+  126,107 / 34,826 / 27,885 to 137,115 / 37,737 / 30,235: RenderTarget and Texture are counted on both sides
+  now, and the threelil side grew by 17.7 KB raw against 11.0 KB on the twin. The cube, array and 3D targets are
+  not in the bundle (their `isWebGL*RenderTarget` flags are absent), even though the leaf has `export constructor`.
+- skinned-gltf: switching PlaneGeometry to the converted module still fails with compiler issue 4 ("a foreign module
+  must evaluate after a source initializer"), so it keeps the extern.
+
+Headless app timing (`bench:headless`, apps only, 5 runs per side, load 13 rising to 93 at the end, not published).
+The app pages are now served cross-origin isolated (COOP/COEP, as the scene pages already were), so
+`performance.now()` resolves 5 us instead of 100 us. Before this, every small app read 0.10 ms on both sides. The
+report records `isolated` per side. CPU ms per frame upstream / threelil: rotating-cube 0.065 / 0.070,
+lit-shadows 0.110 / 0.135, instanced-field 0.680 / 0.705, skinned-gltf 0.240 / 0.230, particles 0.055 / 0.045,
+raycast-picking 0.720 / 0.730, render-target 0.095 / 0.100, animation-mixer 0.335 / 0.345. Geomeans: CPU 1.021
+(2 of 8 faster), GPU-inclusive 0.979 (6 of 8 faster), first frame 1.074. Both sides still render through
+upstream's WebGLRenderer (todo), so most of the CPU frame is the same code. lit-shadows (1.23) is the one gap larger
+than the 5 us step plus noise, and it is the row to profile once WebGLRenderer lands.

@@ -1,6 +1,7 @@
 // Render-target post effect: pass 1 renders a spinning cube into a 512x512 target, pass 2 shows its texture on six
-// tiles. WebGLRenderTarget and WebGLRenderer come from upstream `three` until their lane lands.
-import extern { WebGLRenderTarget, WebGLRenderer } from "three";
+// tiles. WebGLRenderer comes from upstream `three` until its lane lands.
+import extern { WebGLRenderer } from "three";
+import { WebGLRenderTarget } from "../../../src/renderers/WebGLRenderTarget.lil";
 import { PlaneGeometry, BoxGeometry } from "../../../src/geometries/Primitives.lil";
 import { Scene } from "../../../src/scenes/Scene.lil";
 import { PerspectiveCamera } from "../../../src/cameras/PerspectiveCamera.lil";
@@ -8,13 +9,12 @@ import { OrthographicCamera } from "../../../src/cameras/OrthographicCamera.lil"
 import { Mesh } from "../../../src/objects/Mesh.lil";
 import { MeshBasicMaterial, MeshNormalMaterial } from "../../../src/materials/Materials.lil";
 import { Color } from "../../../src/math/Color.lil";
-extern JsValue WebGLRenderTarget;
 extern JsValue WebGLRenderer;
 extern JsValue document;
 extern float innerWidth;
 extern float innerHeight;
 
-JsValue target = new WebGLRenderTarget(512, 512);
+WebGLRenderTarget target = new WebGLRenderTarget(512, 512, undefined);
 Scene inner = new Scene();
 (inner as JsValue).background = new Color(0x223344, undefined, undefined) as JsValue;
 PerspectiveCamera innerCamera = new PerspectiveCamera(50, 1, 0.1, 10);
@@ -25,7 +25,7 @@ Scene outer = new Scene();
 (outer as JsValue).background = new Color(0x101010, undefined, undefined) as JsValue;
 OrthographicCamera camera = new OrthographicCamera(-2, 2, 1.25, -1.25, 0.1, 10);
 (camera as JsValue).position.z = 5;
-JsValue screen = new MeshBasicMaterial(object { map: target.texture }) as JsValue;
+JsValue screen = new MeshBasicMaterial(object { map: (target as JsValue).texture }) as JsValue;
 JsValue plane = new PlaneGeometry(1.1, 1.1) as JsValue;
 for (int i = 0; i < 6; i++) {
   JsValue tile = new Mesh(plane, screen) as JsValue;

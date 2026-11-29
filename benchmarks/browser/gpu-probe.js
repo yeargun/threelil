@@ -49,7 +49,7 @@
         cpu, gpu, intervals, firstFrameMs, fpsSpanMs: fpsEnd - fpsStart, fpsFrames: cfg.fps,
         gpuString: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
         canvas: gl ? `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}` : null, antialias: gl ? !!gl.getContextAttributes().antialias : null,
-        dpr: devicePixelRatio, contexts: contexts.length, info: window.__sceneInfo ? window.__sceneInfo() : null,
+        dpr: devicePixelRatio, isolated: self.crossOriginIsolated, contexts: contexts.length, info: window.__sceneInfo ? window.__sceneInfo() : null,
       };
     }
   });

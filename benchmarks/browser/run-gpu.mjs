@@ -52,7 +52,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const site = createServer((req, res) => {
   const path = join(root, 'site', decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!path.startsWith(join(root, 'site')) || !existsSync(path)) { res.writeHead(404).end(); return; }
-  res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(readFileSync(path));
+  // Cross-origin isolated (as the scene pages) so performance.now() has 5 us resolution instead of 100 us.
+  res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }).end(readFileSync(path));
 });
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const sitePort = site.address().port;
@@ -111,7 +112,7 @@ function summarize(list) {
   const m = (k) => r3(med(each.map((e) => e[k])));
   const r = ok[0].r;
   return { ok: ok.length, cpuMs: m('cpuMs'), gpuMs: m('gpuMs'), fps: m('fps'), p95Ms: m('p95Ms'), intervalMs: m('intervalMs'), firstFrameMs: m('firstFrameMs'),
-    gpuString: r.gpuString, canvas: r.canvas, antialias: r.antialias, info: r.info, errors: [...new Set(list.flatMap((x) => x.errors))].slice(0, 3), failedRuns: list.length - ok.length };
+    gpuString: r.gpuString, isolated: ok.every((x) => x.r.isolated), canvas: r.canvas, antialias: r.antialias, info: r.info, errors: [...new Set(list.flatMap((x) => x.errors))].slice(0, 3), failedRuns: list.length - ok.length };
 }
 
 const rows = [];
@@ -129,7 +130,7 @@ try {
       if (u.info && l.info) row.sameWork = u.info.calls === l.info.calls && u.info.triangles === l.info.triangles && u.info.programs === l.info.programs;
     }
     rows.push(row);
-    const f = (s) => (s.ok ? `cpu ${s.cpuMs.toFixed(2)} gpu ${s.gpuMs.toFixed(2)} ms ${s.fps.toFixed(1)} fps p95 ${s.p95Ms.toFixed(1)} first ${s.firstFrameMs.toFixed(0)}` : `FAILED ${s.errors.join(' / ').slice(0, 400)}`);
+    const f = (s) => (s.ok ? `cpu ${s.cpuMs.toFixed(3)} gpu ${s.gpuMs.toFixed(2)} ms ${s.fps.toFixed(1)} fps p95 ${s.p95Ms.toFixed(1)} first ${s.firstFrameMs.toFixed(0)}` : `FAILED ${s.errors.join(' / ').slice(0, 400)}`);
     console.log(`${spec.padEnd(22)} upstream ${f(u)} | threelil ${f(l)}${row.cpuRatio ? ` | cpu ${row.cpuRatio} gpu ${row.gpuRatio}` : ''}${row.sameWork === false ? ' WORK DIFFERS' : ''}`);
   }
 } finally { await browser.close(); server.close(); site.close(); }
