@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 123048,
-          "raw_row": 577062
+          "row": 123027,
+          "raw_row": 577046
         }
       ],
       "files": [
@@ -188,16 +188,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 577062,
-          "codec_bytes": 123048,
-          "sha256": "a60382c6714af71c92392c50515520ede1e7efd2aba58574860df7bc4f27faf1"
+          "bytes": 577046,
+          "codec_bytes": 123027,
+          "sha256": "8657c1ac0b5adc58ca6f0c497bcc91ca8d54d1fe07b632e483825bd6b78be4b6"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 123048,
-      "rows_total": 123048,
+      "codec_total": 123027,
+      "rows_total": 123027,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -248,7 +248,7 @@
       ]
     }
   ],
-  "source_sha256": "73246307ad318d0636ddd99af9770fc65d97b911d19f405a34c3bc2f663d6d72",
+  "source_sha256": "61695cec24f043d803b5ef0b27ee361f4db8f8747fc3ac538817e5b340531965",
   "inputs": {
     "root": 0,
     "entries": [
@@ -1709,8 +1709,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/geometry/src/extras/Earcut.lil",
-        "bytes": 25945,
-        "sha256": "d565814057e4ce0fdb92589da5df9b71c6a544252e87d49ef242e03087c45286",
+        "bytes": 26048,
+        "sha256": "8aa0791420f40e9f6f28b0c371a6cdc93cc131508290af70d218f6287ae499a4",
         "dependencies": [],
         "dynamic_dependencies": []
       },

@@ -456,19 +456,26 @@ int findHoleBridge(int hole, int outerNode) {
   // find a segment intersected by a ray from the hole's leftmost point to the left;
   // segment's endpoint with lesser x will be potential connection point
   // unless they intersect at a vertex, then choose the vertex
-  if (hx == vx[p] && hy == vy[p]) return p; // equals(hole, p)
+  // p's coordinates are carried from the previous p.next
+  float px = vx[p];
+  float py = vy[p];
+  if (hx == px && hy == py) return p; // equals(hole, p)
   while (true) {
     int pn = nxt[p];
-    if (hx == vx[pn] && hy == vy[pn]) return pn; // equals(hole, p.next)
-    else if (hy <= vy[p] && hy >= vy[pn] && vy[pn] != vy[p]) {
-      float x = vx[p] + (hy - vy[p]) * (vx[pn] - vx[p]) / (vy[pn] - vy[p]);
+    float nx = vx[pn];
+    float ny = vy[pn];
+    if (hx == nx && hy == ny) return pn; // equals(hole, p.next)
+    else if (hy <= py && hy >= ny && ny != py) {
+      float x = px + (hy - py) * (nx - px) / (ny - py);
       if (x <= hx && x > qx) {
         qx = x;
-        if (vx[p] < vx[pn]) m = p; else m = pn;
+        if (px < nx) m = p; else m = pn;
         if (x == hx) return m; // hole touches outer segment; pick leftmost endpoint
       }
     }
     p = pn;
+    px = nx;
+    py = ny;
     if (!(p != outerNode)) break;
   }
 
@@ -487,8 +494,8 @@ int findHoleBridge(int hole, int outerNode) {
 
   p = m;
   while (true) {
-    float px = vx[p];
-    float py = vy[p];
+    px = vx[p];
+    py = vy[p];
     if (hx >= px && px >= mx && hx != px && pointInTriangle(tax, hy, mx, my, tcx, hy, px, py)) {
       float tan = (hy - py).abs() / (hx - px); // tangential
       if (locallyInside(p, hole) &&
