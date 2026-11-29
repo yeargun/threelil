@@ -634,5 +634,5 @@ parse/additive were noise. Log: test-output/anim-bench-r21.log (ignored).
 **A15.** The compiler lane keeps the forwarders for hosted classes. A JS-reshaped instance (motionlil's MotionValue
 own `updateAndNotify`) recursed when LilScript called `this.m()`. The next shape it plans is `m.call(r, …)` through
 a hoisted prototype method. On the measured closed app (05356028+wip), the 34 forwarders (1,250 B) have 57 direct
-LilScript call sites in total: at most 5 per method, 18 methods with exactly one. Per-method counts were sent to
+LilScript call sites in total: at most 5 per method, 19 methods with exactly one. Per-method counts were sent to
 the compiler lane.
