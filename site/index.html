@@ -1,18 +1,204 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Three.js in LilScript · threelil comparison</title><meta name="description" content="threelil, Three.js r187 reimplemented in LilScript, compared with the minified original under raw, gzip and Brotli objectives."><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./objective-comparison.css"><script type="module" src="./app.js"></script></head><body><div class="progress"></div><header class="shell"><nav><a href="https://lilscript.eddocu.com/compare.html">LilScript libraries</a> · <a href="#compression-comparison">Size</a> · <a href="#size-breakdown">By lane</a> · <a href="#original-lanes">Original builds</a> · <a href="#objective-build-times">Build time</a> · <a href="#render-suite">Rendering</a> · <a href="#bench-gpu">GPU</a> · <a href="#bench">Speed</a> · <a href="#examples">Examples</a> · <a href="#package-build">Package</a> · <a href="#verify">Live check</a> · <a href="https://github.com/yeargun/threelil">GitHub</a></nav></header><main><section class="hero shell"><div><p class="eyebrow">Current bundles · tested behavior</p><h1>Three.js,<br><em>compiled.</em></h1><p>Three.js r187 reimplemented in LilScript with the same public API as <code>three</code>. The port is in progress: sizes below cover the part converted so far, measured against upstream on exactly the same exports. This is not yet a measurement of the complete <code>three</code> entry.</p><p id="hero-bytes"></p><p>Repository bundles are refreshed independently of npm publication. See the repository for the checked build.</p></div></section><section class="shell" aria-label="Current compression comparison"><h2>Current versus original.</h2><div id="compression-comparison"></div></section><section class="shell" aria-label="LilScript-native variation"><h2>LilScript-native, same boundary.</h2><div id="native-variation"></div></section><section class="shell" aria-label="Size by lane and file"><h2>Where the bytes go.</h2><div id="size-breakdown"></div></section><section class="shell" aria-label="Original build lanes"><h2>Original builds of the full entry.</h2><div id="original-lanes"></div></section><section class="shell" aria-label="Build times"><h2>Build wall time.</h2><div id="objective-build-times"></div></section><section class="shell" aria-label="Rendering suite"><h2>Same frames, same GL calls.</h2><div id="render-suite"></div></section><section class="shell" aria-label="Rendering performance on the GPU"><h2>Rendering on the GPU.</h2><div id="bench-gpu"></div></section><section class="shell" aria-label="Runtime speed"><h2>Runtime speed.</h2><div id="bench"></div></section><section class="shell" aria-label="Example apps"><h2>Example apps, closed world.</h2><div id="examples"></div></section><section class="shell" aria-label="Checked package"><h2>Checked package.</h2><div id="package-build"></div></section><section class="verify" id="verify">
-        <div class="shell verify-grid">
-          <div>
-            <p class="kicker">Run the artifact</p>
-            <h2>Run the math.</h2>
-            <p class="verify-copy">
-              This composes and decomposes the same matrices with the checked-in LilScript artifact and the
-              minified original. Green means every float is bit-identical.
-            </p>
-          </div>
-          <form id="math-form" class="shader-console">
-            <label class="source-field">seed<textarea name="seed" rows="1">187</textarea></label>
-            <button type="submit">Compare artifacts</button>
-            <output id="math-output">Loading modules...</output>
-          </form>
-        </div>
-      </section><footer class="shell"><p><a href="./comparison.json">Machine-readable sizes</a> · <a href="./comparison-builds.json">Build receipts and validation</a> · <a href="./original-lanes.json">Original build lanes</a> · <a href="https://lilscript.eddocu.com/">LilScript</a></p></footer>
-</main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="threelil is Three.js r187 rewritten in LilScript with the same API. Live demos, and how it compares with the original today: size, speed and pixels.">
+<meta name="theme-color" content="#e9ff59">
+<title>threelil — Three.js rewritten in LilScript</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./objective-comparison.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+<header class="nav shell">
+<a class="wordmark" href="#top" aria-label="threelil home"><span class="mark">t</span><span>threelil</span></a>
+<nav aria-label="Main navigation">
+<a href="#lab">demos</a>
+<a href="#same">same picture</a>
+<a href="#speed">speed</a>
+<a href="#size">size</a>
+<a href="#details">details</a>
+<a href="https://lilscript.eddocu.com/compare.html">all ports</a>
+<a href="https://github.com/yeargun/threelil">GitHub ↗</a>
+</nav>
+</header>
+<main id="top">
+
+<section class="hero shell">
+<div class="hero-copy">
+<p class="eyebrow"><span class="live-dot"></span> Three.js r187 · LilScript port · in progress</p>
+<h1>Three.js,<br><em>rewritten.</em></h1>
+<p class="lede">threelil is Three.js written again in LilScript. Same names, same API, same pictures: you change the import and nothing else. This page shows how it compares with the original today, wins and losses both.</p>
+<div class="swap" aria-label="The only change in your code">
+<code class="minus">import { Scene, Mesh } from 'three'</code>
+<code class="plus">import { Scene, Mesh } from 'threelil'</code>
+</div>
+<div class="hero-actions">
+<a class="button primary" href="#lab">See it run</a>
+<a class="button secondary" href="https://github.com/yeargun/threelil">Source on GitHub ↗</a>
+</div>
+</div>
+<div class="scoreboard" id="scoreboard" aria-label="Today's score against the original">
+<div class="score-main">
+<span class="score-label">Download size after Brotli · threelil against the original</span>
+<strong id="hero-ratio">…</strong>
+<p id="hero-bytes">Loading the measurements…</p>
+<p class="score-flag" id="hero-flag" hidden></p>
+</div>
+<div class="score-grid">
+<div><strong id="score-speed">…</strong><span>speed tests faster</span></div>
+<div><strong id="score-time">…</strong><span>time taken, typical test</span></div>
+<div><strong id="score-pixels">…</strong><span>examples, identical pixels</span></div>
+<div><strong id="score-api">…</strong><span>API names converted</span></div>
+</div>
+<p class="score-note">Both sides are measured on the same list of exports. The original is minified with whichever minifier makes it smallest. Lower size and lower time are better.</p>
+</div>
+</section>
+
+<section class="ticker" aria-label="What is covered">
+<div>Scene <span>✦</span> Mesh <span>✦</span> PerspectiveCamera <span>✦</span> BufferGeometry <span>✦</span> MeshStandardMaterial <span>✦</span> shadows <span>✦</span> InstancedMesh <span>✦</span> Points <span>✦</span> Raycaster <span>✦</span> AnimationMixer <span>✦</span> GLTFLoader <span>✦</span> render targets <span>✦</span> Scene <span>✦</span> Mesh <span>✦</span> PerspectiveCamera <span>✦</span> BufferGeometry <span>✦</span> MeshStandardMaterial <span>✦</span> shadows <span>✦</span> InstancedMesh <span>✦</span> Points <span>✦</span> Raycaster <span>✦</span> AnimationMixer <span>✦</span> GLTFLoader <span>✦</span> render targets</div>
+</section>
+
+<section class="summary shell" id="summary">
+<div class="section-heading">
+<div>
+<p class="eyebrow">The short version</p>
+<h2>Four questions.</h2>
+</div>
+<p>Three.js is the most used 3D library on the web. LilScript is a language that compiles to JavaScript. Writing Three.js again in LilScript lets the compiler see the whole library, so it can make it smaller and faster while your code stays the same. Here is where that stands today.</p>
+</div>
+<div class="verdicts" id="verdicts">
+<article><span>Does it draw the same?</span><strong>…</strong><small>&nbsp;</small></article>
+<article><span>Is it faster?</span><strong>…</strong><small>&nbsp;</small></article>
+<article><span>Is it smaller?</span><strong>…</strong><small>&nbsp;</small></article>
+<article><span>Is it complete?</span><strong>…</strong><small>&nbsp;</small></article>
+</div>
+</section>
+
+<section class="lab shell" id="lab">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Live · running in your browser</p>
+<h2>Eight apps,<br>running now.</h2>
+</div>
+<p>Each app is written twice: once with threelil, once with the original <code>three</code>. You are looking at the threelil build. Switch a card to the original, or open the two side by side.</p>
+</div>
+<div class="demo-grid" id="demo-grid" aria-live="polite"></div>
+</section>
+
+<section class="evidence" id="same">
+<div class="shell">
+<div class="section-heading inverse">
+<div>
+<p class="eyebrow">Same picture</p>
+<h2>Pixel for pixel.</h2>
+</div>
+<p id="same-lede">Official Three.js examples are loaded twice, once with the original and once with threelil, and the two screenshots are compared pixel by pixel.</p>
+</div>
+<div class="total-bar" id="same-bars"></div>
+<details class="more inverse">
+<summary>Every example that was compared</summary>
+<div id="render-suite"></div>
+</details>
+<div class="verify" id="verify">
+<div>
+<p class="eyebrow">Try it yourself</p>
+<h3>Run the math.</h3>
+<p>This builds and takes apart 200 matrices with threelil and with the minified original, right here in your browser, and compares every number bit by bit. Change the seed to get different matrices.</p>
+</div>
+<form id="math-form" class="math-console">
+<label>seed<input name="seed" value="187" inputmode="numeric" autocomplete="off"></label>
+<button type="submit">Compare</button>
+<output id="math-output">Loading both libraries…</output>
+</form>
+</div>
+</div>
+</section>
+
+<section class="objective-section shell" id="speed">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Speed · lower time is better</p>
+<h2>Is it faster?</h2>
+</div>
+<p id="speed-lede">The same small jobs (vector math, updating a scene, building geometry, loading a model) are timed with the original and with threelil. Both must produce the same result.</p>
+</div>
+<div id="speed-summary"></div>
+<h3 class="sub">Slower than the original today</h3>
+<p class="plain" id="slow-lede">A row here is a loss. The goal is none.</p>
+<div id="slow-list"></div>
+<details class="more">
+<summary>Every speed test, with times</summary>
+<div id="bench"></div>
+</details>
+<details class="more">
+<summary>Drawing on the graphics card</summary>
+<div id="bench-gpu"></div>
+</details>
+</section>
+
+<section class="objective-section shell" id="size">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Size · fewer bytes is better</p>
+<h2>Is it smaller?</h2>
+</div>
+<p id="size-lede">How many bytes a browser has to download for the library. Counted three ways: the plain file (raw), and the two ways servers compress it (gzip and Brotli; Brotli is what most sites send).</p>
+</div>
+<div id="compression-comparison"></div>
+<h3 class="sub">In a real app</h3>
+<p class="plain" id="apps-lede">The eight demo apps above, built whole: your code and the library together.</p>
+<details class="more">
+<summary>Size of each demo app</summary>
+<div id="examples"></div>
+</details>
+<details class="more">
+<summary>Where the extra bytes are, by part of the library</summary>
+<div id="size-breakdown"></div>
+</details>
+<details class="more">
+<summary>When the library is only used from LilScript</summary>
+<div id="native-variation"></div>
+</details>
+<details class="more">
+<summary>How small the original gets with each minifier</summary>
+<div id="original-lanes"></div>
+</details>
+</section>
+
+<section class="objective-section shell" id="details">
+<div class="section-heading">
+<div>
+<p class="eyebrow">For the curious</p>
+<h2>How it is built.</h2>
+</div>
+<p>How long each build takes, and the package that was checked. Every number on this page comes from files you can open: <a href="./comparison.json">sizes</a>, <a href="./comparison-builds.json">build commands</a>, <a href="./bench.json">speed tests</a>, <a href="./render.json">picture checks</a>.</p>
+</div>
+<details class="more">
+<summary>Build time</summary>
+<div id="objective-build-times"></div>
+</details>
+<details class="more">
+<summary>The checked package</summary>
+<div id="package-build"></div>
+</details>
+</section>
+
+<section class="closing shell">
+<p class="eyebrow">Same API as three</p>
+<h2>Three.js,<br>in LilScript.</h2>
+<div class="hero-actions centered">
+<a class="button primary" href="https://github.com/yeargun/threelil">Source on GitHub ↗</a>
+<a class="button secondary" href="https://lilscript.eddocu.com/">About LilScript ↗</a>
+</div>
+</section>
+</main>
+<footer class="shell">
+<span>threelil · MIT</span>
+<span>Three.js r187 ported to LilScript</span>
+<a href="https://github.com/yeargun/threelil">source ↗</a>
+</footer>
+</body>
+</html>
