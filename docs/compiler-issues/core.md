@@ -58,3 +58,12 @@ two sides alternating (see `docs/design/core.md`, "How to measure").
    `Audio: listener + 200 PositionalAudio updateMatrixWorld` 1.043 → 1.046 (not this cause).
    Wanted: keep the virtual body in the class too (the internal devirtualized call can target the outlined copy, or
    call the method), as P0 does for plain methods.
+   **Fixed for bodies only `super.m(...)` calls reach** (lilscript `71efbd2f`, 29 Nov, "Print super calls of
+   published methods as JavaScript super calls"): the body is printed in its class and each call is JavaScript's own
+   `super.m(a)`. threelil rebuilt with it: forwarders 34 -> 20 (`updateMatrixWorld`, `updateWorldMatrix`, `copy`,
+   `toJSON`, `dispose`, `getWorldDirection`, `getVertexPosition`, `updateMatrices` are in their classes), raw
+   577,491 -> 574,766, gzip 147,238 -> 147,138, Brotli 121,154 -> 121,287 (+133: those bodies now read `this.`).
+   Alternating minimum against upstream: `lookAt + getWorldPosition` 1.065 -> 0.963, `updateMatrixWorld 100k`
+   1.09 -> 1.00, the Audio row 1.04 -> 1.02 (within noise of a tie; not fully this cause).
+   Still forwarded: a body that also has a dispatched or other static call (the repro's `both`), and a `super.m(...)`
+   call from `init`.

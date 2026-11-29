@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 121154,
-          "raw_row": 577491
+          "row": 121287,
+          "raw_row": 574766
         }
       ],
       "files": [
@@ -189,16 +189,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 577491,
-          "codec_bytes": 121154,
-          "sha256": "d65ba224311233301cf642a8be6dea6216f4f68bdfaa3c2ab58e6c0521ec1c69"
+          "bytes": 574766,
+          "codec_bytes": 121287,
+          "sha256": "22be8bc9f1fc144d388faca9c4c84a4c8d2f8d9f499d7b2c6da1258cdcc668ee"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 121154,
-      "rows_total": 121154,
+      "codec_total": 121287,
+      "rows_total": 121287,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
