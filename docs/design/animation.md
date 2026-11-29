@@ -840,3 +840,11 @@ cannot expose") on `lane/p3-super-defaults`, but its binary is still the 04:26 b
 round 31, so slice and closed-app numbers stand: slice 46,972 / 13,815 / 12,246, closed app still throws (A6).
 Installed ~/lilscript binary unchanged (Nov 28 19:04, 02035fd0). A6 and A10's interprocedural pre-fill are not on
 lilscript main.
+
+## Round 33: nothing new to measure
+
+The compiler worktree still holds the 04:26 binary (sha1 61c5ec96fe30, `lane/p3-super-defaults` at 06d7ecff),
+measured in round 31. Correction to round 32: lilscript `origin/main` is at e07d89fd (82a6b587 + e07d89fd, the A7
+fix measured in round 10). The local `main` checkout is at 62a4d082 (the site row), so its compiler code is still
+02035fd0. Neither has A6 or A10's interprocedural pre-fill. The installed binary is unchanged (Nov 28 19:04,
+sha1 6f6a29d8da2d). The slice stays at 46,972 / 13,815 / 12,246 and the closed app still throws (A6).
