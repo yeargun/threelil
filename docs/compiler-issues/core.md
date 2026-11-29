@@ -81,3 +81,15 @@ two sides alternating (see `docs/design/core.md`, "How to measure").
    keeps little of it. Wanted: drop trailing literal-`undefined` arguments in `new` and calls when the callee is
    known and does not use `arguments` (the place is the omission pass, `omit_trailing` in
    `src/program/javascript.rs`, `src/program/defaults.rs`).
+
+6. **The effort-16 search's choice of string-table encoding is unstable under small source changes (size only).**
+   Same threelil source, three variants of `BufferAttribute`/`InterleavedBufferAttribute.applyMatrix4`, shared
+   binary 71efbd2f, each build deterministic (rebuilt twice): origin/main 575,905 raw / 121,197 Brotli (split
+   `a.split("|")` key tables); the helper removed and its loop written in both methods 575,631 raw (-274) /
+   121,614 Brotli (+417), with the front-coded table decoder (`function du(a,b,c){a=a.split(c);...e=e.slice(0,+c[0])
+   +c.slice(1)...}`) chosen instead; more code (six methods inlined) 576,744 / 121,390 with split tables. So the
+   search picked an artifact about 300-400 B Brotli larger than one it could have produced (the encoding it used for
+   the larger input). Repro: the variants are described in docs/design/core.md "Attribute matrix loops" (the
+   parent of the commit that landed them has the helper form); the landed shape (loop read of `m.elements` hoisted) kept the
+   split tables. Wanted: the encoding decision compared on the final codec bytes of both forms, or kept when the
+   string set barely changes. Not blocking a row today.

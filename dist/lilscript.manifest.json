@@ -13,7 +13,7 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 121197,
+          "row": 121266,
           "raw_row": 575905
         }
       ],
@@ -190,15 +190,15 @@
           "imports": [],
           "dynamic_imports": [],
           "bytes": 575905,
-          "codec_bytes": 121197,
-          "sha256": "adf25c8c01f53f455b692f91ca74eacfa5cdb8a88ad7b8b598976610ab5c2bcf"
+          "codec_bytes": 121266,
+          "sha256": "23241ea2a2d677d3ba1ba0c789252f8dc554b5ed2d03e576f332bfdd0d914679"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 121197,
-      "rows_total": 121197,
+      "codec_total": 121266,
+      "rows_total": 121266,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -249,7 +249,7 @@
       ]
     }
   ],
-  "source_sha256": "c578b849bd31d15404793a6e3831a4a7eacbe33ec4952e7f6f09314dd8156b0a",
+  "source_sha256": "173bb545eb22b9b648d052581590031b2726abbf9493e4c9a7bf4adc0795a1d6",
   "inputs": {
     "root": 0,
     "entries": [
@@ -842,8 +842,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/core/BufferAttribute.lil",
-        "bytes": 16412,
-        "sha256": "93f4e767290c68f974245fd2aeb52abdd86ec9e5d9cc164ed91340f73d70fdde",
+        "bytes": 16505,
+        "sha256": "273cf90b2bae0d0a6dc0325b0526c6e003996a89f268fcc2183cc2e3b6349b9b",
         "dependencies": [
           2,
           10,
@@ -895,8 +895,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/core/InterleavedBufferAttribute.lil",
-        "bytes": 8558,
-        "sha256": "86d5da44787bf411e1831a624c77acebd1cc619a146cf6a6254757e8dafc43f0",
+        "bytes": 9031,
+        "sha256": "01525158a79bfd375b8252db99973274adb0d09a662b8a769381b481a82044c0",
         "dependencies": [
           2,
           3,

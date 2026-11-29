@@ -1,11 +1,11 @@
 // Port of src/core/InterleavedBufferAttribute.js (three r187).
-// Shares bulk matrix transforms (attrApplyMatrix4/attrApplyNormalMatrix/attrTransformDirection) with
-// BufferAttribute. Straight-line init using `?:` eliminates field pre-fill.
+// Shares attrApplyNormalMatrix/attrTransformDirection with BufferAttribute; applyMatrix4 has its own loop
+// (docs/design/core.md "Attribute matrix loops"). Straight-line init using `?:` eliminates field pre-fill.
 import { defineAccessor } from "../host.lil";
 import { denormalize, normalize, getNormalizationScale } from "../math/MathUtils.lil";
 import { log } from "../utils.lil";
 import { InterleavedBuffer } from "./InterleavedBuffer.lil";
-import { BufferAttribute, attrApplyMatrix4, attrApplyNormalMatrix, attrTransformDirection } from "./BufferAttribute.lil";
+import { BufferAttribute, attrApplyNormalMatrix, attrTransformDirection } from "./BufferAttribute.lil";
 
 export class InterleavedBufferAttribute {
   bool isInterleavedBufferAttribute;
@@ -27,7 +27,18 @@ export class InterleavedBufferAttribute {
   }
 
   InterleavedBufferAttribute applyMatrix4(JsValue m) {
-    attrApplyMatrix4(this as JsValue, this.data.count, m);
+    JsValue self = this as JsValue;
+    float[] e = m.elements as float[];
+    float l = this.data.count;
+    for (float i = 0.0; i < l; i += 1.0) {
+      float x = self.getX(i) as float;
+      float y = self.getY(i) as float;
+      float z = self.getZ(i) as float;
+      float w = 1.0 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      self.setXYZ(i, (e[0] * x + e[4] * y + e[8] * z + e[12]) * w,
+        (e[1] * x + e[5] * y + e[9] * z + e[13]) * w,
+        (e[2] * x + e[6] * y + e[10] * z + e[14]) * w);
+    }
     return this;
   }
 

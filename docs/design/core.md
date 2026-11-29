@@ -192,6 +192,38 @@ called, so overriding still works as upstream. Most nodes of a scene are leaves,
 On a hand-patched build in a quieter hour the same walk read 0.905 / 0.849 / 0.813 (12 rounds), and 0.816 / 0.746
 / 0.753 on the old constructor. It pays for what the 4x4 change costs this row (1.1-1.2 without it).
 
+## Attribute matrix loops (29 Nov, round 3)
+
+Rows: bufferattribute `Float16 applyMatrix4` (published 1.038), interleaved `IBA applyMatrix4` (1.06 in this
+round's interleaved runs, 0.999 published), and `BA applyMatrix4` (0.97).
+
+**Cause: one call level more than upstream.** All three classes called a shared module helper
+`attrApplyMatrix4(self, count, m)` that ran the loop and called `self.getX/getY/getZ/setXYZ`. Upstream's loop is in
+the method itself. With the helper the Float16 path is method -> helper -> `getX` -> `fromHalfFloat`. Probe
+(hand-edited builds, 16 interleaved rounds, min ratio to upstream): the loop pasted into the IBA method 1.043 ->
+0.976; the same in `BufferAttribute.applyMatrix4` gives Float16 1.033 -> 0.961 and BA 0.970 -> 0.963.
+
+**Fix:** `applyMatrix4` has its own loop in `BufferAttribute` and `InterleavedBufferAttribute`, and reads
+`m.elements` once before the loop (upstream reads it per vertex through `Vector3.applyMatrix4`; same results).
+`getX`/`setXYZ` are still called on `this`, so subclass and instance overrides behave as upstream (Float16 relies on
+it). `applyNormalMatrix` and `transformDirection` keep the shared helpers: their rows win already (0.80, 0.98).
+
+Three interleaved runs of 14 rounds (up / origin-main build / this change), min ratio to upstream:
+
+| Row | origin/main | this change |
+| --- | --- | --- |
+| IBA applyMatrix4 | 0.970, 1.061, 1.059 | 0.862, 0.933, 0.928 |
+| Float16 applyMatrix4 | 0.967, 1.011, 1.024 | 0.871, 0.925, 0.910 |
+| BA applyMatrix4 | 0.959, 0.965, 0.952 | 0.901, 0.905, 0.897 |
+
+Size: raw +0 B (575,905 both), Brotli +69 B (121,197 -> 121,266).
+
+Dead ends: a direct-array fast path (no `getX`/`setXYZ` calls) halves the IBA time (0.49) but skips user overrides;
+it would need a prototype-identity guard as in `walkChildren`, not taken. Inlining all six bulk methods (normal
+matrix and direction too): +193 B Brotli for rows that already win. Inlining only `applyMatrix4` without the hoist:
+raw -274 B but Brotli +417 B, because the effort search switched the string tables to the front-coded form
+(compiler issue 6).
+
 ## Round 1 (29 Nov): the rows with a P0 compiler
 
 Shared binary still 28 Nov 19:04 (`~/lilscript` 62a4d082, 82a6b587 not an ancestor). Probe compiler built from
