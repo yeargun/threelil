@@ -181,8 +181,8 @@ Core lane item: draw upstream's module-load uuids (the shaders lane traced the s
   `_slerp`, `_lerp`, additive variants).
 - Done in round 3: AnimationAction/AnimationMixer/AnimationObjectGroup, the `AnimationMixer.update` benchmark.
 - Done in round 4: the slice is `verified` (browser frames + the findNode open-world fix).
-- Next: switch node access to the converted Object3D when the core lane lands it, then the per-frame setters
-  (PropertyBinding writes into typed Object3D/Vector3/Quaternion fields) and interpolants typed in the closed world.
+- ~~Next: switch node access to the converted Object3D when the core lane lands it~~ closed in round 27: node
+  access stays `JsValue` by design (see round 27). Interpolants typed in the closed world: done in rounds 1–3.
   Then promote the slice to `verified` once the rendering suite's skinning/morph pages pass.
 
 ## Round 5: benchmarks on a quiet machine, typed `clipAction`, closed-world app blocked (A6)
@@ -740,3 +740,28 @@ makeClipAdditive 1.011, optimize 0.994, mixer core 0.949, PropertyBinding create
 mixer setup 0.939, tracks construct+validate 1.009. The two rows above 1.0 re-run twice at `--runs 15`: makeClipAdditive
 0.993 / 1.010, tracks 0.989 / 0.999, so they are parity (noise within ±1%), as in rounds 18 and 21. Every row is at parity or
 a win. Log: test-output/anim-bench-r26.log (ignored).
+
+## Round 27: node access stays `JsValue` (decision, no source change)
+
+Object3D, Bone and SkinnedMesh are `converted` on main, so the round-4 plan item "switch PropertyBinding's node
+access to the converted Object3D" came up again. It is closed without a change, because the type would be wrong,
+not just costly:
+
+- `PropertyBinding.findNode` is a public static that addons replace (@needle-tools/three-animation-pointer resolves
+  KHR_animation_pointer paths through it), and `bind()` calls it through the static, as upstream does. What it
+  returns is whatever the replacement returns.
+- The root is any object: an Object3D, an `AnimationObjectGroup` (via `Composite`), a user's plain JS object. Its
+  targets are anything a track path names: `material`/`materials[i]`, `skeleton.bones`, `morphTargetInfluences`, a
+  uniform's `value`, user fields. Upstream walks it by duck typing (`root.skeleton`, `root.children`,
+  `node[propertyName]`).
+- A typed `Object3D` path would need an `as? Object3D` check plus the existing dynamic path for everything else:
+  more code in both worlds, and the per-frame writes go through the bound `targetObject[propertyName]` /
+  `resolvedProperty` slots either way, not through Object3D fields.
+
+The per-frame cost is already in the int-selected getter/setter kinds (rounds 2 and 18). mixer.update 1k is 0.878
+of upstream (round 26).
+
+Compiler state this round: installed ~/lilscript binary unchanged (Nov 28 19:04, 02035fd0). Compiler lane binary
+still the 03:55 wip (b5a19772, not landed); its round-7 log lists A15 (the 34 forwarders) as next item (3), so the
+round-25 note was read. It is now working on dead constructor pre-fill (P3, which includes A1: AnimationMixer's
+289 B), uncommitted in `src/js/initializers.rs`. Nothing to re-measure until a binary changes.
