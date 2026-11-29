@@ -784,3 +784,23 @@ The installed ~/lilscript binary is unchanged (02035fd0, Nov 28 19:04).
 - Sent to the compiler-lane session (threelil-compiler-8a). Nothing to change in the source, and
   reports/animation-size.json stays on the installed binary. test/animation/{size,closed}/dist (untracked) now hold
   04:11-wip builds.
+
+## Round 29: compiler-lane binary of 29 Nov 04:15 measured (no source change)
+
+The compiler lane moved to a new branch, `lane/p3-super-defaults`, cut from e07d89fd. It does not contain the
+05356028/b5a19772 wip (A6 fix, hosted-class narrowing). The 04:15 binary (sha1 e49fe88e6b4e) is e07d89fd plus the
+uncommitted P3 work (`src/js/initializers.rs`, dead constructor pre-fill). Effort 16, same source as round 28.
+The installed ~/lilscript binary is unchanged (02035fd0, Nov 28 19:04).
+
+| build | installed 02035fd0 | wip 04:11 | p3 04:15 | best original |
+| --- | --- | --- | --- | --- |
+| slice (`test/animation/size`) | 46,780 / 14,220 / 12,605 | 46,972 / 13,815 / 12,246 | 46,972 / 13,815 / 12,246 | Oxc 46,953 / 13,829 / 11,956 |
+| closed app (`test/animation/closed`) | throws (A6) | 75,734 → 76,089 / 22,226 / 19,080 | throws (A6), 69,548 / 20,789 / 17,793 | esbuild twin 76,502 / 21,931 / 18,657 |
+
+- Slice: byte-identical to the 04:11 build in all three codecs, so the +90 raw against 03:55 comes from P3 and not
+  from the hosted-class wip. Every lane gives the same exports and the same mixer result.
+- Closed app: `_mixer._activateAction is not a function` again, because A6's fix is not on this branch. The
+  smaller size is a broken build and not a result. Noted under A6 in docs/compiler-issues/animation.md and sent to
+  the compiler lane.
+- Nothing to change in the source, and reports/animation-size.json stays on the installed binary.
+  test/animation/{size,closed}/dist (untracked) now hold p3-04:15 builds.

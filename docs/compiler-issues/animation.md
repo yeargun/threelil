@@ -339,3 +339,9 @@ narrower ask). Repro shape: A6's repro plus a second, statically called method o
 Round 25 (compiler-lane wip binary 29 Nov 03:55, sha1 48290434dc1f): the closed app is 75,734 / 22,227 / 19,091 and runs,
 but it still has the same 34 forwarders (1,250 B raw). The wip keeps LilScript's own calls bound to the method bodies,
 and that is still done by emitting a forwarder per method, so this app does not change. Still open.
+
+Round 29 (compiler-lane binary 29 Nov 04:15, sha1 e49fe88e6b4e, branch `lane/p3-super-defaults` = e07d89fd plus
+uncommitted P3 in `src/js/initializers.rs`): this branch does not contain the A6 fix (05356028 is not an ancestor of
+e07d89fd), so the closed app throws `TypeError: <x>._mixer._activateAction is not a function` again, as on the
+installed 02035fd0. Its output is 69,548 / 20,789 / 17,793 (not runnable, so not a size result). If P3 lands without
+05356028, A6 is open again on the landed compiler.
