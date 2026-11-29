@@ -2,6 +2,42 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Re-baseline on current main; Shapes `|0` edit flips both binaries the opposite way (round 21, dropped)
+
+Compilers unchanged (installed 19:04 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30). The same-tree build of
+5dc1139 matches the committed dist byte for byte (578,052 / 149,563 / 123,067).
+
+**Slice against upstream** (`scripts/infra/size-breakdown.mjs`, installed compiler): +3,961 raw / +4,285 br,
+the same as round 17. By group (raw ours vs Rolldown, mapped bytes plus the unmapped bytes after them): Earcut
+8,106 vs 6,153 (+1,953), Shapes 8,845 vs 7,033 (+1,812), Curves 10,285 vs 8,653 (+1,632), Primitives +929,
+Paths +575, Derived +342, Radial +327, Polyhedra +271, Profiles +149. Smaller than upstream: Helpers 6,472 vs
+7,012 (−540), LightHelpers 5,055 vs 7,444 (−2,389), TextureUtils −1,228, Interpolations −354, DataUtils −126.
+Shapes' own mapped functions are +511 (`perfn.mjs`). The other ~1.3 KB is unmapped syntax around them.
+
+**`|0` density.** The generated text for Shapes.lil holds 140 `|0` in 8,654 B. Earcut has 33 in 8,037 B and
+Curves none. 13 of the Shapes ones are on `.length` reads (`(a.length|0)*2|0` twice in `fit`/`fit64`). Six
+come from the ShapeGeometry vertex loop (`e[(3*h|0)+1|0]`).
+
+**The edit** (`docs/design/patches/geometry-r21-shape-writers.patch`): `int n = a.length` once in
+`fit`/`fit64`, and the ShapeGeometry loop writes through Primitives' `put3`/`put2`. Whole dist, same tree:
+
+| binary | variant | raw | gz | br |
+| --- | --- | --- | --- | --- |
+| installed 19:04 | `fit` only | +140 | +11 | +127 |
+| installed 19:04 | `fit` + writers | −54 | 0 | +25 |
+| compiler lane 04:26 | `fit` + writers | +354 | −29 | −250 |
+
+Neither result is about Shapes:
+- **Installed binary, `fit` only.** The two-line edit makes the inliner put Box3's `isEmpty` body
+  (`a.max.x<a.min.x||…`) at 4 sites in Box3. This is the round-16 flip again (issue 15).
+- **04:26 binary.** The string table switches encoders. One prefix-coded decoder (`fu(a,b,c)` with
+  `e.slice(0,+c[0])`) becomes four plain split/zip decoders. That is where the −250 br comes from: 225 changed
+  lines, almost all outside the lane.
+
+A ±250 B swing in opposite directions on the two binaries, from an edit whose local effect is a few dozen bytes,
+confirms the round-16/18 rule: source edits below about 500 B in this slice give no reproducible brotli signal.
+Dropped. The `|0` count is geometry issue 4 (int coercion) and stays a compiler-lane item.
+
 ## The slice in the closed-world example apps; Box as one face loop (round 20, dropped)
 
 Compilers unchanged (installed 19:04 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30); nothing new to re-measure,

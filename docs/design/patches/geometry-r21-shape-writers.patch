@@ -1,0 +1,53 @@
+diff --git a/src/geometries/Shapes.lil b/src/geometries/Shapes.lil
+index 51737d6..2b77134 100644
+--- a/src/geometries/Shapes.lil
++++ b/src/geometries/Shapes.lil
+@@ -17,7 +17,7 @@ import { BufferGeometry } from "../core/BufferGeometry.lil";
+ import { Vector2 } from "../math/Vector2.lil";
+ import { Shape } from "../extras/core/Paths.lil";
+ import { earcut, earcutData, earcutHoles, earcutTriangles } from "../extras/Earcut.lil";
+-import { setIndexOf, adopt, below } from "./Primitives.lil";
++import { setIndexOf, adopt, below, put3, put2 } from "./Primitives.lil";
+ import { curveTypes } from "./Derived.lil";
+ 
+ JsValue _Array = ([] as JsValue).constructor;
+@@ -158,15 +158,17 @@ Float32Array _none32 = new Float32Array(0);
+ Float64Array _none64 = new Float64Array(0);
+ 
+ Float32Array fit(Float32Array a, int need) {
+-  if (need <= a.length) return a;
+-  Float32Array b = new Float32Array(if (need > a.length * 2) { need } else { a.length * 2 });
++  int n = a.length;
++  if (need <= n) return a;
++  Float32Array b = new Float32Array(if (need > n * 2) { need } else { n * 2 });
+   b.set(a);
+   return b;
+ }
+ 
+ Float64Array fit64(Float64Array a, int need) {
+-  if (need <= a.length) return a;
+-  Float64Array b = new Float64Array(if (need > a.length * 2) { need } else { a.length * 2 });
++  int n = a.length;
++  if (need <= n) return a;
++  Float64Array b = new Float64Array(if (need > n * 2) { need } else { n * 2 });
+   b.set(a);
+   return b;
+ }
+@@ -223,14 +225,9 @@ export class ShapeGeometry extends BufferGeometry {
+         for (int i = st; i < end; i += 1) {
+           float x = o.x[i];
+           float y = o.y[i];
+-          vertices[3 * nv] = x;
+-          vertices[3 * nv + 1] = y;
+-          vertices[3 * nv + 2] = 0.0;
+-          normals[3 * nv] = 0.0;
+-          normals[3 * nv + 1] = 0.0;
+-          normals[3 * nv + 2] = 1.0;
+-          uvs[2 * nv] = x; // world uvs
+-          uvs[2 * nv + 1] = y;
++          put3(vertices, 3 * nv, x, y, 0.0);
++          put3(normals, 3 * nv, 0.0, 0.0, 1.0);
++          put2(uvs, 2 * nv, x, y); // world uvs
+           nv += 1;
+         }
+       }

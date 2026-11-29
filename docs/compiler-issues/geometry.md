@@ -138,3 +138,12 @@
     `tri` the existing module function) emits `face` as `qt=(a,b,c,d)=>{a.a=((a,b,c,d,e)=>{a[b]=c;a[b+1|0]=d;a[b+2|0]=e;return b+3|0})(a.g,a.a,b,c,d)}`:
     `tri` is inlined as an IIFE inside `face` while its other callers (`face4` → `quad`) call it by name.
     Experiment source kept in the round-18 notes of `docs/design/geometry.md`.
+    **Round 21, fourth repro, now on both binaries.** `docs/design/patches/geometry-r21-shape-writers.patch`
+    (Shapes.lil: `int n = a.length;` hoisted in `fit`/`fit64`; the ShapeGeometry loop calls `put3`/`put2`).
+    - Installed 19:04 binary, the `fit` hunk alone: Box3's `isEmpty` body is inlined at 4 Box3 sites again,
+      +140 / +11 / +127 for the whole dist.
+    - Compiler-lane 04:26 binary, both hunks: the string table's prefix-coded decoder is replaced by four plain
+      split/zip decoders. 225 changed lines, almost all outside the lane, +354 / −29 / −250.
+    - So one local edit moves brotli ±250 B in opposite directions on the two binaries. The global choices
+      (inline-or-call for one-line bodies, string-table encoder) should not depend on unrelated function text,
+      or they should be picked per objective after the rest is fixed.
