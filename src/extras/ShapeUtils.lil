@@ -10,11 +10,13 @@ import { earcut, earcutData, earcutHoles, earcutTriangles } from "./Earcut.lil";
 export float shapeArea(JsValue contour) {
   float n = contour.length;
   float a = 0.0;
-  // `p` starts at `n - 1` as a JS number (contour.length may be any value upstream reads)
-  float p = n - 1.0;
+  // Upstream's `p` (n - 1, then the previous q) as the point itself: one indexed read per point instead
+  // of four, same products in the same order. `contour[n - 1]` is only dereferenced when n > 0.
+  JsValue p = contour[n - 1.0];
   for (float q = 0.0; q < n; q += 1.0) {
-    a += (contour[p].x as float) * (contour[q].y as float) - (contour[q].x as float) * (contour[p].y as float);
-    p = q;
+    JsValue c = contour[q];
+    a += (p.x as float) * (c.y as float) - (c.x as float) * (p.y as float);
+    p = c;
   }
   return a * 0.5;
 }

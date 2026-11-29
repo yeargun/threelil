@@ -84,6 +84,15 @@ for (const holes of [[[]], [[{ x: 0, y: 0 }], []]]) {
   const run = (S, V) => { try { return S.triangulateShape(toVec(V, ring(8, 0, 0, 3, {})), holes.map((h) => toVec(V, h))); } catch (e) { return `${e.constructor.name}: ${e.message}`; } };
   assertSame(run(U, upV.Vector2), run(L, lil.Vector2), 'empty hole');
 }
+// area on odd contours: empty, a missing point (throws), array-likes with fractional or NaN length
+{
+  const odd = (V) => [[], [new V(1, 2)], [new V(1, 2), undefined, new V(3, 1)], [undefined],
+    { length: 2.5, 0: new V(1, 2), 1: new V(4, 1), 1.5: new V(2, 7), 2: new V(5, 5) }, { length: NaN, 0: new V(1, 1) },
+    { length: 3, 0: new V(0, 0), 1: new V(2, 0), 2: new V(0, -0) }];
+  const run = (S, c) => { try { return [S.area(c), S.isClockWise(c)]; } catch (e) { return `${e.constructor.name}: ${e.message}`; } };
+  const ou = odd(upV.Vector2), ol = odd(lil.Vector2);
+  for (let i = 0; i < ou.length; i++) assertSame(run(U, ou[i]), run(L, ol[i]), `odd area ${i}`);
+}
 shape('ShapeUtils', U, L);
 for (const k of ['area', 'isClockWise', 'triangulateShape']) if (L[k].length !== U[k].length || L[k].name !== U[k].name) throw new Error(k + ' length/name');
 console.log(`ShapeUtils: ${count} shapes triangulated equal`);

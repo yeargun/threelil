@@ -962,3 +962,25 @@ Box3 + Arrow new 1.00, SkeletonHelper 64 bones update 0.54, CameraHelper update 
 
 **Tests**: `test/differential/helpers.diff.mjs`, 3,013 cases equal (33 throwing alike), dev and prod, plus
 class shapes for all 13 and JS subclasses that override the methods the helpers call on `this`.
+
+## Round 23: `shapeArea` carries the previous point (speed row fix)
+
+The gate's slice speed rows above 1.0 in `reports/bench.json` (a300b3e) were ShapePath.toShapes 1.045, Shape
+glyph build 1.028, triangulate with 24 holes 1.018, ShapeUtils.area/isClockWise 1.008. The load average was
+33–212 this round, so these rows were re-measured as the minimum of CPU time (`process.cpuUsage`, 15 batches)
+in alternating fresh processes. toShapes is 0.90 (87.2 vs 97.3 µs) and getPoints ties: the 1.045 was load
+noise. The area loop was the same as upstream's: four indexed reads `contour[p]`/`contour[q]` per point.
+
+`shapeArea` now holds `p` as the point itself (`contour[n - 1]` read once and only dereferenced when n > 0),
+which leaves one indexed read per point, with the same products in the same order and the same bits. Plain-JS
+prototype: 1.18 vs 1.59 µs per 1,000-point contour. Bench workload (1,000 pts × 50, CPU min, upstream /
+before / after): 144.3 / 130.1 / 117.2 µs, so 0.90 → 0.81. toShapes, ShapeGeometry and ExtrudeGeometry call it
+too.
+
+**Size**: same tree (6613208) −2,447 raw / −79 gz / −61 br single-shot, all of it whole-bundle encoder and
+inlining flips (issue 15). The function itself is ~10 B longer, and the 8-shift br mean is +4. On c8bb33b vs the
+committed dist: +2 / −3 / +33 single-shot, 8-shift br mean −13 (−129 … +220). Neutral.
+
+**Tests**: ShapeUtils differential adds odd contours (empty, a missing point that throws, array-likes with a
+fractional or NaN length, −0): results and error messages equal. 6,000 shapes equal. Upstream: same pass/fail
+list.
