@@ -355,3 +355,13 @@ export JsValue bgNew(JsValue gl, JsValue extensions, JsValue renderer, JsValue e
   o.frame = ((float f) => { r.frame = f; }) as JsValue;
   return o;
 }
+
+// --- environments (round 15) ---
+import { GLEnvironments, newEnvironments, envGet, envDispose } from "../../src/renderers/webgl/Environments.lil";
+export JsValue envNew(JsValue renderer) {
+  GLEnvironments e = newEnvironments(renderer);
+  JsValue o = JS.object();
+  o.get = ((JsValue texture, JsValue usePMREM = false) => envGet(e, texture, usePMREM.truthy())) as JsValue;
+  o.dispose = (() => { envDispose(e); }) as JsValue;
+  return o;
+}

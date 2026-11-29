@@ -444,6 +444,31 @@ A compare-before-store pass over the variant material's fields gave no gain (rat
 - Known differences, all unreachable from public API with numeric input: `setClearAlpha` with a non-number (the
   native state cache stores a float, so `undefined` re-issues `clearColor` where upstream caches `undefined`).
 
+### Environments and PMREM (round 15, `Environments.lil`, `src/extras/PMREMGenerator.lil`)
+
+- `GLEnvironments` is a typed record with `envGet(e, texture, usePMREM)` / `envDispose(e)`; the renderer will
+  call them directly (Background.lil and Programs.lil still take the dynamic `environments` object until the
+  renderer assembly hands them the record). The two caches stay `WeakMap`s keyed by the user's textures (upstream
+  relies on their GC semantics). The dispose listeners are one closure per record (`onCubemapDispose`,
+  `onPMREMDispose`), sharing one `release` helper; they read the record's current maps, as upstream's closures
+  read the reassigned variables after `dispose()`.
+- `PMREMGenerator` is public (`three` exports it): constructor, `fromScene`, `fromEquirectangular`,
+  `fromCubemap`, `compileCubemapShader`, `compileEquirectangularShader`, `dispose` on the prototype, static
+  `lodToRoughness` installed by `initPMREMGeneratorABI` from `three.lil` (pure leaf). The private state is typed
+  fields with module functions instead of `_`-prefixed methods (`setSize`, `fromTexture`, `allocateTarget`,
+  `getSourceTarget`, `renderCube`, `textureToCubemap`, `applyPMREM`, `blur`); the cube size is a `float`, the
+  upstream constants (MIN_SIZE 256, LOD_MIN 3, GGX_SAMPLES 256, INTEGRATION_SIZE 16, INTEGRATION_LEVELS 3) are
+  inlined. Construction and lazy material creation are in upstream's order (same uuids).
+- The five private materials' GLSL ships without comments and token-separating whitespace (preprocessor lines
+  kept on their own lines; generated from upstream's template literals with `${GGX_SAMPLES}` / `${BLUR_SAMPLES}`
+  substituted). The materials are private, the program is the same, and `ShaderChunk.cube_vert` is still read
+  when each material is built (user patches apply).
+- Fixed on the way: `WebGLCubeRenderTarget.fromEquirectangularTexture` (round 12) built the material before the
+  box geometry, so the two uuids were swapped against upstream; the Environments differential compares uuids and
+  caught it. Now geometry first, as upstream.
+- Known differences: `fromScene(scene, sigma, near, far, null)` throws a TypeError with a different message
+  (upstream destructures `options`); `lodToRoughness` and `sigma` are typed floats (same results for numbers).
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -823,3 +848,29 @@ test entry's upstream-shaped wrapper object.
 - Speed, new workload `background frame 1k` (Node, no-op GL, 1,000 × render + addToRenderList over colour /
   texture / cube scenes): upstream 0.200 ms, threelil 0.087 ms (0.43) at load 7.
 
+
+### Round 15: environments and PMREM
+
+- Differential `webgl-Environments` (300 cases). PMREMGenerator part, upstream src vs dist, each side's own
+  classes: 2,237 steps identical (1,459 PMREMs, 68,652 recorded renders, 85 throws). Every public method runs
+  through a recording renderer (setRenderTarget face/mip, render and compile snapshots with material uniforms,
+  token-normalised GLSL, uuids, camera matrices, target viewport and texture flags, clear/XR flags, dispose
+  events). The prototype/static shape and a plain-JS subclass also match. Environments part, upstream vs the
+  internal build, upstream textures on both sides: 4,200 steps identical. Mutants: PMREMGenerator 23/23,
+  Environments 11/11; the no-op control passes. Mutant runner and lists are in the round's scratchpad
+  (`mut/run.mjs`, `pmrem.json`, `env.json`). `PART=pmrem` skips the environments part, so mutant runs need
+  only the dist build.
+- Size, PMREMGenerator (public): dist with vs without the export (effort 16) against an esbuild bundle of
+  Three.Core + WebGLCubeRenderTarget + ShaderChunk with vs without it (both bases already contain every
+  dependency). Environments is internal and is measured when the renderer lands (upstream file alone, esbuild:
+  1,828 / 707 / 643).
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +11,124 | +3,421 | +2,792 |
+| threelil | +9,138 | +2,359 | +1,813 |
+| ratio | 0.82 | 0.69 | 0.65 |
+
+- Speed, new workload `environments get 10k` (Node: 10,000 `get` calls over cached equirect-to-cube and PMREM
+  conversions, a cube render-target texture, a plain texture and null, PMREM and cube lookups alternating):
+  upstream 0.124 ms, threelil 0.107 ms (0.86) at load 7.

@@ -64,6 +64,7 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget {
     target.magFilter = texture.magFilter;
     // Upstream's GLSL with indentation and blank lines dropped (same program, fewer bytes); the uniforms object is
     // built directly, which is what upstream's cloneUniforms of `{ tEquirect: { value: null } }` plus the assignment gives.
+    JsValue geometry = new BoxGeometry(5, 5, 5) as JsValue;
     JsValue material = new ShaderMaterial(object {
       name: "CubemapFromEquirect",
       uniforms: object { tEquirect: object { value: texture } },
@@ -72,7 +73,7 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget {
       side: BackSide,
       blending: NoBlending
     }) as JsValue;
-    JsValue mesh = new Mesh(new BoxGeometry(5, 5, 5) as JsValue, material) as JsValue;
+    JsValue mesh = new Mesh(geometry, material) as JsValue;
     JsValue currentMinFilter = texture.minFilter;
     // Avoid blurred poles
     if (texture.minFilter === LinearMipmapLinearFilter) texture.minFilter = LinearFilter;

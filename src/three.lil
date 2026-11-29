@@ -465,4 +465,8 @@ export constructor WebGLRenderTarget;
 export constructor WebGLArrayRenderTarget;
 export constructor WebGL3DRenderTarget;
 export constructor WebGLCubeRenderTarget;
+import { PMREMGenerator, initPMREMGeneratorABI } from "./extras/PMREMGenerator.lil";
+export { PMREMGenerator };
+export constructor PMREMGenerator;
+initPMREMGeneratorABI();
 // --- end lane webgl ---

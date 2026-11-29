@@ -1,0 +1,124 @@
+// Native redesign of three r187's WebGLEnvironments (docs/design/webgl.md §7 "Environments and PMREM", round 15).
+// One typed record instead of the factory closure; the renderer calls envGet / envDispose. The caches stay
+// WeakMaps keyed by the user's textures (upstream relies on their GC semantics); the dispose listeners are one
+// closure per record, as upstream's per-instance functions. The PMREM generator is the native class, built on
+// first use.
+import { PMREMGenerator } from "../../extras/PMREMGenerator.lil";
+import { WebGLCubeRenderTarget } from "../WebGLRenderTarget.lil";
+import { CubeReflectionMapping, CubeRefractionMapping, EquirectangularReflectionMapping, EquirectangularRefractionMapping } from "../../constants.lil";
+
+extern JsValue WeakMap;
+
+export class GLEnvironments {
+  JsValue renderer;
+  JsValue cubeMaps = new WeakMap();
+  JsValue pmremMaps = new WeakMap();
+  JsValue pmremGenerator = null;
+  JsValue onCubemapDispose = null;
+  JsValue onPMREMDispose = null;
+
+  init(JsValue renderer) {
+    this.renderer = renderer;
+  }
+}
+
+export GLEnvironments newEnvironments(JsValue renderer) {
+  GLEnvironments e = new GLEnvironments(renderer);
+  e.onCubemapDispose = ((JsValue event) => { release(event.target, e.cubeMaps, e.onCubemapDispose); }) as JsValue;
+  e.onPMREMDispose = ((JsValue event) => { release(event.target, e.pmremMaps, e.onPMREMDispose); }) as JsValue;
+  return e;
+}
+
+export JsValue envGet(GLEnvironments e, JsValue texture, bool usePMREM) {
+  if (texture === null || texture === undefined) return null;
+  return if (usePMREM) { getPMREM(e, texture) } else { getCube(e, texture) };
+}
+
+export void envDispose(GLEnvironments e) {
+  e.cubeMaps = new WeakMap();
+  e.pmremMaps = new WeakMap();
+  if (e.pmremGenerator !== null) {
+    (e.pmremGenerator as PMREMGenerator).dispose();
+    e.pmremGenerator = null;
+  }
+}
+
+JsValue getCube(GLEnvironments e, JsValue texture) {
+  if (texture.truthy() && texture.isTexture.truthy()) {
+    JsValue mapping = texture.mapping;
+    if (mapping === EquirectangularReflectionMapping || mapping === EquirectangularRefractionMapping) {
+      if (e.cubeMaps.has(texture) === true) return mapTextureMapping(e.cubeMaps.get(texture).texture, texture.mapping);
+      JsValue image = texture.image;
+      // image not yet ready: try the conversion next frame
+      if (!(image.truthy() && image.height > 0)) return null;
+      WebGLCubeRenderTarget renderTarget = new WebGLCubeRenderTarget(image.height, undefined);
+      renderTarget.fromEquirectangularTexture(e.renderer, texture);
+      e.cubeMaps.set(texture, renderTarget);
+      texture.addEventListener("dispose", e.onCubemapDispose);
+      return mapTextureMapping((renderTarget as JsValue).texture, texture.mapping);
+    }
+  }
+  return texture;
+}
+
+PMREMGenerator pmremOf(GLEnvironments e) {
+  if (e.pmremGenerator === null) e.pmremGenerator = new PMREMGenerator(e.renderer) as JsValue;
+  return e.pmremGenerator as PMREMGenerator;
+}
+
+JsValue getPMREM(GLEnvironments e, JsValue texture) {
+  if (texture.truthy() && texture.isTexture.truthy() && texture.isPMREMTexture !== true) {
+    JsValue mapping = texture.mapping;
+    bool isEquirectMap = mapping === EquirectangularReflectionMapping || mapping === EquirectangularRefractionMapping;
+    bool isCubeMap = mapping === CubeReflectionMapping || mapping === CubeRefractionMapping;
+    // equirect/cube map to PMREM conversion
+    if (isEquirectMap || isCubeMap) {
+      JsValue renderTarget = e.pmremMaps.get(texture);
+      JsValue currentPMREMVersion = if (renderTarget !== undefined) { renderTarget.texture.pmremVersion } else { 0 };
+      if (texture.isRenderTargetTexture.truthy() && texture.pmremVersion !== currentPMREMVersion) {
+        PMREMGenerator g = pmremOf(e);
+        renderTarget = if (isEquirectMap) { g.fromEquirectangular(texture, renderTarget) } else { g.fromCubemap(texture, renderTarget) };
+        renderTarget.texture.pmremVersion = texture.pmremVersion;
+        e.pmremMaps.set(texture, renderTarget);
+        return renderTarget.texture;
+      }
+      if (renderTarget !== undefined) return renderTarget.texture;
+      JsValue image = texture.image;
+      if ((isEquirectMap && image.truthy() && image.height > 0) || (isCubeMap && image.truthy() && isCubeTextureComplete(image))) {
+        PMREMGenerator g = pmremOf(e);
+        renderTarget = if (isEquirectMap) { g.fromEquirectangular(texture, null) } else { g.fromCubemap(texture, null) };
+        renderTarget.texture.pmremVersion = texture.pmremVersion;
+        e.pmremMaps.set(texture, renderTarget);
+        texture.addEventListener("dispose", e.onPMREMDispose);
+        return renderTarget.texture;
+      }
+      // image not yet ready: try the conversion next frame
+      return null;
+    }
+  }
+  return texture;
+}
+
+JsValue mapTextureMapping(JsValue texture, JsValue mapping) {
+  if (mapping === EquirectangularReflectionMapping) {
+    texture.mapping = CubeReflectionMapping;
+  } else if (mapping === EquirectangularRefractionMapping) {
+    texture.mapping = CubeRefractionMapping;
+  }
+  return texture;
+}
+
+bool isCubeTextureComplete(JsValue image) {
+  int count = 0;
+  for (int i = 0; i < 6; i += 1) if (image[i] !== undefined) count += 1;
+  return count == 6;
+}
+
+void release(JsValue texture, JsValue map, JsValue listener) {
+  texture.removeEventListener("dispose", listener);
+  JsValue target = map.get(texture);
+  if (target !== undefined) {
+    map.delete(texture);
+    target.dispose();
+  }
+}

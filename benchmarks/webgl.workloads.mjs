@@ -1,6 +1,8 @@
 // webgl lane: internal renderer pieces, upstream modules (vendor/three/src/renderers/webgl) vs threelil's
 // internal test build. Run: THREELIL_ARTIFACT=test/webgl/dist/webgl-internal.js node benchmarks/run.mjs webgl
 import { WebGLRenderLists } from '../vendor/three/src/renderers/webgl/WebGLRenderLists.js';
+import { WebGLEnvironments } from '../vendor/three/src/renderers/webgl/WebGLEnvironments.js';
+import { WebGLCubeRenderTarget as UCubeRT } from '../vendor/three/src/renderers/WebGLCubeRenderTarget.js';
 import { WebGLState } from '../vendor/three/src/renderers/webgl/WebGLState.js';
 import { Color } from '../vendor/three/src/math/Color.js';
 import { Vector4 } from '../vendor/three/src/math/Vector4.js';
@@ -484,8 +486,26 @@ const backgroundFrame = (T, n) => {
     return clears;
   };
 };
+// environments.get per material per frame: cached cube / PMREM conversions, render-target textures, plain and
+// null maps (the conversions themselves run once, in setup, on a no-op renderer).
+const envFrame = (T, n) => {
+  const renderer = { isWebGLRenderer: true, coordinateSystem: 2000, autoClear: true, xr: { enabled: false }, state: { buffers: { depth: { getReversed: () => false } } },
+    getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, setRenderTarget() {}, render() {}, compile() {}, getClearColor: (c) => c };
+  const env = T.envNew ? T.envNew(renderer) : WebGLEnvironments(renderer);
+  const tex = [];
+  for (let i = 0; i < 4; i++) { const t = new Texture(); t.image = { width: 512, height: 256 }; t.mapping = 303 + (i & 1); tex.push(t); }
+  const img = { width: 64, height: 64 };
+  tex.push(new CubeTexture([img, img, img, img, img, img]), new UCubeRT(64).texture, new Texture(), null);
+  for (const t of tex) { env.get(t, false); env.get(t, true); }
+  return () => {
+    let k = 0;
+    for (let i = 0; i < n; i++) { const r = env.get(tex[i & 7], (i & 8) !== 0); if (r !== null) k += r.mapping; }
+    return k;
+  };
+};
 const UScene = Scene, UMesh = Mesh, UBufferGeometry = BufferGeometry, UBufferAttribute = BufferAttribute, UMeshStandardMaterial = MeshStandardMaterial, UTexture = Texture, UDirectionalLight = DirectionalLight, UPointLight = PointLight, UPerspectiveCamera = PerspectiveCamera;
 export const workloads = {
+  'environments get 10k': (T) => envFrame(T, 10000),
   'background frame 1k': (T) => backgroundFrame(T, 1000),
   'shadow frame 1k': (T) => shadowFrame(T, 1000),
   'texture frame 1k': (T) => textureFrame(T, 1000),
