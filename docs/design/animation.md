@@ -622,3 +622,17 @@ brotli, filed as A15). Cut by hand, the output would be 74,564 / 21,955 / 18,934
 against 5040088a, within 24 B of esbuild on gzip. Nothing in the slice's source can avoid this: the forwarders sit on
 methods that LilScript calls statically. Note: `gzip -9c file` stores the file name, so compare gzip sizes of files with
 the same name (or use `gzip -n`).
+
+## Round 21: benchmarks at low load, A15 call-site counts
+
+**Speed** (`node benchmarks/run.mjs animation --runs 7`, threelil/upstream, dist d515d4f; animation source unchanged since
+round 18). Load was 7.7 at the start and 11.7 at the end. Results: parse 0.999, toJSON 0.991, clone 0.915, subclip 0.849,
+makeClipAdditive 0.886, optimize 0.919, mixer core 0.968, PropertyBinding create+bind 0.976, mixer.update 1k 0.839,
+mixer setup 0.921, tracks construct+validate 0.977. Every row is at parity or a win. The round-18 1.012/1.013 for
+parse/additive were noise. Log: test-output/anim-bench-r21.log (ignored).
+
+**A15.** The compiler lane keeps the forwarders for hosted classes. A JS-reshaped instance (motionlil's MotionValue
+own `updateAndNotify`) recursed when LilScript called `this.m()`. The next shape it plans is `m.call(r, …)` through
+a hoisted prototype method. On the measured closed app (05356028+wip), the 34 forwarders (1,250 B) have 57 direct
+LilScript call sites in total: at most 5 per method, 18 methods with exactly one. Per-method counts were sent to
+the compiler lane.
