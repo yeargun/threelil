@@ -155,3 +155,46 @@ JsValue handJoint(JsValue hand, JsValue inputjoint) {
   }
   return joints[name];
 }
+
+// Public class. Upstream exports WebXRController from Three.Core.js, so the name and its seven methods are part of
+// the fixed API; it is a shell over the record above (WebXRManager will keep using the record directly).
+export class WebXRController {
+  GLXRController c;
+
+  init() {
+    this.c = new GLXRController();
+  }
+
+  JsValue getHandSpace() {
+    return xrcHandSpace(this.c);
+  }
+
+  JsValue getTargetRaySpace() {
+    return xrcTargetRaySpace(this.c);
+  }
+
+  JsValue getGripSpace() {
+    return xrcGripSpace(this.c);
+  }
+
+  JsValue dispatchEvent(JsValue event) {
+    xrcDispatch(this.c, event);
+    return this as JsValue;
+  }
+
+  JsValue connect(JsValue inputSource) {
+    xrcConnect(this.c, inputSource);
+    return this as JsValue;
+  }
+
+  JsValue disconnect(JsValue inputSource) {
+    xrcDisconnect(this.c, inputSource);
+    return this as JsValue;
+  }
+
+  JsValue update(JsValue inputSource, JsValue frame, JsValue referenceSpace) {
+    xrcUpdate(this.c, inputSource, frame, referenceSpace);
+    return this as JsValue;
+  }
+}
+export constructor WebXRController;

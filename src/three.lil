@@ -469,4 +469,7 @@ import { PMREMGenerator, initPMREMGeneratorABI } from "./extras/PMREMGenerator.l
 export { PMREMGenerator };
 export constructor PMREMGenerator;
 initPMREMGeneratorABI();
+import { WebXRController } from "./renderers/webxr/Controller.lil";
+export { WebXRController };
+export constructor WebXRController;
 // --- end lane webgl ---
