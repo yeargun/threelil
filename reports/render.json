@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
   "mode": "upstream-vs-threelil",
-  "generatedAt": "2026-11-28T23:00:54.713Z",
+  "generatedAt": "2026-11-29T01:44:28.011Z",
   "chrome": "mac_arm-151.0.7922.47",
   "renderer": "SwiftShader (ANGLE)",
   "viewport": "400x250@1x",
   "artifact": {
     "path": "dist/three.module.js",
-    "sha256": "888f4d9a0ed43b5a62331145ead4e862e216cc9cf88f4e856c0acea71279c3c4",
-    "redirectedModules": 199
+    "sha256": "59feb974eec5bab4017ebf4d94ea3961720d76cb2dae0ed9c16ec1be1cb2682d",
+    "redirectedModules": 216
   },
   "determinism": "vendor/three/test/e2e/deterministic-injection.js (seeded Math.random, clocks frozen at 0, one animation frame); Math.random reseeded after three initialises (test/render/random-reseed.js)",
   "strictRandom": false,
   "totals": {
     "examples": 43,
-    "equal": 43,
+    "equal": 40,
     "deterministic": 41,
-    "rendered": 38,
-    "programsEqual": 42,
+    "rendered": 40,
+    "programsEqual": 40,
     "frameEqual": 41,
     "pixelsEqual": 43
   },
@@ -25,7 +25,7 @@
     {
       "name": "webgl_geometry_cube",
       "upstream": {
-        "seconds": 2.81,
+        "seconds": 2.85,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -41,9 +41,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.7,
+        "seconds": 2.62,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -54,7 +54,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 87,
         "frameHash": "c3a69b78",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -76,7 +76,7 @@
     {
       "name": "webgl_geometries",
       "upstream": {
-        "seconds": 2.78,
+        "seconds": 2.8,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -92,9 +92,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.72,
+        "seconds": 2.75,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -105,7 +105,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 507,
         "frameHash": "2dc462cb",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -127,7 +127,7 @@
     {
       "name": "webgl_camera",
       "upstream": {
-        "seconds": 2.82,
+        "seconds": 2.83,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -143,9 +143,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.83,
+        "seconds": 2.84,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -156,7 +156,7 @@
         "setupHash": "3b1c2f9",
         "frameCalls": 225,
         "frameHash": "8451585",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -196,7 +196,7 @@
       "threelil": {
         "seconds": 2.87,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -207,7 +207,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 388,
         "frameHash": "e2a2b4fb",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -229,7 +229,7 @@
     {
       "name": "webgl_clipping",
       "upstream": {
-        "seconds": 3.1,
+        "seconds": 3.02,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -245,9 +245,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.15,
+        "seconds": 3.03,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -258,7 +258,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 443,
         "frameHash": "4b3c089",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -280,7 +280,7 @@
     {
       "name": "webgl_materials_channels",
       "upstream": {
-        "seconds": 2.71,
+        "seconds": 2.68,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -296,9 +296,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.75,
+        "seconds": 2.71,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -309,7 +309,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 114,
         "frameHash": "4568f46d",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -331,7 +331,7 @@
     {
       "name": "webgl_materials_matcap",
       "upstream": {
-        "seconds": 2.81,
+        "seconds": 2.68,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -347,9 +347,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.74,
+        "seconds": 2.71,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -360,7 +360,7 @@
         "setupHash": "9413a872",
         "frameCalls": 0,
         "frameHash": "811c9dc5",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -382,7 +382,7 @@
     {
       "name": "webgl_materials_normalmap",
       "upstream": {
-        "seconds": 3.03,
+        "seconds": 3.02,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -398,9 +398,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3,
+        "seconds": 3.06,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -411,7 +411,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 418,
         "frameHash": "df9b4862",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -433,7 +433,7 @@
     {
       "name": "webgl_materials_toon",
       "upstream": {
-        "seconds": 3.09,
+        "seconds": 2.9,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -449,9 +449,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.97,
+        "seconds": 2.99,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -462,7 +462,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 1442,
         "frameHash": "dab3651c",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -484,14 +484,11 @@
     {
       "name": "webgl_materials_car",
       "upstream": {
-        "seconds": 4.79,
+        "seconds": 4.78,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
-        "errors": [
-          "request failed: /upstream/examples/textures/equirectangular/venice_sunset_1k.hdr net::ERR_ABORTED",
-          "request failed: /upstream/examples/models/gltf/ferrari.glb net::ERR_ABORTED"
-        ],
+        "errors": [],
         "warnings": 0,
         "png": "a14751d1a7161269f7d2b6b051cecee8d9c9070b7169f744513e3094ff18baf0",
         "programs": 20,
@@ -499,13 +496,13 @@
         "setupCalls": 61,
         "setupHash": "187aacf9",
         "frameCalls": 3422,
-        "frameHash": "5cb7a3b7",
+        "frameHash": "f2e46a7b",
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 4.28,
+        "seconds": 4.17,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -514,9 +511,9 @@
         "programsHash": "b0a4ee21b2dfc71e26a65006e363d975ffd0d9b8fee7cb096b084bd8cff840d0",
         "setupCalls": 61,
         "setupHash": "187aacf9",
-        "frameCalls": 3418,
-        "frameHash": "235ee86",
-        "libraryInitRandomCalls": 52
+        "frameCalls": 3420,
+        "frameHash": "d0492b5d",
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -524,9 +521,9 @@
       "setupEqual": true,
       "frameEqual": false,
       "firstCallDiff": {
-        "index": 1970,
-        "upstream": "uniform3f(UniformLocation#45,0.800000011920929,0.800000011920929,0.800000011920929)",
-        "other": "uniform3f(UniformLocation#45,0.156862705945969,0.156862705945969,0.168627500534058)"
+        "index": 1615,
+        "upstream": "uniform3f(UniformLocation#45,0.501960813999176,0.501960813999176,0.501960813999176)",
+        "other": "uniform3f(UniformLocation#45,0.439215689897537,0.439215689897537,0.439215689897537)"
       },
       "pixels": {
         "different": 0,
@@ -534,7 +531,7 @@
         "maxDelta": 0
       },
       "pixelsEqual": true,
-      "rendered": false,
+      "rendered": true,
       "errorsEqual": true,
       "deterministic": false,
       "equal": true
@@ -542,7 +539,7 @@
     {
       "name": "webgl_materials_physical_transmission",
       "upstream": {
-        "seconds": 15.8,
+        "seconds": 15.73,
         "timeout": true,
         "shims": 0,
         "artifactLoads": 0,
@@ -558,25 +555,25 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 15.73,
+        "seconds": 15.69,
         "timeout": true,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
         "png": "3c01bc6ee01101529a256420cf510cdd591619745f07ba563a3e1642b3f835b3",
         "programs": 18,
-        "programsHash": "7cb91bcf6bb5736251f2bb6cfa8ffa025b67f795d778f8675630b0255e2b685d",
+        "programsHash": "8713782fd8ac8f2beb5634346a69921d9b574b98ad2171de5fba7a90abfdd948",
         "setupCalls": 1724,
-        "setupHash": "b4d1d96",
+        "setupHash": "dfe265ff",
         "frameCalls": 0,
         "frameHash": "811c9dc5",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
-      "programsEqual": true,
-      "firstShaderDiff": null,
-      "programSetEqual": true,
-      "setupEqual": true,
+      "programsEqual": false,
+      "firstShaderDiff": 0,
+      "programSetEqual": false,
+      "setupEqual": false,
       "frameEqual": true,
       "firstCallDiff": null,
       "pixels": {
@@ -588,12 +585,12 @@
       "rendered": false,
       "errorsEqual": true,
       "deterministic": true,
-      "equal": true
+      "equal": false
     },
     {
       "name": "webgl_lights_hemisphere",
       "upstream": {
-        "seconds": 3.09,
+        "seconds": 3.12,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -609,9 +606,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.07,
+        "seconds": 3.09,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -622,7 +619,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 583,
         "frameHash": "f13733c6",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -644,7 +641,7 @@
     {
       "name": "webgl_lights_physical",
       "upstream": {
-        "seconds": 3.44,
+        "seconds": 3.47,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -660,9 +657,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.38,
+        "seconds": 3.45,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -673,7 +670,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 908,
         "frameHash": "4f4533b9",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -695,7 +692,7 @@
     {
       "name": "webgl_lights_spotlight",
       "upstream": {
-        "seconds": 2.8,
+        "seconds": 2.83,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -711,9 +708,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.81,
+        "seconds": 2.84,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -724,7 +721,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 261,
         "frameHash": "177019ca",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -746,7 +743,7 @@
     {
       "name": "webgl_lights_rectarealight",
       "upstream": {
-        "seconds": 2.99,
+        "seconds": 3.05,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -764,7 +761,7 @@
       "threelil": {
         "seconds": 3.05,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -775,7 +772,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 446,
         "frameHash": "a522651a",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -797,7 +794,7 @@
     {
       "name": "webgl_shadowmap_viewer",
       "upstream": {
-        "seconds": 3.06,
+        "seconds": 3.08,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -813,9 +810,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.06,
+        "seconds": 3.08,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -826,7 +823,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 672,
         "frameHash": "7fd37ed3",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -848,7 +845,7 @@
     {
       "name": "webgl_shadowmap_pointlight",
       "upstream": {
-        "seconds": 3.06,
+        "seconds": 3.1,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -864,9 +861,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.07,
+        "seconds": 3.11,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -877,7 +874,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 770,
         "frameHash": "53317e4b",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -899,7 +896,7 @@
     {
       "name": "webgl_shadowmap_vsm",
       "upstream": {
-        "seconds": 2.85,
+        "seconds": 2.87,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -915,9 +912,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.85,
+        "seconds": 2.87,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -928,7 +925,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 518,
         "frameHash": "238e6f15",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -950,31 +947,11 @@
     {
       "name": "webgl_animation_keyframes",
       "upstream": {
-        "seconds": 4.76,
+        "seconds": 4.91,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
-        "errors": [
-          "request failed: /upstream/examples/models/gltf/LittlestTokyo.glb net::ERR_ABORTED"
-        ],
-        "warnings": 0,
-        "png": "b8b68727dbf440e5c3fc5f0f1a8a4643f3b12f2e69f1ca0b886972e4f404199d",
-        "programs": 34,
-        "programsHash": "8351c6bd144961f6327362dfe756c15b52c685d94477f83b2cf23952403b98d9",
-        "setupCalls": 928,
-        "setupHash": "3c274da5",
-        "frameCalls": 4073,
-        "frameHash": "aca9a258",
-        "libraryInitRandomCalls": 80
-      },
-      "threelil": {
-        "seconds": 4.63,
-        "timeout": false,
-        "shims": 161,
-        "artifactLoads": 1,
-        "errors": [
-          "request failed: /threelil/examples/models/gltf/LittlestTokyo.glb net::ERR_ABORTED"
-        ],
+        "errors": [],
         "warnings": 0,
         "png": "b8b68727dbf440e5c3fc5f0f1a8a4643f3b12f2e69f1ca0b886972e4f404199d",
         "programs": 34,
@@ -983,25 +960,37 @@
         "setupHash": "3c274da5",
         "frameCalls": 4073,
         "frameHash": "a66510bc",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 80
       },
-      "programsEqual": false,
-      "firstShaderDiff": 10,
+      "threelil": {
+        "seconds": 4.58,
+        "timeout": false,
+        "shims": 173,
+        "artifactLoads": 1,
+        "errors": [],
+        "warnings": 0,
+        "png": "b8b68727dbf440e5c3fc5f0f1a8a4643f3b12f2e69f1ca0b886972e4f404199d",
+        "programs": 34,
+        "programsHash": "edb7abf8a0477e063a345ffd8781d074df7b300060c570262792b911b1a503b7",
+        "setupCalls": 928,
+        "setupHash": "3c274da5",
+        "frameCalls": 4073,
+        "frameHash": "a66510bc",
+        "libraryInitRandomCalls": 48
+      },
+      "programsEqual": true,
+      "firstShaderDiff": null,
       "programSetEqual": true,
       "setupEqual": true,
-      "frameEqual": false,
-      "firstCallDiff": {
-        "index": 1279,
-        "upstream": "shaderSource(Shader#11,str(19815)#1d871c63)",
-        "other": "shaderSource(Shader#11,str(19867)#3b1cfc8e)"
-      },
+      "frameEqual": true,
+      "firstCallDiff": null,
       "pixels": {
         "different": 0,
         "total": 100000,
         "maxDelta": 0
       },
       "pixelsEqual": true,
-      "rendered": false,
+      "rendered": true,
       "errorsEqual": true,
       "deterministic": false,
       "equal": true
@@ -1009,7 +998,7 @@
     {
       "name": "webgl_animation_skinning_blending",
       "upstream": {
-        "seconds": 3.09,
+        "seconds": 3.11,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1025,9 +1014,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.07,
+        "seconds": 3.23,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1038,7 +1027,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 578,
         "frameHash": "1a233d03",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1060,7 +1049,7 @@
     {
       "name": "webgl_animation_skinning_morph",
       "upstream": {
-        "seconds": 3.08,
+        "seconds": 3.15,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1076,9 +1065,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.11,
+        "seconds": 3.21,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1089,7 +1078,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 955,
         "frameHash": "f0a049c9",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1111,7 +1100,7 @@
     {
       "name": "webgl_morphtargets",
       "upstream": {
-        "seconds": 2.67,
+        "seconds": 2.68,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1127,9 +1116,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.69,
+        "seconds": 2.72,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1140,7 +1129,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 126,
         "frameHash": "361e8609",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1162,7 +1151,7 @@
     {
       "name": "webgl_morphtargets_horse",
       "upstream": {
-        "seconds": 2.67,
+        "seconds": 2.68,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1178,9 +1167,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.69,
+        "seconds": 2.71,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1191,7 +1180,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 140,
         "frameHash": "4c53bdf7",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1213,7 +1202,7 @@
     {
       "name": "webgl_instancing_dynamic",
       "upstream": {
-        "seconds": 2.81,
+        "seconds": 2.84,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1229,9 +1218,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.8,
+        "seconds": 2.84,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1242,7 +1231,7 @@
         "setupHash": "6aec551e",
         "frameCalls": 153,
         "frameHash": "45db86ed",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1264,7 +1253,7 @@
     {
       "name": "webgl_instancing_raycast",
       "upstream": {
-        "seconds": 2.73,
+        "seconds": 2.74,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1280,9 +1269,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.75,
+        "seconds": 2.77,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1293,7 +1282,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 116,
         "frameHash": "8b718734",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1315,7 +1304,7 @@
     {
       "name": "webgl_instancing_performance",
       "upstream": {
-        "seconds": 2.87,
+        "seconds": 3.02,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1331,9 +1320,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.89,
+        "seconds": 2.93,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1344,7 +1333,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 82,
         "frameHash": "a358dc2d",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1366,7 +1355,7 @@
     {
       "name": "webgl_postprocessing",
       "upstream": {
-        "seconds": 2.76,
+        "seconds": 2.79,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1382,9 +1371,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.78,
+        "seconds": 2.79,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1395,7 +1384,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 585,
         "frameHash": "ac139ac2",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1417,13 +1406,11 @@
     {
       "name": "webgl_postprocessing_unreal_bloom",
       "upstream": {
-        "seconds": 3.33,
+        "seconds": 3.32,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
-        "errors": [
-          "request failed: /upstream/examples/models/gltf/PrimaryIonDrive.glb net::ERR_ABORTED"
-        ],
+        "errors": [],
         "warnings": 0,
         "png": "e71a6b40d475fa15640a94454f4667712a3d439e4e3f5fb212e49ffbfc05fb61",
         "programs": 22,
@@ -1435,9 +1422,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.31,
+        "seconds": 3.34,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1448,7 +1435,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 1102,
         "frameHash": "f1d29289",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1462,7 +1449,7 @@
         "maxDelta": 0
       },
       "pixelsEqual": true,
-      "rendered": false,
+      "rendered": true,
       "errorsEqual": true,
       "deterministic": true,
       "equal": true
@@ -1486,9 +1473,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.1,
+        "seconds": 3.14,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1499,7 +1486,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 750,
         "frameHash": "365408d4",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1521,7 +1508,7 @@
     {
       "name": "webgl_loader_gltf",
       "upstream": {
-        "seconds": 4.18,
+        "seconds": 4.17,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1537,25 +1524,25 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.81,
+        "seconds": 3.74,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 1,
         "png": "7dafed5561e365b583163bcb03bddf9130c18db2e7359890835712db06ba14c4",
         "programs": 12,
-        "programsHash": "d53d2cfe624a13cedae58f9c0d3a163cfaac27ce0123de1015166ba9e654d5e4",
+        "programsHash": "8245ddcb8a772797eb0dc151d4fc572e5633df833b0e395fb47c36722208ec27",
         "setupCalls": 1204,
-        "setupHash": "8ed60f3c",
+        "setupHash": "e3ccc279",
         "frameCalls": 212,
         "frameHash": "4e168203",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
-      "programsEqual": true,
-      "firstShaderDiff": null,
-      "programSetEqual": true,
-      "setupEqual": true,
+      "programsEqual": false,
+      "firstShaderDiff": 0,
+      "programSetEqual": false,
+      "setupEqual": false,
       "frameEqual": true,
       "firstCallDiff": null,
       "pixels": {
@@ -1567,16 +1554,18 @@
       "rendered": true,
       "errorsEqual": true,
       "deterministic": true,
-      "equal": true
+      "equal": false
     },
     {
       "name": "webgl_loader_obj",
       "upstream": {
-        "seconds": 2.72,
+        "seconds": 2.6,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
-        "errors": [],
+        "errors": [
+          "request failed: /upstream/examples/models/obj/male02/male02.obj net::ERR_ABORTED"
+        ],
         "warnings": 0,
         "png": "bff6c7f72cd398410a4b21fa0107c3b6abe7fc8a93cdc2edc5fa843c42c35384",
         "programs": 2,
@@ -1588,9 +1577,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.73,
+        "seconds": 2.61,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [
           "request failed: /threelil/examples/models/obj/male02/male02.obj net::ERR_ABORTED"
@@ -1603,7 +1592,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 430,
         "frameHash": "78ba6faa",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1617,7 +1606,7 @@
         "maxDelta": 0
       },
       "pixelsEqual": true,
-      "rendered": true,
+      "rendered": false,
       "errorsEqual": true,
       "deterministic": true,
       "equal": true
@@ -1643,7 +1632,7 @@
       "threelil": {
         "seconds": 2.72,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1654,7 +1643,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 141,
         "frameHash": "fbe29044",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1676,7 +1665,7 @@
     {
       "name": "webgl_points_billboards",
       "upstream": {
-        "seconds": 2.69,
+        "seconds": 2.67,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1692,9 +1681,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.36,
+        "seconds": 2.71,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1705,7 +1694,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 90,
         "frameHash": "52bb319d",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1727,7 +1716,7 @@
     {
       "name": "webgl_buffergeometry_points",
       "upstream": {
-        "seconds": 2.82,
+        "seconds": 2.83,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1743,9 +1732,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.9,
+        "seconds": 2.87,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1756,7 +1745,7 @@
         "setupHash": "18ba7406",
         "frameCalls": 2,
         "frameHash": "d3e8fab1",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1778,7 +1767,7 @@
     {
       "name": "webgl_lines_fat",
       "upstream": {
-        "seconds": 2.7,
+        "seconds": 2.69,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1796,7 +1785,7 @@
       "threelil": {
         "seconds": 2.7,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1807,7 +1796,7 @@
         "setupHash": "ba01969a",
         "frameCalls": 112,
         "frameHash": "18463622",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1829,7 +1818,7 @@
     {
       "name": "webgl_buffergeometry_lines",
       "upstream": {
-        "seconds": 2.66,
+        "seconds": 2.67,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1845,9 +1834,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.69,
+        "seconds": 2.71,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1858,7 +1847,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 89,
         "frameHash": "9dfb68b2",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1880,7 +1869,7 @@
     {
       "name": "webgl_sprites",
       "upstream": {
-        "seconds": 2.68,
+        "seconds": 2.59,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1896,9 +1885,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.78,
+        "seconds": 2.72,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1909,7 +1898,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 1196,
         "frameHash": "4ce4731e",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1931,7 +1920,7 @@
     {
       "name": "webgl_rtt",
       "upstream": {
-        "seconds": 2.9,
+        "seconds": 2.79,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -1947,9 +1936,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.82,
+        "seconds": 2.84,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -1960,7 +1949,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 324,
         "frameHash": "4df2c617",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -1982,7 +1971,7 @@
     {
       "name": "webgl_framebuffer_texture",
       "upstream": {
-        "seconds": 2.85,
+        "seconds": 2.84,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -2000,7 +1989,7 @@
       "threelil": {
         "seconds": 2.76,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -2011,7 +2000,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 147,
         "frameHash": "802d56d7",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -2033,7 +2022,7 @@
     {
       "name": "webgl_materials_envmaps",
       "upstream": {
-        "seconds": 2.86,
+        "seconds": 2.87,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -2049,9 +2038,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.85,
+        "seconds": 2.86,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -2062,7 +2051,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 165,
         "frameHash": "8150feed",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -2084,7 +2073,7 @@
     {
       "name": "webgl_materials_envmaps_exr",
       "upstream": {
-        "seconds": 2.9,
+        "seconds": 2.97,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -2100,27 +2089,31 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 2.91,
+        "seconds": 2.97,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
         "png": "de499b45132a3ab5ca3ee92f6fc7838d7bbd0d7bdd35e3fdd9a3d10f2890db7e",
         "programs": 14,
-        "programsHash": "6c6b56b04e80a9640cfece5274e40939535f79ee9c8f30601dcd4f3e77b96815",
+        "programsHash": "012750902d702eaa297064f5a5527517c3f3259edda540541f8acadb35bdf80f",
         "setupCalls": 1508,
         "setupHash": "8ebbe34c",
         "frameCalls": 343,
-        "frameHash": "833f7bad",
-        "libraryInitRandomCalls": 52
+        "frameHash": "8728cc70",
+        "libraryInitRandomCalls": 48
       },
-      "programsEqual": true,
-      "firstShaderDiff": null,
-      "programSetEqual": true,
+      "programsEqual": false,
+      "firstShaderDiff": 8,
+      "programSetEqual": false,
       "setupEqual": true,
-      "frameEqual": true,
-      "firstCallDiff": null,
+      "frameEqual": false,
+      "firstCallDiff": {
+        "index": 100,
+        "upstream": "shaderSource(Shader#9,str(2209)#d15de934)",
+        "other": "shaderSource(Shader#9,str(2166)#5a9862e7)"
+      },
       "pixels": {
         "different": 0,
         "total": 100000,
@@ -2130,12 +2123,12 @@
       "rendered": true,
       "errorsEqual": true,
       "deterministic": true,
-      "equal": true
+      "equal": false
     },
     {
       "name": "webgl_pmrem_cubemap",
       "upstream": {
-        "seconds": 3.27,
+        "seconds": 3.31,
         "timeout": false,
         "shims": 0,
         "artifactLoads": 0,
@@ -2151,9 +2144,9 @@
         "libraryInitRandomCalls": 80
       },
       "threelil": {
-        "seconds": 3.2,
+        "seconds": 3.29,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -2164,7 +2157,7 @@
         "setupHash": "5b21ffa5",
         "frameCalls": 303,
         "frameHash": "3a951bd5",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,
@@ -2204,7 +2197,7 @@
       "threelil": {
         "seconds": 2.72,
         "timeout": false,
-        "shims": 161,
+        "shims": 173,
         "artifactLoads": 1,
         "errors": [],
         "warnings": 0,
@@ -2215,7 +2208,7 @@
         "setupHash": "187aacf9",
         "frameCalls": 2213,
         "frameHash": "1922befe",
-        "libraryInitRandomCalls": 52
+        "libraryInitRandomCalls": 48
       },
       "programsEqual": true,
       "firstShaderDiff": null,

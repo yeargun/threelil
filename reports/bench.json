@@ -1,18 +1,18 @@
 {
- "generatedAt": "2026-11-28T23:49:03.969Z",
- "commit": "f39996c7d103d534c19a1a36d77abfe9a164af1c",
- "distSha256": "888f4d9a0ed43b5a62331145ead4e862e216cc9cf88f4e856c0acea71279c3c4",
+ "generatedAt": "2026-11-29T02:31:45.003Z",
+ "commit": "a300b3e2306ba9e56d97d54af5407b2e79c2249e",
+ "distSha256": "59feb974eec5bab4017ebf4d94ea3961720d76cb2dae0ed9c16ec1be1cb2682d",
  "node": "v26.13.0",
  "machine": "Apple M3 Pro, 12 cores",
  "world": "open (threelil public build used from JavaScript); closed world joins with the examples/ apps",
  "summary": {
-  "nodeWorkloads": 164,
-  "nodeWins": 113,
-  "nodeGeomeanRatio": 0.802,
+  "nodeWorkloads": 173,
+  "nodeWins": 121,
+  "nodeGeomeanRatio": 0.804,
   "checksumsEqual": true,
   "browserScenes": 6,
-  "browserWins": 5,
-  "browserGeomeanFrameRatio": 0.982
+  "browserWins": 1,
+  "browserGeomeanFrameRatio": 1.014
  },
  "suites": [
   {
@@ -23,79 +23,79 @@
    "rows": [
     {
      "workload": "AnimationClip.parse (200 tracks)",
-     "upstreamMs": 0.1846,
-     "threelilMs": 0.1886,
-     "ratio": 1.021,
+     "upstreamMs": 0.1776,
+     "threelilMs": 0.1771,
+     "ratio": 0.997,
      "sameChecksum": true
     },
     {
      "workload": "AnimationClip.toJSON (200 tracks)",
-     "upstreamMs": 3.14,
-     "threelilMs": 3.1221,
-     "ratio": 0.994,
-     "sameChecksum": true
-    },
-    {
-     "workload": "AnimationClip.clone",
-     "upstreamMs": 0.086,
-     "threelilMs": 0.0857,
+     "upstreamMs": 3.0168,
+     "threelilMs": 3.0041,
      "ratio": 0.996,
      "sameChecksum": true
     },
     {
+     "workload": "AnimationClip.clone",
+     "upstreamMs": 0.0879,
+     "threelilMs": 0.0893,
+     "ratio": 1.015,
+     "sameChecksum": true
+    },
+    {
      "workload": "AnimationUtils.subclip",
-     "upstreamMs": 0.3734,
-     "threelilMs": 0.2934,
-     "ratio": 0.786,
+     "upstreamMs": 0.3854,
+     "threelilMs": 0.2967,
+     "ratio": 0.77,
      "sameChecksum": true
     },
     {
      "workload": "AnimationUtils.makeClipAdditive",
-     "upstreamMs": 0.2692,
-     "threelilMs": 0.271,
-     "ratio": 1.007,
+     "upstreamMs": 0.2501,
+     "threelilMs": 0.2548,
+     "ratio": 1.019,
      "sameChecksum": true
     },
     {
      "workload": "AnimationClip.optimize",
-     "upstreamMs": 0.308,
-     "threelilMs": 0.3102,
-     "ratio": 1.007,
+     "upstreamMs": 0.2845,
+     "threelilMs": 0.2649,
+     "ratio": 0.931,
      "sameChecksum": true
     },
     {
      "workload": "mixer core: 1k PropertyMixers x 10 frames",
-     "upstreamMs": 1.1111,
-     "threelilMs": 1.0381,
-     "ratio": 0.934,
+     "upstreamMs": 1.0432,
+     "threelilMs": 1.0121,
+     "ratio": 0.97,
      "sameChecksum": true
     },
     {
      "workload": "PropertyBinding create + bind (1k)",
-     "upstreamMs": 0.3033,
-     "threelilMs": 0.2829,
-     "ratio": 0.933,
+     "upstreamMs": 0.277,
+     "threelilMs": 0.2657,
+     "ratio": 0.96,
      "sameChecksum": true
     },
     {
      "workload": "AnimationMixer.update: 1k actions x 4 frames",
-     "upstreamMs": 15.1607,
-     "threelilMs": 13.5021,
-     "ratio": 0.891,
+     "upstreamMs": 14.383,
+     "threelilMs": 12.6845,
+     "ratio": 0.882,
      "sameChecksum": true
     },
     {
      "workload": "AnimationMixer setup: 100 chars x 5 clipAction + play + uncacheRoot",
-     "upstreamMs": 8.7818,
-     "threelilMs": 8.16,
-     "ratio": 0.929,
+     "upstreamMs": 8.1385,
+     "threelilMs": 7.5095,
+     "ratio": 0.923,
      "sameChecksum": true
     },
     {
      "workload": "tracks construct + validate",
-     "upstreamMs": 0.9532,
-     "threelilMs": 1.1404,
-     "ratio": 1.196,
+     "upstreamMs": 0.8101,
+     "threelilMs": 0.8157,
+     "ratio": 1.007,
      "sameChecksum": true
     }
    ]
@@ -108,72 +108,72 @@
    "rows": [
     {
      "workload": "BA getX/getY/getZ",
-     "upstreamMs": 0.0913,
-     "threelilMs": 0.0904,
-     "ratio": 0.989,
+     "upstreamMs": 0.0809,
+     "threelilMs": 0.0805,
+     "ratio": 0.994,
      "sameChecksum": true
     },
     {
      "workload": "BA setXYZ",
-     "upstreamMs": 0.0939,
-     "threelilMs": 0.095,
-     "ratio": 1.011,
+     "upstreamMs": 0.0867,
+     "threelilMs": 0.0863,
+     "ratio": 0.996,
      "sameChecksum": true
     },
     {
      "workload": "BA applyMatrix4",
-     "upstreamMs": 0.0224,
-     "threelilMs": 0.0243,
-     "ratio": 1.086,
+     "upstreamMs": 0.0208,
+     "threelilMs": 0.0208,
+     "ratio": 1.003,
      "sameChecksum": true
     },
     {
      "workload": "BA applyNormalMatrix",
-     "upstreamMs": 0.0254,
-     "threelilMs": 0.0247,
-     "ratio": 0.975,
+     "upstreamMs": 0.024,
+     "threelilMs": 0.0203,
+     "ratio": 0.845,
      "sameChecksum": true
     },
     {
      "workload": "BA normalized Int16 get/set",
-     "upstreamMs": 0.1448,
-     "threelilMs": 0.1446,
-     "ratio": 0.998,
+     "upstreamMs": 0.1459,
+     "threelilMs": 0.145,
+     "ratio": 0.994,
      "sameChecksum": true
     },
     {
      "workload": "Float16 get/set",
-     "upstreamMs": 0.2486,
-     "threelilMs": 0.2407,
-     "ratio": 0.968,
+     "upstreamMs": 0.2442,
+     "threelilMs": 0.2414,
+     "ratio": 0.989,
      "sameChecksum": true
     },
     {
      "workload": "Float16 applyMatrix4",
-     "upstreamMs": 0.08,
-     "threelilMs": 0.0843,
-     "ratio": 1.053,
+     "upstreamMs": 0.0782,
+     "threelilMs": 0.0808,
+     "ratio": 1.033,
      "sameChecksum": true
     },
     {
      "workload": "Vector3 fromBufferAttribute",
-     "upstreamMs": 0.1285,
-     "threelilMs": 0.1196,
-     "ratio": 0.931,
+     "upstreamMs": 0.0984,
+     "threelilMs": 0.1092,
+     "ratio": 1.11,
      "sameChecksum": true
     },
     {
      "workload": "DataUtils toHalf/fromHalf",
-     "upstreamMs": 0.0879,
-     "threelilMs": 0.0788,
-     "ratio": 0.897,
+     "upstreamMs": 0.0798,
+     "threelilMs": 0.0729,
+     "ratio": 0.913,
      "sameChecksum": true
     },
     {
      "workload": "BA construct+clone",
-     "upstreamMs": 0.1785,
-     "threelilMs": 0.1771,
-     "ratio": 0.992,
+     "upstreamMs": 0.1588,
+     "threelilMs": 0.1584,
+     "ratio": 0.998,
      "sameChecksum": true
     }
    ]
@@ -186,30 +186,30 @@
    "rows": [
     {
      "workload": "computeVertexNormals indexed",
-     "upstreamMs": 5.4302,
-     "threelilMs": 1.1929,
-     "ratio": 0.22,
+     "upstreamMs": 5.1253,
+     "threelilMs": 1.1461,
+     "ratio": 0.224,
      "sameChecksum": true
     },
     {
      "workload": "computeVertexNormals non-indexed",
-     "upstreamMs": 4.1512,
-     "threelilMs": 1.6723,
-     "ratio": 0.403,
+     "upstreamMs": 3.0797,
+     "threelilMs": 1.4951,
+     "ratio": 0.485,
      "sameChecksum": true
     },
     {
      "workload": "computeBoundingSphere",
-     "upstreamMs": 2.0181,
-     "threelilMs": 0.7534,
-     "ratio": 0.373,
+     "upstreamMs": 1.7845,
+     "threelilMs": 0.6911,
+     "ratio": 0.387,
      "sameChecksum": true
     },
     {
      "workload": "computeBoundingBox",
-     "upstreamMs": 1.189,
-     "threelilMs": 0.3577,
-     "ratio": 0.301,
+     "upstreamMs": 1.0428,
+     "threelilMs": 0.3318,
+     "ratio": 0.318,
      "sameChecksum": true
     }
    ]
@@ -222,324 +222,373 @@
    "rows": [
     {
      "workload": "triangulate 40-gon x100",
-     "upstreamMs": 0.3565,
-     "threelilMs": 0.2653,
-     "ratio": 0.744,
+     "upstreamMs": 0.3111,
+     "threelilMs": 0.2325,
+     "ratio": 0.747,
      "sameChecksum": true
     },
     {
      "workload": "triangulate 2000-pt star (hashed)",
-     "upstreamMs": 1.2154,
-     "threelilMs": 1.0626,
-     "ratio": 0.874,
+     "upstreamMs": 0.9077,
+     "threelilMs": 0.8366,
+     "ratio": 0.922,
      "sameChecksum": true
     },
     {
      "workload": "triangulate 600 pts + 24 holes",
-     "upstreamMs": 1.405,
-     "threelilMs": 1.2584,
-     "ratio": 0.896,
+     "upstreamMs": 1.0703,
+     "threelilMs": 1.09,
+     "ratio": 1.018,
      "sameChecksum": true
     },
     {
      "workload": "ShapeUtils.area/isClockWise 1000 pts x50",
-     "upstreamMs": 0.1424,
-     "threelilMs": 0.1466,
-     "ratio": 1.03,
+     "upstreamMs": 0.1288,
+     "threelilMs": 0.1297,
+     "ratio": 1.008,
      "sameChecksum": true
     },
     {
      "workload": "DataUtils.toHalfFloat x10k",
-     "upstreamMs": 0.034,
-     "threelilMs": 0.0344,
-     "ratio": 1.012,
+     "upstreamMs": 0.0344,
+     "threelilMs": 0.0331,
+     "ratio": 0.961,
      "sameChecksum": true
     },
     {
      "workload": "DataUtils.fromHalfFloat x10k",
      "upstreamMs": 0.0087,
-     "threelilMs": 0.0079,
-     "ratio": 0.902,
+     "threelilMs": 0.0076,
+     "ratio": 0.877,
      "sameChecksum": true
     },
     {
      "workload": "CatmullRomCurve3 getSpacedPoints(500) centripetal",
-     "upstreamMs": 0.1281,
-     "threelilMs": 0.0958,
-     "ratio": 0.748,
+     "upstreamMs": 0.1261,
+     "threelilMs": 0.0926,
+     "ratio": 0.735,
      "sameChecksum": true
     },
     {
      "workload": "CatmullRomCurve3 computeFrenetFrames(200, closed)",
-     "upstreamMs": 0.0757,
-     "threelilMs": 0.0518,
-     "ratio": 0.684,
+     "upstreamMs": 0.0756,
+     "threelilMs": 0.0504,
+     "ratio": 0.667,
      "sameChecksum": true
     },
     {
      "workload": "CubicBezierCurve3 getPoints(2000) + getLength",
      "upstreamMs": 0.0224,
-     "threelilMs": 0.0198,
-     "ratio": 0.882,
+     "threelilMs": 0.0197,
+     "ratio": 0.877,
      "sameChecksum": true
     },
     {
      "workload": "EllipseCurve getPoints(1000)",
-     "upstreamMs": 0.0186,
-     "threelilMs": 0.0184,
-     "ratio": 0.988,
+     "upstreamMs": 0.0187,
+     "threelilMs": 0.0185,
+     "ratio": 0.992,
      "sameChecksum": true
     },
     {
      "workload": "LineCurve getPoints(1000)",
      "upstreamMs": 0.0069,
      "threelilMs": 0.006,
-     "ratio": 0.87,
+     "ratio": 0.864,
      "sameChecksum": true
     },
     {
      "workload": "SplineCurve getSpacedPoints(500)",
-     "upstreamMs": 0.0331,
-     "threelilMs": 0.0318,
-     "ratio": 0.959,
+     "upstreamMs": 0.034,
+     "threelilMs": 0.0328,
+     "ratio": 0.966,
      "sameChecksum": true
     },
     {
      "workload": "Shape glyph build + extractPoints(12)",
-     "upstreamMs": 0.0828,
-     "threelilMs": 0.0823,
-     "ratio": 0.994,
+     "upstreamMs": 0.0837,
+     "threelilMs": 0.0861,
+     "ratio": 1.028,
      "sameChecksum": true
     },
     {
      "workload": "Path getSpacedPoints(400) mixed curves",
-     "upstreamMs": 0.0813,
-     "threelilMs": 0.073,
-     "ratio": 0.898,
+     "upstreamMs": 0.0811,
+     "threelilMs": 0.0735,
+     "ratio": 0.906,
      "sameChecksum": true
     },
     {
      "workload": "ShapePath.toShapes 120 sub-paths (nested)",
-     "upstreamMs": 0.0963,
-     "threelilMs": 0.0992,
-     "ratio": 1.031,
+     "upstreamMs": 0.0965,
+     "threelilMs": 0.1009,
+     "ratio": 1.045,
      "sameChecksum": true
     },
     {
      "workload": "PlaneGeometry(1, 1, 200, 200)",
-     "upstreamMs": 1.1384,
-     "threelilMs": 0.4592,
-     "ratio": 0.403,
+     "upstreamMs": 1.0929,
+     "threelilMs": 0.4505,
+     "ratio": 0.412,
      "sameChecksum": true
     },
     {
      "workload": "BoxGeometry(1, 1, 1, 10, 10, 10) x20",
-     "upstreamMs": 1.4383,
-     "threelilMs": 0.1899,
-     "ratio": 0.132,
+     "upstreamMs": 1.4179,
+     "threelilMs": 0.1885,
+     "ratio": 0.133,
      "sameChecksum": true
     },
     {
      "workload": "SphereGeometry(1, 128, 64)",
-     "upstreamMs": 0.4422,
-     "threelilMs": 0.2586,
-     "ratio": 0.585,
-     "sameChecksum": true
-    },
-    {
-     "workload": "SphereGeometry() default x20",
-     "upstreamMs": 0.6789,
-     "threelilMs": 0.3722,
-     "ratio": 0.548,
-     "sameChecksum": true
-    },
-    {
-     "workload": "CircleGeometry(1, 64) x50",
-     "upstreamMs": 0.1969,
-     "threelilMs": 0.1449,
-     "ratio": 0.736,
-     "sameChecksum": true
-    },
-    {
-     "workload": "RingGeometry(0.5, 1, 128, 32)",
-     "upstreamMs": 0.2208,
-     "threelilMs": 0.1219,
-     "ratio": 0.552,
-     "sameChecksum": true
-    },
-    {
-     "workload": "CylinderGeometry(1, 0.5, 2, 128, 64)",
-     "upstreamMs": 0.6187,
-     "threelilMs": 0.2601,
-     "ratio": 0.42,
-     "sameChecksum": true
-    },
-    {
-     "workload": "ConeGeometry() default x20",
-     "upstreamMs": 0.1396,
-     "threelilMs": 0.0766,
-     "ratio": 0.548,
-     "sameChecksum": true
-    },
-    {
-     "workload": "TorusGeometry(1, 0.4, 64, 256)",
-     "upstreamMs": 0.8034,
-     "threelilMs": 0.5102,
-     "ratio": 0.635,
-     "sameChecksum": true
-    },
-    {
-     "workload": "TorusKnotGeometry(1, 0.4, 512, 32)",
-     "upstreamMs": 0.9937,
-     "threelilMs": 0.5891,
-     "ratio": 0.593,
-     "sameChecksum": true
-    },
-    {
-     "workload": "LatheGeometry(32-point profile, 256)",
-     "upstreamMs": 0.2951,
-     "threelilMs": 0.1126,
-     "ratio": 0.382,
-     "sameChecksum": true
-    },
-    {
-     "workload": "CapsuleGeometry(1, 2, 32, 128, 8)",
-     "upstreamMs": 0.4992,
-     "threelilMs": 0.295,
+     "upstreamMs": 0.446,
+     "threelilMs": 0.2638,
      "ratio": 0.591,
      "sameChecksum": true
     },
     {
+     "workload": "SphereGeometry() default x20",
+     "upstreamMs": 0.6699,
+     "threelilMs": 0.3786,
+     "ratio": 0.565,
+     "sameChecksum": true
+    },
+    {
+     "workload": "CircleGeometry(1, 64) x50",
+     "upstreamMs": 0.1928,
+     "threelilMs": 0.1426,
+     "ratio": 0.74,
+     "sameChecksum": true
+    },
+    {
+     "workload": "RingGeometry(0.5, 1, 128, 32)",
+     "upstreamMs": 0.2166,
+     "threelilMs": 0.1204,
+     "ratio": 0.556,
+     "sameChecksum": true
+    },
+    {
+     "workload": "CylinderGeometry(1, 0.5, 2, 128, 64)",
+     "upstreamMs": 0.6302,
+     "threelilMs": 0.2685,
+     "ratio": 0.426,
+     "sameChecksum": true
+    },
+    {
+     "workload": "ConeGeometry() default x20",
+     "upstreamMs": 0.1457,
+     "threelilMs": 0.0778,
+     "ratio": 0.534,
+     "sameChecksum": true
+    },
+    {
+     "workload": "TorusGeometry(1, 0.4, 64, 256)",
+     "upstreamMs": 0.815,
+     "threelilMs": 0.521,
+     "ratio": 0.639,
+     "sameChecksum": true
+    },
+    {
+     "workload": "TorusKnotGeometry(1, 0.4, 512, 32)",
+     "upstreamMs": 0.9909,
+     "threelilMs": 0.5838,
+     "ratio": 0.589,
+     "sameChecksum": true
+    },
+    {
+     "workload": "LatheGeometry(32-point profile, 256)",
+     "upstreamMs": 0.266,
+     "threelilMs": 0.1073,
+     "ratio": 0.403,
+     "sameChecksum": true
+    },
+    {
+     "workload": "CapsuleGeometry(1, 2, 32, 128, 8)",
+     "upstreamMs": 0.479,
+     "threelilMs": 0.2877,
+     "ratio": 0.601,
+     "sameChecksum": true
+    },
+    {
      "workload": "CapsuleGeometry() default x20",
-     "upstreamMs": 0.1313,
-     "threelilMs": 0.0865,
-     "ratio": 0.659,
+     "upstreamMs": 0.123,
+     "threelilMs": 0.084,
+     "ratio": 0.683,
      "sameChecksum": true
     },
     {
      "workload": "IcosahedronGeometry(1, 0) x50",
-     "upstreamMs": 0.2903,
-     "threelilMs": 0.1863,
-     "ratio": 0.642,
+     "upstreamMs": 0.2791,
+     "threelilMs": 0.1785,
+     "ratio": 0.64,
      "sameChecksum": true
     },
     {
      "workload": "IcosahedronGeometry(1, 16)",
-     "upstreamMs": 1.1077,
-     "threelilMs": 0.6538,
-     "ratio": 0.59,
+     "upstreamMs": 1.0608,
+     "threelilMs": 0.6213,
+     "ratio": 0.586,
      "sameChecksum": true
     },
     {
      "workload": "DodecahedronGeometry(2, 3)",
-     "upstreamMs": 0.1347,
-     "threelilMs": 0.0631,
-     "ratio": 0.469,
-     "sameChecksum": true
-    },
-    {
-     "workload": "EdgesGeometry(TorusKnot(1, 0.4, 256, 32))",
-     "upstreamMs": 16.6821,
-     "threelilMs": 8.0048,
-     "ratio": 0.48,
-     "sameChecksum": true
-    },
-    {
-     "workload": "EdgesGeometry(BoxGeometry) x50",
-     "upstreamMs": 1.5646,
-     "threelilMs": 0.6419,
-     "ratio": 0.41,
-     "sameChecksum": true
-    },
-    {
-     "workload": "WireframeGeometry(Sphere(1, 128, 64))",
-     "upstreamMs": 16.0279,
-     "threelilMs": 4.5782,
-     "ratio": 0.286,
-     "sameChecksum": true
-    },
-    {
-     "workload": "WireframeGeometry(non-indexed Icosahedron(1, 8))",
-     "upstreamMs": 1.6474,
-     "threelilMs": 1.0316,
-     "ratio": 0.626,
-     "sameChecksum": true
-    },
-    {
-     "workload": "TubeGeometry(CatmullRom 12 pts, 256, 0.3, 16)",
-     "upstreamMs": 0.5938,
-     "threelilMs": 0.2552,
-     "ratio": 0.43,
-     "sameChecksum": true
-    },
-    {
-     "workload": "TubeGeometry() default x20",
-     "upstreamMs": 1.6003,
-     "threelilMs": 0.7698,
+     "upstreamMs": 0.126,
+     "threelilMs": 0.0605,
      "ratio": 0.481,
      "sameChecksum": true
     },
     {
+     "workload": "EdgesGeometry(TorusKnot(1, 0.4, 256, 32))",
+     "upstreamMs": 14.2918,
+     "threelilMs": 6.1678,
+     "ratio": 0.432,
+     "sameChecksum": true
+    },
+    {
+     "workload": "EdgesGeometry(BoxGeometry) x50",
+     "upstreamMs": 1.5627,
+     "threelilMs": 0.6536,
+     "ratio": 0.418,
+     "sameChecksum": true
+    },
+    {
+     "workload": "WireframeGeometry(Sphere(1, 128, 64))",
+     "upstreamMs": 15.2558,
+     "threelilMs": 4.7348,
+     "ratio": 0.31,
+     "sameChecksum": true
+    },
+    {
+     "workload": "WireframeGeometry(non-indexed Icosahedron(1, 8))",
+     "upstreamMs": 1.4831,
+     "threelilMs": 0.9966,
+     "ratio": 0.672,
+     "sameChecksum": true
+    },
+    {
+     "workload": "TubeGeometry(CatmullRom 12 pts, 256, 0.3, 16)",
+     "upstreamMs": 0.5923,
+     "threelilMs": 0.2554,
+     "ratio": 0.431,
+     "sameChecksum": true
+    },
+    {
+     "workload": "TubeGeometry() default x20",
+     "upstreamMs": 1.4831,
+     "threelilMs": 0.726,
+     "ratio": 0.49,
+     "sameChecksum": true
+    },
+    {
      "workload": "ShapeGeometry(star 200 + 6 holes, 12)",
-     "upstreamMs": 0.1287,
-     "threelilMs": 0.1066,
-     "ratio": 0.828,
+     "upstreamMs": 0.1253,
+     "threelilMs": 0.1011,
+     "ratio": 0.807,
      "sameChecksum": true
     },
     {
      "workload": "ShapeGeometry() default x200",
-     "upstreamMs": 0.2755,
-     "threelilMs": 0.3084,
-     "ratio": 1.12,
+     "upstreamMs": 0.2736,
+     "threelilMs": 0.2496,
+     "ratio": 0.912,
      "sameChecksum": true
     },
     {
      "workload": "ExtrudeGeometry(heart, bevel 8, steps 4)",
-     "upstreamMs": 1.0279,
-     "threelilMs": 0.4058,
-     "ratio": 0.395,
+     "upstreamMs": 1.0264,
+     "threelilMs": 0.4139,
+     "ratio": 0.403,
      "sameChecksum": true
     },
     {
      "workload": "ExtrudeGeometry() default x20",
-     "upstreamMs": 0.2098,
-     "threelilMs": 0.1126,
-     "ratio": 0.537,
+     "upstreamMs": 0.2191,
+     "threelilMs": 0.118,
+     "ratio": 0.539,
      "sameChecksum": true
     },
     {
      "workload": "ExtrudeGeometry(star 40 along CatmullRom, 100 steps)",
-     "upstreamMs": 1.0591,
-     "threelilMs": 0.4245,
-     "ratio": 0.401,
+     "upstreamMs": 1.0746,
+     "threelilMs": 0.4298,
+     "ratio": 0.4,
      "sameChecksum": true
     },
     {
      "workload": "TextureUtils.getByteLength all formats x1k",
-     "upstreamMs": 0.3324,
-     "threelilMs": 0.1786,
-     "ratio": 0.537,
+     "upstreamMs": 0.3154,
+     "threelilMs": 0.1772,
+     "ratio": 0.562,
      "sameChecksum": true
     },
     {
      "workload": "TextureUtils contain/cover/fill x10k",
-     "upstreamMs": 0.0745,
-     "threelilMs": 0.0708,
-     "ratio": 0.951,
+     "upstreamMs": 0.0731,
+     "threelilMs": 0.0685,
+     "ratio": 0.938,
      "sameChecksum": true
     },
     {
      "workload": "ImageUtils.sRGBToLinear(256x256 RGBA bytes + float)",
-     "upstreamMs": 7.4854,
-     "threelilMs": 6.7723,
-     "ratio": 0.905,
+     "upstreamMs": 6.947,
+     "threelilMs": 6.3104,
+     "ratio": 0.908,
      "sameChecksum": true
     },
     {
      "workload": "Controls new + connect x10k",
      "upstreamMs": 0.0083,
-     "threelilMs": 0.0084,
-     "ratio": 1.006,
+     "threelilMs": 0.0083,
+     "ratio": 1,
+     "sameChecksum": true
+    },
+    {
+     "workload": "GridHelper(100, 100) x50",
+     "upstreamMs": 0.457,
+     "threelilMs": 0.1686,
+     "ratio": 0.369,
+     "sameChecksum": true
+    },
+    {
+     "workload": "PolarGridHelper(10, 16, 8, 64) x50",
+     "upstreamMs": 2.0127,
+     "threelilMs": 1.1017,
+     "ratio": 0.547,
+     "sameChecksum": true
+    },
+    {
+     "workload": "AxesHelper + Box3Helper + ArrowHelper x2000",
+     "upstreamMs": 20.9204,
+     "threelilMs": 20.9578,
+     "ratio": 1.002,
+     "sameChecksum": true
+    },
+    {
+     "workload": "SkeletonHelper 64 bones updateMatrixWorld x2000",
+     "upstreamMs": 10.5058,
+     "threelilMs": 5.6305,
+     "ratio": 0.536,
+     "sameChecksum": true
+    },
+    {
+     "workload": "CameraHelper update x5000",
+     "upstreamMs": 2.8315,
+     "threelilMs": 2.2434,
+     "ratio": 0.792,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BoxHelper update (mesh) x5000",
+     "upstreamMs": 1.0653,
+     "threelilMs": 0.6579,
+     "ratio": 0.618,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Light helpers new + update x1000",
+     "upstreamMs": 38.8571,
+     "threelilMs": 36.967,
+     "ratio": 0.951,
      "sameChecksum": true
     }
    ]
@@ -552,36 +601,36 @@
    "rows": [
     {
      "workload": "IBA getX/getY/getZ",
-     "upstreamMs": 0.0723,
-     "threelilMs": 0.0727,
-     "ratio": 1.006,
+     "upstreamMs": 0.073,
+     "threelilMs": 0.0729,
+     "ratio": 0.999,
      "sameChecksum": true
     },
     {
      "workload": "IBA setXYZ",
-     "upstreamMs": 0.0747,
-     "threelilMs": 0.0722,
-     "ratio": 0.966,
+     "upstreamMs": 0.0748,
+     "threelilMs": 0.0721,
+     "ratio": 0.964,
      "sameChecksum": true
     },
     {
      "workload": "IBA getX/setXYZ normalized Int16",
-     "upstreamMs": 0.0698,
-     "threelilMs": 0.0699,
-     "ratio": 1.001,
+     "upstreamMs": 0.0687,
+     "threelilMs": 0.0684,
+     "ratio": 0.996,
      "sameChecksum": true
     },
     {
      "workload": "IBA applyMatrix4",
-     "upstreamMs": 0.0451,
+     "upstreamMs": 0.0433,
      "threelilMs": 0.045,
-     "ratio": 0.998,
+     "ratio": 1.04,
      "sameChecksum": true
     },
     {
      "workload": "IBA transformDirection/normal",
-     "upstreamMs": 0.0518,
-     "threelilMs": 0.0482,
+     "upstreamMs": 0.0515,
+     "threelilMs": 0.0478,
      "ratio": 0.929,
      "sameChecksum": true
     }
@@ -595,100 +644,100 @@
    "rows": [
     {
      "workload": "LoaderUtils.resolveURL",
-     "upstreamMs": 0.6728,
-     "threelilMs": 0.6204,
-     "ratio": 0.922,
+     "upstreamMs": 0.6633,
+     "threelilMs": 0.6134,
+     "ratio": 0.925,
      "sameChecksum": true
     },
     {
      "workload": "LoaderUtils.extractUrlBase",
-     "upstreamMs": 0.3517,
-     "threelilMs": 0.3506,
-     "ratio": 0.997,
-     "sameChecksum": true
-    },
-    {
-     "workload": "Cache add/get/remove",
-     "upstreamMs": 14.0449,
-     "threelilMs": 13.9182,
-     "ratio": 0.991,
-     "sameChecksum": true
-    },
-    {
-     "workload": "LoadingManager items",
-     "upstreamMs": 0.2761,
-     "threelilMs": 0.2751,
-     "ratio": 0.996,
-     "sameChecksum": true
-    },
-    {
-     "workload": "Loader construct + setters",
-     "upstreamMs": 0.0441,
-     "threelilMs": 0.0456,
-     "ratio": 1.034,
-     "sameChecksum": true
-    },
-    {
-     "workload": "DataTextureLoader.createDataTexture",
-     "upstreamMs": 1.2016,
-     "threelilMs": 1.1878,
-     "ratio": 0.988,
-     "sameChecksum": true
-    },
-    {
-     "workload": "BufferGeometryLoader.parse 100k verts",
-     "upstreamMs": 0.5138,
-     "threelilMs": 0.5181,
-     "ratio": 1.008,
-     "sameChecksum": true
-    },
-    {
-     "workload": "BufferGeometryLoader.parse 2k small",
-     "upstreamMs": 2.6531,
-     "threelilMs": 2.7237,
-     "ratio": 1.027,
-     "sameChecksum": true
-    },
-    {
-     "workload": "MaterialLoader.parse 2k",
-     "upstreamMs": 6.1237,
-     "threelilMs": 5.1342,
-     "ratio": 0.838,
-     "sameChecksum": true
-    },
-    {
-     "workload": "ObjectLoader.parse 10k nodes",
-     "upstreamMs": 26.1576,
-     "threelilMs": 26.5361,
-     "ratio": 1.014,
-     "sameChecksum": true
-    },
-    {
-     "workload": "ObjectLoader.parse 100k nodes",
-     "upstreamMs": 284.6221,
-     "threelilMs": 284.1142,
+     "upstreamMs": 0.3519,
+     "threelilMs": 0.3511,
      "ratio": 0.998,
      "sameChecksum": true
     },
     {
+     "workload": "Cache add/get/remove",
+     "upstreamMs": 13.9234,
+     "threelilMs": 13.95,
+     "ratio": 1.002,
+     "sameChecksum": true
+    },
+    {
+     "workload": "LoadingManager items",
+     "upstreamMs": 0.2698,
+     "threelilMs": 0.2654,
+     "ratio": 0.984,
+     "sameChecksum": true
+    },
+    {
+     "workload": "Loader construct + setters",
+     "upstreamMs": 0.0424,
+     "threelilMs": 0.044,
+     "ratio": 1.038,
+     "sameChecksum": true
+    },
+    {
+     "workload": "DataTextureLoader.createDataTexture",
+     "upstreamMs": 1.1669,
+     "threelilMs": 1.1685,
+     "ratio": 1.001,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BufferGeometryLoader.parse 100k verts",
+     "upstreamMs": 0.5053,
+     "threelilMs": 0.5015,
+     "ratio": 0.992,
+     "sameChecksum": true
+    },
+    {
+     "workload": "BufferGeometryLoader.parse 2k small",
+     "upstreamMs": 2.5822,
+     "threelilMs": 2.5899,
+     "ratio": 1.003,
+     "sameChecksum": true
+    },
+    {
+     "workload": "MaterialLoader.parse 2k",
+     "upstreamMs": 5.754,
+     "threelilMs": 4.9046,
+     "ratio": 0.852,
+     "sameChecksum": true
+    },
+    {
+     "workload": "ObjectLoader.parse 10k nodes",
+     "upstreamMs": 26.4597,
+     "threelilMs": 26.3207,
+     "ratio": 0.995,
+     "sameChecksum": true
+    },
+    {
+     "workload": "ObjectLoader.parse 100k nodes",
+     "upstreamMs": 274.5037,
+     "threelilMs": 273.0423,
+     "ratio": 0.995,
+     "sameChecksum": true
+    },
+    {
      "workload": "ObjectLoader.parse 500 parametric geometries",
-     "upstreamMs": 14.845,
-     "threelilMs": 8.7011,
-     "ratio": 0.586,
+     "upstreamMs": 13.6818,
+     "threelilMs": 8.2803,
+     "ratio": 0.605,
      "sameChecksum": true
     },
     {
      "workload": "Audio: listener + 200 PositionalAudio updateMatrixWorld",
-     "upstreamMs": 0.3391,
-     "threelilMs": 0.3628,
-     "ratio": 1.07,
+     "upstreamMs": 0.3425,
+     "threelilMs": 0.3639,
+     "ratio": 1.062,
      "sameChecksum": true
     },
     {
      "workload": "Audio: construct + play/pause/stop 1k",
-     "upstreamMs": 1.3508,
-     "threelilMs": 1.3892,
-     "ratio": 1.028,
+     "upstreamMs": 1.3359,
+     "threelilMs": 1.3856,
+     "ratio": 1.037,
      "sameChecksum": true
     }
    ]
@@ -701,65 +750,65 @@
    "rows": [
     {
      "workload": "MeshBasicMaterial construct",
-     "upstreamMs": 0.3602,
-     "threelilMs": 0.3372,
-     "ratio": 0.936,
+     "upstreamMs": 0.3569,
+     "threelilMs": 0.3277,
+     "ratio": 0.918,
      "sameChecksum": true
     },
     {
      "workload": "MeshStandardMaterial construct+params",
-     "upstreamMs": 0.49,
-     "threelilMs": 0.4594,
-     "ratio": 0.937,
+     "upstreamMs": 0.4896,
+     "threelilMs": 0.4734,
+     "ratio": 0.967,
      "sameChecksum": true
     },
     {
      "workload": "MeshPhysicalMaterial construct",
-     "upstreamMs": 1.0838,
-     "threelilMs": 0.2653,
-     "ratio": 0.245,
+     "upstreamMs": 1.1056,
+     "threelilMs": 0.2661,
+     "ratio": 0.241,
      "sameChecksum": true
     },
     {
      "workload": "MeshStandardMaterial clone",
-     "upstreamMs": 0.2608,
-     "threelilMs": 0.2551,
-     "ratio": 0.978,
+     "upstreamMs": 0.2544,
+     "threelilMs": 0.2522,
+     "ratio": 0.991,
      "sameChecksum": true
     },
     {
      "workload": "Material per-frame fields",
-     "upstreamMs": 0.0622,
-     "threelilMs": 0.0623,
-     "ratio": 1.001,
+     "upstreamMs": 0.0619,
+     "threelilMs": 0.0621,
+     "ratio": 1.003,
      "sameChecksum": true
     },
     {
      "workload": "MeshPhysicalMaterial clearcoat set",
-     "upstreamMs": 0.9369,
-     "threelilMs": 0.0514,
-     "ratio": 0.055,
+     "upstreamMs": 0.9816,
+     "threelilMs": 0.0519,
+     "ratio": 0.053,
      "sameChecksum": true
     },
     {
      "workload": "Material setValues",
-     "upstreamMs": 0.7187,
-     "threelilMs": 0.7418,
-     "ratio": 1.032,
+     "upstreamMs": 0.7274,
+     "threelilMs": 0.7379,
+     "ratio": 1.014,
      "sameChecksum": true
     },
     {
      "workload": "MeshPhysicalMaterial toJSON",
-     "upstreamMs": 0.5181,
-     "threelilMs": 0.247,
-     "ratio": 0.477,
+     "upstreamMs": 0.5177,
+     "threelilMs": 0.2423,
+     "ratio": 0.468,
      "sameChecksum": true
     },
     {
      "workload": "MeshStandardMaterial fromJSON",
-     "upstreamMs": 0.1718,
-     "threelilMs": 0.1533,
-     "ratio": 0.892,
+     "upstreamMs": 0.1686,
+     "threelilMs": 0.1521,
+     "ratio": 0.902,
      "sameChecksum": true
     }
    ]
@@ -773,113 +822,113 @@
     {
      "workload": "Vector3 add/scale/dot",
      "upstreamMs": 0.0635,
-     "threelilMs": 0.0726,
-     "ratio": 1.143,
+     "threelilMs": 0.0734,
+     "ratio": 1.157,
      "sameChecksum": true
     },
     {
      "workload": "Vector3 applyMatrix4/normalize",
-     "upstreamMs": 0.162,
-     "threelilMs": 0.1437,
-     "ratio": 0.887,
+     "upstreamMs": 0.166,
+     "threelilMs": 0.1425,
+     "ratio": 0.858,
      "sameChecksum": true
     },
     {
      "workload": "Vector3 applyQuaternion",
-     "upstreamMs": 0.0549,
-     "threelilMs": 0.0614,
-     "ratio": 1.117,
+     "upstreamMs": 0.058,
+     "threelilMs": 0.0617,
+     "ratio": 1.063,
      "sameChecksum": true
     },
     {
      "workload": "Matrix4 multiply",
-     "upstreamMs": 0.3045,
-     "threelilMs": 0.307,
-     "ratio": 1.008,
+     "upstreamMs": 0.3053,
+     "threelilMs": 0.308,
+     "ratio": 1.009,
      "sameChecksum": true
     },
     {
      "workload": "Matrix4 compose/decompose",
-     "upstreamMs": 0.3834,
-     "threelilMs": 0.3894,
-     "ratio": 1.015,
+     "upstreamMs": 0.3851,
+     "threelilMs": 0.3901,
+     "ratio": 1.013,
      "sameChecksum": true
     },
     {
      "workload": "Matrix4 invert/determinant",
-     "upstreamMs": 0.3777,
-     "threelilMs": 0.3847,
-     "ratio": 1.019,
+     "upstreamMs": 0.374,
+     "threelilMs": 0.3822,
+     "ratio": 1.022,
      "sameChecksum": true
     },
     {
      "workload": "Matrix4 lookAt/makePerspective",
-     "upstreamMs": 0.2249,
-     "threelilMs": 0.1895,
-     "ratio": 0.842,
+     "upstreamMs": 0.2213,
+     "threelilMs": 0.1884,
+     "ratio": 0.851,
      "sameChecksum": true
     },
     {
      "workload": "Quaternion slerp/multiply",
-     "upstreamMs": 0.5866,
-     "threelilMs": 0.579,
-     "ratio": 0.987,
+     "upstreamMs": 0.5698,
+     "threelilMs": 0.5926,
+     "ratio": 1.04,
      "sameChecksum": true
     },
     {
      "workload": "Euler <-> Quaternion/Matrix4",
-     "upstreamMs": 0.9249,
-     "threelilMs": 0.9382,
-     "ratio": 1.014,
+     "upstreamMs": 0.9476,
+     "threelilMs": 0.9661,
+     "ratio": 1.019,
      "sameChecksum": true
     },
     {
      "workload": "Matrix3 getNormalMatrix",
      "upstreamMs": 0.1336,
-     "threelilMs": 0.1177,
-     "ratio": 0.881,
+     "threelilMs": 0.1222,
+     "ratio": 0.915,
      "sameChecksum": true
     },
     {
      "workload": "Box3 expandByPoint/applyMatrix4",
-     "upstreamMs": 0.035,
-     "threelilMs": 0.0262,
-     "ratio": 0.75,
+     "upstreamMs": 0.0357,
+     "threelilMs": 0.0346,
+     "ratio": 0.969,
      "sameChecksum": true
     },
     {
      "workload": "Frustum setFromProjection/intersects",
-     "upstreamMs": 0.1118,
-     "threelilMs": 0.0898,
-     "ratio": 0.803,
+     "upstreamMs": 0.1172,
+     "threelilMs": 0.0966,
+     "ratio": 0.824,
      "sameChecksum": true
     },
     {
      "workload": "Ray intersectTriangle/Sphere/Box",
-     "upstreamMs": 0.1636,
-     "threelilMs": 0.1621,
-     "ratio": 0.99,
+     "upstreamMs": 0.1709,
+     "threelilMs": 0.1624,
+     "ratio": 0.951,
      "sameChecksum": true
     },
     {
      "workload": "Triangle getBarycoord/containsPoint",
-     "upstreamMs": 0.1373,
-     "threelilMs": 0.0944,
-     "ratio": 0.688,
+     "upstreamMs": 0.1304,
+     "threelilMs": 0.0932,
+     "ratio": 0.715,
      "sameChecksum": true
     },
     {
      "workload": "LinearInterpolant evaluate",
-     "upstreamMs": 0.2943,
-     "threelilMs": 0.3004,
-     "ratio": 1.021,
+     "upstreamMs": 0.2899,
+     "threelilMs": 0.2939,
+     "ratio": 1.014,
      "sameChecksum": true
     },
     {
      "workload": "Color setHex/getHSL/lerp",
-     "upstreamMs": 0.627,
-     "threelilMs": 0.5776,
-     "ratio": 0.921,
+     "upstreamMs": 0.5877,
+     "threelilMs": 0.5562,
+     "ratio": 0.946,
      "sameChecksum": true
     }
    ]
@@ -892,51 +941,51 @@
    "rows": [
     {
      "workload": "updateMatrixWorld 10k",
-     "upstreamMs": 1.0584,
-     "threelilMs": 0.8515,
-     "ratio": 0.805,
+     "upstreamMs": 0.6061,
+     "threelilMs": 0.6032,
+     "ratio": 0.995,
      "sameChecksum": true
     },
     {
      "workload": "updateMatrixWorld 100k",
-     "upstreamMs": 16.4372,
-     "threelilMs": 17.3481,
-     "ratio": 1.055,
+     "upstreamMs": 15.3153,
+     "threelilMs": 16.3653,
+     "ratio": 1.069,
      "sameChecksum": true
     },
     {
      "workload": "updateWorldMatrix(false,true) 10k",
-     "upstreamMs": 0.839,
-     "threelilMs": 0.6123,
-     "ratio": 0.73,
+     "upstreamMs": 0.6506,
+     "threelilMs": 0.5702,
+     "ratio": 0.876,
      "sameChecksum": true
     },
     {
      "workload": "traverse 100k",
-     "upstreamMs": 1.2073,
-     "threelilMs": 3.4002,
-     "ratio": 2.816,
+     "upstreamMs": 0.6759,
+     "threelilMs": 2.9592,
+     "ratio": 4.378,
      "sameChecksum": true
     },
     {
      "workload": "add/remove churn",
-     "upstreamMs": 0.1231,
-     "threelilMs": 0.1373,
-     "ratio": 1.115,
+     "upstreamMs": 0.1225,
+     "threelilMs": 0.1233,
+     "ratio": 1.007,
      "sameChecksum": true
     },
     {
      "workload": "lookAt + getWorldPosition",
-     "upstreamMs": 1.0029,
-     "threelilMs": 1.0771,
-     "ratio": 1.074,
+     "upstreamMs": 0.9982,
+     "threelilMs": 1.0755,
+     "ratio": 1.077,
      "sameChecksum": true
     },
     {
      "workload": "construct 10k",
-     "upstreamMs": 10.6318,
-     "threelilMs": 10.6006,
-     "ratio": 0.997,
+     "upstreamMs": 10.6645,
+     "threelilMs": 10.3257,
+     "ratio": 0.968,
      "sameChecksum": true
     }
    ]
@@ -949,58 +998,58 @@
    "rows": [
     {
      "workload": "Frustum cull 10k meshes",
-     "upstreamMs": 0.3404,
-     "threelilMs": 0.3555,
-     "ratio": 1.044,
+     "upstreamMs": 0.3391,
+     "threelilMs": 0.3364,
+     "ratio": 0.992,
      "sameChecksum": true
     },
     {
      "workload": "Raycast 1M-triangle mesh",
-     "upstreamMs": 28.6273,
-     "threelilMs": 15.7589,
-     "ratio": 0.55,
+     "upstreamMs": 28.1198,
+     "threelilMs": 15.5983,
+     "ratio": 0.555,
      "sameChecksum": true
     },
     {
      "workload": "Raycast 10k-mesh scene",
-     "upstreamMs": 0.4027,
-     "threelilMs": 0.3512,
-     "ratio": 0.872,
+     "upstreamMs": 0.3921,
+     "threelilMs": 0.4441,
+     "ratio": 1.133,
      "sameChecksum": true
     },
     {
      "workload": "computeVertexNormals TorusKnot 33k",
-     "upstreamMs": 3.1126,
-     "threelilMs": 0.7151,
-     "ratio": 0.23,
+     "upstreamMs": 3.1028,
+     "threelilMs": 0.7157,
+     "ratio": 0.231,
      "sameChecksum": true
     },
     {
      "workload": "AnimationMixer 1k skinned characters",
-     "upstreamMs": 2.3972,
-     "threelilMs": 2.6823,
-     "ratio": 1.119,
+     "upstreamMs": 1.9033,
+     "threelilMs": 1.9138,
+     "ratio": 1.006,
      "sameChecksum": true
     },
     {
      "workload": "ObjectLoader.parse 1k-object scene",
-     "upstreamMs": 1.4999,
-     "threelilMs": 1.4184,
-     "ratio": 0.946,
+     "upstreamMs": 1.3981,
+     "threelilMs": 1.3502,
+     "ratio": 0.966,
      "sameChecksum": true
     },
     {
      "workload": "Box3.setFromObject 10k meshes",
-     "upstreamMs": 1.633,
-     "threelilMs": 0.6707,
-     "ratio": 0.411,
+     "upstreamMs": 1.4981,
+     "threelilMs": 0.6734,
+     "ratio": 0.449,
      "sameChecksum": true
     },
     {
      "workload": "Scene.toJSON 1k objects",
-     "upstreamMs": 0.0963,
-     "threelilMs": 0.0825,
-     "ratio": 0.857,
+     "upstreamMs": 0.0942,
+     "threelilMs": 0.0805,
+     "ratio": 0.855,
      "sameChecksum": true
     }
    ]
@@ -1013,51 +1062,51 @@
    "rows": [
     {
      "workload": "Texture construct",
-     "upstreamMs": 1.1645,
-     "threelilMs": 1.1558,
-     "ratio": 0.992,
+     "upstreamMs": 1.1518,
+     "threelilMs": 1.1538,
+     "ratio": 1.002,
      "sameChecksum": true
     },
     {
      "workload": "DataTexture construct",
-     "upstreamMs": 1.1654,
-     "threelilMs": 1.1485,
-     "ratio": 0.985,
+     "upstreamMs": 1.1662,
+     "threelilMs": 1.1359,
+     "ratio": 0.974,
      "sameChecksum": true
     },
     {
      "workload": "Texture clone",
-     "upstreamMs": 0.7121,
-     "threelilMs": 0.7055,
-     "ratio": 0.991,
+     "upstreamMs": 0.6998,
+     "threelilMs": 0.7026,
+     "ratio": 1.004,
      "sameChecksum": true
     },
     {
      "workload": "Texture updateMatrix",
-     "upstreamMs": 0.2711,
-     "threelilMs": 0.2931,
-     "ratio": 1.081,
+     "upstreamMs": 0.2682,
+     "threelilMs": 0.2938,
+     "ratio": 1.095,
      "sameChecksum": true
     },
     {
      "workload": "Texture transformUv",
-     "upstreamMs": 0.2085,
-     "threelilMs": 0.1426,
-     "ratio": 0.684,
+     "upstreamMs": 0.2067,
+     "threelilMs": 0.1421,
+     "ratio": 0.688,
      "sameChecksum": true
     },
     {
      "workload": "Texture needsUpdate/width",
-     "upstreamMs": 0.2056,
-     "threelilMs": 0.2106,
-     "ratio": 1.024,
+     "upstreamMs": 0.2052,
+     "threelilMs": 0.2108,
+     "ratio": 1.028,
      "sameChecksum": true
     },
     {
      "workload": "Texture toJSON",
-     "upstreamMs": 0.3164,
-     "threelilMs": 0.3154,
-     "ratio": 0.997,
+     "upstreamMs": 0.4237,
+     "threelilMs": 0.4318,
+     "ratio": 1.019,
      "sameChecksum": true
     }
    ]
@@ -1070,37 +1119,37 @@
    "rows": [
     {
      "workload": "clone physical uniforms x100",
-     "upstreamMs": 1.4665,
-     "threelilMs": 1.3034,
-     "ratio": 0.889,
+     "upstreamMs": 1.4341,
+     "threelilMs": 1.3177,
+     "ratio": 0.919,
      "sameChecksum": true
     },
     {
      "workload": "clone basic uniforms x1000",
-     "upstreamMs": 2.9809,
-     "threelilMs": 2.7185,
-     "ratio": 0.912,
+     "upstreamMs": 3.0082,
+     "threelilMs": 2.7394,
+     "ratio": 0.911,
      "sameChecksum": true
     },
     {
      "workload": "merge 4 groups x300",
-     "upstreamMs": 4.6923,
-     "threelilMs": 4.1668,
-     "ratio": 0.888,
+     "upstreamMs": 4.7305,
+     "threelilMs": 4.1908,
+     "ratio": 0.886,
      "sameChecksum": true
     },
     {
      "workload": "clone own ShaderLib.physical x100",
-     "upstreamMs": 1.4717,
-     "threelilMs": 1.3534,
-     "ratio": 0.92,
+     "upstreamMs": 1.4433,
+     "threelilMs": 1.325,
+     "ratio": 0.918,
      "sameChecksum": true
     },
     {
      "workload": "clone own ShaderLib.lambert x100",
-     "upstreamMs": 0.8215,
-     "threelilMs": 0.7554,
-     "ratio": 0.92,
+     "upstreamMs": 0.8299,
+     "threelilMs": 0.7471,
+     "ratio": 0.9,
      "sameChecksum": true
     }
    ]
@@ -1112,157 +1161,171 @@
    "node": "v26.13.0",
    "rows": [
     {
+     "workload": "background frame 1k",
+     "upstreamMs": 0.1963,
+     "threelilMs": 0.1961,
+     "ratio": 0.999,
+     "sameChecksum": true
+    },
+    {
+     "workload": "shadow frame 1k",
+     "upstreamMs": 0.6034,
+     "threelilMs": 0.6103,
+     "ratio": 1.011,
+     "sameChecksum": true
+    },
+    {
      "workload": "texture frame 1k",
-     "upstreamMs": 0.0564,
-     "threelilMs": 0.0553,
-     "ratio": 0.98,
+     "upstreamMs": 0.0555,
+     "threelilMs": 0.0539,
+     "ratio": 0.972,
      "sameChecksum": true
     },
     {
      "workload": "morph frame 1k",
-     "upstreamMs": 0.021,
-     "threelilMs": 0.0222,
-     "ratio": 1.057,
+     "upstreamMs": 0.0213,
+     "threelilMs": 0.0206,
+     "ratio": 0.97,
      "sameChecksum": true
     },
     {
      "workload": "ubo frame 200",
-     "upstreamMs": 0.0906,
-     "threelilMs": 0.0913,
-     "ratio": 1.008,
+     "upstreamMs": 0.0908,
+     "threelilMs": 0.0902,
+     "ratio": 0.993,
      "sameChecksum": true
     },
     {
      "workload": "material refresh 1k",
-     "upstreamMs": 0.4279,
-     "threelilMs": 0.414,
-     "ratio": 0.967,
+     "upstreamMs": 0.4096,
+     "threelilMs": 0.4171,
+     "ratio": 1.018,
      "sameChecksum": true
     },
     {
      "workload": "clipping frame 1k",
-     "upstreamMs": 0.0292,
-     "threelilMs": 0.0282,
-     "ratio": 0.968,
+     "upstreamMs": 0.0282,
+     "threelilMs": 0.0283,
+     "ratio": 1.006,
      "sameChecksum": true
     },
     {
      "workload": "lights frame 8",
      "upstreamMs": 0.0008,
      "threelilMs": 0.0008,
-     "ratio": 0.988,
+     "ratio": 0.993,
      "sameChecksum": true
     },
     {
      "workload": "lights frame 64",
      "upstreamMs": 0.0094,
-     "threelilMs": 0.0096,
-     "ratio": 1.015,
+     "threelilMs": 0.0094,
+     "ratio": 1.004,
      "sameChecksum": true
     },
     {
      "workload": "program params+key 200",
-     "upstreamMs": 1.1253,
-     "threelilMs": 1.1276,
-     "ratio": 1.002,
-     "sameChecksum": true
-    },
-    {
-     "workload": "program 12 builds",
-     "upstreamMs": 3.7426,
-     "threelilMs": 3.7418,
-     "ratio": 1,
-     "sameChecksum": true
-    },
-    {
-     "workload": "uniforms 1k draws",
-     "upstreamMs": 0.1815,
-     "threelilMs": 0.1803,
+     "upstreamMs": 1.137,
+     "threelilMs": 1.129,
      "ratio": 0.993,
      "sameChecksum": true
     },
     {
-     "workload": "uniforms 10k draws",
-     "upstreamMs": 1.6998,
-     "threelilMs": 1.6627,
-     "ratio": 0.978,
+     "workload": "program 12 builds",
+     "upstreamMs": 3.8458,
+     "threelilMs": 3.7538,
+     "ratio": 0.976,
      "sameChecksum": true
     },
     {
-     "workload": "bind 1k draws",
-     "upstreamMs": 0.1628,
-     "threelilMs": 0.1654,
+     "workload": "uniforms 1k draws",
+     "upstreamMs": 0.1798,
+     "threelilMs": 0.1828,
      "ratio": 1.017,
      "sameChecksum": true
     },
     {
+     "workload": "uniforms 10k draws",
+     "upstreamMs": 1.6287,
+     "threelilMs": 1.6527,
+     "ratio": 1.015,
+     "sameChecksum": true
+    },
+    {
+     "workload": "bind 1k draws",
+     "upstreamMs": 0.1624,
+     "threelilMs": 0.1664,
+     "ratio": 1.025,
+     "sameChecksum": true
+    },
+    {
      "workload": "bind 10k draws",
-     "upstreamMs": 1.5727,
-     "threelilMs": 1.4675,
-     "ratio": 0.933,
+     "upstreamMs": 1.5471,
+     "threelilMs": 1.5283,
+     "ratio": 0.988,
      "sameChecksum": true
     },
     {
      "workload": "draw 10k",
-     "upstreamMs": 0.2528,
-     "threelilMs": 0.2576,
-     "ratio": 1.019,
+     "upstreamMs": 0.2706,
+     "threelilMs": 0.2674,
+     "ratio": 0.988,
      "sameChecksum": true
     },
     {
      "workload": "state 1k draws",
-     "upstreamMs": 0.2435,
-     "threelilMs": 0.2466,
-     "ratio": 1.013,
+     "upstreamMs": 0.2475,
+     "threelilMs": 0.2414,
+     "ratio": 0.975,
      "sameChecksum": true
     },
     {
      "workload": "state 10k draws",
-     "upstreamMs": 2.4377,
-     "threelilMs": 2.3924,
-     "ratio": 0.981,
-     "sameChecksum": true
-    },
-    {
-     "workload": "renderList frame 1k opaque",
-     "upstreamMs": 0.1261,
-     "threelilMs": 0.1298,
+     "upstreamMs": 2.4372,
+     "threelilMs": 2.5086,
      "ratio": 1.029,
      "sameChecksum": true
     },
     {
+     "workload": "renderList frame 1k opaque",
+     "upstreamMs": 0.1225,
+     "threelilMs": 0.1224,
+     "ratio": 0.999,
+     "sameChecksum": true
+    },
+    {
      "workload": "renderList frame 10k opaque",
-     "upstreamMs": 2.0579,
-     "threelilMs": 2.1637,
-     "ratio": 1.051,
+     "upstreamMs": 2.0668,
+     "threelilMs": 2.0873,
+     "ratio": 1.01,
      "sameChecksum": true
     },
     {
      "workload": "renderList frame 50k opaque",
-     "upstreamMs": 12.5107,
-     "threelilMs": 12.6537,
-     "ratio": 1.011,
+     "upstreamMs": 12.9722,
+     "threelilMs": 12.8582,
+     "ratio": 0.991,
      "sameChecksum": true
     },
     {
      "workload": "renderList frame 10k 30% transparent",
-     "upstreamMs": 1.9325,
-     "threelilMs": 1.9994,
-     "ratio": 1.035,
+     "upstreamMs": 1.9898,
+     "threelilMs": 1.9961,
+     "ratio": 1.003,
      "sameChecksum": true
     },
     {
      "workload": "renderList frame 10k 4 renderOrders",
-     "upstreamMs": 1.9337,
-     "threelilMs": 2.0014,
-     "ratio": 1.035,
+     "upstreamMs": 1.9413,
+     "threelilMs": 1.9527,
+     "ratio": 1.006,
      "sameChecksum": true
     },
     {
      "workload": "renderList frame 50k 4 renderOrders",
-     "upstreamMs": 12.5338,
-     "threelilMs": 13.3059,
-     "ratio": 1.062,
+     "upstreamMs": 12.071,
+     "threelilMs": 12.2219,
+     "ratio": 1.013,
      "sameChecksum": true
     }
    ]
@@ -1275,124 +1338,124 @@
   "runs": 5,
   "frames": 120,
   "warmFrames": 30,
-  "redirectedModules": 196,
+  "redirectedModules": 213,
   "retries": [],
   "rows": [
    {
     "scene": "meshes",
     "n": 1000,
     "upstream": {
-     "renderMs": 0.75,
+     "renderMs": 0.7450000047683716,
      "updateMs": 0.02499997615814209,
-     "frameMs": 0.7749999761581421
+     "frameMs": 0.7700000107288361
     },
     "threelil": {
-     "renderMs": 0.7399999797344208,
-     "updateMs": 0.02000001072883606,
-     "frameMs": 0.7600000202655792
+     "renderMs": 0.7549999952316284,
+     "updateMs": 0.025000005960464478,
+     "frameMs": 0.7750000059604645
     },
     "isolated": true,
     "drawCalls": 927,
     "triangles": 68604,
     "programs": 1,
     "sameWork": true,
-    "frameRatio": 0.981,
-    "renderRatio": 0.987
+    "frameRatio": 1.006,
+    "renderRatio": 1.013
    },
    {
     "scene": "meshes",
     "n": 10000,
     "upstream": {
-     "renderMs": 11.33500000834465,
-     "updateMs": 0.8150000274181366,
-     "frameMs": 12.194999992847443
+     "renderMs": 10.96000000834465,
+     "updateMs": 0.7650000154972076,
+     "frameMs": 11.650000005960464
     },
     "threelil": {
-     "renderMs": 11.834999978542328,
-     "updateMs": 0.8600000143051147,
-     "frameMs": 12.724999994039536
+     "renderMs": 11.189999997615814,
+     "updateMs": 0.8100000023841858,
+     "frameMs": 11.974999994039536
     },
     "isolated": true,
     "drawCalls": 9406,
     "triangles": 689708,
     "programs": 1,
     "sameWork": true,
-    "frameRatio": 1.043,
-    "renderRatio": 1.044
+    "frameRatio": 1.028,
+    "renderRatio": 1.021
    },
    {
     "scene": "meshes",
     "n": 50000,
     "upstream": {
-     "renderMs": 64.26000002026558,
-     "updateMs": 4.604999989271164,
-     "frameMs": 69.2000000178814
+     "renderMs": 62.34000000357628,
+     "updateMs": 4.455000013113022,
+     "frameMs": 66.80000001192093
     },
     "threelil": {
-     "renderMs": 63.625,
-     "updateMs": 4.840000003576279,
-     "frameMs": 68.43500000238419
+     "renderMs": 64.31499999761581,
+     "updateMs": 4.594999998807907,
+     "frameMs": 68.96000000834465
     },
     "isolated": true,
     "drawCalls": 47117,
     "triangles": 3450880,
     "programs": 1,
     "sameWork": true,
-    "frameRatio": 0.989,
-    "renderRatio": 0.99
+    "frameRatio": 1.032,
+    "renderRatio": 1.032
    },
    {
     "scene": "instancing",
     "n": 10000,
     "upstream": {
-     "renderMs": 0.06499999761581421,
-     "updateMs": 0.06499999761581421,
+     "renderMs": 0.06999999284744263,
+     "updateMs": 0.05500000715255737,
      "frameMs": 0.12999999523162842
     },
     "threelil": {
-     "renderMs": 0.06000000238418579,
+     "renderMs": 0.06499999761581421,
      "updateMs": 0.06499999761581421,
-     "frameMs": 0.125
+     "frameMs": 0.13500002026557922
     },
     "isolated": true,
     "drawCalls": 1,
     "triangles": 120000,
     "programs": 1,
     "sameWork": true,
-    "frameRatio": 0.962,
-    "renderRatio": 0.923
+    "frameRatio": 1.038,
+    "renderRatio": 0.929
    },
    {
     "scene": "skinning",
     "n": 100,
     "upstream": {
-     "renderMs": 0.3700000047683716,
-     "updateMs": 0.09999999403953552,
-     "frameMs": 0.4749999940395355
+     "renderMs": 0.35499998927116394,
+     "updateMs": 0.09000000357627869,
+     "frameMs": 0.44999998807907104
     },
     "threelil": {
-     "renderMs": 0.35500001907348633,
-     "updateMs": 0.0949999988079071,
-     "frameMs": 0.45000001788139343
+     "renderMs": 0.35499998927116394,
+     "updateMs": 0.09000000357627869,
+     "frameMs": 0.44999998807907104
     },
     "isolated": true,
     "drawCalls": 100,
     "triangles": 60000,
     "programs": 1,
     "sameWork": true,
-    "frameRatio": 0.947,
-    "renderRatio": 0.959
+    "frameRatio": 1,
+    "renderRatio": 1
    },
    {
     "scene": "shadows",
     "n": 300,
     "upstream": {
-     "renderMs": 0.5300000011920929,
-     "updateMs": 0.009999990463256836,
-     "frameMs": 0.5349999964237213
+     "renderMs": 0.5250000059604645,
+     "updateMs": 0.005000025033950806,
+     "frameMs": 0.5300000011920929
     },
     "threelil": {
-     "renderMs": 0.5150000154972076,
+     "renderMs": 0.5100000202655792,
      "updateMs": 0.009999990463256836,
      "frameMs": 0.5200000107288361
     },
@@ -1401,8 +1464,8 @@
     "triangles": 52370,
     "programs": 2,
     "sameWork": true,
-    "frameRatio": 0.972,
-    "renderRatio": 0.972
+    "frameRatio": 0.981,
+    "renderRatio": 0.971
    }
   ]
  }

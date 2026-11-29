@@ -507,3 +507,23 @@ webgl 1,397 / 1,497 (0.933). The "(method shells)" row has not changed: 11,711 r
 r12, every lane is within ±85 B Brotli. Geometry's merged files (Shapes, Radial, Curves, Paths, Helpers) show as
 "vs 0" per file because their upstream bytes are attributed to the original file names. The lane totals are the
 numbers to read.
+
+## Render suite and Node bench re-run on a300b3e (round 15)
+
+At origin/main a300b3e (geometry round 15, loaders r18 in), committed dist.
+
+`test:render`: 43 examples, pixels equal 43/43 (0 px). Programs equal 40 (r12 42), frame call streams 41
+(the two DRACO pages, as before). The three new program differences (webgl_loader_gltf,
+webgl_materials_envmaps_exr, webgl_materials_physical_transmission) are all the same shader: PMREMGenerator's
+equirect-to-cube vertex program, which the webgl lane's conversion emits with the template-literal indentation
+stripped (2209 → 2166 chars, same statements). PMREMGenerator's GLSL is internal, not a ShaderChunk/ShaderLib
+string, so the brief allows the difference; it is a diagnostic only. physical_transmission still times out on
+both sides before its first frame (as in r12), so its pixel equality covers the load screen only.
+
+`bench` (Node, load 6 → 45 during the run, rising while other lanes built): 173 workloads (r12 164),
+121 faster, geomean 0.804 (r12 0.802), checksums equal. Slower than 1.10: traverse 100k 4.38 (r12 2.82;
+`Object3D.traverse` unchanged since r12, takes `JsValue` callback and recurses through `children[i].traverse`,
+core lane), Vector3 add/scale/dot 1.16, Raycast 10k-mesh scene 1.13, Vector3 fromBufferAttribute 1.11.
+Headless browser scenes (SwiftShader-free ANGLE Metal, not published as rendering performance): 1/6 faster,
+geomean 1.014 (r12 5/6, 0.982); every scene is within 4% and the run overlapped load 40+, so this is noise
+until a quiet re-run; both sides still render through upstream WebGLRenderer.
