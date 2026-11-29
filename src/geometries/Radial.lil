@@ -7,7 +7,7 @@
 import { Object } from "../host.lil";
 import { defineStatic } from "../extras/statics.lil";
 import { BufferGeometry } from "../core/BufferGeometry.lil";
-import { setBuffers, upTo, below } from "./Primitives.lil";
+import { setBuffers, upTo, below, put2, put3, tri, quad } from "./Primitives.lil";
 
 // ---------------------------------------------------------------- CircleGeometry
 
@@ -42,8 +42,7 @@ export class CircleGeometry extends BufferGeometry {
       vertices[o + 1] = y;
       normals[o + 2] = 1.0;
       // upstream reads the uv back from its double `vertices` array
-      uvs[t] = (x / r + 1.0) / 2.0;
-      uvs[t + 1] = (y / r + 1.0) / 2.0;
+      put2(uvs, t, (x / r + 1.0) / 2.0, (y / r + 1.0) / 2.0);
       o += 3;
       t += 2;
     }
@@ -100,8 +99,7 @@ export class RingGeometry extends BufferGeometry {
         vertices[o] = x;
         vertices[o + 1] = y;
         normals[o + 2] = 1.0;
-        uvs[t] = (x / ro + 1.0) / 2.0;
-        uvs[t + 1] = (y / ro + 1.0) / 2.0;
+        put2(uvs, t, (x / ro + 1.0) / 2.0, (y / ro + 1.0) / 2.0);
         o += 3;
         t += 2;
       }
@@ -115,13 +113,7 @@ export class RingGeometry extends BufferGeometry {
         float a = i + level;
         float b = a + ts + 1.0;
         float d = a + 1.0;
-        indices[k] = a;
-        indices[k + 1] = b;
-        indices[k + 2] = d;
-        indices[k + 3] = b;
-        indices[k + 4] = a + ts + 2.0;
-        indices[k + 5] = d;
-        k += 6;
+        k = quad(indices, k, a, b, a + ts + 2.0, d);
       }
     }
 
@@ -149,8 +141,7 @@ int cylinderCap(JsValue self, Float32Array vertices, Float32Array normals, Float
   for (float x = 1.0; x <= rs; x += 1.0) {
     vertices[o + 1] = y;
     normals[o + 1] = sign;
-    uvs[t] = 0.5;
-    uvs[t + 1] = 0.5;
+    put2(uvs, t, 0.5, 0.5);
     o += 3;
     t += 2;
   }
@@ -159,22 +150,16 @@ int cylinderCap(JsValue self, Float32Array vertices, Float32Array normals, Float
     float theta = x / rs * tl + t0;
     float cosTheta = theta.cos();
     float sinTheta = theta.sin();
-    vertices[o] = radius * sinTheta;
-    vertices[o + 1] = y;
-    vertices[o + 2] = radius * cosTheta;
+    put3(vertices, o, radius * sinTheta, y, radius * cosTheta);
     normals[o + 1] = sign;
-    uvs[t] = cosTheta * 0.5 + 0.5;
-    uvs[t + 1] = sinTheta * 0.5 * sign + 0.5;
+    put2(uvs, t, cosTheta * 0.5 + 0.5, sinTheta * 0.5 * sign + 0.5);
     o += 3;
     t += 2;
   }
   int k0 = k;
   for (float x = 0.0; x < rs; x += 1.0) {
     float i = end + x;
-    indices[k] = if (top) { i } else { i + 1.0 };
-    indices[k + 1] = if (top) { i + 1.0 } else { i };
-    indices[k + 2] = start + x;
-    k += 3;
+    k = tri(indices, k, if (top) { i } else { i + 1.0 }, if (top) { i + 1.0 } else { i }, start + x);
   }
   self.addGroup(float(k0), float(k - k0), if (top) { 1.0 } else { 2.0 });
   return k;
@@ -228,17 +213,12 @@ export class CylinderGeometry extends BufferGeometry {
         float theta = u * tl + t0;
         float sinTheta = theta.sin();
         float cosTheta = theta.cos();
-        vertices[o] = radius * sinTheta;
-        vertices[o + 1] = py;
-        vertices[o + 2] = radius * cosTheta;
+        put3(vertices, o, radius * sinTheta, py, radius * cosTheta);
         // Vector3.normalize: multiplyScalar(1 / (length() || 1))
         float len = (sinTheta * sinTheta + slope * slope + cosTheta * cosTheta).sqrt();
         float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
-        normals[o] = sinTheta * inv;
-        normals[o + 1] = slope * inv;
-        normals[o + 2] = cosTheta * inv;
-        uvs[t] = u;
-        uvs[t + 1] = 1.0 - v;
+        put3(normals, o, sinTheta * inv, slope * inv, cosTheta * inv);
+        put2(uvs, t, u, 1.0 - v);
         o += 3;
         t += 2;
       }
@@ -249,16 +229,10 @@ export class CylinderGeometry extends BufferGeometry {
         float a = y * rim + x;
         float b = (y + 1.0) * rim + x;
         if (rt > 0.0 || y != 0.0) {
-          indices[k] = a;
-          indices[k + 1] = b;
-          indices[k + 2] = a + 1.0;
-          k += 3;
+          k = tri(indices, k, a, b, a + 1.0);
         }
         if (rb > 0.0 || y != hs - 1.0) {
-          indices[k] = b;
-          indices[k + 1] = b + 1.0;
-          indices[k + 2] = a + 1.0;
-          k += 3;
+          k = tri(indices, k, b, b + 1.0, a + 1.0);
         }
       }
     }
@@ -329,19 +303,14 @@ export class TorusGeometry extends BufferGeometry {
         float su = u.sin();
         float x = ring * cu;
         float y = ring * su;
-        vertices[o] = x;
-        vertices[o + 1] = y;
-        vertices[o + 2] = z;
+        put3(vertices, o, x, y, z);
         // normal = (vertex - center).normalize(), center = (radius cos u, radius sin u, 0)
         float nx = x - r * cu;
         float ny = y - r * su;
         float len = (nx * nx + ny * ny + z * z).sqrt();
         float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
-        normals[o] = nx * inv;
-        normals[o + 1] = ny * inv;
-        normals[o + 2] = z * inv;
-        uvs[t] = i / ts;
-        uvs[t + 1] = j / rs;
+        put3(normals, o, nx * inv, ny * inv, z * inv);
+        put2(uvs, t, i / ts, j / rs);
         o += 3;
         t += 2;
       }
@@ -354,13 +323,7 @@ export class TorusGeometry extends BufferGeometry {
         float a = row * j + i - 1.0;
         float b = row * (j - 1.0) + i - 1.0;
         float d = row * j + i;
-        indices[k] = a;
-        indices[k + 1] = b;
-        indices[k + 2] = d;
-        indices[k + 3] = b;
-        indices[k + 4] = row * (j - 1.0) + i;
-        indices[k + 5] = d;
-        k += 6;
+        k = quad(indices, k, a, b, row * (j - 1.0) + i, d);
       }
     }
 
@@ -450,20 +413,15 @@ export class TorusKnotGeometry extends BufferGeometry {
         float x = p1x + (cx * nx + cy * bx);
         float y = p1y + (cx * ny + cy * by);
         float z = p1z + (cx * nz + cy * bz);
-        vertices[o] = x;
-        vertices[o + 1] = y;
-        vertices[o + 2] = z;
+        put3(vertices, o, x, y, z);
         // P1 is the center of the extrusion
         float ex = x - p1x;
         float ey = y - p1y;
         float ez = z - p1z;
         float len = (ex * ex + ey * ey + ez * ez).sqrt();
         float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
-        normals[o] = ex * inv;
-        normals[o + 1] = ey * inv;
-        normals[o + 2] = ez * inv;
-        uvs[t] = i / ts;
-        uvs[t + 1] = j / rs;
+        put3(normals, o, ex * inv, ey * inv, ez * inv);
+        put2(uvs, t, i / ts, j / rs);
         o += 3;
         t += 2;
       }
@@ -476,13 +434,7 @@ export class TorusKnotGeometry extends BufferGeometry {
         float a = row * (j - 1.0) + (i - 1.0);
         float b = row * j + (i - 1.0);
         float d = row * (j - 1.0) + i;
-        indices[k] = a;
-        indices[k + 1] = b;
-        indices[k + 2] = d;
-        indices[k + 3] = b;
-        indices[k + 4] = row * j + i;
-        indices[k + 5] = d;
-        k += 6;
+        k = quad(indices, k, a, b, row * j + i, d);
       }
     }
 

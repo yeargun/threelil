@@ -13,7 +13,7 @@ import { BufferGeometry } from "../core/BufferGeometry.lil";
 import { Vector3 } from "../math/Vector3.lil";
 import { ArcCurve, CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, EllipseCurve, LineCurve, LineCurve3,
   QuadraticBezierCurve, QuadraticBezierCurve3, SplineCurve } from "../extras/curves/Curves.lil";
-import { setBuffers, adopt, upTo, below } from "./Primitives.lil";
+import { setBuffers, adopt, upTo, below, put2, put3, quad } from "./Primitives.lil";
 
 extern JsValue String;
 
@@ -146,9 +146,7 @@ export class EdgesGeometry extends BufferGeometry {
             int s3 = 3 * sibling;
             if (nx * slotNormal[s3] + ny * slotNormal[s3 + 1] + nz * slotNormal[s3 + 2] <= thresholdDot) {
               out = room(out, n + 6);
-              out[n] = c[3 * j];
-              out[n + 1] = c[3 * j + 1];
-              out[n + 2] = c[3 * j + 2];
+              put3(out, n, c[3 * j], c[3 * j + 1], c[3 * j + 2]);
               out[n + 3] = c[3 * jn];
               out[n + 4] = c[3 * jn + 1];
               out[n + 5] = c[3 * jn + 2];
@@ -176,9 +174,7 @@ export class EdgesGeometry extends BufferGeometry {
         if (alive[e]) {
           out = room(out, n + 6);
           corner(positionAttr, slotIndex[2 * e], ids, xyz, keys, true);
-          out[n] = _p[0];
-          out[n + 1] = _p[1];
-          out[n + 2] = _p[2];
+          put3(out, n, _p[0], _p[1], _p[2]);
           corner(positionAttr, slotIndex[2 * e + 1], ids, xyz, keys, true);
           out[n + 3] = _p[0];
           out[n + 4] = _p[1];
@@ -247,9 +243,7 @@ export class WireframeGeometry extends BufferGeometry {
             if (!seen.has(key)) {
               seen.add(key);
               out = room(out, n + 6);
-              out[n] = sx;
-              out[n + 1] = sy;
-              out[n + 2] = sz;
+              put3(out, n, sx, sy, sz);
               out[n + 3] = _p[0];
               out[n + 4] = _p[1];
               out[n + 5] = _p[2];
@@ -335,12 +329,8 @@ export class TubeGeometry extends BufferGeometry {
           nx = nx * inv;
           ny = ny * inv;
           nz = nz * inv;
-          normals[o] = nx;
-          normals[o + 1] = ny;
-          normals[o + 2] = nz;
-          vertices[o] = Px + r * nx;
-          vertices[o + 1] = Py + r * ny;
-          vertices[o + 2] = Pz + r * nz;
+          put3(normals, o, nx, ny, nz);
+          put3(vertices, o, Px + r * nx, Py + r * ny, Pz + r * nz);
           o += 3;
         }
       }
@@ -349,8 +339,7 @@ export class TubeGeometry extends BufferGeometry {
     int t = 0;
     for (float i = 0.0; i <= ts; i += 1.0) {
       for (float j = 0.0; j <= rs; j += 1.0) {
-        uvs[t] = i / ts;
-        uvs[t + 1] = j / rs;
+        put2(uvs, t, i / ts, j / rs);
         t += 2;
       }
     }
@@ -364,13 +353,7 @@ export class TubeGeometry extends BufferGeometry {
         float b = row * j + (i - 1.0);
         float c = row * j + i;
         float d = row * (j - 1.0) + i;
-        indices[k] = a;
-        indices[k + 1] = b;
-        indices[k + 2] = d;
-        indices[k + 3] = b;
-        indices[k + 4] = c;
-        indices[k + 5] = d;
-        k += 6;
+        k = quad(indices, k, a, b, c, d);
       }
     }
 

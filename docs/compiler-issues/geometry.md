@@ -80,3 +80,15 @@
     module variable (`_bones`, `_pointMap` in `src/helpers/*.lil`): one extra module binding and two writes per
     helper, about 40 B raw. Wanted: accept `this`-free statements (locals, calls) before `super(...)`.
     Repro: `class B { init(JsValue a) {} } class D extends B { init(JsValue x) { JsValue y = [x] as JsValue; super(y); } }`.
+14. **Identifier naming costs brotli everywhere (round 14).** The prod dist (effort 16) re-mangled with no other
+    change compresses better: `oxc-minify` with `compress: false, mangle: { toplevel: true }` 571,125 / 147,735 /
+    121,470 -> 559,018 / 145,249 / 120,017 (-1,453 br), Terser `mangle` only -> 568,065 / 145,708 / 119,931
+    (-1,539 br). In the geometry lane's own bytes (source-map attribution, `scripts/infra/size-breakdown.mjs`),
+    rewriting every 1-char identifier to `v` on both sides closes the brotli gap with upstream from +4,278 to
+    +2,341. Threelil has 10,334 1-char identifier uses against upstream's 8,012, and 306 distinct 2-3-char names
+    against 239. Our locals are assigned `a, b, c, ...` in declaration order per function, and nested `let`s
+    shadow the parameters (`for(let a=0;...)` in a function with parameter `a`). Oxc assigns names by frequency,
+    so the same name ends up in the same role across functions (`e[t]`, `function(e,t)`), which brotli models
+    well. Wanted: frequency-ranked slot names (the most-used binding of every function gets the same name),
+    module bindings named by use count, and the mangler choosing its naming for the brotli objective. Core loses
+    +5.9 KB br on -2.6 KB raw from the same cause.

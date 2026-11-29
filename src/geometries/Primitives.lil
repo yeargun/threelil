@@ -68,6 +68,37 @@ export float below(float n) {
   return 0.0;
 }
 
+// Shared writers for every generator (one call per vertex instead of two or three indexed stores; V8 inlines them).
+export void put3(Float32Array a, int i, float x, float y, float z) {
+  a[i] = x;
+  a[i + 1] = y;
+  a[i + 2] = z;
+}
+
+export void put2(Float32Array a, int i, float x, float y) {
+  a[i] = x;
+  a[i + 1] = y;
+}
+
+// Triangle (a, b, c) at `k`; returns k + 3.
+export int tri(Float64Array ix, int k, float a, float b, float c) {
+  ix[k] = a;
+  ix[k + 1] = b;
+  ix[k + 2] = c;
+  return k + 3;
+}
+
+// Quad as upstream's two faces (a, b, d) and (b, c, d) at `k`; returns k + 6.
+export int quad(Float64Array ix, int k, float a, float b, float c, float d) {
+  ix[k] = a;
+  ix[k + 1] = b;
+  ix[k + 2] = d;
+  ix[k + 3] = b;
+  ix[k + 4] = c;
+  ix[k + 5] = d;
+  return k + 6;
+}
+
 // The quads of a (gridX + 1)-wide vertex grid starting at vertex `start`, written from `k`; returns the end.
 int gridQuads(Float64Array indices, int k, float start, float gridX, float gridY) {
   float gridX1 = gridX + 1.0;
@@ -75,13 +106,7 @@ int gridQuads(Float64Array indices, int k, float start, float gridX, float gridY
     for (float ix = 0.0; ix < gridX; ix += 1.0) {
       float a = start + ix + gridX1 * iy;
       float b = start + ix + gridX1 * (iy + 1.0);
-      indices[k] = a;
-      indices[k + 1] = b;
-      indices[k + 2] = a + 1.0;
-      indices[k + 3] = b;
-      indices[k + 4] = b + 1.0;
-      indices[k + 5] = a + 1.0;
-      k += 6;
+      k = quad(indices, k, a, b, b + 1.0, a + 1.0);
     }
   }
   return k;
@@ -120,8 +145,7 @@ export class PlaneGeometry extends BufferGeometry {
         vertices[o] = ix * segmentWidth - widthHalf;
         vertices[o + 1] = -y;
         normals[o + 2] = 1.0;
-        uvs[t] = ix / gridX;
-        uvs[t + 1] = v;
+        put2(uvs, t, ix / gridX, v);
         o += 3;
         t += 2;
       }
@@ -162,8 +186,7 @@ int buildPlane(JsValue self, Float32Array vertices, Float32Array normals, Float3
       vertices[o + v] = y * vdir;
       vertices[o + w] = depthHalf;
       normals[o + w] = normalW;
-      uvs[t] = ix / gridX;
-      uvs[t + 1] = uvY;
+      put2(uvs, t, ix / gridX, uvY);
       o += 3;
       t += 2;
     }
@@ -269,17 +292,12 @@ export class SphereGeometry extends BufferGeometry {
         float phi = p0 + u * pl;
         float x = -ringRadius * phi.cos();
         float z = ringRadius * phi.sin();
-        vertices[o] = x;
-        vertices[o + 1] = y;
-        vertices[o + 2] = z;
+        put3(vertices, o, x, y, z);
         // Vector3.normalize: multiplyScalar(1 / (length() || 1))
         float len = (x * x + y * y + z * z).sqrt();
         float inv = 1.0 / (if (len > 0.0) { len } else { 1.0 });
-        normals[o] = x * inv;
-        normals[o + 1] = y * inv;
-        normals[o + 2] = z * inv;
-        uvs[t] = u + uOffset;
-        uvs[t + 1] = 1.0 - v;
+        put3(normals, o, x * inv, y * inv, z * inv);
+        put2(uvs, t, u + uOffset, 1.0 - v);
         o += 3;
         t += 2;
       }
@@ -292,16 +310,10 @@ export class SphereGeometry extends BufferGeometry {
         float b = iy * (ws + 1.0) + ix;
         float c = b + ws + 1.0;
         if (iy != 0.0 || top) {
-          indices[k] = b + 1.0;
-          indices[k + 1] = b;
-          indices[k + 2] = c + 1.0;
-          k += 3;
+          k = tri(indices, k, b + 1.0, b, c + 1.0);
         }
         if (iy != hs - 1.0 || bottom) {
-          indices[k] = b;
-          indices[k + 1] = c;
-          indices[k + 2] = c + 1.0;
-          k += 3;
+          k = tri(indices, k, b, c, c + 1.0);
         }
       }
     }

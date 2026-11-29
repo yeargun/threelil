@@ -2,6 +2,44 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Where the brotli loss comes from; shared vertex writers (round 14)
+
+**Brotli share of the whole bundle.** Same attribution as `size-breakdown.mjs`, but measured as brotli(bundle) minus
+brotli(bundle without the lane's bytes), so the cross-file context is counted: threelil geometry 20,718, upstream
+16,668 (+4,050, raw +4,837). The lane compressed alone gives the same gap (+4,174). So the old "upstream compresses
+better across files" reading was wrong: our bytes compress worse per byte (0.270 vs 0.232 br per raw byte).
+Normalizing names on both sides: strings blanked +4,278, every 1-char identifier set to `v` +2,341, every 2-3-char
+identifier set to `w` +3,511. Local naming accounts for about 1.9 KB of the gap and module names for about 0.8 KB
+(compiler issue 14). Re-mangling the whole dist with Oxc or Terser and nothing else gives -1,453 / -1,539 br.
+Groups with names normalized (brotli Δ as is -> 1-char normalized): Earcut +781 -> +382, Shapes +950 -> +745,
+Primitives +405 -> +340, Derived +389 -> +273, Helpers +350 -> +268, Radial +450 -> +170, Curves +301 -> +159.
+The structural losses that are left are in Shapes, Earcut and Primitives.
+
+**Shared writers.** `put3(Float32Array, i, x, y, z)`, `put2`, `tri(Float64Array, k, a, b, c)` returning k + 3, and
+`quad(ix, k, a, b, c, d)` writing upstream's faces (a, b, d) and (b, c, d) and returning k + 6, all in Primitives.lil.
+They replace the indexed-store runs in Primitives, Radial and Derived. Same values, same store order. Size against a
+fresh build of the same tree (571,125 / 147,735 / 121,470):
+
+| applied to | raw | gz | br |
+| --- | --- | --- | --- |
+| Primitives + Radial | -125 | -148 | -297 |
+| + Derived (kept) | -280 | -187 | -359 |
+| + Profiles | -355 | -198 | -336 |
+| Primitives + Radial + Profiles | -342 | -83 | -97 |
+| + Polyhedra, Helpers (Float32 sites only) | -425 | -229 | -254 |
+
+Brotli moves by about ±200 B with the layout. Profiles, Polyhedra and Helpers made brotli worse every time they were
+added, so they keep their stores. Float64Array targets (Polyhedra `buffer`/`uv`, Shapes `ph`, TorusKnot `_curve`) and
+JsValue arrays stay inline too. Speed: V8 (node 26.13) inlines `put3`/`put2`/`tri` into SphereGeometry
+(`--trace-turbo-inlining`). With both builds in one process, alternating, new/old: Sphere 1.007-1.013, Sphere
+default 0.991-1.011, Plane 0.996-1.014, Cylinder 0.992-1.000, Torus 0.999-1.009, Tube 1.014-1.023. With fresh processes
+at load 8-14 the rows swung by ±20% (the unchanged Wireframe row read 0.96 and then 1.21). Against upstream
+(`benchmarks/run.mjs`, 4 runs): Plane 0.388, Box 0.131, Sphere 0.584 / 0.549, Circle 0.745, Ring 0.537, Cylinder 0.427,
+Cone 0.547, Torus 0.632, TorusKnot 0.604, Tube 0.421 / 0.513, Edges 0.441-0.473 / 0.399-0.417.
+
+**Pure-leaf rule still blocked.** On the current compiler, dropping a leaf `export constructor` still fails with
+"constructor re-export requires an imported constructor value" (compiler issue 8; two-file repro rechecked this round).
+
 ## Size attribution and the last near-1.0 rows (round 13)
 
 **The breakdown blamed Helpers for the export statement.** `scripts/infra/size-breakdown.mjs` (root build, effort 16,
