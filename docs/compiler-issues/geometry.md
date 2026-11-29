@@ -18,10 +18,18 @@
    becomes `f(a=void 0){if(a===void 0)a=new V;...}` where `f(a=new V){...}` is the same JS (the default runs only
    on `undefined`, and `length` is the same). Literal defaults stay (`getPoints(a=5)`). About 26 B raw per
    method, 10 constructors/methods in the curves (≈260 B). Same for constructors (`constructor(a=void 0,b){if(a===void 0)a=new Mf;if(b===void 0)b=new Mf;`, where `constructor(a=new Mf,b=new Mf)` keeps `length` 0).
+   **Round 17: still open on the P3 binary (61c5ec96fe30).** Literal defaults stay in the parameter list there
+   (`EllipseCurve constructor(a=0,b=0,...)`), object defaults don't (`LineCurve constructor(a=void 0,b){if(a===void 0)a=new S;...`).
+   `=void 0` parameters and `void 0` account for 960 raw / 67 br of the slice's bytes (`scripts/agent/patterns.mjs`).
 6. **Derived-class pre-fill (materials issue 1) costs 725 B raw on the ten curve classes.** Every subclass
    constructor writes each declared field twice (`super();this.isEllipseCurve=!1;this.aX=0;...;this.isEllipseCurve=!0;this.aX=a;...`).
    The fields are assigned in declaration order right after `super()` (Curve's init reads no fields), so the
    pre-fill can't be observed. It's the biggest part of the curves' raw-size loss (+1.6 KB vs esbuild).
+   **Round 17: fixed by the compiler lane's P3 (06d7ecff, binary 29 Nov 04:26, sha1 61c5ec96fe30, not on
+   lilscript origin/main yet).** Same tree with that binary: the ten curves, CurvePath and Controls write each
+   field once; the slice is -558 / -260 / -275 (Curves.lil -383 raw), the bundle -5,073 / -3,592 / -2,860.
+   Still pre-filled: `Shape` (`this.uuid=null;this.holes=null;`, its base Path calls the overridable
+   `setFromPoints`, so it isn't quiet; about 30 B). Issue 11 (object-literal duplicate keys) is not touched.
 7. **`Vector2/3` methods forward to outlined module functions, and V8 doesn't inline them (issue 4).**
    `copy(a){return ig(this,a)}`, `sub(a){return mg(this,a)}`... on the public classes. A
    `p.copy(b).sub(a); p.multiplyScalar(t).add(a)` chain on a threelil Vector2 runs 4.9 us vs upstream's 0.77 us
@@ -64,6 +72,8 @@
     237-292 ns, without it 122-149 ns, about 2x per construction. Round 12 moved ShapeGeometry to one reused
     Outline (a single `new Outline` site), which recovers this for ShapeGeometry. ExtrudeGeometry still pays it
     once per shape.
+    **Round 17: still there on the P3 binary (61c5ec96fe30)**: P3 handles constructor pre-fill, not this
+    object-literal lowering (`{h:null,g:new Float32Array(0),...,h:c,g:Yp,...}` for Extruder, the same for Outline).
 12. **Consecutive `match` arms with the same result aren't merged, and the prod build lowers `==` on `int`
     parameters to JS `==` (round 10).** `int t = match (type) { 1009 => 9, 1010 => 9, 1012 => 17, ... }` emits
     `d==1009?9:d==1010?9:d==1012?17:...`, one comparison and one result per arm. `d==1009||d==1010?9:...` is
