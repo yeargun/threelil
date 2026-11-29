@@ -604,3 +604,21 @@ Source reverted; the diffs are described here and in A12/A13. The typing is the 
 A14 stops making the whole-build number move by itself: retry it then. The differential test already reads `_cacheIndex`
 as `null`/int, so `int?` keeps it green without test changes. `reports/animation-size.json` refreshed:
 47,018 / 14,251 / 12,644 vs Oxc 46,953 / 13,829 / 11,956 (+65 / +422 / +688).
+
+## Round 20: compiler-lane binary 05356028 + wip measured (no source change)
+
+Compiler lane binary 05356028 ("Keep a class whose instances reach JavaScript as a class with prototype methods",
+the A6 fix) plus its uncommitted `bound` wip, built 29 Nov 02:47. Effort 16, load ~74, no bench. Same source as
+round 18/19 (main c6e502c).
+
+| build | 5040088a | 05356028 + wip | Oxc / esbuild twin |
+| --- | --- | --- | --- |
+| slice (`test/animation/size`) | 47,177 / 13,858 / 12,274 | 47,177 / 13,858 / 12,274 (identical) | Oxc 46,953 / 13,829 / 11,956 |
+| closed app (`test/animation/closed`) | 77,090 / 22,069 / 18,997 | 75,814 / 22,286 / 19,165 | esbuild twin 76,502 / 21,931 / 18,657 |
+
+The closed app runs and matches the twin. Raw now beats esbuild by 688 B. gzip and brotli lose by 355 and 508 B,
+because hosted classes keep 34 one-line forwarders, `m(a){return f(this,a)}` (1,250 B raw, ~331 gzip, ~231
+brotli, filed as A15). Cut by hand, the output would be 74,564 / 21,955 / 18,934: a win on raw and brotli
+against 5040088a, within 24 B of esbuild on gzip. Nothing in the slice's source can avoid this: the forwarders sit on
+methods that LilScript calls statically. Note: `gzip -9c file` stores the file name, so compare gzip sizes of files with
+the same name (or use `gzip -n`).

@@ -280,3 +280,34 @@ by +318 / +51 / +25, but the typed code itself moves only ±70 B. The rest comes
 the inline candidate against the codec objective (brotli is worse here, 12,669 vs 12,644), or offer a
 `noinline` pin for module helpers. Until then a small source change can't be judged by its own bytes: the
 whole-build number moves by a few hundred bytes from the search alone.
+
+## A15. A hosted (not published) class gets forwarding methods again: the A7 shape comes back (size, closed world)
+
+Compiler lane binary 05356028 + uncommitted wip (the `bound` flag in `from_source.rs`/`javascript_methods.rs`; built
+29 Nov 02:47), effort 16, measured 29 Nov 03:00. The A6 fix holds: the closed app (`test/animation/closed`) runs and
+prints `29.99999999999996 0.7070999741554254`, the same as its JS twin. But a class that is hosted (its instances
+reach JavaScript through `as JsValue`) and not published now keeps each method that LilScript also calls statically as
+a one-line prototype forwarder to a module function, the shape A7 removed for published classes:
+
+```js
+_lendBinding(a){return mc(this,a)}_takeBackBinding(a){return nc(this,a)}_isActiveAction(a){return ec(this,a)}
+```
+
+34 forwarders, 1,250 B raw: AnimationMixer 16 (638 B: `_bindAction`, `_deactivateAction`, `_initMemoryManager`,
+`_isActiveAction`, `_add/_removeInactiveAction`, `_removeInactiveBindingsForAction`, `_lend/_takeBackAction`,
+`_add/_removeInactiveBinding`, `_lend/_takeBackBinding`, `clipAction`, `existingAction`, `update`), AnimationAction 13
+(434 B: `play`, `reset`, `fadeIn/Out`, `stopFading`, `warp`, `stopWarping`, `_update*`, `_setEndings`,
+`_scheduleFading`), PropertyMixer 5 (178 B). Field and method names stay unmangled, as before.
+
+| closed app, raw / gzip -9 / brotli 11 | |
+| --- | --- |
+| 5040088a (round 18 source) | 77,090 / 22,069 / 18,997 |
+| 05356028 + wip, same source | 75,814 / 22,286 / 19,165 |
+| same output with the 34 forwarders cut out (by hand, not runnable) | 74,564 / 21,955 / 18,934 |
+| JS twin, esbuild 0.28.2 `--minify` | 76,502 / 21,931 / 18,657 |
+
+So the forwarders cost +331 gzip / +231 brotli and turn the binary's raw win (−1,276) into a compressed loss
+(+217 / +168 against 5040088a). Expected: one body per method. Keep it on the prototype when JavaScript can call it,
+and call it there as `this.m(...)`/`x.m(...)` from LilScript (what 82a6b587 does for published classes). Only the five
+mixer methods the slice calls through `(this._mixer as JsValue)` need to be reachable dynamically at all (A6's
+narrower ask). Repro shape: A6's repro plus a second, statically called method on `Action`.
