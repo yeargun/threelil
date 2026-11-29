@@ -553,6 +553,8 @@ raw / gzip -9 / brotli 11. Base 290,224/84,499/69,669, prints `2 4 3 0.5 100`.
   After rebasing on e1d85a7 (geometry helpers, animation round 18), against a fresh base equal to main's committed
   dist: 571,194/147,555/121,234 → 571,469/147,525/121,137 (+275/−30/−97). The raw side flips with the size
   search's plan, as L6 describes; gzip and brotli (the objective) still win.
+  Landed on d515d4f (geometry round 12) against its rebuilt dist: 571,125/147,735/121,470 → 570,896/147,694/121,357
+  (−229/−41/−113).
 - **FileLoader charset** pattern is a `Regex` literal (no `extern RegExp`): byte-identical in the closed app (the
   compiler already emitted the literal).
 - Measured and not taken:
