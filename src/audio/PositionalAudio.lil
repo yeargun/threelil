@@ -14,11 +14,10 @@ Vector3 _orientation = new Vector3();
 export class PositionalAudio extends Audio {
   init(JsValue listener) {
     super(listener);
-    JsValue self = this as JsValue;
-    JsValue panner = self.context.createPanner();
-    self.panner = panner;
+    JsValue panner = (this as JsValue).context.createPanner();
+    (this as JsValue).panner = panner;
     panner.panningModel = "HRTF";
-    panner.connect(self.gain);
+    panner.connect((this as JsValue).gain);
   }
 
   override JsValue connect() {

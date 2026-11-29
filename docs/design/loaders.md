@@ -736,3 +736,37 @@ A+C is taken: it wins all three codecs in both worlds. The `globalThis` probe (B
 npm test: upstream 1331 pass / 2 fail (upstream's list); loaders-base 23802, file 601 + probe, geometry 1250,
 material 2617, object 1400, texture 500, all equal; async-ticks 10/10; closed-skin equal. Rebased on 1e90e2d: a
 fresh base build equals main's committed dist, and the new build is byte-identical to the tested one.
+
+## Round 23: Audio constructors store through `this`, so instances keep every field in-object
+
+`Audio: construct + play/pause/stop 1k` split into construct-only and play/pause/stop rows (CPU time,
+`process.cpuUsage`, min and median of 6 alternating fresh processes; load average 30-150, wall time swung 2x):
+construct was at parity (Audio 0.99, PositionalAudio 1.04 noisy), play/pause/stop was 1.15-1.20. `%DebugPrint`
+showed why. Upstream's Audio instance has a 432-byte map with all 48 fields in-object. Threelil's had 312 bytes
+with 15 fields in the out-of-object property array (PositionalAudio 14). V8 sizes instances from the `this.x =`
+stores it counts in the constructor chain, and the emitted `let b=this;b.type=…` (from the `JsValue self = this
+as JsValue` spelling) hides them. Compiler issue L11.
+
+Audio, PositionalAudio and AudioListener `init` now write `(this as JsValue).x = …`; the emitted constructors
+are `this.type="Audio";…`, as upstream. Methods keep the alias (it does not affect layout).
+
+| | base (c8bb33b dist) | new |
+| --- | --- | --- |
+| public raw/gz/br (gzip -9 / brotli 11, whole file) | 577,060/148,888/123,015 | 577,121/148,892/122,953 (+61/+4/−62) |
+| Audio / PositionalAudio out-of-object fields | 15 / 14 | 0 / 0 |
+| play/pause/stop 1k, ratio to upstream (min / median) | 1.203 / 1.196 | 1.045 / 0.977 |
+| suite row `Audio: construct + play/pause/stop 1k` (min / median) | 0.964 / 0.992 | 0.953 / 0.956 |
+| suite row `Audio: listener + 200 PositionalAudio` (min, 6 runs, CPU µs) | 364.9 | 367.6 (noise: 358-368 across variants) |
+
+LoadingManager has the same symptom (1 field out of object). Writing its nine method stores through `this`
+fixes it, but costs +107/+15/+60 on a row that already wins (`LoadingManager items` 0.989), so it was dropped.
+The same probe over all exports finds 16 classes of other lanes with out-of-object fields where upstream has
+none (BatchedMesh 29, ArrayCamera 11, PerspectiveCamera 9, OrthographicCamera 8, RenderTarget family 7-8, Scene 5,
+InstancedMesh/SkinnedMesh 5, SpotLight 4, Mesh/Camera 1); listed in L11.
+
+After rebasing on 927bc16 (main's dist, same measure): 577,062/148,884/123,048 → 577,402/148,905/122,894
+(+340/+21/−154). The raw and gzip growth is the L6 rename shift; the Audio constructors themselves lose the
+`let b=this` and grow by `this` × 20.
+
+npm test: upstream 1331 pass / 2 fail (upstream's list); audio 16000 differential steps equal (class shapes and
+instance keys included); loaders-base 23802, file 601 + probe, geometry 1250, all other suites equal.

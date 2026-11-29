@@ -15,17 +15,16 @@ Vector3 _up = new Vector3();
 export class AudioListener extends Object3D {
   init() {
     super();
-    JsValue self = this as JsValue;
-    self.type = "AudioListener";
+    (this as JsValue).type = "AudioListener";
     JsValue context = getContext();
-    self.context = context;
+    (this as JsValue).context = context;
     JsValue gain = context.createGain();
-    self.gain = gain;
+    (this as JsValue).gain = gain;
     gain.connect(context.destination);
-    self.filter = null;
-    self.timeDelta = 0.0;
+    (this as JsValue).filter = null;
+    (this as JsValue).timeDelta = 0.0;
     // private
-    self._timer = new Timer() as JsValue;
+    (this as JsValue)._timer = new Timer() as JsValue;
   }
 
   JsValue getInput() {

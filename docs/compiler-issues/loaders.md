@@ -146,3 +146,33 @@ in its constructor and in `fromJSON`). Repro app: `test/loaders/closed-skin`, ch
 ObjectLoader now calls Box3/Sphere/SphericalHarmonics3/Vector3 typed, which needs no workaround, and constructs
 Skeleton as `new (Skeleton as JsValue)()` with a `// compiler-issue: L10` marker. Any LilScript app that writes
 `new Skeleton(...)` itself still throws until this is fixed (core's file, compiler's fix).
+
+## L11. A `this` alias in a constructor is kept; V8 then gives instances too few in-object slots
+
+Binary in `~/lilscript/target/release` (19:04 Nov 28), public build:
+
+```
+export class K {
+  init() { JsValue self = this as JsValue; self.a = 1.0; self.b = 2.0; /* … 40 fields */ }
+}
+```
+
+Emitted: `constructor(){let b=this;b.a=1;b.b=2;…}`. V8 sizes a class's instances from the `this.x =` stores it
+counts in the constructor chain at parse time (expected_nof_properties). Stores through `b` are not counted,
+so the instance gets the base-class estimate plus slack, and every field past that lands in the
+out-of-object property array: one extra load per access, and a reallocation of the array while the
+constructor runs. Upstream writes `this.x =` and gets every field in-object.
+
+Measured on main c8bb33b's public dist (`%DebugPrint` on the 30th instance, after slack tracking), upstream
+vs threelil, map size / out-of-object properties:
+Audio 432/0 vs 312/15, PositionalAudio 440/0 vs 328/14, LoadingManager 136/0 vs 128/1. Other lanes' classes show
+the same symptom (cause not checked, it may also be fields written outside the constructor): BatchedMesh
+560/0 vs 328/29, ArrayCamera 0 vs 11, PerspectiveCamera 0 vs 9, OrthographicCamera 0 vs 8, RenderTarget and
+the WebGL*RenderTarget family 0 vs 7-8, Scene 0 vs 5, InstancedMesh/SkinnedMesh 0 vs 5, SpotLight 0 vs 4, Mesh
+and Camera 0 vs 1. `Audio play/pause/stop 1k` (CPU time, min of 6 alternating processes, load average 80-150):
+1.15 against upstream with the alias, 0.89 with the constructor patched to `this.x=`.
+
+Port shape until the compiler propagates the alias: write `(this as JsValue).x = …` (or typed `this.x`) in
+constructors; closures keep a `scope` local as upstream does. The compiler could copy-propagate a local that is
+only ever `this` (never reassigned) back to `this` inside constructors, where the alias saves bytes but costs
+the instance layout.

@@ -13,31 +13,30 @@ void noControl() {
 export sealed class Audio extends Object3D {
   init(JsValue listener) {
     super();
-    JsValue self = this as JsValue;
-    self.type = "Audio";
-    self.listener = listener;
+    (this as JsValue).type = "Audio";
+    (this as JsValue).listener = listener;
     JsValue context = listener.context;
-    self.context = context;
+    (this as JsValue).context = context;
     JsValue gain = context.createGain();
-    self.gain = gain;
+    (this as JsValue).gain = gain;
     gain.connect(listener.getInput());
-    self.autoplay = false;
-    self.buffer = null;
-    self.detune = 0.0;
-    self.loop = false;
-    self.loopStart = 0.0;
-    self.loopEnd = 0.0;
-    self.offset = 0.0;
-    self.duration = undefined;
-    self.playbackRate = 1.0;
-    self.isPlaying = false;
-    self.hasPlaybackControl = true;
-    self.source = null;
-    self.sourceType = "empty";
-    self._startedAt = 0.0;
-    self._progress = 0.0;
-    self._connected = false;
-    self.filters = [] as JsValue;
+    (this as JsValue).autoplay = false;
+    (this as JsValue).buffer = null;
+    (this as JsValue).detune = 0.0;
+    (this as JsValue).loop = false;
+    (this as JsValue).loopStart = 0.0;
+    (this as JsValue).loopEnd = 0.0;
+    (this as JsValue).offset = 0.0;
+    (this as JsValue).duration = undefined;
+    (this as JsValue).playbackRate = 1.0;
+    (this as JsValue).isPlaying = false;
+    (this as JsValue).hasPlaybackControl = true;
+    (this as JsValue).source = null;
+    (this as JsValue).sourceType = "empty";
+    (this as JsValue)._startedAt = 0.0;
+    (this as JsValue)._progress = 0.0;
+    (this as JsValue)._connected = false;
+    (this as JsValue).filters = [] as JsValue;
   }
 
   virtual JsValue getOutput() {
