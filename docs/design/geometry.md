@@ -2,6 +2,36 @@
 
 Decisions with their measurements, newest first within a section.
 
+## Brotli is chaotic at this scale; per-function attribution (round 16)
+
+**One hit-test loop in `isEarHashed` (dropped).** The function only returns whether some node in the two z-order
+walks blocks the ear, so one loop that walks down while `z >= minZ` and then up while `z <= maxZ` visits the same
+nodes as upstream's three interleaved loops and returns the same value, with one copy of the hit test instead of four.
+Against a same-tree build (570,123 / 147,335 / 120,900, byte-identical to the committed dist): -589 / -38 / +75. The
+Earcut hunk alone (spliced into the base dist) is -685 / -31 / +96. The rest is two non-local flips the edit caused
+(compiler issue 15 again): Box3's `isEmpty` body (`Dh`) inlined at 4 sites (+176 raw), and the unused string-zip
+helper dropped (-80 raw). Brotli compresses the four near-identical copies almost for free, so removing them saves
+nothing. This is the fourth time this has been measured (round 13: shared function, +11 br).
+
+**Making the four copies byte-identical (dropped).** Each copy reads its node through a fresh `int q = p` / `= n`, so
+the emitted text of the four blocks is identical (`let a=k,b=m[a],c=n[a]...`): +16 raw for the hunk, and brotli gets
+worse. The hunk alone is +16 / -7 / +176; with the same two flips it's -64 / -19 / +26. q9 gives the same sign (q11
+and q9 for base / single loop / identical copies: 120,900 / 120,975 / 120,926 and 133,080 / 133,071 / 133,114; the
+window size makes no difference below 1 MB).
+
+**What this means for the method.** Whole-bundle brotli moves by up to ±180 B for an edit of 16 raw bytes, and
+removing one function's bytes from the bundle gives marginals from +730 to -180 B (negative for 25 of the 59
+functions in Shapes and Primitives). Function-level brotli attribution doesn't work, and so far no source edit
+under about 200 B br has given a reproducible brotli win. The slice gap (+3.7 KB br) is far above this noise, so it
+is real, but it is spread thinly: per-function raw attribution (`scripts/agent/perfn.mjs`, source maps, ours vs
+Rolldown) puts Shapes.lil at 7,230 vs 7,033 for ExtrudeGeometry + ShapeGeometry (+197). The round-15 re-mangled
+dumps put it at +1,492. The gap between those two figures is bytes with no mapping to Shapes.lil (helpers inlined
+from other files, shells), so the remaining Shapes loss is not inside its own functions.
+
+**Seen in the dump, not worth an edit:** `Number.EPSILON` written as the literal `2.220446049250313e-16` in
+Shapes/Curves (8 repeats, 20 chars each, repeats compress), duplicate-key pre-fill in `newOutline` and the Extruder
+literal (issue 11, measured round 15 at -2 br).
+
 ## Where the brotli loss comes from; shared vertex writers (round 14)
 
 **Brotli share of the whole bundle.** Same attribution as `size-breakdown.mjs`, but measured as brotli(bundle) minus

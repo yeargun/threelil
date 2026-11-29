@@ -112,4 +112,9 @@
     statements, not as an IIFE. Repro: in the committed `Earcut.lil`, move the `if (bound > _cap) { ... }` block of
     `earcut` into `void reserve(int need)` (same body, `need` for `bound`), call `reserve(bound)`, build, and
     count `dispose(){tp(this)` in the dist (18 before, 0 after).
+    **Round 16, second repro.** Folding `isEarHashed`'s three walk loops into one (Earcut.lil only) also makes Box3's
+    `isEmpty` arrow `Dh` inline at 4 of its 8 call sites (+176 raw) and drops the unused string-zip helper
+    `function Hy(a,b){...d[a[c]]=b[c]...}` (-80 raw). Giving each hit-test copy its own `int q` local (a +16 B
+    change in Earcut) gives the same two flips. Base rebuilt from the clean tree is byte-identical to the committed
+    dist, so the flips come from the edit.
 
