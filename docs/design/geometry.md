@@ -2,6 +2,46 @@
 
 Decisions with their measurements, newest first within a section.
 
+## The slice in the closed-world example apps; Box as one face loop (round 20, dropped)
+
+Compilers unchanged (installed 19:04 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30); nothing new to re-measure,
+so this round looked at the closed world, which no earlier round had measured for this slice.
+
+**No anchoring.** In the eight closed apps (`site/examples/*/threelil.js`) only the geometry classes an app names are
+present (rotating-cube: BoxGeometry only; no curves, helpers, Earcut). The Vite twins carry PlaneGeometry and
+BoxGeometry in every app (the renderer's background uses them). So the leaf `export constructor` lines (issue 8)
+cost nothing in the closed world for this slice.
+
+**The generators lose there.** `scripts/agent/closed-geo.mjs`: each app's geometry classes (by type string) plus
+the module helpers they reach, against the same classes in the twin, raw / gz / br (ours includes about 60 B of
+false-positive helper matches):
+
+| app | classes | ours | twin |
+| --- | --- | --- | --- |
+| rotating-cube, raycast-picking, animation-mixer | Box | 2,073-2,094 / 933-937 / 810-815 | 1,233 / 656 / 561 |
+| lit-shadows | Plane + Box + TorusKnot | 3,995 / 1,714 / 1,488 | 3,295 / 1,255 / 1,062 |
+| render-target | Plane + Box | 2,531 / 1,111 / 964 | 2,015 / 833 / 702 |
+| instanced-field | Cylinder + Cone | 2,498 / 1,235 / 1,107 | 1,980 / 910 / 802 |
+
+That is +250 to +430 B brotli per app, 10-15% of each app's closed-world brotli loss against its same-boundary twin
+(+1.8 to +3.1 KB; `reports/examples.json`: 0 of 8 brotli wins). Where Box's goes: the class 835 B, `buildPlane`
+313-505 B (18 parameters, six calls of 18 arguments), the shared helpers `setBuffers` 306 B (setIndex-override
+check, Uint16/Uint32 scan, `Array.from` fallback; inlined as an IIFE in some apps, issue 15), `gridQuads` 183,
+`adopt` 84, `upTo`/`below` 52. The class texts alone are smaller than upstream's (Plane 621 vs 781, Box 835 vs
+1,233); the fixed helper block (~670 B raw) and worse compression of scalar index code make the loss.
+
+**Tried: Box's six `buildPlane` calls as one loop over the faces** (axes and signs from the face number, the six
+parameters in a `Float64Array(6)`, buildPlane inlined; patch `docs/design/patches/geometry-r20-box-loop.patch`).
+Differential 3,009 cases equal, speed 0.147 (was 0.132-0.145, load 40). Open world 578,052 / 149,563 / 123,067 ->
+577,844 / 149,575 / 123,062 (-208 / +12 / -5). Closed Box group 2,094 / 937 / 815 -> 1,821 / 972 / 840, lit-shadows
+3,995 / 1,714 / 1,488 -> 3,969 / 1,754 / 1,511. Raw down, gzip and brotli up: the six calls with the same argument
+shape compress better than the loop's selects and table writes. Dropped (same lesson as round 18's Emit writer).
+
+**Tried (micro-benchmark only): handing `setIndex` a plain array always** (upstream's call, drops the override
+check and scan, about 200 B raw from `setBuffers`): `Array.from(Float64Array)` costs 1.9 / 94 / 2,318 us for
+36 / 2,880 / 60,000 indices against 0.4 / 6.3 / 160 us for the current scan + `new Uint16Array(f64)`; a manual copy
+loop into `new Array(n)` is 0.5 / 14 / 183. Too slow for Sphere's default 2,880 indices; kept.
+
 ## Full speed audit of the slice (round 19)
 
 No compiler change since round 18 (installed 19:04 sha1 6f6a29d8da2d, compiler lane 04:26 61c5ec96fe30, lilscript

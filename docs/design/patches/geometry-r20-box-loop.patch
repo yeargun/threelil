@@ -1,0 +1,109 @@
+diff --git a/src/geometries/Primitives.lil b/src/geometries/Primitives.lil
+index a0efc6a..d6fbe8d 100644
+--- a/src/geometries/Primitives.lil
++++ b/src/geometries/Primitives.lil
+@@ -165,39 +165,6 @@ export constructor PlaneGeometry;
+ 
+ // ---------------------------------------------------------------- BoxGeometry
+ 
+-// One side of the box: u, v, w are component offsets 0..2 (x, y, z). Returns the index end.
+-int buildPlane(JsValue self, Float32Array vertices, Float32Array normals, Float32Array uvs, Float64Array indices,
+-                 int u, int v, int w, float udir, float vdir, float width, float height, float depth,
+-                 float gridX, float gridY, float materialIndex, float vertexStart, int indexStart) {
+-  float segmentWidth = width / gridX;
+-  float segmentHeight = height / gridY;
+-  float widthHalf = width / 2.0;
+-  float heightHalf = height / 2.0;
+-  float depthHalf = depth / 2.0;
+-  float normalW = if (depth > 0.0) { 1.0 } else { -1.0 };
+-
+-  int o = (vertexStart * 3.0).toInt();
+-  int t = (vertexStart * 2.0).toInt();
+-  for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
+-    float y = iy * segmentHeight - heightHalf;
+-    float uvY = 1.0 - (iy / gridY);
+-    for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
+-      vertices[o + u] = (ix * segmentWidth - widthHalf) * udir;
+-      vertices[o + v] = y * vdir;
+-      vertices[o + w] = depthHalf;
+-      normals[o + w] = normalW;
+-      put2(uvs, t, ix / gridX, uvY);
+-      o += 3;
+-      t += 2;
+-    }
+-  }
+-
+-  int end = gridQuads(indices, indexStart, vertexStart, gridX, gridY);
+-  // add a group to the geometry. this will ensure multi material support
+-  self.addGroup(float(indexStart), float(end - indexStart), materialIndex);
+-  return end;
+-}
+-
+ export class BoxGeometry extends BufferGeometry {
+   init(JsValue width = 1.0, JsValue height = 1.0, JsValue depth = 1.0, JsValue widthSegments = 1.0,
+        JsValue heightSegments = 1.0, JsValue depthSegments = 1.0) {
+@@ -222,13 +189,58 @@ export class BoxGeometry extends BufferGeometry {
+     Float32Array uvs = new Float32Array((vertexCount * 2.0).toInt());
+     Float64Array indices = new Float64Array((2.0 * 6.0 * (below(ds) * below(hs) + below(ws) * below(ds) + below(ws) * below(hs))).toInt());
+ 
++    // Upstream's six buildPlane calls as one loop: side f has axes u, v, w (component offsets 0..2), its width,
++    // height and grid from the parameters on u and v, depth = +/- the parameter on w (odd sides negative).
++    Float64Array dim = new Float64Array(6);
++    dim[0] = w;
++    dim[1] = h;
++    dim[2] = d;
++    dim[3] = ws;
++    dim[4] = hs;
++    dim[5] = ds;
+     JsValue self = this as JsValue;
+-    int k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, -1.0, -1.0, d, h, w, ds, hs, 0.0, 0.0, 0); // px
+-    k = buildPlane(self, vertices, normals, uvs, indices, 2, 1, 0, 1.0, -1.0, d, h, -w, ds, hs, 1.0, vx, k); // nx
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, 1.0, w, d, h, ws, ds, 2.0, 2.0 * vx, k); // py
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 2, 1, 1.0, -1.0, w, d, -h, ws, ds, 3.0, 2.0 * vx + vy, k); // ny
+-    k = buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, 1.0, -1.0, w, h, d, ws, hs, 4.0, 2.0 * (vx + vy), k); // pz
+-    buildPlane(self, vertices, normals, uvs, indices, 0, 1, 2, -1.0, -1.0, w, h, -d, ws, hs, 5.0, 2.0 * (vx + vy) + vz, k); // nz
++    float vertexStart = 0.0;
++    int k = 0;
++    int o = 0;
++    int t = 0;
++    for (int f = 0; f < 6; f += 1) {
++      int u = if (f < 2) { 2 } else { 0 };
++      int v = if (f == 2 || f == 3) { 2 } else { 1 };
++      int z = 3 - u - v;
++      float udir = if (f == 0 || f == 5) { -1.0 } else { 1.0 };
++      float vdir = if (f == 2) { 1.0 } else { -1.0 };
++      float width = dim[u];
++      float height = dim[v];
++      float depth = if (f % 2 == 0) { dim[z] } else { -dim[z] };
++      float gridX = dim[u + 3];
++      float gridY = dim[v + 3];
++      float segmentWidth = width / gridX;
++      float segmentHeight = height / gridY;
++      float widthHalf = width / 2.0;
++      float heightHalf = height / 2.0;
++      float depthHalf = depth / 2.0;
++      float normalW = if (depth > 0.0) { 1.0 } else { -1.0 };
++      float count = 0.0;
++      for (float iy = 0.0; iy < gridY + 1.0; iy += 1.0) {
++        float y = iy * segmentHeight - heightHalf;
++        float uvY = 1.0 - (iy / gridY);
++        for (float ix = 0.0; ix < gridX + 1.0; ix += 1.0) {
++          vertices[o + u] = (ix * segmentWidth - widthHalf) * udir;
++          vertices[o + v] = y * vdir;
++          vertices[o + z] = depthHalf;
++          normals[o + z] = normalW;
++          put2(uvs, t, ix / gridX, uvY);
++          o += 3;
++          t += 2;
++          count += 1.0;
++        }
++      }
++      int end = gridQuads(indices, k, vertexStart, gridX, gridY);
++      // add a group to the geometry. this will ensure multi material support
++      self.addGroup(float(k), float(end - k), float(f));
++      k = end;
++      vertexStart += count;
++    }
+ 
+     setBuffers(self, indices, vertices, normals, uvs);
+   }
