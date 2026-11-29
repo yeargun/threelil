@@ -210,6 +210,16 @@ that are not yet assigned on every path at the first escape. Same family as A1/A
 Writing the mixer's memory-manager body inline in `init` would not avoid it, because the `stats` getters capture
 `this`.
 
+**Update, round 22 (02035fd0, effort 16, test/animation/size):** the mixer's trigger is not the escape. With
+`_initMemoryManager` written inline and every field stored before the first escape, the 13 pre-fill stores stay.
+They also stay with the stats closures and the `__THREE_DEVTOOLS__` probe both removed, which leaves
+`super(); this._root = root; …stores…` with nothing escaping. So the pre-fill comes from the `super()` call to
+`EventDispatcher` (its `init() {}` is empty, and its methods read `_listeners` through `this as JsValue`), or from the
+mixer being hosted. Interpolant subclasses also call `super(…)` and get no pre-fill, but there the base class
+stores declared fields. Note also that the pre-fill allocates: `this._bindings=[]` (the `PropertyMixer[]` field) is
+pre-filled with a fresh array that is replaced right after. The ask is the same: no pre-fill store for a field that
+every path assigns before any read.
+
 ## A11. A never-assigned module `JsValue` folds to `null`, but the branch on it stays (size, closed world)
 
 ```lil

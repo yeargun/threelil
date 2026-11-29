@@ -636,3 +636,28 @@ own `updateAndNotify`) recursed when LilScript called `this.m()`. The next shape
 a hoisted prototype method. On the measured closed app (05356028+wip), the 34 forwarders (1,250 B) have 57 direct
 LilScript call sites in total: at most 5 per method, 19 methods with exactly one. Per-method counts were sent to
 the compiler lane.
+
+## Round 22: `_initMemoryManager` inline in the mixer constructor (measured, dropped)
+
+Tried: write upstream's private `_initMemoryManager()` (called once, from the constructor) inline in
+`AnimationMixer.init`. The dist then loses the prototype forwarder `_initMemoryManager(){return Pe(this)}` (A15) and
+the separate module function. `stats` keeps its shape.
+
+Slice (`test/animation/size`, installed 02035fd0, effort 16, same-tree baseline 47,018 / 14,251 / 12,644):
+
+| variant | raw | gzip | brotli |
+| --- | --- | --- | --- |
+| inline, `this.stats = {…}` literal at the end | 47,035 (+17) | 14,235 (−16) | 12,636 (−8) |
+| inline, `stats` stored empty first, filled after | 46,932 (−86) | 14,215 (−36) | 12,604 (−40) |
+
+The second variant puts raw below Oxc (46,953). The gap between the two variants is larger than the source
+difference, probably from the effort-16 search (A14). Dropped anyway: `npm test` fails in
+`test/differential/class-shape.mjs`, which requires upstream's prototype member set, and `_initMemoryManager` is one of
+those members. Keeping it as a method next to the inline body would add back more than it saves. The upstream
+suite (1,331 passed / 2 failed / 1 todo, the same list as upstream) and the 21,000 track/clip differential steps
+passed with the change.
+
+The aim was A10 (the 13 pre-fill stores, ~230 B raw), and the change did not remove them. Two diagnostic builds
+kept the pre-fill with the stats closures removed and with the devtools probe removed. So the trigger is the
+`super()` to `EventDispatcher` (or the class being hosted), not an escape. A10 in docs/compiler-issues/animation.md
+is updated. This leaves the pre-fill to the compiler; no source shape in the mixer avoids it.
