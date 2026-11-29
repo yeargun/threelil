@@ -28,6 +28,7 @@ ColorManagement: 24000 differential steps equal
 CubicInterpolant: 24000 differential steps equal
 Curves: 11 class shapes, 42000 random operations, subclasses: equal
 Cylindrical: 24000 differential steps equal
+built test/shaders/dist in 17.99 s
 DFGLUTData: 512 values equal, texture keys/values equal (38 keys), version 1, shared instance
 DataUtils: 335220 conversions equal
 DiscreteInterpolant: 24000 differential steps equal
@@ -58,6 +59,7 @@ Ray: 32000 differential steps equal
 Raycaster: 24000 differential steps equal
 RenderTarget: 14000 differential steps equal, 2 class shapes equal
 Scenes: 14000 differential steps equal, 3 class shapes equal
+built test/webgl/dist in 53.57 s
 ShaderChunk-program: 1000 programs under ShaderChunk patches {"append":121,"replace":106,"addNew":100,"nested":114,"delete":106,"tonemap":113,"colorspace":100,"onBeforeCompile":127,"none":113} (159 throwing, patch in shader source 501, deleted-chunk throws 100), 29814 lines identical
 ShaderChunk: 141 chunks equal (147485 bytes)
 ShaderLib/UniformsLib: 1442 graph lines equal, 18 libs, 36 shader strings === build
@@ -69,6 +71,7 @@ Timer: 24000 differential steps equal
 Triangle: 32000 differential steps equal
 Uniform: 24000 differential steps equal
 UniformsGroup: 24000 differential steps equal
+built test/shaders/closed/dist in 1.55 s
 UniformsUtils closed world: 3000 random sequences equal (1072 warned, 1406 threw), render-target warn path equal
 UniformsUtils internals: 4000 random cases equal (cloneUniformsGroups, getUnlitUniformColorSpace)
 UniformsUtils: 3000 random sequences equal (1298 warned, 1406 threw, 484 with inherited keys)
@@ -1062,7 +1065,7 @@ THREE.DataUtils.toHalfFloat(): Value out of range.
 THREE.DataUtils.toHalfFloat(): Value out of range.
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '8ad30c77-4058-44ba-9b46-f29dc51b5ac4',
+  uuid: 'e375b186-645f-4524-87f6-21423f8931fe',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1111,7 +1114,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '8ad30c77-4058-44ba-9b46-f29dc51b5ac4',
+  uuid: 'e375b186-645f-4524-87f6-21423f8931fe',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1164,7 +1167,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '1fbf0c96-048d-4a57-8e2f-d599a0061473',
+  uuid: '41cee99a-3c8e-4540-8a7b-a45f08f5f493',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1213,7 +1216,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '1fbf0c96-048d-4a57-8e2f-d599a0061473',
+  uuid: '41cee99a-3c8e-4540-8a7b-a45f08f5f493',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1266,7 +1269,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '21ed4d4a-8e46-490e-98f8-47d8b7f1cf7d',
+  uuid: 'f57c5cb1-b94d-4abc-b7a5-e2062814611e',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -1338,7 +1341,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '94ae065f-4d31-417a-b9df-fc578c912bc7',
+  uuid: '2639033b-b477-423c-a892-768495af4e8d',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -1410,7 +1413,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd34ab760-e0a9-40cc-9073-e12291821ac8',
+  uuid: 'eae03cb7-802a-4e80-9903-04ffe10a43ef',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1459,7 +1462,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd34ab760-e0a9-40cc-9073-e12291821ac8',
+  uuid: 'eae03cb7-802a-4e80-9903-04ffe10a43ef',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1512,7 +1515,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'ffbb6fa5-6ae2-4afb-8370-4e54d8727ed4',
+  uuid: 'a1c83b61-d43f-4988-b4e3-012f680f9edb',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1561,7 +1564,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'ffbb6fa5-6ae2-4afb-8370-4e54d8727ed4',
+  uuid: 'a1c83b61-d43f-4988-b4e3-012f680f9edb',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1614,7 +1617,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '6f0d2513-d671-4815-8818-a420ccb037e2',
+  uuid: 'e140a3b6-978f-44f6-bcf8-299e20679858',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1663,7 +1666,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '351a7ce6-4b8e-491a-8ba9-3ea299ff1dfe',
+  uuid: '7e6ef10b-07bc-4fb7-a691-c956ed155b56',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1712,7 +1715,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a33bcf2d-0746-4a34-bc23-69c91a0b3529',
+  uuid: 'c301c7ad-50ab-47fe-9d13-56dfdce6fd32',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -1788,7 +1791,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '370064ae-1c4d-47f1-8b99-f97c16e4f457',
+  uuid: 'f3f0e29f-8920-485a-8566-4c5b8b98e9b2',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -1864,7 +1867,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e21356c9-7086-4d39-a951-5d75badff619',
+  uuid: '406c5637-6ac3-434f-90fc-4010b11c5867',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1913,7 +1916,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'b4cc7b3e-2685-410d-a3da-b59857c63e37',
+  uuid: '3e83b8f6-2bbe-4aa6-94db-978b89564a92',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -1962,7 +1965,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '7647c053-eb7d-490e-ba56-9f21f75d3b16',
+  uuid: 'a1dfabd9-ffd5-4749-b585-96121c3092da',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2034,7 +2037,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '07c228f9-36d2-4bf6-9ade-bd2fd66ba1ad',
+  uuid: '49b32caf-7b30-4b92-b943-740194161525',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2106,7 +2109,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'fbe19077-082d-4136-b446-f72113b34b55',
+  uuid: '6da2ab26-bf33-48a1-8f70-d74223fc44af',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2159,7 +2162,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'fc62eeb2-552e-4bc8-8dfa-0a7d73f8f7ef',
+  uuid: '01be1f69-07ac-419e-acd7-d3d9cc0accd0',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2212,7 +2215,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '58f2b8a3-5f14-47e4-8df4-4da2a285e60f',
+  uuid: '15129541-41d0-4ad0-9afe-020108aeaa2c',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2284,7 +2287,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '58f2b8a3-5f14-47e4-8df4-4da2a285e60f',
+  uuid: '15129541-41d0-4ad0-9afe-020108aeaa2c',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2360,7 +2363,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '423140cc-f446-4630-829c-1ea6a87f228e',
+  uuid: '988579e9-9961-4a01-b2f2-d9a16b9378ee',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2432,7 +2435,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '423140cc-f446-4630-829c-1ea6a87f228e',
+  uuid: '988579e9-9961-4a01-b2f2-d9a16b9378ee',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2508,7 +2511,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '583b5f36-1304-4d61-a85d-f8f99f05a3c8',
+  uuid: '2e881da4-4107-4067-90e9-7beb10d7641c',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2561,7 +2564,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '0e9afd15-04b6-484a-ba31-da335d6c8917',
+  uuid: 'e52ae07d-40eb-41c2-b747-4e20ae5caa07',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2614,7 +2617,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'abffc2b9-cf55-464a-8b1f-4d12465f612b',
+  uuid: 'f2fa7be0-afac-4f02-8e5d-a177647f76c3',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2690,7 +2693,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'c35afc7e-0437-42d5-9fb5-45c62ac54d50',
+  uuid: '2eac5223-0059-4be0-b40c-d24275c47ea5',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2766,7 +2769,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'ea585815-c9d4-4e76-ba35-d866bcb907d4',
+  uuid: 'e8352d57-30ce-4bc8-8981-e0f6173eeb21',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2819,7 +2822,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '3945b708-556a-45e9-8656-6f8c1872b4ad',
+  uuid: '3cbfe5c7-7a03-4e68-9b8f-5b52d1a985e1',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -2872,7 +2875,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'ec723d8e-35ea-4d67-97f3-375d466f8e99',
+  uuid: 'ee43e89e-9fae-444d-8971-4ad7c5e7e178',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -2948,7 +2951,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'ff6e2fbd-3316-42c3-90d1-40df65482fef',
+  uuid: 'c12582c2-ef02-46d1-b594-c39249eff417',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3024,7 +3027,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'f1dfe1f8-4ca3-4d73-b4ec-d5f788e9828e',
+  uuid: 'd8ad9b98-92b1-4ce6-9ce6-ac749c8cb638',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -3077,7 +3080,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd5fbd389-1482-4f05-9748-aeeee133bbd6',
+  uuid: '80998d84-ed91-4a56-aad6-d006c058b950',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -3130,7 +3133,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '14877f6a-2d52-487a-8c26-e5e1c84dbaaa',
+  uuid: '36dd57ae-4281-4aff-a52e-404028c87c2c',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3202,7 +3205,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a8559e6c-0a53-4b16-898b-7b6f7d3e7817',
+  uuid: 'b7441e48-ef40-48b3-a2cd-00a2d7f23682',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3274,7 +3277,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'eaec5bfd-c504-4b7d-a967-44ca9bfde6de',
+  uuid: '4227bd42-2f8b-4728-b880-18f996266d8d',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -3327,7 +3330,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '0a8c2c3a-9e0b-490c-a9b5-f71c96b0327b',
+  uuid: '5967fec1-1a5b-4323-938d-a33cff150618',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -3380,7 +3383,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'dde794db-b644-4021-8942-88a216b31535',
+  uuid: '8b8305ff-be73-4620-b07e-d589b2283400',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3452,7 +3455,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'dde794db-b644-4021-8942-88a216b31535',
+  uuid: '8b8305ff-be73-4620-b07e-d589b2283400',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3528,7 +3531,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a00a24e2-d5bb-4db9-88a9-7d4ed88b3181',
+  uuid: '684d09c1-47f6-4f25-aa24-6419dac1b301',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3600,7 +3603,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a00a24e2-d5bb-4db9-88a9-7d4ed88b3181',
+  uuid: '684d09c1-47f6-4f25-aa24-6419dac1b301',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3676,7 +3679,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '218abfec-4c7a-4126-b8c8-794dcc7efe3d',
+  uuid: 'b1cdfeb1-0969-4426-bdfd-12d35c96645d',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3748,155 +3751,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '218abfec-4c7a-4126-b8c8-794dcc7efe3d',
-  name: '',
-  type: 'BufferGeometry',
-  index: Uint16BufferAttribute {
-    isBufferAttribute: true,
-    name: '',
-    array: Uint16Array(1263) [
-      108, 351,  99, 106, 169, 237, 108, 277, 314, 276, 282, 319,
-       28, 366, 391, 317,  84, 311, 164, 267, 399, 173, 407, 111,
-      104, 141, 288, 410, 194, 302,  94, 215, 394, 419, 377, 298,
-       28, 172,  11, 127, 239, 379,  85, 116,  98, 182, 233, 275,
-      249, 320, 362, 166, 114,   2, 382, 259, 246, 405, 258, 165,
-       84, 279, 231, 211, 213, 346,   5, 419, 204, 186, 160,  23,
-      174, 311,  31, 415, 209, 402,  17, 200,  48, 250, 244, 180,
-      237, 303, 182,  32, 131,  45, 407, 280, 254, 266, 378,  63,
-      120, 335, 240, 378,
-      ... 1163 more items
-    ],
-    itemSize: 1,
-    count: 1263,
-    normalized: false,
-    usage: 35044,
-    updateRanges: [],
-    gpuType: 1015,
-    version: 0,
-    _normalizationScale: 65535
-  },
-  indirect: null,
-  indirectOffset: 0,
-  attributes: {
-    position: Float32BufferAttribute {
-      isBufferAttribute: true,
-      name: '',
-      array: [Float32Array],
-      itemSize: 3,
-      count: 421,
-      normalized: false,
-      usage: 35044,
-      updateRanges: [],
-      gpuType: 1015,
-      version: 0,
-      _normalizationScale: undefined
-    },
-    normal: Float32BufferAttribute {
-      isBufferAttribute: true,
-      name: '',
-      array: [Float32Array],
-      itemSize: 3,
-      count: 421,
-      normalized: false,
-      usage: 35044,
-      updateRanges: [],
-      gpuType: 1015,
-      version: 1,
-      _normalizationScale: undefined
-    }
-  },
-  morphAttributes: {},
-  morphTargetsRelative: false,
-  groups: [],
-  boundingBox: Box3 {
-    isBox3: true,
-    min: Vector3 { x: NaN, y: -Infinity, z: -226.06185913085938 },
-    max: Vector3 { x: NaN, y: 3, z: 39.644813537597656 }
-  },
-  boundingSphere: Sphere {
-    isSphere: true,
-    center: Vector3 { x: NaN, y: -Infinity, z: -93.20852279663086 },
-    radius: NaN
-  },
-  drawRange: { start: 0, count: Infinity },
-  userData: {},
-  _transformed: false
-}
-THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
-  isBufferGeometry: true,
-  uuid: '75f8e231-1917-437f-a3f0-313b06da8ebe',
-  name: '',
-  type: 'BufferGeometry',
-  index: Uint16BufferAttribute {
-    isBufferAttribute: true,
-    name: '',
-    array: Uint16Array(1263) [
-      108, 351,  99, 106, 169, 237, 108, 277, 314, 276, 282, 319,
-       28, 366, 391, 317,  84, 311, 164, 267, 399, 173, 407, 111,
-      104, 141, 288, 410, 194, 302,  94, 215, 394, 419, 377, 298,
-       28, 172,  11, 127, 239, 379,  85, 116,  98, 182, 233, 275,
-      249, 320, 362, 166, 114,   2, 382, 259, 246, 405, 258, 165,
-       84, 279, 231, 211, 213, 346,   5, 419, 204, 186, 160,  23,
-      174, 311,  31, 415, 209, 402,  17, 200,  48, 250, 244, 180,
-      237, 303, 182,  32, 131,  45, 407, 280, 254, 266, 378,  63,
-      120, 335, 240, 378,
-      ... 1163 more items
-    ],
-    itemSize: 1,
-    count: 1263,
-    normalized: false,
-    usage: 35044,
-    updateRanges: [],
-    gpuType: 1015,
-    version: 0,
-    _normalizationScale: 65535
-  },
-  indirect: null,
-  indirectOffset: 0,
-  attributes: {
-    position: Float32BufferAttribute {
-      isBufferAttribute: true,
-      name: '',
-      array: [Float32Array],
-      itemSize: 3,
-      count: 421,
-      normalized: false,
-      usage: 35044,
-      updateRanges: [],
-      gpuType: 1015,
-      version: 0,
-      _normalizationScale: undefined
-    },
-    normal: Float32BufferAttribute {
-      isBufferAttribute: true,
-      name: '',
-      array: [Float32Array],
-      itemSize: 3,
-      count: 421,
-      normalized: false,
-      usage: 35044,
-      updateRanges: [],
-      gpuType: 1015,
-      version: 1,
-      _normalizationScale: undefined
-    }
-  },
-  morphAttributes: {},
-  morphTargetsRelative: false,
-  groups: [],
-  boundingBox: null,
-  boundingSphere: Sphere {
-    isSphere: true,
-    center: Vector3 { x: NaN, y: -Infinity, z: -93.20852279663086 },
-    radius: NaN
-  },
-  drawRange: { start: 0, count: Infinity },
-  userData: {},
-  _transformed: false
-}
-THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
-  isBufferGeometry: true,
-  uuid: '75f8e231-1917-437f-a3f0-313b06da8ebe',
+  uuid: 'b1cdfeb1-0969-4426-bdfd-12d35c96645d',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -3972,7 +3827,155 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '94d208ba-bc64-4c98-ab74-177913aca1c7',
+  uuid: 'b839d068-25dc-4006-b4f2-f9362922ad3d',
+  name: '',
+  type: 'BufferGeometry',
+  index: Uint16BufferAttribute {
+    isBufferAttribute: true,
+    name: '',
+    array: Uint16Array(1263) [
+      108, 351,  99, 106, 169, 237, 108, 277, 314, 276, 282, 319,
+       28, 366, 391, 317,  84, 311, 164, 267, 399, 173, 407, 111,
+      104, 141, 288, 410, 194, 302,  94, 215, 394, 419, 377, 298,
+       28, 172,  11, 127, 239, 379,  85, 116,  98, 182, 233, 275,
+      249, 320, 362, 166, 114,   2, 382, 259, 246, 405, 258, 165,
+       84, 279, 231, 211, 213, 346,   5, 419, 204, 186, 160,  23,
+      174, 311,  31, 415, 209, 402,  17, 200,  48, 250, 244, 180,
+      237, 303, 182,  32, 131,  45, 407, 280, 254, 266, 378,  63,
+      120, 335, 240, 378,
+      ... 1163 more items
+    ],
+    itemSize: 1,
+    count: 1263,
+    normalized: false,
+    usage: 35044,
+    updateRanges: [],
+    gpuType: 1015,
+    version: 0,
+    _normalizationScale: 65535
+  },
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 421,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    normal: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 421,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 1,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [],
+  boundingBox: null,
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 { x: NaN, y: -Infinity, z: -93.20852279663086 },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: 'b839d068-25dc-4006-b4f2-f9362922ad3d',
+  name: '',
+  type: 'BufferGeometry',
+  index: Uint16BufferAttribute {
+    isBufferAttribute: true,
+    name: '',
+    array: Uint16Array(1263) [
+      108, 351,  99, 106, 169, 237, 108, 277, 314, 276, 282, 319,
+       28, 366, 391, 317,  84, 311, 164, 267, 399, 173, 407, 111,
+      104, 141, 288, 410, 194, 302,  94, 215, 394, 419, 377, 298,
+       28, 172,  11, 127, 239, 379,  85, 116,  98, 182, 233, 275,
+      249, 320, 362, 166, 114,   2, 382, 259, 246, 405, 258, 165,
+       84, 279, 231, 211, 213, 346,   5, 419, 204, 186, 160,  23,
+      174, 311,  31, 415, 209, 402,  17, 200,  48, 250, 244, 180,
+      237, 303, 182,  32, 131,  45, 407, 280, 254, 266, 378,  63,
+      120, 335, 240, 378,
+      ... 1163 more items
+    ],
+    itemSize: 1,
+    count: 1263,
+    normalized: false,
+    usage: 35044,
+    updateRanges: [],
+    gpuType: 1015,
+    version: 0,
+    _normalizationScale: 65535
+  },
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 421,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    normal: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 421,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 1,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [],
+  boundingBox: Box3 {
+    isBox3: true,
+    min: Vector3 { x: NaN, y: -Infinity, z: -226.06185913085938 },
+    max: Vector3 { x: NaN, y: 3, z: 39.644813537597656 }
+  },
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 { x: NaN, y: -Infinity, z: -93.20852279663086 },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: '4f09a9de-17bd-4b0c-ad7a-fd182a8bbe78',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4021,7 +4024,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '7a8d0b8c-93b6-4213-99b1-3954276c27d5',
+  uuid: 'd00da368-572d-4763-bd7b-50dc9314d605',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4070,7 +4073,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '759c718f-6134-4f74-894e-a0564115ac84',
+  uuid: 'f749575d-8e12-4aa2-b42d-c520dc4db390',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4119,7 +4122,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '759c718f-6134-4f74-894e-a0564115ac84',
+  uuid: 'f749575d-8e12-4aa2-b42d-c520dc4db390',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4172,7 +4175,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '8e793177-70c7-40ac-a863-cee010cb6feb',
+  uuid: '6f1d38b7-14ea-4b3b-b692-423fb2797629',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4221,7 +4224,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '8e793177-70c7-40ac-a863-cee010cb6feb',
+  uuid: '6f1d38b7-14ea-4b3b-b692-423fb2797629',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4274,7 +4277,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e2336114-e885-441d-9edd-5bd947227b5f',
+  uuid: '297b5381-cc97-4871-b697-4e5758d57453',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4346,7 +4349,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e2336114-e885-441d-9edd-5bd947227b5f',
+  uuid: '297b5381-cc97-4871-b697-4e5758d57453',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4422,7 +4425,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '572c5a11-9edf-4c3d-9a93-7a3bd575ce28',
+  uuid: '6e565a44-bf0f-4068-8d6d-826c40393663',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4494,7 +4497,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '572c5a11-9edf-4c3d-9a93-7a3bd575ce28',
+  uuid: '6e565a44-bf0f-4068-8d6d-826c40393663',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4570,7 +4573,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '7f5068ad-502a-4f3d-9277-e9aab72ef3c0',
+  uuid: '8b1f7738-1d24-41c5-abe3-6ae2bcb93e7b',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4623,7 +4626,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e79dd2a1-f663-419d-a20c-50269e534e38',
+  uuid: '7c7c0657-f607-46df-938f-b3fe11aa4916',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -4676,7 +4679,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e16b4cbf-ad42-4fae-b51c-fc7526ce27c8',
+  uuid: '33e83e3d-6529-45d8-a928-7eb57206f716',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4748,7 +4751,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e16b4cbf-ad42-4fae-b51c-fc7526ce27c8',
+  uuid: '33e83e3d-6529-45d8-a928-7eb57206f716',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4824,7 +4827,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd4c4f287-3c1b-4421-9318-518b9214d5a8',
+  uuid: 'e70f7d2d-21d2-4226-b8ca-d2b4d9565bfa',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4896,7 +4899,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd4c4f287-3c1b-4421-9318-518b9214d5a8',
+  uuid: 'e70f7d2d-21d2-4226-b8ca-d2b4d9565bfa',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -4972,7 +4975,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '58ff4cce-b610-4b81-bf57-75f30d583579',
+  uuid: '258178b8-706b-4296-9eb8-ad8d0b4e34fd',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -5021,7 +5024,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '65e1fac9-1a9d-43df-b104-5116e0462f07',
+  uuid: '56c8225a-e528-4ccd-92df-57aecdc26059',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -5070,7 +5073,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'c10afcd1-378d-4a4f-91a4-c77564aded78',
+  uuid: 'ea843124-435d-4660-8806-7d59a7eeee54',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5142,7 +5145,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'c10afcd1-378d-4a4f-91a4-c77564aded78',
+  uuid: 'ea843124-435d-4660-8806-7d59a7eeee54',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5218,7 +5221,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '65d42cd6-91b4-4d94-bb64-18a0d1ec30e2',
+  uuid: '85d3a7ce-9472-40ce-8c2e-1255a40cafb1',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5290,7 +5293,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '65d42cd6-91b4-4d94-bb64-18a0d1ec30e2',
+  uuid: '85d3a7ce-9472-40ce-8c2e-1255a40cafb1',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5366,7 +5369,7 @@ THREE.BufferGeometry.computeBoundingBox(): Computed min/max have NaN values. The
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a422e76c-c3a7-4ab0-bc30-2ea401caa3f2',
+  uuid: '9c47a909-9163-430f-bb96-0809025d4376',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -5415,7 +5418,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'c8c1a532-5c4e-496e-ac93-2c42d0498fec',
+  uuid: '97e21121-a2f8-494d-8949-bae0b509d2ae',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -5464,7 +5467,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'a8c4dd9e-c9bb-49d7-ab57-ff12c5cbb062',
+  uuid: '181fd641-e0b1-4522-9457-3874f2fff94e',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5540,7 +5543,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: '43645f69-e52a-4db2-b878-dce70b64b42f',
+  uuid: '94423232-309e-4c2a-a10e-2167cd68e5a7',
   name: '',
   type: 'BufferGeometry',
   index: Uint16BufferAttribute {
@@ -5616,7 +5619,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'd66f2b9c-bbce-4a4e-b906-2eedda09728c',
+  uuid: '2fb8c698-539b-45f6-a490-b0f0ac354644',
   name: '',
   type: 'BufferGeometry',
   index: null,
@@ -5665,7 +5668,7 @@ THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "posit
 }
 THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
   isBufferGeometry: true,
-  uuid: 'e437b3a5-243c-4a2f-8193-324b164ba39f',
+  uuid: '5e50bd24-b5cc-444d-a934-e55986261951',
   name: '',
   type: 'BufferGeometry',
   index: null,

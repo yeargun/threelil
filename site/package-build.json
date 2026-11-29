@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "package": "threelil",
   "version": "0.0.0",
-  "checkedAt": "2026-11-29T16:19:47.453Z",
-  "sourceCommit": "339e6e765b1282d618576d1e0f5722c4acbc5b6f",
+  "checkedAt": "2026-11-29T21:08:21.593Z",
+  "sourceCommit": "e4be63f16280267d613a480377fbb53c400094b4",
   "compilerRevision": "71efbd2fcd5662f4138240bc6a1cc6bf11944417",
   "compilerSha256": "78eed609f20568e3641d884afc5f47849f4d30965505b21db3a2cc614018c01b",
   "buildReport": "./package-validation/build-report.json",
-  "packageBuildSeconds": 20.528,
+  "packageBuildSeconds": 22.399,
   "validation": {
     "ok": true,
     "checks": [
@@ -19,7 +19,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/test.log",
-        "logSha256": "95fbd33aca24ab809f957aa07eaadfddbb24bc30d1d3254801ce99bf782e21ed"
+        "logSha256": "fcb20d4770c08e427c2075ca08d7beec3fcbbf6f5b3f0954200691aef9c672ab"
       },
       {
         "suite": "pack",
@@ -31,7 +31,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/pack.log",
-        "logSha256": "e0df26945f9a146fc3303c0653117a17338ccbdfae00687269be69ba2819cbc6"
+        "logSha256": "321c2aa7758f7eab8c206adc4f2774ee87eb1b8fd7b887b301266c1d078cdd6a"
       }
     ]
   },
@@ -142,7 +142,7 @@
     },
     {
       "path": "src/core/BufferAttribute.lil",
-      "sha256": "93f4e767290c68f974245fd2aeb52abdd86ec9e5d9cc164ed91340f73d70fdde"
+      "sha256": "273cf90b2bae0d0a6dc0325b0526c6e003996a89f268fcc2183cc2e3b6349b9b"
     },
     {
       "path": "src/core/BufferGeometry.lil",
@@ -178,7 +178,7 @@
     },
     {
       "path": "src/core/InterleavedBufferAttribute.lil",
-      "sha256": "86d5da44787bf411e1831a624c77acebd1cc619a146cf6a6254757e8dafc43f0"
+      "sha256": "01525158a79bfd375b8252db99973274adb0d09a662b8a769381b481a82044c0"
     },
     {
       "path": "src/core/Layers.lil",
@@ -478,7 +478,7 @@
     },
     {
       "path": "src/math/Matrix4.lil",
-      "sha256": "bb35dc7092195e51f5e97becce366062f1b50fcc1852c4c51d64b9561ae37129"
+      "sha256": "972731cc4222c991a619037c4eb79629437a07ca8c7758af4cf7850f6b5a91a2"
     },
     {
       "path": "src/math/Plane.lil",
@@ -756,8 +756,8 @@
   "artifacts": [
     {
       "path": "dist/three.module.js",
-      "bytes": 575905,
-      "sha256": "adf25c8c01f53f455b692f91ca74eacfa5cdb8a88ad7b8b598976610ab5c2bcf"
+      "bytes": 575725,
+      "sha256": "518774eb18341de2ea5de375cb6ed5d42111eb771d30121db9e62ecf8a6de600"
     }
   ],
   "scope": "Checked repository package snapshot (dist built with lilscript.toml, effort 16); independent of npm publication. Main-entry objective comparisons have separate artifacts and timings."
