@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 121266,
-          "raw_row": 575905
+          "row": 121343,
+          "raw_row": 575725
         }
       ],
       "files": [
@@ -189,16 +189,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 575905,
-          "codec_bytes": 121266,
-          "sha256": "23241ea2a2d677d3ba1ba0c789252f8dc554b5ed2d03e576f332bfdd0d914679"
+          "bytes": 575725,
+          "codec_bytes": 121343,
+          "sha256": "518774eb18341de2ea5de375cb6ed5d42111eb771d30121db9e62ecf8a6de600"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 121266,
-      "rows_total": 121266,
+      "codec_total": 121343,
+      "rows_total": 121343,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -249,7 +249,7 @@
       ]
     }
   ],
-  "source_sha256": "173bb545eb22b9b648d052581590031b2726abbf9493e4c9a7bf4adc0795a1d6",
+  "source_sha256": "0c973138bdebf67b9bbe5e7afa10fbcbb66a0512cfdecae43a0bf804ddc4dc92",
   "inputs": {
     "root": 0,
     "entries": [
@@ -501,8 +501,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/math/Matrix4.lil",
-        "bytes": 23846,
-        "sha256": "bb35dc7092195e51f5e97becce366062f1b50fcc1852c4c51d64b9561ae37129",
+        "bytes": 24405,
+        "sha256": "972731cc4222c991a619037c4eb79629437a07ca8c7758af4cf7850f6b5a91a2",
         "dependencies": [
           2,
           5,

@@ -31,7 +31,7 @@ export Matrix4 adoptMatrix4(float[] elements) {
   return m;
 }
 
-JsValue _v1 = null;
+JsValue _carry = object { z: 0.0 };
 Matrix4 _m1 = newMatrix4();
 JsValue _zero = object { x: 0.0, y: 0.0, z: 0.0 };
 JsValue _one = object { x: 1.0, y: 1.0, z: 1.0 };
@@ -606,11 +606,23 @@ export class Matrix4 {
       return this;
     }
 
-    if (_v1 === null) _v1 = new Vector3() as JsValue;
-    Vector3 v1 = _v1 as Vector3;
-    float sx = v1.set(te[0], te[1], te[2] as JsValue).length();
-    float sy = v1.set(te[4], te[5], te[6] as JsValue).length();
-    float sz = v1.set(te[8], te[9], te[10] as JsValue).length();
+    // Upstream's _v1.set(...).length() as scalars: the same sum and sqrt, no scratch vector. Vector3.set keeps
+    // the old z when it is given undefined, so a matrix with missing entries carries z on as upstream's _v1 does
+    // (kept in an object field: a module `let` written per call measured slower).
+    JsValue tj = te as JsValue;
+    JsValue z0 = tj[2];
+    if (z0 === undefined) z0 = _carry.z;
+    JsValue z1 = tj[6];
+    if (z1 === undefined) z1 = z0;
+    JsValue z2 = tj[10];
+    if (z2 === undefined) z2 = z1;
+    _carry.z = z2;
+    float c0 = z0 as float;
+    float c1 = z1 as float;
+    float c2 = z2 as float;
+    float sx = (te[0] * te[0] + te[1] * te[1] + c0 * c0).sqrt();
+    float sy = (te[4] * te[4] + te[5] * te[5] + c1 * c1).sqrt();
+    float sz = (te[8] * te[8] + te[9] * te[9] + c2 * c2).sqrt();
 
     if (det < 0.0) sx = -sx;
 

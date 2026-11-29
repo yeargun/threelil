@@ -29,6 +29,12 @@ two sides alternating (see `docs/design/core.md`, "How to measure").
 3. **Issue 4 (module bindings in one `let` list) is the likely rest of the hot-helper cost.** Not re-measured
    separately by this lane; geometry issue 3 records that node 26.13 now inlines small helpers, so treat it as
    unproven for core until a probe isolates it.
+   **Measured 29 Nov (round 4):** a module-level `JsValue _v1z = 0.0;` written once per `Matrix4.decompose` call
+   (`fe=h` in the emitted code) made `decompose` 1.09x upstream and the Audio row 1.04-1.05x, while the same value
+   kept in a field of a const module object (`_carry.z = z2`) is 0.92x. Repro: a module `let` assigned inside a hot
+   method versus a property of a module `const` object; the gap is the per-call cost. Wanted: the compiler hoists
+   mutable module state it owns into a module object (or a `const` cell) when that is what the target engine
+   writes faster. Not blocking a row (the source uses the object field).
 
 4. **After P0 (82a6b587), `virtual` published methods still forward to outlined module functions.**
    Found in round 1 (29 Nov) with a probe compiler built from lilscript `origin/main` e07d89fd

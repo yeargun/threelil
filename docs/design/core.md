@@ -224,6 +224,33 @@ matrix and direction too): +193 B Brotli for rows that already win. Inlining onl
 raw -274 B but Brotli +417 B, because the effort search switched the string tables to the front-coded form
 (compiler issue 6).
 
+## Decompose without a scratch vector (29 Nov, round 4)
+
+Rows: loaders `Audio: listener + 200 PositionalAudio updateMatrixWorld` (published 1.013, 1.02-1.035 in this
+round's interleaved runs) and math `Matrix4 compose/decompose` (1.004-1.009). Split probe of the Audio row
+(`split.mjs`, scratch: decompose, applyQuaternion, a 200-child walk and Timer update/getDelta, 10 fresh processes
+each, min ratio): only `decompose` lost (1.016); the forwarder `updateMatrixWorld(a){Dk(this,a)}` hand-inlined
+changed nothing (1.036 -> 1.023, noise).
+
+**Cause:** `Matrix4.decompose` took its column lengths through a lazily made `_v1` Vector3
+(`if(fe===null)fe=new pe;...e.set(...).length()`, lazy because Vector3 and Matrix4 import each other).
+**Fix:** the three lengths as scalar `sqrt` sums (same terms, same order as `Vector3.length`). To stay exact for a
+matrix with missing entries (`Matrix4.set` with fewer than 16 arguments; the differential suite has it), `z` is
+carried on as upstream's `Vector3.set(x, y, undefined)` keeps `_v1.z`, in a field of a const object `_carry`.
+
+Three interleaved runs, min ratio to upstream (origin/main build -> this change):
+
+| Row | origin/main | this change |
+| --- | --- | --- |
+| Audio: listener + 200 PositionalAudio (14 rounds) | 1.032, 1.014, 1.011 | 0.986, 0.954, 1.006 |
+| Matrix4 compose/decompose (14 rounds) | 1.006, 1.009, 1.004 | 0.976, 0.976, 0.956 |
+| decompose alone (split, 10) | 0.998-1.017 | 0.922 |
+
+Size: raw -180 B (575,905 -> 575,725), gzip +120, Brotli +77 (121,266 -> 121,343).
+
+Dead end: the carried `z` in a module `let` (`_v1z = z2` per call) made decompose 1.09 and the Audio row
+1.04-1.05, worse than before; the object field costs nothing measurable. See compiler issue 3.
+
 ## Round 1 (29 Nov): the rows with a P0 compiler
 
 Shared binary still 28 Nov 19:04 (`~/lilscript` 62a4d082, 82a6b587 not an ancestor). Probe compiler built from
