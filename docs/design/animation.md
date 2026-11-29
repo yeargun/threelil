@@ -708,3 +708,22 @@ rule; the slice would also lose its raw win over Oxc (46,953). The diff is 6 lin
 QuaternionKeyframeTrack: the class method, drop the install and the `Object`/`defineMethod` import). Retry it
 whenever the binary changes, together with the round-19 typing.
 
+
+## Round 25: compiler-lane wip binary of 29 Nov 03:55 measured (no source change)
+
+Compiler lane 05356028 plus its uncommitted A15 wip (`javascript_methods.rs`, `reflected_methods` test: "LilScript's own
+calls stay bound to the method bodies"), binary built 29 Nov 03:55 (sha1 48290434dc1f), effort 16, load 10–43. Same
+source as round 24 (main 4206a8d). gzip -9 / brotli 11 through node zlib.
+
+| build | installed 02035fd0 | 05356028 + wip 02:47 | wip 03:55 | best original |
+| --- | --- | --- | --- | --- |
+| slice (`test/animation/size`) | 46,780 / 14,220 / 12,605 | 47,177 / 13,858 / 12,274 | 46,882 / 13,806 / 12,242 | Oxc 46,953 / 13,829 / 11,956 |
+| closed app (`test/animation/closed`) | throws (A6) | 75,814 / 22,286 / 19,165 | 75,734 / 22,227 / 19,091 | esbuild twin 76,502 / 21,931 / 18,657 |
+
+- On this binary the slice beats Oxc on raw (0.998) and gzip (0.998); brotli loses by 286 B (1.024). All five original
+  lanes and threelil export the same names and give the same mixer result (`measure.mjs`).
+- The closed app runs and prints the twin's output. Against the esbuild twin: raw −768, gzip +296, brotli +434.
+  It still has the 34 one-line hosted-class forwarders `m(a){return f(this,a)}`, 1,250 B raw, the same count as on the
+  02:47 binary, so the wip's A15 change does not remove them for this app yet. Without them the app would win on gzip as well
+  (round 20 estimate: −331 gzip, −231 brotli).
+- reports/animation-size.json stays on the installed binary (the published one). Nothing to change in the source.

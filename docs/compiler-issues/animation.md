@@ -335,3 +335,7 @@ So the forwarders cost +331 gzip / +231 brotli and turn the binary's raw win (âˆ
 and call it there as `this.m(...)`/`x.m(...)` from LilScript (what 82a6b587 does for published classes). Only the five
 mixer methods the slice calls through `(this._mixer as JsValue)` need to be reachable dynamically at all (A6's
 narrower ask). Repro shape: A6's repro plus a second, statically called method on `Action`.
+
+Round 25 (compiler-lane wip binary 29 Nov 03:55, sha1 48290434dc1f): the closed app is 75,734 / 22,227 / 19,091 and runs,
+but it still has the same 34 forwarders (1,250 B raw). The wip keeps LilScript's own calls bound to the method bodies,
+and that is still done by emitting a forwarder per method, so this app does not change. Still open.
