@@ -40,6 +40,60 @@ Cone 0.547, Torus 0.632, TorusKnot 0.604, Tube 0.421 / 0.513, Edges 0.441-0.473 
 **Pure-leaf rule still blocked.** On the current compiler, dropping a leaf `export constructor` still fails with
 "constructor re-export requires an imported constructor value" (compiler issue 8; two-file repro rechecked this round).
 
+## Earcut capacity bound; what naming does and doesn't explain (round 15)
+
+**Naming explains little of this slice.** Round 14 normalized names on both sides, which also wipes upstream's
+useful variety. This round re-mangles our dist with Oxc (mangle only, toplevel, frequency-ranked) and charges every
+output byte to the owner of the original byte its Oxc mapping points at, so string tables, the facade and method
+shells keep their classification. Whole bundle 121,601 -> 120,152 br. Geometry slice marginal brotli gap with
+upstream: +3,971 -> +3,748; raw +4,130 -> +3,226. So naming (compiler issue 14) is about 0.2 KB br here, and the rest
+is structure. After the re-mangle, raw per group (ours / upstream): Earcut 8,432 / 6,153, Shapes 8,525 / 7,033,
+Curves 10,138 / 9,137, Primitives 4,079 / 3,186, Paths 6,999 / 6,445. Helpers (-671), LightHelpers (-2,473) and
+TextureUtils (-1,228) win. Dead object-literal pre-fill (issue 11), simulated by dropping overwritten pure keys:
+14 cuts, 203 B raw bundle-wide, -2 B br on the slice.
+
+**Earcut per function** (raw, source-map attribution, ours vs Rolldown): reserve +516 (no upstream equivalent),
+isEarHashed +399, intersectsPolygon +301, earcut +285, pushTri +124, isEar +109. Everything else is at or below
+upstream.
+
+**Capacity bound.** Nodes are created for the n = len/2 vertices, 2 per hole bridge and 2 per `splitPolygon` in
+`splitEarcut`. Take Φ = Σ (ring size - 2) over the live rings. A split keeps Φ (k -> k1 + k2 = k + 2), and both
+rings it leaves have at least 3 nodes (`isValidDiagonal` rejects neighbours), so Φ ≥ 1 for each. Clipping an ear,
+filtering a point and curing an intersection only lower Φ. The splits form a binary tree with Φ ≥ 1 per leaf, so
+there are at most Φ0 - 1 ≤ n + 2h - 3 splits, and at most 3n + 6h - 6 nodes. Every triangle lowers Φ by at least 1,
+so there are at most n + 2h - 2 triangles. `earcut` now reserves `3n + 6h` for both up front. The nine buffers are
+allocated fresh with no copies, `createNode` lost its grow check and `pushTri` lost its grow branch. Checked
+against an instrumented upstream earcut on 200,000 random, star, scribble and grid-snapped cases with up to 5 holes:
+worst nodes/bound 0.362, indices/bound 0.935, never over.
+
+**intersectsPolygon.** The four hand-written sign blocks became `sign(...)` calls on the same inline area
+expressions. The hoisted coordinates stay. Fully upstream-shaped (`intersects(p, pn, a, b)` per edge) saved
+-12 / -170 / -255 more but was slower on the holes row every time (1.075 / 1.079 against 1.016 / 1.034), so it was
+dropped.
+
+| variant (whole dist, vs same-tree base 570,616 / 147,515 / 121,089) | raw | gz | br |
+| --- | --- | --- | --- |
+| v1: bound + `reserve` kept as a function | +145 | -138 | +24 |
+| v1, Earcut only (the 18 `dispose` sites swapped back) | -527 | -152 | -28 |
+| v2: bound, reserve body inline in `earcut` | -376 | -161 | -21 |
+| v3: v2 + upstream-shaped intersectsPolygon (slower, dropped) | -388 | -331 | -276 |
+| **v4: v2 + `sign()` calls (kept)** | **-613** | **-130** | **0** |
+
+v1 tripped a non-local compiler decision: all 18 `dispose(){tp(this)}` methods in the bundle became
+`this.dispatchEvent({type:"dispose"})` (+504 / +3 / +56), and the single-call `reserve` was emitted as an IIFE.
+That's compiler issue 15. Writing the body inline avoids it.
+
+**Speed** (`benchmarks/run.mjs geometry --only triangulate --runs 5`, builds swapped into dist, alternating, load
+7-48): v4 40-gon 0.732 / 0.747, hashed star 0.868 / 0.907, holes 1.009 / 0.960. v2 0.726-0.741, 0.907-0.926,
+0.950-1.034. Base 0.743 / 0.744, 0.912 / 0.938, 0.992 / 0.999. The holes row is still a tie with upstream. Its
+profile matches upstream function for function (isEarHashed 36% vs 30% with pointInTriangle, intersectsPolygon
+21% vs about 20% with sign/area/intersects, earcutLinked with the inlined sortLinked 20% vs 22%, findHoleBridge 7% vs
+5%), so there's no single hot spot to fix. Note that the in-process A/B (three builds imported into one
+process) read 1.5-1.8 for holes on both old and new builds. That was an artifact; use separate processes.
+
+**Measured and dropped.** `put3`/`put2` in ShapeGeometry's vertex loop: -37 / -10 / +30. A `do{}while` lowering,
+simulated on the dist: -114 / 0 / +156 (issue 1).
+
 ## Size attribution and the last near-1.0 rows (round 13)
 
 **The breakdown blamed Helpers for the export statement.** `scripts/infra/size-breakdown.mjs` (root build, effort 16,
@@ -476,8 +530,8 @@ observable effects: `removeDupEndPts` calls each point's `equals` dynamically an
 
 - Nodes are int ids into module struct-of-arrays buffers (`Int32Array` i/prev/next/prevZ/nextZ/z,
   `Float64Array` x/y, `Uint8Array` steiner), `-1` is null. Upstream allocates one 9-field object per node.
-  Capacity is reserved once per call (vertices + 2 per hole + 16; splits can still grow it) and reused across
-  calls, so steady-state triangulation allocates only the output arrays.
+  Capacity is reserved once per call and reused across calls, so steady-state triangulation allocates only the
+  output arrays. Round 15: the reservation is a proven bound (3n + 6h nodes and indices), so nothing ever grows.
 - Specialised to `dim = 2` (the only caller).
 - Input: ShapeUtils writes `x, y` of contour and holes straight into Earcut's `Float64Array` input; hole
   starts into an `Int32Array`. Upstream builds a JS `vertices` array, earcut copies it into node objects.

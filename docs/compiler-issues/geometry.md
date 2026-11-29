@@ -1,6 +1,8 @@
 # Compiler issues met by the geometry lane
 
 1. **No `do … while`.** `do { x(); } while (c);` gives "expected `}`". Workaround: `while (true) { x(); if (!(c)) break; }`.
+   **Round 15 (still no `do`, low priority for size):** rewriting the 12 `while(!0){…;if(c)break}` loops of the
+   prod dist that end in a break to `do{…}while(!c)` changes 570,616 / 147,515 / 121,089 by -114 / 0 / +156.
 2. **A module lambda value can't be read by a function declared above it.**
    `int f() { return g(1); }  JsValue g = ((int a) => a) as JsValue;` gives "cannot read g before its declaration",
    even though it would only be read at call time. Workaround: write the lambda at the use site.
@@ -92,3 +94,22 @@
     well. Wanted: frequency-ranked slot names (the most-used binding of every function gets the same name),
     module bindings named by use count, and the mangler choosing its naming for the brotli objective. Core loses
     +5.9 KB br on -2.6 KB raw from the same cause.
+    **Round 15 correction, slice level.** Normalizing names overstates this for the geometry lane. Re-mangling the
+    attributed dist with Oxc (mangle only, toplevel), with every output byte charged to the owner of the original
+    byte its Oxc mapping points at (`scripts/agent/.marginal-tmp.mjs REMANGLE=1`, not committed): whole bundle
+    121,601 -> 120,152 br, but the geometry slice's marginal brotli gap with upstream only goes from +3,971 to
+    +3,748 (raw +4,130 -> +3,226). So for this slice naming explains about 0.2 KB br of the 3.7 KB. The rest is
+    structure (Earcut, Shapes, Primitives raw).
+
+15. **An unrelated source change flips whether a shared one-line method body is kept (round 15).** Same tree,
+    one change in `src/extras/Earcut.lil` (a `reserve(int)` helper with a single call site): the 18
+    `dispose(){tp(this)}` methods across the bundle (`tp=a=>{a.dispatchEvent({type:"dispose"})}`, core, materials
+    and geometry classes) become `dispose(){this.dispatchEvent({type:"dispose"})}`. That's deterministic (rebuilt
+    twice, byte-identical) and costs +504 / +3 / +56 on the bundle (measured by swapping the two forms in each
+    dist). The single-call `reserve` was also emitted as an IIFE, `(a=>{...})(h)`, inside its caller. Writing the
+    body inline in the caller gave the old `tp(this)` form back. Wanted: the decision to share or inline a body
+    shouldn't depend on unrelated functions elsewhere, and a single-call function should be inlined as
+    statements, not as an IIFE. Repro: in the committed `Earcut.lil`, move the `if (bound > _cap) { ... }` block of
+    `earcut` into `void reserve(int need)` (same body, `need` for `bound`), call `reserve(bound)`, build, and
+    count `dispose(){tp(this)` in the dist (18 before, 0 after).
+
