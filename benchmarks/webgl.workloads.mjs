@@ -52,6 +52,8 @@ import { Uniform } from '../vendor/three/src/core/Uniform.js';
 import { WebGLShadowMap } from '../vendor/three/src/renderers/webgl/WebGLShadowMap.js';
 import { Scene } from '../vendor/three/src/scenes/Scene.js';
 import { Mesh } from '../vendor/three/src/objects/Mesh.js';
+import { WebGLBackground } from '../vendor/three/src/renderers/webgl/WebGLBackground.js';
+import { CubeTexture } from '../vendor/three/src/textures/CubeTexture.js';
 import * as threelilPublic from '../dist/three.module.js';
 import { ShaderChunk as builtChunk, ShaderLib as builtLib } from '../vendor/three/build/three.module.js';
 
@@ -446,8 +448,45 @@ const shadowFrame = (T, n) => {
   let f = 0;
   return () => { frame(++f); sm.needsUpdate = true; draws = 0; sm.render(lights, scene, camera); return draws; };
 };
+// Background per frame, as WebGLRenderer.render does it: render() (clear) and addToRenderList() for a colour, a
+// texture and a cube-texture scene, n frames per batch. Upstream classes for the scenes on both sides; GL no-ops.
+const backgroundFrame = (T, n) => {
+  const gl = createFakeGL().gl;
+  for (const k in gl) if (typeof gl[k] === 'function' && k !== 'getParameter' && k !== 'getExtension') gl[k] = k.startsWith('create') ? () => ({}) : () => {};
+  const ext = { get: (name) => gl.getExtension(name), has: () => false };
+  let clears = 0;
+  const renderer = { toneMapping: 0, outputColorSpace: 'srgb', autoClear: true, autoClearColor: true, autoClearDepth: true, autoClearStencil: true,
+    xr: { getEnvironmentBlendMode: () => 'opaque' }, getRenderTarget: () => null, clear: () => { clears++; } };
+  const environments = { get: (t) => t };
+  const scenes = [new Scene(), new Scene(), new Scene()];
+  scenes[0].background = new Color(0x223344); scenes[1].background = new Texture(); scenes[2].background = new CubeTexture();
+  const camera = { reversedDepth: false };
+  let bg, list;
+  if (T.bgNew) {
+    bg = T.bgNew(gl, ext, renderer, environments, false, true).background;
+    const l = T.rlNew();
+    list = { init: () => T.rlInit(l), arg: l };
+  } else {
+    const info = new WebGLInfo(gl); const attributes = new WebGLAttributes(gl); const bindingStates = new WebGLBindingStates(gl, attributes);
+    const objects = new WebGLObjects(gl, new WebGLGeometries(gl, attributes, info, bindingStates), attributes, bindingStates, info);
+    bg = new WebGLBackground(renderer, environments, new WebGLState(gl, ext), objects, false, true);
+    const l = new WebGLRenderLists().get(scenes[0], 0);
+    list = { init: () => l.init(), arg: l };
+  }
+  return () => {
+    clears = 0;
+    for (let i = 0; i < n; i++) {
+      const s = scenes[i % 3];
+      list.init();
+      bg.render(s);
+      bg.addToRenderList(list.arg, s);
+    }
+    return clears;
+  };
+};
 const UScene = Scene, UMesh = Mesh, UBufferGeometry = BufferGeometry, UBufferAttribute = BufferAttribute, UMeshStandardMaterial = MeshStandardMaterial, UTexture = Texture, UDirectionalLight = DirectionalLight, UPointLight = PointLight, UPerspectiveCamera = PerspectiveCamera;
 export const workloads = {
+  'background frame 1k': (T) => backgroundFrame(T, 1000),
   'shadow frame 1k': (T) => shadowFrame(T, 1000),
   'texture frame 1k': (T) => textureFrame(T, 1000),
   'morph frame 1k': (T) => morphFrame(T, 1000),

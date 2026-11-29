@@ -139,6 +139,39 @@ bool isNaN(float x) {
 export void listPush(RenderList l, JsValue object, JsValue geometry, JsValue material, float groupOrder, float z, JsValue group, JsValue camera) {
   // with a reversed depth buffer the projected z is inverted
   if (camera.reversedDepth === true) z = -z;
+  int s = fill(l, object, geometry, material, groupOrder, z, group);
+  if ((material.transmission as float) > 0.0) {
+    l.transmissive[l.transmissiveCount] = s;
+    l.transmissiveCount += 1;
+  } else if (material.transparent === true) {
+    l.transparent[l.transparentCount] = s;
+    l.transparentCount += 1;
+  } else {
+    l.opaque[l.opaqueCount] = s;
+    l.opaqueCount += 1;
+  }
+}
+
+// upstream's renderList.unshift (the background mesh, after the sort): the item goes to the front of its kind
+export void listUnshift(RenderList l, JsValue object, JsValue geometry, JsValue material, float groupOrder, float z, JsValue group) {
+  int s = fill(l, object, geometry, material, groupOrder, z, group);
+  if ((material.transmission as float) > 0.0) {
+    l.transmissiveCount = front(l.transmissive, l.transmissiveCount, s);
+  } else if (material.transparent === true) {
+    l.transparentCount = front(l.transparent, l.transparentCount, s);
+  } else {
+    l.opaqueCount = front(l.opaque, l.opaqueCount, s);
+  }
+}
+
+int front(Int32Array idx, int n, int s) {
+  idx.copyWithin(1, 0, n);
+  idx[0] = s;
+  return n + 1;
+}
+
+// One slot with the item's fields; returns the slot.
+int fill(RenderList l, JsValue object, JsValue geometry, JsValue material, float groupOrder, float z, JsValue group) {
   int s = l.count;
   if (s == l.capacity) grow(l);
   float variant = 0.0;
@@ -175,16 +208,7 @@ export void listPush(RenderList l, JsValue object, JsValue geometry, JsValue mat
   }
   if (materialId.floor() != materialId || materialId.abs() > 1099511627776.0) l.intMaterialIds = false;
   l.count = s + 1;
-  if ((material.transmission as float) > 0.0) {
-    l.transmissive[l.transmissiveCount] = s;
-    l.transmissiveCount += 1;
-  } else if (material.transparent === true) {
-    l.transparent[l.transparentCount] = s;
-    l.transparentCount += 1;
-  } else {
-    l.opaque[l.opaqueCount] = s;
-    l.opaqueCount += 1;
-  }
+  return s;
 }
 
 // Clear references from inactive slots.

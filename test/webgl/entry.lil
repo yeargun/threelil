@@ -314,3 +314,44 @@ export JsValue smNew(JsValue gl, JsValue extensions, JsValue renderer, JsValue c
   o.frame = ((float f) => { r.frame = f; }) as JsValue;
   return o;
 }
+
+import { GLOutput, outputSetSize, outputSetEffects, outputBegin, outputHasRenderPass, outputIsCompositing, outputEnd, outputDispose } from "../../src/renderers/webgl/Output.lil";
+// Upstream's WebGLOutput(type, width, height, antialias, depth, stencil) as an object with its methods.
+export JsValue outNew(JsValue type, JsValue width, JsValue height, JsValue antialias, JsValue depth, JsValue stencil) {
+  GLOutput out = new GLOutput(type, width, height, antialias, depth, stencil);
+  JsValue o = JS.object();
+  o.setSize = ((JsValue w, JsValue h) => { outputSetSize(out, w, h); }) as JsValue;
+  o.setEffects = ((JsValue e) => { outputSetEffects(out, e); }) as JsValue;
+  o.begin = ((JsValue renderer, JsValue target) => outputBegin(out, renderer, target)) as JsValue;
+  o.hasRenderPass = (() => outputHasRenderPass(out)) as JsValue;
+  o.end = ((JsValue renderer, JsValue dt) => { outputEnd(out, renderer, dt); }) as JsValue;
+  o.isCompositing = (() => outputIsCompositing(out)) as JsValue;
+  o.dispose = (() => { outputDispose(out); }) as JsValue;
+  return o;
+}
+
+import { GLBackground, backgroundRender, backgroundAddToRenderList, backgroundGetClearColor, backgroundGetClearAlpha, backgroundSetClearColor, backgroundSetClearAlpha, backgroundDispose } from "../../src/renderers/webgl/Background.lil";
+// Upstream's WebGLBackground(renderer, environments, state, objects, alpha, premultipliedAlpha) over native
+// state and objects on `gl`: { background, state }. addToRenderList takes a list from rlNew().
+export JsValue bgNew(JsValue gl, JsValue extensions, JsValue renderer, JsValue environments, JsValue alpha, bool premultipliedAlpha) {
+  InfoRender r = new InfoRender();
+  InfoMemory m = new InfoMemory();
+  SMAttributes at = new SMAttributes(gl);
+  SMBindings bi = new SMBindings(gl, at);
+  SMObjects ob = smNewObjects(smNewGeometries(gl, at, m, bi), at, bi, r);
+  TexState st = newState(gl, extensions);
+  GLBackground b = new GLBackground(renderer, environments, st, ob, alpha, premultipliedAlpha);
+  JsValue bg = JS.object();
+  bg.getClearColor = (() => backgroundGetClearColor(b) as JsValue) as JsValue;
+  bg.setClearColor = ((JsValue color, JsValue a) => { backgroundSetClearColor(b, color, a); }) as JsValue;
+  bg.getClearAlpha = (() => backgroundGetClearAlpha(b)) as JsValue;
+  bg.setClearAlpha = ((JsValue a) => { backgroundSetClearAlpha(b, a); }) as JsValue;
+  bg.render = ((JsValue scene) => { backgroundRender(b, scene); }) as JsValue;
+  bg.addToRenderList = ((JsValue list, JsValue scene) => { backgroundAddToRenderList(b, list as RenderList, scene); }) as JsValue;
+  bg.dispose = (() => { backgroundDispose(b); }) as JsValue;
+  JsValue o = JS.object();
+  o.background = bg;
+  o.state = publicState(st);
+  o.frame = ((float f) => { r.frame = f; }) as JsValue;
+  return o;
+}

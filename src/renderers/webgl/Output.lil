@@ -1,0 +1,193 @@
+// Native redesign of three r187's WebGLOutput (docs/design/webgl.md §7 "Output and background", round 14).
+// One typed record instead of the factory closure; the renderer calls the module functions. The renderer and
+// the effects (user post-processing passes) are dynamic; the scene/ping-pong targets, the full-screen triangle
+// and the output material are the native classes, built in upstream's order (same ids and uuids).
+// The tone-mapping define comes from a string table indexed by the tone-mapping constant (upstream's object
+// keyed by the same numbers). The output material's GLSL is upstream's with indentation dropped: the material
+// is internal and the program source is not part of the contract (same program, same pixels).
+import { WebGLRenderTarget } from "../WebGLRenderTarget.lil";
+import { BufferGeometry } from "../../core/BufferGeometry.lil";
+import { Float32BufferAttribute } from "../../core/BufferAttribute.lil";
+import { RawShaderMaterial } from "../../materials/ShaderMaterial.lil";
+import { Mesh } from "../../objects/Mesh.lil";
+import { OrthographicCamera } from "../../cameras/OrthographicCamera.lil";
+import { DepthTexture } from "../../textures/DepthTexture.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import { NoToneMapping, SRGBTransfer, HalfFloatType, DepthStencilFormat, UnsignedInt248Type } from "../../constants.lil";
+
+// upstream's toneMappingMap: Linear 1 … Neutral 7 (index 0, NoToneMapping, has no define)
+JsValue TONE = ",LINEAR,REINHARD,CINEON,ACES_FILMIC,CUSTOM,AGX,NEUTRAL".split(",");
+
+export class GLOutput {
+  JsValue targetScene;
+  JsValue targetA = null;
+  JsValue targetB = null;
+  JsValue depthTexture = null;
+  JsValue geometry;
+  JsValue material;
+  JsValue mesh;
+  JsValue camera;
+  // the renderer's raw `depth` / `stencil` parameters (upstream compares them with `=== true`)
+  JsValue depth;
+  JsValue stencil;
+  JsValue outputColorSpace = null;
+  JsValue outputToneMapping = null;
+  bool compositing = false;
+  JsValue savedToneMapping = undefined;
+  JsValue savedRenderTarget = null;
+  JsValue effects = [];
+  bool renderPass = false;
+  init(JsValue type, JsValue width, JsValue height, JsValue antialias, JsValue depth, JsValue stencil) {
+    this.depth = depth;
+    this.stencil = stencil;
+    // render target for the scene pass (potentially multisampled)
+    this.targetScene = new WebGLRenderTarget(width, height, object {
+      type: type,
+      depthBuffer: depth,
+      stencilBuffer: stencil,
+      samples: if (antialias.truthy()) { 4 } else { 0 },
+      storeMultisampledDepthBuffer: false,
+      storeMultisampledStencilBuffer: false,
+      resolveDepthBuffer: false,
+      resolveStencilBuffer: false
+    }) as JsValue;
+    // full-screen triangle
+    JsValue geometry = new BufferGeometry() as JsValue;
+    geometry.setAttribute("position", new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3, undefined) as JsValue);
+    geometry.setAttribute("uv", new Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2, undefined) as JsValue);
+    this.geometry = geometry;
+    JsValue material = new RawShaderMaterial(object {
+      uniforms: object { tDiffuse: object { value: null } },
+      vertexShader: "precision highp float;\nuniform mat4 modelViewMatrix;\nuniform mat4 projectionMatrix;\nattribute vec3 position;\nattribute vec2 uv;\nvarying vec2 vUv;\nvoid main() {\nvUv = uv;\ngl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );\n}",
+      fragmentShader: "precision highp float;\nuniform sampler2D tDiffuse;\nvarying vec2 vUv;\n#include <tonemapping_pars_fragment>\n#include <colorspace_pars_fragment>\nvoid main() {\ngl_FragColor = texture2D( tDiffuse, vUv );\n#ifdef LINEAR_TONE_MAPPING\ngl_FragColor.rgb = LinearToneMapping( gl_FragColor.rgb );\n#elif defined( REINHARD_TONE_MAPPING )\ngl_FragColor.rgb = ReinhardToneMapping( gl_FragColor.rgb );\n#elif defined( CINEON_TONE_MAPPING )\ngl_FragColor.rgb = CineonToneMapping( gl_FragColor.rgb );\n#elif defined( ACES_FILMIC_TONE_MAPPING )\ngl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );\n#elif defined( AGX_TONE_MAPPING )\ngl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );\n#elif defined( NEUTRAL_TONE_MAPPING )\ngl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );\n#elif defined( CUSTOM_TONE_MAPPING )\ngl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );\n#endif\n#ifdef SRGB_TRANSFER\ngl_FragColor = sRGBTransferOETF( gl_FragColor );\n#endif\n}",
+      depthTest: false,
+      depthWrite: false
+    }) as JsValue;
+    this.material = material;
+    this.mesh = new Mesh(geometry, material) as JsValue;
+    this.camera = new OrthographicCamera(-1.0, 1.0, 1.0, -1.0, 0.0, 1.0) as JsValue;
+  }
+}
+
+JsValue halfTarget(JsValue width, JsValue height) {
+  return new WebGLRenderTarget(width, height, object { type: HalfFloatType, depthBuffer: false, stencilBuffer: false }) as JsValue;
+}
+
+void sizeEffects(JsValue effects, JsValue width, JsValue height) {
+  int n = effects.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue effect = effects[i];
+    if (effect.setSize.truthy()) effect.setSize(width, height);
+  }
+}
+
+export void outputSetSize(GLOutput o, JsValue width, JsValue height) {
+  o.targetScene.setSize(width, height);
+  if (o.targetA !== null) o.targetA.setSize(width, height);
+  if (o.targetB !== null) o.targetB.setSize(width, height);
+  sizeEffects(o.effects, width, height);
+}
+
+export void outputSetEffects(GLOutput o, JsValue effects) {
+  o.effects = effects;
+  o.renderPass = effects.length > 0.0 && effects[0].isRenderPass === true;
+  JsValue targetScene = o.targetScene;
+  JsValue width = targetScene.width;
+  JsValue height = targetScene.height;
+  if (effects.length > 0.0 && o.targetA === null) {
+    o.targetA = halfTarget(width, height);
+    o.targetB = halfTarget(width, height);
+  }
+  // only store and resolve the scene depth if an effect reads it
+  bool needsDepth = o.depth === true && effects.some(((JsValue effect) => effect.needsDepthTexture === true) as JsValue) === true;
+  if (needsDepth != (targetScene.depthTexture !== null)) {
+    if (needsDepth && o.depthTexture === null) {
+      JsValue dt = new DepthTexture(width, height) as JsValue;
+      if (o.stencil === true) {
+        dt.format = DepthStencilFormat;
+        dt.type = UnsignedInt248Type;
+      }
+      o.depthTexture = dt;
+    }
+    // release GPU resources so the scene target is rebuilt with the new depth setup
+    targetScene.dispose();
+    targetScene.depthTexture = if (needsDepth) { o.depthTexture } else { null };
+    targetScene.resolveDepthBuffer = needsDepth;
+    targetScene.storeMultisampledDepthBuffer = needsDepth;
+  }
+  int n = effects.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue effect = effects[i];
+    if (effect.setSize.truthy()) effect.setSize(width, height);
+    if (needsDepth && effect.needsDepthTexture === true && effect.setDepthTexture.truthy()) effect.setDepthTexture(o.depthTexture);
+  }
+}
+
+export bool outputBegin(GLOutput o, JsValue renderer, JsValue renderTarget) {
+  // not during the compositing phase (post-processing effects call render())
+  if (o.compositing) return false;
+  if (renderer.toneMapping === NoToneMapping && o.effects.length === 0) return false;
+  o.savedRenderTarget = renderTarget;
+  // resize the internal buffers to the render target (e.g. XR resolution)
+  if (renderTarget !== null) {
+    JsValue width = renderTarget.width;
+    JsValue height = renderTarget.height;
+    if (o.targetScene.width !== width || o.targetScene.height !== height) outputSetSize(o, width, height);
+  }
+  // a leading RenderPass renders the scene itself (see outputEnd)
+  if (!o.renderPass) renderer.setRenderTarget(o.targetScene);
+  // tone mapping is applied in outputEnd
+  o.savedToneMapping = renderer.toneMapping;
+  renderer.toneMapping = NoToneMapping;
+  return true;
+}
+
+export bool outputHasRenderPass(GLOutput o) { return o.renderPass; }
+export bool outputIsCompositing(GLOutput o) { return o.compositing; }
+
+export void outputEnd(GLOutput o, JsValue renderer, JsValue deltaTime) {
+  renderer.toneMapping = o.savedToneMapping;
+  o.compositing = true;
+  // the scene lives in the multisampled targetScene; effects ping-pong between targetA and targetB
+  JsValue targetA = o.targetA;
+  JsValue readBuffer = o.targetScene;
+  JsValue writeBuffer = targetA;
+  JsValue effects = o.effects;
+  int n = effects.length.toInt();
+  for (int i = 0; i < n; i++) {
+    JsValue effect = effects[i];
+    if (effect.enabled === false) continue;
+    effect.render(renderer, writeBuffer, readBuffer, deltaTime);
+    if (effect.needsSwap !== false) {
+      readBuffer = writeBuffer;
+      writeBuffer = if (writeBuffer === targetA) { o.targetB } else { targetA };
+    }
+  }
+  JsValue material = o.material;
+  JsValue cs = renderer.outputColorSpace;
+  JsValue tm = renderer.toneMapping;
+  if (o.outputColorSpace !== cs || o.outputToneMapping !== tm) {
+    o.outputColorSpace = cs;
+    o.outputToneMapping = tm;
+    JsValue defines = object {};
+    material.defines = defines;
+    if (ColorManagement.getTransfer(cs) === SRGBTransfer) defines.SRGB_TRANSFER = "";
+    JsValue name = TONE[tm];
+    if (name.truthy()) defines[name + "_TONE_MAPPING"] = "";
+    material.needsUpdate = true;
+  }
+  // final output to the canvas (or the XR render target)
+  material.uniforms.tDiffuse.value = readBuffer.texture;
+  renderer.setRenderTarget(o.savedRenderTarget);
+  renderer.render(o.mesh, o.camera);
+  o.savedRenderTarget = null;
+  o.compositing = false;
+}
+
+export void outputDispose(GLOutput o) {
+  o.targetScene.dispose();
+  if (o.targetA !== null) o.targetA.dispose();
+  if (o.targetB !== null) o.targetB.dispose();
+  o.geometry.dispose();
+  o.material.dispose();
+}

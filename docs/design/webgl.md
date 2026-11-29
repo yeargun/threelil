@@ -424,6 +424,26 @@ Cube faces read a 36-entry direction/up table and add each component (`+ 0` turn
 smaller raw, but `material.fragmentShader` is user-visible and the differential flagged it, so it was dropped.
 A compare-before-store pass over the variant material's fields gave no gain (ratio 1.00) and was reverted.
 
+### Output and background (round 14, `Output.lil`, `Background.lil`)
+
+- `GLOutput` and `GLBackground` are typed records with module functions (`outputBegin/End/SetSize/SetEffects/
+  HasRenderPass/IsCompositing/Dispose`, `backgroundRender/AddToRenderList/GetClearColor/SetClearColor/
+  GetClearAlpha/SetClearAlpha/Dispose`); WebGLRenderer will call them directly. Neither is public upstream.
+- Output: the renderer's `depth` / `stencil` / `antialias` parameters stay raw values because upstream tests
+  `depth === true` but passes `depth` itself to the scene target. The tone-mapping define comes from a string
+  table indexed by the constant (upstream's object keyed by the same numbers; only array-only property names such
+  as `"length"` would differ). The output material's GLSL drops indentation: the material is internal and the
+  assembled program is not part of the contract.
+- Background: the clear colour is a native `Color`, cleared through `colorSetClear` / `depthSetTest` / masks on the
+  native `GLState`. Upstream gives the background materials an `envMap` / `map` getter over the uniform
+  (`Object.defineProperty` per instance); here the property is assigned whenever the uniform is, so every read
+  sees the same value with no accessor. The flip matrix and the Euler rotation matrix are module scratch values;
+  the uniform's `Matrix3` is used with static calls.
+- `RenderLists.listUnshift` (new): fills a slot like `listPush` (shared `fill`) and puts it at the front of its
+  kind's index list (`copyWithin`), after the sort, as upstream's `renderList.unshift`.
+- Known differences, all unreachable from public API with numeric input: `setClearAlpha` with a non-number (the
+  native state cache stores a float, so `undefined` re-issues `clearColor` where upstream caches `undefined`).
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -775,3 +795,31 @@ test entry's upstream-shaped wrapper object.
   when both worlds use upstream classes, so the shadow map itself is at parity and the gain is in core classes.
   At load 40–50 the paired in-process A/B swings 0.99–1.08. The shared drawShadow helper and the cube table
   against the pre-refactor build: 0.91–0.99 (not slower).
+
+### Round 14: output and background
+
+- Differential `webgl-Output`: 600 cases, 11,189 steps (1,996 output renders, 1,349 effect renders, 90 throws from an
+  unregistered colour space) through a recording renderer double: return values, throws, setRenderTarget targets
+  (size, samples, depth/stencil/resolve/store flags, depth texture), the output mesh/material/camera at render
+  (defines, tDiffuse, version, normalised GLSL), effect calls (buffers by identity, delta time, setSize,
+  setDepthTexture, re-entrant begin), dispose events, toneMapping. Mutants 21/21 caught; the no-op passes.
+- Differential `webgl-Background`: 500 cases, 9,224 steps on the fake context (734 background meshes, 1,923 clears,
+  5,117 GL calls): GL stream, renderer clears, environments calls, render-list order after unshift, each background
+  mesh's geometry/material/uniforms/envMap/map/layers/matrixWorld after onBeforeRender, clear colour/alpha, dispose
+  events. Mutants 28/29 caught; the miss (the item's groupOrder after the sort) is equivalent.
+  ShaderLib's GLSL is the built package's (comments dropped), so the test compares GLSL without comments.
+- Size: marginal over the test tree whose entry already constructs every dependency (render target, raw/shader
+  material, Float32BufferAttribute, BufferGeometry, Mesh, OrthographicCamera, DepthTexture, Box/Plane geometry,
+  ShaderLib + cloneUniforms, unlit colour space, Color, Matrix3/4 ops, ColorManagement, the State setters)
+  (431,039 / 111,239 / 90,967), effort 16; ours includes `listUnshift` and the test wrappers. Upstream is
+  WebGLOutput.js + WebGLBackground.js esbuild-minified with every import external.
+
+| | raw | gzip | brotli |
+| --- | ---: | ---: | ---: |
+| upstream | +8,267 | +2,527 | +2,107 |
+| threelil | +7,440 | +2,387 | +1,801 |
+| ratio | 0.90 | 0.94 | 0.85 |
+
+- Speed, new workload `background frame 1k` (Node, no-op GL, 1,000 × render + addToRenderList over colour /
+  texture / cube scenes): upstream 0.200 ms, threelil 0.087 ms (0.43) at load 7.
+

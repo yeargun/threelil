@@ -1,0 +1,198 @@
+// Native redesign of three r187's WebGLBackground (docs/design/webgl.md §7 "Output and background", round 14).
+// One typed record instead of the factory closure; the renderer calls the module functions. The clear colour is
+// a native Color (returned by getClearColor, as upstream); clears go straight to the native GLState.
+// The background meshes are built lazily in upstream's order (same ids and uuids). Upstream gives their
+// materials an `envMap` / `map` getter over the uniform; here the property is assigned together with the
+// uniform, so every read sees the same value without a per-instance accessor.
+// The new item goes to the front of the already sorted opaque (or transmissive / transparent) list through
+// RenderLists.listUnshift, as upstream's renderList.unshift.
+import { GLState, colorSetClear, colorSetMask, depthSetTest, depthSetMask } from "./State.lil";
+import { GLObjects, objUpdate } from "./Buffers.lil";
+import { RenderList, listUnshift } from "./RenderLists.lil";
+import { BoxGeometry, PlaneGeometry } from "../../geometries/Primitives.lil";
+import { ShaderMaterial } from "../../materials/ShaderMaterial.lil";
+import { Mesh } from "../../objects/Mesh.lil";
+import { Color } from "../../math/Color.lil";
+import { Matrix3, newMatrix3 } from "../../math/Matrix3.lil";
+import { Matrix4, newMatrix4 } from "../../math/Matrix4.lil";
+import { ColorManagement } from "../../math/ColorManagement.lil";
+import { ShaderLib } from "../shaders/ShaderLib.lil";
+import { cloneUniforms } from "../shaders/UniformsUtils.lil";
+import { getUnlitUniformColorSpace } from "../shaders/UnlitColorSpace.lil";
+import { BackSide, FrontSide, SRGBTransfer } from "../../constants.lil";
+
+JsValue _rgb = object { r: 0, b: 0, g: 0 };
+Matrix4 _m1 = newMatrix4();
+Matrix3 _flipX = flipX();
+
+Matrix3 flipX() {
+  Matrix3 m = newMatrix3();
+  m.set(-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+  return m;
+}
+
+export class GLBackground {
+  JsValue renderer;
+  JsValue environments;
+  GLState state;
+  GLObjects objects;
+  bool premultipliedAlpha;
+  Color clearColor = new Color(0, undefined, undefined);
+  JsValue clearAlpha;
+  JsValue planeMesh = undefined;
+  JsValue boxMesh = undefined;
+  JsValue currentBackground = null;
+  JsValue currentVersion = 0;
+  JsValue currentToneMapping = null;
+  init(JsValue renderer, JsValue environments, GLState state, GLObjects objects, JsValue alpha, bool premultipliedAlpha) {
+    this.renderer = renderer;
+    this.environments = environments;
+    this.state = state;
+    this.objects = objects;
+    this.premultipliedAlpha = premultipliedAlpha;
+    this.clearAlpha = if (alpha === true) { 0 } else { 1 };
+  }
+}
+
+JsValue getBackground(GLBackground b, JsValue scene) {
+  JsValue background = if (scene.isScene === true) { scene.background } else { null };
+  if (background.truthy() && background.isTexture.truthy()) {
+    // PMREM when the user wants a blurred background
+    background = b.environments.get(background, (scene.backgroundBlurriness as float) > 0.0);
+  }
+  return background;
+}
+
+void setClear(GLBackground b, JsValue alpha) {
+  colorSetClear(b.state, _rgb.r as float, _rgb.g as float, _rgb.b as float, alpha as float, b.premultipliedAlpha);
+}
+
+void setClearColor(GLBackground b) {
+  b.clearColor.getRGB(_rgb, getUnlitUniformColorSpace(b.renderer));
+  setClear(b, b.clearAlpha);
+}
+
+export void backgroundRender(GLBackground b, JsValue scene) {
+  bool forceClear = false;
+  JsValue background = getBackground(b, scene);
+  JsValue renderer = b.renderer;
+  GLState st = b.state;
+  if (background === null) {
+    setClearColor(b);
+  } else if (background.truthy() && background.isColor.truthy()) {
+    background.getRGB(_rgb, getUnlitUniformColorSpace(renderer));
+    setClear(b, 1);
+    forceClear = true;
+  }
+  JsValue blend = renderer.xr.getEnvironmentBlendMode();
+  if (blend === "additive") colorSetClear(st, 0.0, 0.0, 0.0, 1.0, b.premultipliedAlpha);
+  else if (blend === "alpha-blend") colorSetClear(st, 0.0, 0.0, 0.0, 0.0, b.premultipliedAlpha);
+  if (renderer.autoClear.truthy() || forceClear) {
+    // buffers might not be writable, which a correct clear needs
+    depthSetTest(st, true);
+    depthSetMask(st, true);
+    colorSetMask(st, true);
+    renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+  }
+}
+
+JsValue backgroundMesh(JsValue geometry, string name, JsValue shader, int side) {
+  JsValue mesh = new Mesh(geometry, new ShaderMaterial(object {
+    name: name,
+    uniforms: cloneUniforms(shader.uniforms),
+    vertexShader: shader.vertexShader,
+    fragmentShader: shader.fragmentShader,
+    side: side,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    allowOverride: false
+  }) as JsValue) as JsValue;
+  geometry.deleteAttribute("normal");
+  return mesh;
+}
+
+// needsUpdate when the background, its version or the renderer's tone mapping changed; then the mesh goes to
+// the front of the sorted list
+void pushMesh(GLBackground b, RenderList list, JsValue mesh, JsValue background) {
+  JsValue material = mesh.material;
+  JsValue tm = b.renderer.toneMapping;
+  if (b.currentBackground !== background || b.currentVersion !== background.version || b.currentToneMapping !== tm) {
+    material.needsUpdate = true;
+    b.currentBackground = background;
+    b.currentVersion = background.version;
+    b.currentToneMapping = tm;
+  }
+  mesh.layers.enableAll();
+  listUnshift(list, mesh, mesh.geometry, material, 0.0, 0.0, null);
+}
+
+export void backgroundAddToRenderList(GLBackground b, RenderList list, JsValue scene) {
+  JsValue background = getBackground(b, scene);
+  if (!background.truthy()) return;
+  if (background.isCubeTexture.truthy()) {
+    JsValue box = b.boxMesh;
+    if (box === undefined) {
+      box = backgroundMesh(new BoxGeometry(1, 1, 1) as JsValue, "BackgroundCubeMaterial", ShaderLib.backgroundCube as JsValue, BackSide);
+      box.geometry.deleteAttribute("uv");
+      box.onBeforeRender = ((JsValue renderer, JsValue s, JsValue camera) => { box.matrixWorld.copyPosition(camera.matrixWorld); }) as JsValue;
+      b.boxMesh = box;
+      objUpdate(b.objects, box);
+    }
+    JsValue material = box.material;
+    JsValue uniforms = material.uniforms;
+    uniforms.envMap.value = background;
+    material.envMap = background;
+    uniforms.backgroundBlurriness.value = scene.backgroundBlurriness;
+    uniforms.backgroundIntensity.value = scene.backgroundIntensity;
+    // the matrix is orthonormal: transpose() instead of invert()
+    Matrix3 rotation = uniforms.backgroundRotation.value as Matrix3;
+    rotation.setFromMatrix4(_m1.makeRotationFromEuler(scene.backgroundRotation)).transpose();
+    if (background.isRenderTargetTexture === false) rotation.premultiply(_flipX);
+    material.toneMapped = ColorManagement.getTransfer(background.colorSpace) !== SRGBTransfer;
+    pushMesh(b, list, box, background);
+  } else if (background.isTexture.truthy()) {
+    JsValue plane = b.planeMesh;
+    if (plane === undefined) {
+      plane = backgroundMesh(new PlaneGeometry(2, 2) as JsValue, "BackgroundMaterial", ShaderLib.background as JsValue, FrontSide);
+      b.planeMesh = plane;
+      objUpdate(b.objects, plane);
+    }
+    JsValue material = plane.material;
+    JsValue uniforms = material.uniforms;
+    uniforms.t2D.value = background;
+    material.map = background;
+    uniforms.backgroundIntensity.value = scene.backgroundIntensity;
+    material.toneMapped = ColorManagement.getTransfer(background.colorSpace) !== SRGBTransfer;
+    if (background.matrixAutoUpdate === true) background.updateMatrix();
+    uniforms.uvTransform.value.copy(background.matrix);
+    pushMesh(b, list, plane, background);
+  }
+}
+
+export Color backgroundGetClearColor(GLBackground b) { return b.clearColor; }
+export JsValue backgroundGetClearAlpha(GLBackground b) { return b.clearAlpha; }
+
+export void backgroundSetClearColor(GLBackground b, JsValue color, JsValue alpha) {
+  b.clearColor.set(color, undefined, undefined);
+  b.clearAlpha = if (alpha === undefined) { 1 } else { alpha };
+  setClearColor(b);
+}
+
+export void backgroundSetClearAlpha(GLBackground b, JsValue alpha) {
+  b.clearAlpha = alpha;
+  setClearColor(b);
+}
+
+void disposeMesh(JsValue mesh) {
+  if (mesh === undefined) return;
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}
+
+export void backgroundDispose(GLBackground b) {
+  disposeMesh(b.boxMesh);
+  b.boxMesh = undefined;
+  disposeMesh(b.planeMesh);
+  b.planeMesh = undefined;
+}
