@@ -37,10 +37,30 @@ a row at 1.0-1.1 needs three runs before any conclusion.
 
 ## Rows (ratios at a300b3e from the brief, then what this lane measured at c5e5a25)
 
-- **object3d `traverse 100k` 4.378.** No longer slow at c5e5a25: official runner 0.835 (9 runs), alt min 0.898 /
-  p25 0.728 / med 0.852. Probably fixed by something landed since a300b3e. Ruled out: heap per Object3D (1352.5 B
-  upstream vs 1336.9 B threelil, same 28 keys, `elements` an Array), and by the parent before that: method shape,
-  V8 map layout, deopts, empty callback. Left: two more alternating confirmations, then call it green.
+- **object3d `traverse 100k` 4.378.** Round 1 (29 Nov, 1e90e2d, load average 170-180): slow again, alt min 6.77 /
+  p25 9.12 / med 6.63 (12 runs). **Cause: where V8 puts the `children` arrays, not code.** Proof, all
+  probe scripts in the round's scratchpad (`trav3.mjs`, `swap.mjs`, `trav4.mjs`):
+  - A tree built by upstream walked with threelil's `traverse`: fast (min 0.84-1.22 ms). A tree built by threelil
+    walked with upstream's `traverse`: slow (3.06-3.89 ms). The emitted `traverse` and the node shape (28 own keys,
+    same order, one map for all 100k nodes, `children` PACKED_ELEMENTS, prototype fast) are identical.
+  - With `--no-allocation-site-pretenuring` both sides take the same time (2.5-4.0 ms).
+  - Re-allocating every node's `children` after the build (`o.children = o.children.slice()`) makes both sides
+    0.63-0.87 ms.
+  - `--trace-pretenuring-statistics`: upstream tenures the `children = []` and `animations = []` allocation sites
+    (plus the matrix `elements` literals); threelil tenures only the matrix `elements` site (`Xe`). DebugPrint shows
+    upstream's `children` arrays laid out ascending, 160 B apart; threelil's promoted by the scavenger, descending,
+    624 B apart. The pair's mementos stop in threelil's build after the build loop is OSR-compiled by Turbofan
+    (which inlines the constructor and allocates without mementos) before the scavenge that would tenure it;
+    upstream's OSR lands just after that scavenge. A race between JIT tiers and GC timing.
+  - It flips with unrelated bundle changes: no file of the core slice changed between c5e5a25 and 1e90e2d, and the
+    c5e5a25 dist still runs fast in 2 of 3 processes (min 1.76-2.52) while 1e90e2d's never does (3.0-4.1).
+    Upstream itself ranges 0.69-2.43 ms with this race.
+  Tried and dropped: `add` without the rest array (`arguments` as upstream; no change, 3.83-4.23 ms); `children` and
+  `animations` from a shared helper `() => []` (no change, 2.86-4.58 ms). A source change cannot pin V8's pretenuring
+  decision, and the workload measures GC placement left over from building the tree rather than `traverse`.
+  Next: hand the evidence to infra (the workload as written is a coin flip; a fair version builds the tree, then
+  measures after a step that makes placement deterministic on both sides, or reports build + traverse together).
+  Not a compiler issue.
 - **object3d `updateMatrixWorld 100k` 1.069.** alt min 1.21 / p25 1.08 / med 1.19. Split probe: the animation part
   (rotation.y setter → Quaternion.setFromEuler) about 1.1x, the matrix-world walk 1.07-1.27x. Cause of the walk:
   `updateMatrixWorld(a){return lp(this,a)}` → `lp` → `Ro` (body in `object3DUpdateMatrixWorld`, Object3D.lil:559),
@@ -70,6 +90,35 @@ a row at 1.0-1.1 needs three runs before any conclusion.
 Other rows of the same math baseline that read above 1.0 on min and should be watched (all inside the noise on
 p25 or med): Vector3 applyMatrix4/normalize 1.216, Matrix4 multiply 1.055, Matrix3 getNormalMatrix 1.131,
 LinearInterpolant evaluate 1.096, BA applyNormalMatrix 1.445 (p25 0.774).
+
+## Round 1 (29 Nov): the rows with a P0 compiler
+
+Shared binary still 28 Nov 19:04 (`~/lilscript` 62a4d082, 82a6b587 not an ancestor). Probe compiler built from
+lilscript `origin/main` e07d89fd in `~/lilscript-lanes/core-probe` (`cargo build --release --bins`), threelil built
+with it into the scratchpad only (572,237 B raw vs 577,060 for the committed dist). 8 alternating fresh-process runs
+per row, min / p25 ratio to upstream, load average 23-40 (one row: the mixed scene suite, `run.mjs` medians):
+
+| Row | committed dist | probe (P0) |
+| --- | ---: | ---: |
+| Vector3 add/scale/dot | 1.157 / 1.155 | 1.003 / 1.004 |
+| Vector3 applyQuaternion | 1.112 / 1.108 | 0.998 / 0.993 |
+| Vector3 fromBufferAttribute | 1.106 / 1.107 | 1.009 / 1.003 |
+| Texture updateMatrix | 1.091 / 1.090 | 0.998 / 0.999 |
+| updateMatrixWorld 100k | 1.055 / 1.107 | 0.996 / 1.026 (second set 0.868 / 0.825) |
+| lookAt + getWorldPosition | 1.090 / 1.104 | 1.069 / 1.069 (second set 1.036 / 1.040) |
+| Audio listener + 200 PositionalAudio | 1.092 / 1.069 | 1.075 / 1.060 (second set 1.043 / 0.995) |
+| Raycast 10k-mesh scene (run.mjs median, 9 runs, x2) | 1.308, 1.200 | 1.193, 1.197 |
+| traverse 100k | 3.991 / 3.006 | 3.346 / 2.811 (GC placement, see above) |
+
+So P0 alone fixes add/scale/dot, applyQuaternion, fromBufferAttribute, Texture updateMatrix and
+updateMatrixWorld 100k (Texture updateMatrix: `setUvTransform` and `Texture.updateMatrix` emit the same logic as
+upstream; the loss was the trampoline only). Left after P0:
+- `lookAt + getWorldPosition`: virtual methods are still trampolined (compiler issue 4); hand-inlining
+  `updateWorldMatrix` and `updateMatrixWorld` gives 0.938.
+- Audio: emitted `AudioListener`/`PositionalAudio.updateMatrixWorld` match upstream (call `Ek` directly, same
+  decompose / applyQuaternion / ramps); 1.04-1.07 min, p25 0.995-1.06: needs more runs before looking for a cause.
+- Raycast 10k-mesh scene: 1.19 with P0. Next row to investigate (mixed suite: `THREELIL_ARTIFACT=<copy>
+  node benchmarks/run.mjs scene --runs 9 --only Raycast` measures a probe artifact).
 
 ## Next steps
 

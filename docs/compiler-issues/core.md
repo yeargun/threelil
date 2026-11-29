@@ -29,3 +29,32 @@ two sides alternating (see `docs/design/core.md`, "How to measure").
 3. **Issue 4 (module bindings in one `let` list) is the likely rest of the hot-helper cost.** Not re-measured
    separately by this lane; geometry issue 3 records that node 26.13 now inlines small helpers, so treat it as
    unproven for core until a probe isolates it.
+
+4. **After P0 (82a6b587), `virtual` published methods still forward to outlined module functions.**
+   Found in round 1 (29 Nov) with a probe compiler built from lilscript `origin/main` e07d89fd
+   (`~/lilscript-lanes/core-probe`, never used for `dist`). Minimal repro (a sealed base, one override, and an
+   internal `this.walk` call that the compiler devirtualizes):
+   ```lil
+   export sealed class Node {
+     init() { (this as JsValue).v = 0.0; (this as JsValue).kids = [] as JsValue; }
+     void plain(JsValue k) { JsValue self = this as JsValue; self.v = self.v + k; JsValue c = self.kids; float l = c.length; for (float i = 0.0; i < l; i += 1.0) c[i].plain(k); }
+     virtual void walk(JsValue k) { JsValue self = this as JsValue; self.v = self.v + k; JsValue c = self.kids; float l = c.length; for (float i = 0.0; i < l; i += 1.0) c[i].walk(k); }
+     void both(JsValue k) { this.plain(k); this.walk(k); }
+   }
+   export class Leaf extends Node { init() { super(); } override void walk(JsValue k) { super.walk(k); (this as JsValue).leaf = true; } }
+   export constructor Node;
+   export constructor Leaf;
+   ```
+   emits
+   ```js
+   class Node{...plain(a){let t=this;t.v+=a;...s[t].plain(a)}walk(t){return e(this,t)}both(a){this.plain(a);(t!==void 0&&this instanceof t?l:e)(this,a)}}
+   e=(t,a)=>{t.v+=a;...s[t].walk(a)}   class Leaf extends Node{walk(t){return l(this,t)}}   l=(t,a)=>{e(t,a);t.leaf=!0}
+   ```
+   `plain` stays in the class (P0); `walk` is a trampoline. In threelil this is `Object3D.updateWorldMatrix`
+   (`updateWorldMatrix(a,b,c=void 0){return _k(this,a,b,c)}`) and `updateMatrixWorld` (`$k`→`Ek`, two levels),
+   plus every other `virtual` method of Object3D, Camera, Mesh, Light.
+   Cost (probe artifact vs the same artifact with only those two methods hand-inlined, 8 alternating runs, min ratio
+   to upstream): `lookAt + getWorldPosition` 1.036 → 0.938; `updateMatrixWorld 100k` 0.868 → 0.849;
+   `Audio: listener + 200 PositionalAudio updateMatrixWorld` 1.043 → 1.046 (not this cause).
+   Wanted: keep the virtual body in the class too (the internal devirtualized call can target the outlined copy, or
+   call the method), as P0 does for plain methods.
