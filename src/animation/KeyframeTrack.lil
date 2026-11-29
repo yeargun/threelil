@@ -4,7 +4,7 @@
 // user code) replace `ValueTypeName`, `*BufferType`, `DefaultInterpolation` and the `InterpolantFactoryMethod*`
 // members on their prototype, `getInterpolation` compares `createInterpolant` against them by identity, and
 // GLTFLoader installs its own `createInterpolant` on instances. So members are read through `this` dynamically.
-import { Object, Error, defineMethod } from "../host.lil";
+import { Object, Error, Array, defineMethod } from "../host.lil";
 import { InterpolateLinear, InterpolateSmooth, InterpolateDiscrete, InterpolateBezier } from "../constants.lil";
 import { CubicInterpolant } from "../math/interpolants/CubicInterpolant.lil";
 import { LinearInterpolant } from "../math/interpolants/LinearInterpolant.lil";
@@ -14,7 +14,6 @@ import { convertArray, hasTangents, _Float32Array } from "./AnimationUtils.lil";
 import { warn, error, isTypedArray } from "../utils.lil";
 
 extern JsValue isNaN;
-JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
 
 export class KeyframeTrack {
   JsValue name;
@@ -311,15 +310,15 @@ export JsValue trackToJSON(JsValue base, JsValue track) {
     json = trackType.toJSON(track);
   } else {
     // by default, we assume the data can be serialized as-is
-    json = JS.object("name", track.name, "times", convertArray(track.times, _Array), "values", convertArray(track.values, _Array));
+    json = JS.object("name", track.name, "times", convertArray(track.times, Array), "values", convertArray(track.values, Array));
     JsValue interpolation = track.getInterpolation();
     if (interpolation !== track.DefaultInterpolation) {
       json.interpolation = interpolation;
     }
     if (hasTangents(track.settings)) {
       json.settings = JS.object(
-        "inTangents", convertArray(track.settings.inTangents, _Array),
-        "outTangents", convertArray(track.settings.outTangents, _Array));
+        "inTangents", convertArray(track.settings.inTangents, Array),
+        "outTangents", convertArray(track.settings.outTangents, Array));
     }
   }
   json.type = track.ValueTypeName; // mandatory

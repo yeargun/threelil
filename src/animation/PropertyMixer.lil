@@ -4,9 +4,8 @@
 // constructor (`_mixBufferRegion`, `_mixBufferRegionAdditive`, `_setIdentity`) and calls them per frame through
 // `this`; here the mix kind is one int chosen once and the per-frame calls are direct calls to module kernels.
 import { Quaternion } from "../math/Quaternion.lil";
-import { Object } from "../host.lil";
+import { Array } from "../host.lil";
 
-JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
 JsValue _Quaternion = Quaternion as JsValue;
 
 // mix kinds
@@ -34,7 +33,7 @@ export class PropertyMixer {
       this.buffer = new Float64Array(n * 6) as JsValue;
     } else if (typeName === "string" || typeName === "bool") {
       this._kind = KIND_SELECT;
-      this.buffer = new _Array(n * 5);
+      this.buffer = new Array(n * 5);
     } else {
       this._kind = KIND_LERP;
       this.buffer = new Float64Array(n * 5) as JsValue;

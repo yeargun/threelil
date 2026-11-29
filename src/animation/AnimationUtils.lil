@@ -2,13 +2,12 @@
 // `three` publishes the `AnimationUtils` class (static methods only); the module functions are what the other
 // animation files call statically. Clips and tracks are open JS values (user subclasses, loaders' tracks), so
 // their members are read dynamically, in upstream's order.
-import { Object, defineMethod } from "../host.lil";
+import { Object, Array, defineMethod } from "../host.lil";
 import { Quaternion } from "../math/Quaternion.lil";
 import { AdditiveAnimationBlendMode } from "../constants.lil";
 import { isTypedArray } from "../utils.lil";
 
-JsValue _Array = Object.getPrototypeOf([] as JsValue).constructor;
-JsValue _slice = _Array.prototype.slice;
+JsValue _slice = Array.prototype.slice;
 float _infinity = 1.0 / 0.0;
 export JsValue _Float32Array = (new Float32Array(0) as JsValue).constructor;
 
@@ -26,7 +25,7 @@ export bool hasTangents(JsValue settings) {
 
 export JsValue getKeyframeOrder(JsValue times) {
   float n = times.length;
-  JsValue result = new _Array(n);
+  JsValue result = new Array(n);
   for (float i = 0.0; i != n; i += 1.0) result[i] = i;
   result.sort(((JsValue i, JsValue j) => times[i] - times[j]) as JsValue);
   return result;

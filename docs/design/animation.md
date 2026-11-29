@@ -661,3 +661,25 @@ The aim was A10 (the 13 pre-fill stores, ~230 B raw), and the change did not rem
 kept the pre-fill with the stats closures removed and with the devtools probe removed. So the trigger is the
 `super()` to `EventDispatcher` (or the class being hosted), not an escape. A10 in docs/compiler-issues/animation.md
 is updated. This leaves the pre-fill to the compiler; no source shape in the mixer avoids it.
+
+## Round 23: the global `Array` from `src/host.lil` instead of `Object.getPrototypeOf([]).constructor`
+
+Five animation files (AnimationUtils, KeyframeTrack, PropertyMixer, BooleanKeyframeTrack, StringKeyframeTrack) spelled the
+`Array` constructor `Object.getPrototypeOf([] as JsValue).constructor`. That workaround dates from before `src/host.lil`
+exported `extern JsValue Array` (round 9 note). They now import `Array` from `host.lil`, and the output names the global
+directly: five `Object.getPrototypeOf([]).constructor` expressions and three module bindings are gone. The behaviour is
+the same: it is the same realm's `Array`, and with `assume_pristine_builtins` the compiler already treats it as pristine.
+
+Slice (`test/animation/size`, installed 02035fd0, effort 16, `measure.mjs`):
+
+| build | raw | gzip -9 | brotli 11 |
+| --- | --- | --- | --- |
+| before (round 18 source) | 47,018 | 14,251 | 12,644 |
+| after | 46,780 (−238) | 14,220 (−31) | 12,605 (−39) |
+| Oxc | 46,953 | 13,829 | 11,956 |
+
+Raw now beats Oxc (0.996). gzip (+391) and brotli (+649) still lose. In the slice, the largest pieces left outside class
+bodies are the define-helper static installs (AnimationUtils' `makeClipAdditive` 966 B / `subclip` 694 B, and
+PropertyBinding's and AnimationClip's statics, all through the `init*ABI()` pure-leaf rule), Quaternion's four
+`Object.defineProperty` accessors (math, not this slice), and QuaternionKeyframeTrack's `JS.method1` +
+`defineProperty(name)` override.
