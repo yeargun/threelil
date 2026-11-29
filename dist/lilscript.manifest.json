@@ -13,8 +13,8 @@
           "closure": [
             "three.module.js"
           ],
-          "row": 121287,
-          "raw_row": 574766
+          "row": 121257,
+          "raw_row": 575209
         }
       ],
       "files": [
@@ -189,16 +189,16 @@
           "anchored": true,
           "imports": [],
           "dynamic_imports": [],
-          "bytes": 574766,
-          "codec_bytes": 121287,
-          "sha256": "22be8bc9f1fc144d388faca9c4c84a4c8d2f8d9f499d7b2c6da1258cdcc668ee"
+          "bytes": 575209,
+          "codec_bytes": 121257,
+          "sha256": "8d2f6c61cbc644b60b7618d080a7809119133b50575ddbd9bed2d8f7d72ac9c5"
         }
       ],
       "side_effects": [
         "three.module.js"
       ],
-      "codec_total": 121287,
-      "rows_total": 121287,
+      "codec_total": 121257,
+      "rows_total": 121257,
       "setters": 0,
       "output": "primary",
       "codec": "brotli",
@@ -249,7 +249,7 @@
       ]
     }
   ],
-  "source_sha256": "272799e3ccb388decbba545dee81083dda29caf0f3e4610857d659ee02f9a189",
+  "source_sha256": "d9e9b7343c3be7e28a1b28fb0c49b49a02a3fcdaff156e6b302757f449775db2",
   "inputs": {
     "root": 0,
     "entries": [
@@ -1435,8 +1435,8 @@
       },
       {
         "path": "/Users/yeargun/threelil-lanes/core/src/core/Object3D.lil",
-        "bytes": 25536,
-        "sha256": "f6c27508045fea787abb1eb3c6852fb15ede5ce7086a721a30f4c97b523f91cb",
+        "bytes": 25983,
+        "sha256": "666382a128bbffb563523134329e2edd2854cd3e3df681b5aadb03b4f3255cbd",
         "dependencies": [
           2,
           5,

@@ -627,7 +627,11 @@ void installTransforms(JsValue self, Vector3 position, Euler rotation, Quaternio
     quaternion: object { configurable: true, enumerable: true, value: quaternion as JsValue },
     scale: object { configurable: true, enumerable: true, value: scale as JsValue },
     modelViewMatrix: object { value: newMatrix4() as JsValue },
-    normalMatrix: object { value: newMatrix3() as JsValue }
+    // Constructed here, not through newMatrix3(): V8 then compiles this matrix's allocation into the constructor
+    // itself, as it does for upstream's `new Matrix3()`. Behind the helper the engine's allocation feedback for
+    // `children` never settles and walking a tree built in one loop costs 4x (docs/design/core.md, traverse 100k).
+    normalMatrix: object { value: new Matrix3(undefined, undefined, undefined, undefined, undefined,
+      undefined, undefined, undefined, undefined) as JsValue }
   });
 }
 

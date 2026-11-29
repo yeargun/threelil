@@ -61,6 +61,26 @@ a row at 1.0-1.1 needs three runs before any conclusion.
   Next: hand the evidence to infra (the workload as written is a coin flip; a fair version builds the tree, then
   measures after a step that makes placement deterministic on both sides, or reports build + traverse together).
   Not a compiler issue.
+  **29 Nov, afternoon: the switch found, row fixed in source.** It is not a coin flip per process, it is decided by
+  the emitted `Object3D` constructor. The rebuild with lilscript 71efbd2f (4b56497) stopped inlining
+  `newMatrix3()` into the constructor (`normalMatrix:{value:ea()}` instead of `new da(void 0 x9)`) and the row
+  went from a tie to 3.8-4.4x in every process. Patching that one expression back in the built file restores the
+  tie; `--no-maglev` makes all three builds equal; `--no-maglev-inlining` makes all three slow, upstream included.
+  Reading: V8 only settles its allocation-site decisions for the node's arrays when a matrix constructor (with its
+  `elements` literal) is compiled into the `Object3D` constructor itself, one call deep, as upstream's
+  `new Matrix4()` / `new Matrix3()` are. Behind a helper that passes 9 or 16 arguments the constructor is two
+  calls deep and is not inlined. Fix: `installTransforms` constructs `normalMatrix` with `new Matrix3(...)`
+  directly (Object3D.lil); alt min 0.996-1.03 (four sets), Brotli -30 B, gzip -53 B against 4b56497. Also measured:
+  all four matrices direct (same times, +131 B Brotli, not taken); helpers that pass no arguments
+  (`JS.construct`: same times, +142 B Brotli, not taken).
+  **Rule for this slice: keep at least one `new Matrix3/4(...)` written directly in the `Object3D` constructor,
+  and re-measure `traverse 100k` and `updateMatrixWorld 100k` after any change to that constructor or to the
+  compiler's inlining.** The two 100k rows pull against each other: with the node arrays left young (4b56497)
+  `updateMatrixWorld 100k` is 1.03-1.04 and traverse 4x; with them tenured as upstream does, traverse ties and
+  `updateMatrixWorld 100k` is 1.06-1.13 (interleaved, 16 rounds: upstream 15.6 ms, this build 16.6, 4b56497 16.3),
+  while `updateMatrixWorld 10k` is 0.89. So the 100k loss is memory, not code. `--trace-pretenuring-statistics`
+  on that workload: upstream tenures four sites, both threelil builds tenure three and leave one at "maybe tenure"
+  (about 530 mementos against upstream's 1,066): find which literal that is; it is the next lead.
 - **object3d `updateMatrixWorld 100k` 1.069.** alt min 1.21 / p25 1.08 / med 1.19. Split probe: the animation part
   (rotation.y setter → Quaternion.setFromEuler) about 1.1x, the matrix-world walk 1.07-1.27x. Cause of the walk:
   `updateMatrixWorld(a){return lp(this,a)}` → `lp` → `Ro` (body in `object3DUpdateMatrixWorld`, Object3D.lil:559),
