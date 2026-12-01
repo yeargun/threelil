@@ -2,12 +2,16 @@
   "schemaVersion": 1,
   "package": "threelil",
   "version": "0.0.0",
-  "checkedAt": "2026-11-29T21:08:21.593Z",
+  "checkedAt": "2026-12-01T13:13:08.348Z",
   "sourceCommit": "e4be63f16280267d613a480377fbb53c400094b4",
   "compilerRevision": "71efbd2fcd5662f4138240bc6a1cc6bf11944417",
-  "compilerSha256": "78eed609f20568e3641d884afc5f47849f4d30965505b21db3a2cc614018c01b",
+  "compilerSha256": "a5b29b0b2c8a00d1e18f8023e12f3afdc7619d2c6ddad149c6d358850c1dcaf3",
+  "propertyMangling": {
+    "applied": true,
+    "renamed": true
+  },
   "buildReport": "./package-validation/build-report.json",
-  "packageBuildSeconds": 22.399,
+  "packageBuildSeconds": 18.057,
   "validation": {
     "ok": true,
     "checks": [
@@ -19,7 +23,7 @@
         ],
         "returncode": 0,
         "log": "./package-validation/test.log",
-        "logSha256": "fcb20d4770c08e427c2075ca08d7beec3fcbbf6f5b3f0954200691aef9c672ab"
+        "logSha256": "04905a05f0022b4aa466848e56c57dfc9e4dbe41515d02a7043155ee0904a562"
       },
       {
         "suite": "pack",
@@ -31,14 +35,14 @@
         ],
         "returncode": 0,
         "log": "./package-validation/pack.log",
-        "logSha256": "321c2aa7758f7eab8c206adc4f2774ee87eb1b8fd7b887b301266c1d078cdd6a"
+        "logSha256": "9f16ca54874806c44bb171f0234a33c85cfd41fecef2479aea27b11fe8c33f84"
       }
     ]
   },
   "sources": [
     {
       "path": "lilscript.toml",
-      "sha256": "53a497d9ae343023f9e8eb0d2932c706ca2a4b56ef0b96788ff7722a4d24b9fc"
+      "sha256": "580dce7e62c803721fa1dfcaf490aeddba2a3da1396dfbe2ebb57a04266d5ceb"
     },
     {
       "path": "src/animation/AnimationClip.lil",
@@ -756,9 +760,9 @@
   "artifacts": [
     {
       "path": "dist/three.module.js",
-      "bytes": 575725,
-      "sha256": "518774eb18341de2ea5de375cb6ed5d42111eb771d30121db9e62ecf8a6de600"
+      "bytes": 575369,
+      "sha256": "dd2c0786f0fb46193a0918aa2b5666206c18f47dce95a94c998cef2e9302d0b1"
     }
   ],
-  "scope": "Checked repository package snapshot (dist built with lilscript.toml, effort 16); independent of npm publication. Main-entry objective comparisons have separate artifacts and timings."
+  "scope": "Checked repository package snapshot compiled with lilscript.toml and required private-field mangling. Main-entry objective comparisons have separate artifacts and timings."
 }

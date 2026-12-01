@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { withCompilerLock } from './compiler-lock.mjs';
+import { compileMangled, prepareMangledBuild } from './mangled-build.mjs';
 import { laneOf, attribute, place, size, lilClassifier } from './sourcemap-attr.mjs';
 
 const root = resolve(new URL('../..', import.meta.url).pathname);
@@ -35,6 +36,7 @@ const apps = JSON.parse(readFileSync(join(root, 'examples/apps.json'), 'utf8'));
 const only = opt('--only')?.split(',');
 const selected = only ? apps.filter((a) => only.includes(a.id)) : apps;
 const compiler = process.env.LILSCRIPT_COMPILER ?? join(process.env.HOME, 'lilscript/target/release/lilscript');
+const mangledCompiler = dev || noLil ? null : prepareMangledBuild(root);
 const pkg = (p) => JSON.parse(readFileSync(join(root, 'node_modules', p, 'package.json'), 'utf8')).version;
 const TARGET = 'es2022';
 const siteDir = join(root, 'site/examples');
@@ -128,6 +130,13 @@ function compileLil(app) {
     if (!toml.includes('source_maps')) throw Error('examples/lilscript.toml shape changed');
     writeFileSync(config = join(tmp, 'lilscript-maps.toml'), toml);
   }
+  if (!dev) {
+    const { artifact, seconds, propertyMangling } = compileMangled(root, mangledCompiler.binary, {
+      entry, config, directory: join(dirname(out), maps ? 'mangled-maps' : 'mangled'), filename: 'main.js',
+    });
+    console.log(`  lilscript ${seconds.toFixed(1)} s · ${propertyMangling.renamed ? 'private fields renamed' : 'no eligible fields in output'}`);
+    return { code: readFileSync(artifact), seconds, propertyMangling, ...(maps ? { map: JSON.parse(readFileSync(artifact + '.map', 'utf8')) } : {}) };
+  }
   return withCompilerLock((waited) => {
     const t0 = performance.now();
     const r = spawnSync(compiler, [entry, '--target', 'js-module', '--config', config, '--cache', 'off',
@@ -152,6 +161,31 @@ const previous = existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, 'u
 const results = new Map(previous.apps.map((a) => [a.id, a]));
 const addonSpecifiers = new Set();
 const breakdown = [];
+
+// Build the real runtime first so the pages can include it in the cold-load size.
+const runtime = new Map();
+if (!maps) {
+  const vendorDir = join(siteDir, 'vendor');
+  rmSync(vendorDir, { recursive: true, force: true });
+  mkdirSync(join(vendorDir, 'addons'), { recursive: true });
+  writeFileSync(join(tmp, 'three-entry.js'), "export * from 'three';\n");
+  const threeRuntime = await vite(join(tmp, 'three-entry.js'), { library: true });
+  writeFileSync(join(vendorDir, 'three.module.js'), threeRuntime);
+  runtime.set('three', measure(threeRuntime));
+  for (const app of apps) for (const specifier of Object.keys(parseLil(join(root, 'examples', app.id, 'threelil/main.lil')).externs)) {
+    if (specifier.startsWith('three/addons/')) addonSpecifiers.add(specifier);
+  }
+  for (const specifier of addonSpecifiers) {
+    const rest = specifier.slice('three/addons/'.length);
+    const to = join(vendorDir, 'addons', rest);
+    mkdirSync(dirname(to), { recursive: true });
+    const addon = await vite(join(root, 'node_modules/three/examples/jsm', rest), { external: [/^three$/], library: true });
+    writeFileSync(to, addon);
+    runtime.set(specifier, measure(addon));
+  }
+  mkdirSync(join(siteDir, 'models'), { recursive: true });
+  copyFileSync(join(vendor, 'examples/models/gltf/RobotExpressive/RobotExpressive.glb'), join(siteDir, 'models/RobotExpressive.glb'));
+}
 
 // --maps: one app's bytes by lane on both sides. threelil map sources are relative to the compiler's cwd (root); the
 // twin's are relative to Vite's output directory (upstream files in the src-tree copy, the virtual boundary module).
@@ -189,7 +223,6 @@ for (const app of selected) {
   const jsFile = join(root, 'examples', app.id, 'three/main.js');
   const { externs, native } = parseLil(lilFile);
   const twin = parseJs(jsFile);
-  for (const s of [...Object.keys(externs), ...Object.keys(twin)]) if (s.startsWith('three/addons/')) addonSpecifiers.add(s);
   const externThree = new Set(externs.three ?? []);
   const twinThree = twin.three ?? [];
   const mismatch = twinThree.filter((n) => !externThree.has(n) && !native.includes(n));
@@ -212,14 +245,20 @@ for (const app of selected) {
 
   let lil = results.get(app.id)?.threelil ?? null;
   if (!noLil) {
-    const { code, seconds } = compileLil(app);
+    const { code, seconds, propertyMangling } = compileLil(app);
     writeFileSync(join(out, 'threelil.js'), code);
-    lil = { ...measure(code), buildSeconds: +seconds.toFixed(2), mode: dev ? 'development' : 'production' };
+    lil = { ...measure(code), buildSeconds: +seconds.toFixed(2), mode: dev ? 'development' : 'production', propertyMangling };
   }
+  const dependencies = new Set(Object.keys(externs));
+  if ([...dependencies].some((specifier) => specifier.startsWith('three/addons/'))) dependencies.add('three');
+  const externRuntime = Object.fromEntries([...dependencies].map((specifier) => [specifier, runtime.get(specifier)]));
+  const cold = lil && Object.fromEntries(['raw', 'gzip9', 'brotli11'].map((codec) => [codec,
+    lil[codec] + Object.values(externRuntime).reduce((bytes, file) => bytes + file[codec], 0),
+  ]));
   const row = {
     id: app.id, title: app.title, about: app.about,
     externs, nativeNames: native, staleExterns,
-    threelil: lil,
+    threelil: lil, cold, externRuntime,
     boundary: { ...measure(boundary), buildSeconds: +boundarySeconds.toFixed(2) },
     full: { ...measure(full), buildSeconds: +fullSeconds.toFixed(2) },
   };
@@ -233,9 +272,9 @@ for (const app of selected) {
 <style>body{margin:0;font:13px/1.4 ui-sans-serif,system-ui,sans-serif;background:#0e1014;color:#dfe4ea}header{padding:10px 16px}a{color:#8cc4ff}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#2a2f38}.pair>div{background:#0e1014;min-width:0}h2{margin:0;padding:8px 12px;font:700 12px/1.2 ui-monospace,monospace}
 iframe{width:100%;height:calc(100vh - 110px);border:0;display:block}@media(max-width:700px){.pair{grid-template-columns:1fr}iframe{height:45vh}}</style></head>
-<body><header><a href="../../#examples">threelil</a> · <strong>${app.title}</strong> · ${app.about}<br>Bytes raw / gzip / brotli. Unconverted classes come from upstream <code>three</code> through <code>import extern</code>; the JS twin is measured on the same boundary.</header>
+<body><header><a href="../../#examples">threelil</a> · <strong>${app.title}</strong> · ${app.about}<br>JavaScript bytes raw / gzip / Brotli. Same-boundary sizes exclude the upstream modules both builds can share. Cold-load sizes include those modules.</header>
 <div class="pair"><div><h2>three (JS twin, Vite) · ${fmt(row.full)} B whole · ${fmt(row.boundary)} B same boundary</h2><iframe src="./three.html" title="three"></iframe></div>
-<div><h2>threelil (LilScript, closed world) · ${lil ? fmt(lil) : '-'} B</h2><iframe src="./threelil.html" title="threelil"></iframe></div></div></body></html>
+<div><h2>threelil (LilScript) · ${lil ? `${fmt(lil)} B app · ${fmt(cold)} B cold load` : '-'}${lil?.propertyMangling?.applied ? ` · ${lil.propertyMangling.renamed ? 'private fields mangled' : 'no eligible private fields in output'}` : ''}</h2><iframe src="./threelil.html" title="threelil"></iframe></div></div></body></html>
 `);
 }
 
@@ -245,26 +284,10 @@ if (maps) {
   const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).apps : [];
   const byId = new Map([...prev, ...breakdown].map((r) => [r.id, r]));
   writeFileSync(file, JSON.stringify({ measuredAt: new Date().toISOString(), commit: git('rev-parse', '--short', 'HEAD'),
-    method: 'source maps on both sides of each app: threelil closed-world build (examples/lilscript.toml + external maps) vs the JS twin on the same boundary (Vite, sourcemap); every byte to its source file, files to lanes, the app source as "(app)"; per-group gzip/Brotli compress that group alone',
+    method: 'source maps on both sides of each app: threelil with required private-field mangling vs the JS twin on the same boundary; every byte attributed to its source file and lane; per-group gzip/Brotli compress each group alone',
     apps: apps.map((a) => byId.get(a.id)).filter(Boolean) }, null, 2) + '\n');
   process.exit(0);
 }
-
-// Runtime for the LilScript pages' import map: upstream `three` and the addons they extern.
-const vendorDir = join(siteDir, 'vendor');
-rmSync(vendorDir, { recursive: true, force: true });
-mkdirSync(join(vendorDir, 'addons'), { recursive: true });
-writeFileSync(join(tmp, 'three-entry.js'), "export * from 'three';\n");
-writeFileSync(join(vendorDir, 'three.module.js'), await vite(join(tmp, 'three-entry.js'), { library: true }));
-for (const app of apps) for (const s of Object.keys(parseLil(join(root, 'examples', app.id, 'threelil/main.lil')).externs)) if (s.startsWith('three/addons/')) addonSpecifiers.add(s);
-for (const s of addonSpecifiers) {
-  const rest = s.slice('three/addons/'.length);
-  const to = join(vendorDir, 'addons', rest);
-  mkdirSync(dirname(to), { recursive: true });
-  writeFileSync(to, await vite(join(root, 'node_modules/three/examples/jsm', rest), { external: [/^three$/], library: true }));
-}
-mkdirSync(join(siteDir, 'models'), { recursive: true });
-copyFileSync(join(vendor, 'examples/models/gltf/RobotExpressive/RobotExpressive.glb'), join(siteDir, 'models/RobotExpressive.glb'));
 
 const rows = apps.map((a) => results.get(a.id)).filter(Boolean);
 const sum = (k, c) => rows.reduce((s, r) => s + (r[k]?.[c] ?? 0), 0);
@@ -273,15 +296,16 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).tr
 const report = {
   generatedAt: new Date().toISOString(),
   sourceCommit: git('rev-parse', 'HEAD'),
-  compiler: { revision: execFileSync('git', ['-C', resolve(dirname(compiler), '../..'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    binaryModified: statSync(compiler).mtime.toISOString() },
+  compiler: noLil ? previous.compiler : { revision: mangledCompiler?.revision ?? execFileSync('git', ['-C', resolve(dirname(compiler), '../..'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    binaryModified: statSync(mangledCompiler?.binary ?? compiler).mtime.toISOString() },
   tools: { vite: pkg('vite'), rolldown: pkg('rolldown'), three: pkg('three') },
   settings: {
-    threelil: 'lilscript <app>/threelil/main.lil --target js-module --config examples/lilscript.toml --cache off (effort 16, the package options, no public entry); import extern specifiers external',
+    threelil: dev ? 'LilScript development build' : 'LilScript with required private-field mangling, Brotli objective, examples/lilscript.toml; import extern specifiers external',
+    cold: 'App and its upstream JavaScript dependencies, compressed separately and added',
     boundary: `vite ${pkg('vite')} build, minify oxc, target ${TARGET}, treeshake.moduleSideEffects false; three resolved to upstream src (glsl() transform) name by name, the LilScript app's import extern names and three/addons external`,
     full: `vite ${pkg('vite')} build, minify oxc, target ${TARGET}; three@${pkg('three')} from node_modules, bundled whole`,
   },
-  totals: Object.fromEntries(['threelil', 'boundary', 'full'].map((k) => [k, Object.fromEntries(codecs.map((c) => [c, sum(k, c)]))])),
+  totals: Object.fromEntries(['threelil', 'boundary', 'full', 'cold'].map((k) => [k, Object.fromEntries(codecs.map((c) => [c, sum(k, c)]))])),
   wins: Object.fromEntries(codecs.map((c) => [c, rows.filter((r) => r.threelil && r.threelil[c] < r.boundary[c]).length])),
   apps: rows,
 };

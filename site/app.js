@@ -18,6 +18,7 @@ const [comparison, lanes, rend, bench, sb, ex, exr, pkg, gpu] = await Promise.al
 ]);
 
 const objective = (name) => comparison.objectives.find((o) => o.objective === name);
+const currentBenchmark = bench?.distSha256 === objective('brotli').lilscript.sha256;
 const speedRows = bench ? bench.suites.flatMap((su) => su.rows.map((r) => ({...r, suite: su.suite, mixed: su.mode === 'mixed'}))) : [];
 const clearlySlower = speedRows.filter((r) => r.ratio > 1 + NOISE).sort((a, b) => b.ratio - a.ratio);
 const slightlySlower = speedRows.filter((r) => r.ratio > 1 && r.ratio <= 1 + NOISE);
@@ -63,7 +64,7 @@ for (const [i, card] of [...document.querySelectorAll('.objective-card')].entrie
   if (bench) {
     const s = bench.summary, all = s.nodeWins === s.nodeWorkloads, typical = s.nodeGeomeanRatio;
     cards.push({q: 'Is it faster?', a: all ? 'Yes' : typical < 1 ? 'Mostly' : 'Not yet', kind: all ? 'win' : typical < 1 ? '' : 'loss',
-      note: `${f(s.nodeWins)} of ${f(s.nodeWorkloads)} speed tests are faster, and a typical test takes ${pctOff(typical)} ${typical < 1 ? 'less' : 'more'} time. ${clearlySlower.length ? `${f(clearlySlower.length)} are clearly slower.` : 'None is clearly slower.'} <a href="#speed">See which ↓</a>`});
+      note: `${currentBenchmark ? '' : 'In the last benchmark run, '}${f(s.nodeWins)} of ${f(s.nodeWorkloads)} speed tests are faster, and a typical test takes ${pctOff(typical)} ${typical < 1 ? 'less' : 'more'} time. ${clearlySlower.length ? `${f(clearlySlower.length)} are clearly slower.` : 'None is clearly slower.'} <a href="#speed">See which ↓</a>`});
   }
   {
     const o = comparison.objectives, smaller = o.filter((r) => r.ratio <= 1).length, word = (r) => `${pctOff(r.ratio)} ${r.ratio <= 1 ? 'smaller' : 'larger'}`;
@@ -157,7 +158,7 @@ if (bench) {
     : 'Nothing here: no test is slower than the original.';
   const cls = (r) => (r < 1 ? 'win' : r > 1 ? 'loss' : '');
   $('bench').innerHTML = table(
-    `Node ${esc(bench.node)} · ${esc(bench.machine)} · median ms per batch · ${stamp(bench.generatedAt)} UTC · threelil time ÷ original time, below 1 is faster`,
+    `Node ${esc(bench.node)} · ${esc(bench.machine)} · median ms per batch · ${stamp(bench.generatedAt)} UTC · build ${esc(bench.distSha256.slice(0, 12))} · threelil time ÷ original time, below 1 is faster`,
     ['Test', 'Original', 'threelil', 'Ratio'],
     bench.suites.map((su) => `<tr class="group"><th scope="row" colspan="4">${esc(su.suite)}${su.mode === 'mixed' ? ' (mixed mode)' : ''}</th></tr>` + su.rows.map((r) => `<tr><td>${esc(r.workload)}</td><td>${ms(r.upstreamMs)}</td><td>${ms(r.threelilMs)}</td><td class="${cls(r.ratio)}">${r.ratio.toFixed(3)}${r.sameChecksum ? '' : ' · checksum differs'}</td></tr>`).join('')).join(''),
   ) + `<p class="objective-note">Open world: threelil's public build used from JavaScript, against upstream r187's shipped <code>three.module.js</code>. Mixed-mode suites need classes not converted yet: both sides import upstream source and the threelil side serves every converted module from the threelil build. Each test runs in a fresh process per side, sides alternate, both compute the same checksum. Command: <code>npm run bench</code>.</p>`;
@@ -186,9 +187,9 @@ if (ex) {
   const status = (id) => { const r = checks.get(id); if (!r) return '<td>not run</td>'; if (r.equal) return '<td class="win">same frame</td>'; const e = r.threelilErrors[0] ?? r.threeErrors[0]; return `<td class="loss">${e ? `fails: ${esc(e.slice(0, 80))}` : `${f(r.differentPixels)} px differ`}</td>`; };
   $('examples').innerHTML = table(
     `Bytes raw / gzip -9 / Brotli 11 · lilscript ${esc(ex.compiler.revision.slice(0, 8))} · vite ${esc(ex.tools.vite)} · ${stamp(ex.generatedAt)} UTC`,
-    ['App', 'threelil', 'Original, same boundary', 'Brotli difference', 'Original, whole library', 'Still taken from the original', 'Picture check'],
-    ex.apps.map((a) => `<tr><th scope="row"><a href="./examples/${esc(a.id)}/">${esc(a.title)}</a></th><td>${trip(a.threelil)}</td><td>${trip(a.boundary)}</td>${delta(a.threelil.brotli11, a.boundary.brotli11)}<td>${trip(a.full)}</td><td>${esc(Object.values(a.externs).flat().join(', '))}</td>${status(a.id)}</tr>`).join(''),
-  ) + `<p class="objective-note">Each app is written once in LilScript against threelil and once in JavaScript against <code>three</code>. Classes not converted yet (WebGLRenderer, WebGLRenderTarget) and the GLTFLoader addon enter the LilScript app through <code>import extern</code> from upstream <code>three</code>. The JavaScript twin is measured on the same boundary: the same names external, the rest bundled from upstream source by Vite. Picture check: headless Chrome, fixed 1/60 s frame clock, seeded random, ${exr ? f(exr.frames) : '-'} frames, screenshot compared pixel by pixel with the JavaScript twin. Commands: <code>node scripts/infra/build-examples.mjs</code>, <code>node test/examples/run.mjs</code>.</p>`;
+    ['App', 'threelil app', 'Original, same boundary', 'Brotli difference', 'threelil cold load', 'Original, whole build', 'Upstream imports', 'Picture check'],
+    ex.apps.map((a) => `<tr><th scope="row"><a href="./examples/${esc(a.id)}/">${esc(a.title)}</a></th><td>${trip(a.threelil)}</td><td>${trip(a.boundary)}</td>${delta(a.threelil.brotli11, a.boundary.brotli11)}<td>${trip(a.cold)}</td><td>${trip(a.full)}</td><td>${esc(Object.values(a.externs).flat().join(', '))}</td>${status(a.id)}</tr>`).join(''),
+  ) + `<p class="objective-note">Private-field mangling runs on every LilScript app. The app pages indicate when the compiler found private fields it could rename. Same-boundary sizes exclude the upstream imports on both sides. Cold-load sizes include the JavaScript each iframe needs on a cold cache, with each file compressed separately. The picture check compares each pair in headless Chrome with seeded random numbers and a fixed frame clock for ${exr ? f(exr.frames) : '-'} frames.</p>`;
 }
 if (sb) {
   const d = (v) => `<td class="${v < 0 ? 'win' : v > 0 ? 'loss' : ''}">${v > 0 ? '+' : ''}${f(v)}</td>`, r3 = (r) => (r == null ? '' : r.toFixed(3)), T = sb.totals;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyComparison } from '../../scripts/infra/build-comparison.mjs';
@@ -86,7 +87,14 @@ test('example apps: eight LilScript apps with JS twins, sizes, render check, pag
   for (const app of report.apps) {
     for (const k of ['threelil', 'boundary', 'full']) assert.ok(app[k].raw > 0 && app[k].brotli11 > 0, `${app.id} ${k}`);
     assert.equal(app.threelil.mode, 'production', app.id);
+    assert.equal(app.threelil.propertyMangling.applied, true, app.id);
+    assert.equal(typeof app.threelil.propertyMangling.renamed, 'boolean', app.id);
+    for (const codec of ['raw', 'gzip9', 'brotli11']) {
+      assert.equal(app.cold[codec], app.threelil[codec] + Object.values(app.externRuntime).reduce((sum, file) => sum + file[codec], 0), app.id);
+    }
     for (const f of ['index.html', 'three.html', 'threelil.html', 'three.js', 'threelil.js']) assert.ok(existsSync(join(root, '_site/examples', app.id, f)), `${app.id}/${f}`);
+    const deployed = readFileSync(join(root, '_site/examples', app.id, 'threelil.js'));
+    assert.equal(createHash('sha256').update(deployed).digest('hex'), app.threelil.sha256, app.id);
     assert.ok(render.results.some((r) => r.id === app.id), app.id);
   }
   assert.ok(existsSync(join(root, '_site/examples/vendor/three.module.js')));

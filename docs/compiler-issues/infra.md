@@ -132,3 +132,17 @@ Expected: `console.log("no table read");`. The array is module-private, its only
 touches nothing else, and its readers are dead, so the allocation and the loop are dead too. Cost: 425 B Brotli in
 each of the eight apps (3,400 B in all). Geometry lane: no source change asked; the file is written the way it
 should be.
+
+## 7. Production builds can select an unmangled artifact
+
+On LilScript `71efbd2f`, run `lilscript --target js-module --effort 14 --objective raw --cache off --explain json`
+from the project root with the project work ceiling omitted. The terminal receipt records a kept
+`private-properties` trial, but the delivered winner records `details.output.property_mangling: false`.
+The renderer examples can also exhaust optional work before the first trial under a restricted project ceiling.
+
+ThreeLil releases require the compiler's private-field assignment through its checked emission API. The
+release driver compares the selected JavaScript with an otherwise identical unmangled render to record
+whether any private field names changed. The public and LilScript-native package comparisons both have
+renames. The renderer demos still pass their scene graphs to the upstream renderer and may have no
+eligible fields in the emitted app. A CLI requirement for the property-mangling output family would let
+these builds use the full search with that family fixed across candidates.

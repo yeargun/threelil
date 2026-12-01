@@ -1,6 +1,6 @@
 // Where the bytes go, per lane and per upstream file: threelil's public build against upstream on the same converted
 // boundary, both attributed to their source files through source maps.
-//   threelil  .tmp/size-breakdown/lil: the root lilscript.toml (effort 16, same entry src/three.lil) plus
+//   threelil  .tmp/size-breakdown/lil: the root lilscript.toml with required private-field mangling plus
 //             source_maps = "external", sources_content = false; built with scripts/build.mjs --project (compiler lock).
 //   upstream  Rolldown (its Oxc minifier, the Vite lane without Vite) on .tmp/original-src/converted-entry.js from
 //             scripts/infra/build-original.mjs, with a source map. Totals of the best original lane are listed too.
@@ -31,7 +31,7 @@ if (!args.includes('--no-build')) {
     .replace(/^host_modules = "embed"$/m, 'host_modules = "embed"\nsource_maps = "external"\nsources_content = false');
   if (!toml.includes('source_maps = "external"') || !toml.includes('../../../src/three.lil')) throw Error('lilscript.toml shape changed');
   writeFileSync(join(lilDir, 'lilscript.toml'), toml);
-  execFileSync(process.execPath, ['scripts/build.mjs', '--project', relative(root, lilDir)], { cwd: root, stdio: 'inherit' });
+  execFileSync(process.execPath, ['scripts/build.mjs', '--project', relative(root, lilDir), '--mangled'], { cwd: root, stdio: 'inherit' });
 }
 // 2. upstream converted boundary with a map.
 // Always regenerated: the boundary follows PORT_STATUS.md (also refreshes reports/original-lanes.json).
@@ -76,7 +76,7 @@ const lanes = [...new Set(files.map((f) => f.lane))].map((lane) => {
 }).sort((a, b) => (b.threelil.raw - b.upstream.raw) - (a.threelil.raw - a.upstream.raw));
 
 const dist = whole(readFileSync(join(root, 'dist/three.module.js'), 'utf8'));
-const rev = (() => { try { return execFileSync('git', ['-C', join(process.env.HOME, 'lilscript'), 'rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return null; } })();
+const rev = readFileSync(join(root, 'LILSCRIPT_REVISION'), 'utf8').trim().slice(0, 8);
 const report = {
   measuredAt: new Date().toISOString(),
   commit: execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),

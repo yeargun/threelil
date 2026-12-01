@@ -29,8 +29,5 @@ entry_names = "index.mjs"
 [delivery.entries]
 index = "lilscript-native-entry.lil"
 
-[policy.resources]
-logical_work = 8000000000
-
 [execution]
 jobs = 1

@@ -20,7 +20,5 @@ properties = true
 pool_strings = true
 [delivery]
 host_modules = "external"
-[policy.resources]
-logical_work = 4000000000
 [execution]
 jobs = 1

@@ -1,18 +1,18 @@
 {
-  "measuredAt": "2026-11-29T21:04:07.553Z",
-  "commit": "e4be63f",
-  "compiler": "62a4d082",
+  "measuredAt": "2026-12-01T13:10:39.998Z",
+  "commit": "470f4e6",
+  "compiler": "71efbd2f",
   "method": "source-map attribution of every output byte (threelil: root lilscript.toml + external maps; upstream: Rolldown minify on the converted boundary); per-group gzip/Brotli compress that group alone",
   "totals": {
     "threelilMapsBuild": {
-      "raw": 576039,
-      "gzip9": 148152,
-      "brotli11": 121779
+      "raw": 575405,
+      "gzip9": 148110,
+      "brotli11": 121778
     },
     "threelilDist": {
-      "raw": 575725,
-      "gzip9": 147367,
-      "brotli11": 121343
+      "raw": 575369,
+      "gzip9": 147298,
+      "brotli11": 121426
     },
     "upstreamRolldown": {
       "raw": 570360,
@@ -37,16 +37,16 @@
   "sourceless": {
     "threelil": {
       "carried": {
-        "bytes": 61792,
-        "pieces": 4417
-      },
-      "table": {
-        "bytes": 153090,
-        "pieces": 2
+        "bytes": 61739,
+        "pieces": 4419
       },
       "shells": {
         "bytes": 146,
         "pieces": 2
+      },
+      "table": {
+        "bytes": 149813,
+        "pieces": 1
       },
       "facade": {
         "bytes": 9639,
@@ -69,9 +69,9 @@
       "lane": "core",
       "files": 85,
       "threelil": {
-        "raw": 195249,
-        "gzip9": 57046,
-        "brotli11": 46716
+        "raw": 195152,
+        "gzip9": 56988,
+        "brotli11": 46748
       },
       "upstream": {
         "raw": 184500,
@@ -80,7 +80,7 @@
       },
       "ratio": {
         "raw": 1.058,
-        "gzip9": 1.191,
+        "gzip9": 1.19,
         "brotli11": 1.174
       }
     },
@@ -183,9 +183,9 @@
       "lane": "loaders",
       "files": 21,
       "threelil": {
-        "raw": 36748,
-        "gzip9": 11420,
-        "brotli11": 10151
+        "raw": 36778,
+        "gzip9": 11436,
+        "brotli11": 10154
       },
       "upstream": {
         "raw": 37314,
@@ -193,8 +193,8 @@
         "brotli11": 9090
       },
       "ratio": {
-        "raw": 0.985,
-        "gzip9": 1.117,
+        "raw": 0.986,
+        "gzip9": 1.118,
         "brotli11": 1.117
       }
     },
@@ -202,9 +202,9 @@
       "lane": "shaders",
       "files": 7,
       "threelil": {
-        "raw": 159113,
-        "gzip9": 28533,
-        "brotli11": 24043
+        "raw": 158546,
+        "gzip9": 28521,
+        "brotli11": 24024
       },
       "upstream": {
         "raw": 160208,
@@ -212,8 +212,8 @@
         "brotli11": 24081
       },
       "ratio": {
-        "raw": 0.993,
-        "gzip9": 0.995,
+        "raw": 0.99,
+        "gzip9": 0.994,
         "brotli11": 0.998
       }
     },
@@ -555,9 +555,9 @@
       "file": "src/math/Color.js",
       "lane": "core",
       "threelil": {
-        "raw": 8458,
-        "gzip9": 3449,
-        "brotli11": 2937
+        "raw": 8452,
+        "gzip9": 3437,
+        "brotli11": 2915
       },
       "upstream": {
         "raw": 7839,
@@ -1084,20 +1084,6 @@
       }
     },
     {
-      "file": "src/math/ColorManagement.js",
-      "lane": "core",
-      "threelil": {
-        "raw": 2232,
-        "gzip9": 973,
-        "brotli11": 870
-      },
-      "upstream": {
-        "raw": 2112,
-        "gzip9": 844,
-        "brotli11": 732
-      }
-    },
-    {
       "file": "src/animation/KeyframeTrack.js",
       "lane": "animation",
       "threelil": {
@@ -1599,6 +1585,20 @@
         "raw": 101,
         "gzip9": 114,
         "brotli11": 102
+      }
+    },
+    {
+      "file": "src/math/ColorManagement.js",
+      "lane": "core",
+      "threelil": {
+        "raw": 2141,
+        "gzip9": 918,
+        "brotli11": 799
+      },
+      "upstream": {
+        "raw": 2112,
+        "gzip9": 844,
+        "brotli11": 732
       }
     },
     {
@@ -2470,6 +2470,20 @@
       }
     },
     {
+      "file": "src/audio/Audio.js",
+      "lane": "loaders",
+      "threelil": {
+        "raw": 4357,
+        "gzip9": 1391,
+        "brotli11": 1247
+      },
+      "upstream": {
+        "raw": 4584,
+        "gzip9": 1165,
+        "brotli11": 1026
+      }
+    },
+    {
       "file": "src/geometries/TetrahedronGeometry.js",
       "lane": "geometry",
       "threelil": {
@@ -2512,20 +2526,6 @@
       }
     },
     {
-      "file": "src/audio/Audio.js",
-      "lane": "loaders",
-      "threelil": {
-        "raw": 4327,
-        "gzip9": 1374,
-        "brotli11": 1230
-      },
-      "upstream": {
-        "raw": 4584,
-        "gzip9": 1165,
-        "brotli11": 1026
-      }
-    },
-    {
       "file": "src/geometries/OctahedronGeometry.js",
       "lane": "geometry",
       "threelil": {
@@ -2565,20 +2565,6 @@
         "raw": 268,
         "gzip9": 168,
         "brotli11": 136
-      }
-    },
-    {
-      "file": "src/renderers/shaders/ShaderChunk.js",
-      "lane": "shaders",
-      "threelil": {
-        "raw": 150380,
-        "gzip9": 26693,
-        "brotli11": 22341
-      },
-      "upstream": {
-        "raw": 150651,
-        "gzip9": 26842,
-        "brotli11": 22445
       }
     },
     {
@@ -3083,6 +3069,20 @@
         "raw": 828,
         "gzip9": 408,
         "brotli11": 349
+      }
+    },
+    {
+      "file": "src/renderers/shaders/ShaderChunk.js",
+      "lane": "shaders",
+      "threelil": {
+        "raw": 149813,
+        "gzip9": 26687,
+        "brotli11": 22431
+      },
+      "upstream": {
+        "raw": 150651,
+        "gzip9": 26842,
+        "brotli11": 22445
       }
     },
     {

@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 
 const hash = (b) => createHash('sha256').update(b).digest('hex');
@@ -43,6 +43,7 @@ function walk(dir) {
 export async function writePackageDownload(root, output) {
   const facts = JSON.parse(readFileSync(join(root, 'site/package-build.json'), 'utf8'));
   if (!facts.validation?.ok) throw Error('Package validation must pass before publication');
+  if (facts.propertyMangling?.applied !== true || facts.propertyMangling.renamed !== true) throw Error('Package must ship with verified property mangling');
   for (const file of facts.artifacts) {
     const bytes = readFileSync(join(root, SNAPSHOT, file.path));
     if (bytes.length !== file.bytes || hash(bytes) !== file.sha256) throw Error(`Package snapshot changed after validation: ${file.path}`);
@@ -66,18 +67,20 @@ export async function writePackageDownload(root, output) {
 
 async function main() {
   const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const compiler = process.env.LILSCRIPT_COMPILER ?? resolve(homedir(), 'lilscript/target/release/lilscript');
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   rmSync(join(root, VALIDATION), { recursive: true, force: true }); mkdirSync(join(root, VALIDATION), { recursive: true });
 
   // 1. Build with the repository's lilscript.toml (scripts/build.mjs takes the shared compiler lock).
   const t0 = performance.now();
-  const build = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: root, encoding: 'utf8', env: { ...process.env, LILSCRIPT_COMPILER: compiler } });
+  const build = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: root, encoding: 'utf8' });
   const buildLog = (build.stdout ?? '') + (build.stderr ?? '');
   if (build.status !== 0) { process.stderr.write(buildLog); throw Error('package build failed'); }
   const waited = Number(/waited ([\d.]+) s/.exec(buildLog)?.[1] ?? 0);
   const packageBuildSeconds = Number(((performance.now() - t0) / 1000 - waited).toFixed(3));
   const reported = Number(/in ([\d.]+) s/.exec(buildLog)?.[1] ?? packageBuildSeconds);
+  const { propertyMangling } = JSON.parse(readFileSync(join(root, 'dist/lilscript.manifest.json'), 'utf8'));
+  if (propertyMangling?.applied !== true || propertyMangling.renamed !== true) throw Error('Package emitted without verified property renames');
+  const revision = readFileSync(join(root, 'LILSCRIPT_REVISION'), 'utf8').trim();
 
   // 2. Checks: the full test suite against the built dist, and a pack of exactly what is published.
   const checks = [];
@@ -108,10 +111,10 @@ async function main() {
   writeFileSync(join(root, VALIDATION, 'build-report.json'), JSON.stringify(report, null, 2) + '\n');
   const commit = execFileSync('git', ['log', '-1', '--format=%H', '--', 'src', 'lilscript.toml'], { cwd: root, encoding: 'utf8' }).trim(); // last commit touching the sources
   const facts = { schemaVersion: 1, package: pkg.name, version: pkg.version, checkedAt: report.builtAt, sourceCommit: commit,
-    compilerRevision: readFileSync(join(root, 'LILSCRIPT_REVISION'), 'utf8').trim(), compilerSha256: hash(readFileSync(compiler)),
+    compilerRevision: revision, compilerSha256: hash(readFileSync(join(root, '.tmp/mangled-build', revision, 'mangled-build'))), propertyMangling,
     buildReport: './package-validation/build-report.json', packageBuildSeconds,
     validation: { ok: checks.every((c) => c.returncode === 0), checks }, sources, artifacts,
-    scope: 'Checked repository package snapshot (dist built with lilscript.toml, effort 16); independent of npm publication. Main-entry objective comparisons have separate artifacts and timings.' };
+    scope: 'Checked repository package snapshot compiled with lilscript.toml and required private-field mangling. Main-entry objective comparisons have separate artifacts and timings.' };
   writeFileSync(join(root, 'site/package-build.json'), JSON.stringify(facts, null, 2) + '\n');
   console.log(`package ${facts.validation.ok ? 'validated' : 'FAILED'}: ${artifacts.map((a) => `${a.path} ${a.bytes} B`).join(', ')}; build ${packageBuildSeconds} s`);
   if (!facts.validation.ok) process.exitCode = 1;

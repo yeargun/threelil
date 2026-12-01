@@ -3,8 +3,9 @@
 // A machine-wide lock keeps one compiler job at a time, so parallel agents can call this freely.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
+import { compileMangled, prepareMangledBuild } from './infra/mangled-build.mjs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const compiler = process.env.LILSCRIPT_COMPILER ?? resolve(homedir(), 'lilscript/target/release/lilscript');
@@ -12,6 +13,15 @@ const dev = process.argv.includes('--dev');
 // `--project <dir>` builds another lilscript.toml (e.g. test/webgl, the webgl lane's internal test build).
 const pi = process.argv.indexOf('--project');
 const project = pi > 0 ? resolve(root, process.argv[pi + 1]) : root;
+if (!dev && (project === root || process.argv.includes('--mangled'))) {
+  const { binary } = prepareMangledBuild(root);
+  const { seconds, waited } = compileMangled(project, binary, {
+    entry: join(project, 'src/three.lil'), config: join(project, 'lilscript.toml'),
+    directory: join(project, 'dist'), filename: 'three.module.js',
+  });
+  console.log(`built ${project === root ? 'dist/three.module.js' : project.slice(root.length + 1) + '/dist'} in ${seconds.toFixed(2)} s${waited > 500 ? ` (waited ${(waited / 1000).toFixed(1)} s for the compiler lock)` : ''}`);
+  process.exit(0);
+}
 const lock = resolve(tmpdir(), 'threelil-compiler.lock');
 const pause = new Int32Array(new SharedArrayBuffer(4));
 const t0 = performance.now();
