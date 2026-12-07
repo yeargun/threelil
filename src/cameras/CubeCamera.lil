@@ -8,17 +8,16 @@ import { PerspectiveCamera } from "./PerspectiveCamera.lil";
 export class CubeCamera extends Object3D {
   init(JsValue near, JsValue far, JsValue renderTarget) {
     super();
-    JsValue self = this as JsValue;
-    self.type = "CubeCamera";
-    self.renderTarget = renderTarget;
-    self.coordinateSystem = null;
-    self.activeMipmapLevel = 0.0;
+    (this as JsValue).type = "CubeCamera";
+    (this as JsValue).renderTarget = renderTarget;
+    (this as JsValue).coordinateSystem = null;
+    (this as JsValue).activeMipmapLevel = 0.0;
 
     for (int i = 0; i < 6; i += 1) {
       // negative fov is not an error
       PerspectiveCamera camera = new PerspectiveCamera(-90.0, 1.0, near as float, far as float);
-      (camera as JsValue).layers = self.layers;
-      self.add(camera as JsValue);
+      (camera as JsValue).layers = (this as JsValue).layers;
+      (this as JsValue).add(camera as JsValue);
     }
   }
 

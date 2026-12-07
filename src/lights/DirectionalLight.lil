@@ -7,13 +7,12 @@ import { DirectionalLightShadow } from "./DirectionalLightShadow.lil";
 export class DirectionalLight extends Light {
   init(JsValue color, JsValue intensity) {
     super(color, intensity);
-    JsValue self = this as JsValue;
-    self.isDirectionalLight = true;
-    self.type = "DirectionalLight";
-    self.position.copy((Object3D as JsValue).DEFAULT_UP);
-    self.updateMatrix();
-    self.target = new Object3D() as JsValue;
-    self.shadow = new DirectionalLightShadow() as JsValue;
+    (this as JsValue).isDirectionalLight = true;
+    (this as JsValue).type = "DirectionalLight";
+    (this as JsValue).position.copy((Object3D as JsValue).DEFAULT_UP);
+    (this as JsValue).updateMatrix();
+    (this as JsValue).target = new Object3D() as JsValue;
+    (this as JsValue).shadow = new DirectionalLightShadow() as JsValue;
   }
 
   override void dispose() {

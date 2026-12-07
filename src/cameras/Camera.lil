@@ -16,14 +16,13 @@ Vector3 _scale = new Vector3();
 export sealed class Camera extends Object3D {
   init() {
     super();
-    JsValue self = this as JsValue;
-    self.isCamera = true;
-    self.type = "Camera";
-    self.matrixWorldInverse = newMatrix4() as JsValue;
-    self.projectionMatrix = newMatrix4() as JsValue;
-    self.projectionMatrixInverse = newMatrix4() as JsValue;
-    self.coordinateSystem = WebGLCoordinateSystem;
-    self._reversedDepth = false;
+    (this as JsValue).isCamera = true;
+    (this as JsValue).type = "Camera";
+    (this as JsValue).matrixWorldInverse = newMatrix4() as JsValue;
+    (this as JsValue).projectionMatrix = newMatrix4() as JsValue;
+    (this as JsValue).projectionMatrixInverse = newMatrix4() as JsValue;
+    (this as JsValue).coordinateSystem = WebGLCoordinateSystem;
+    (this as JsValue)._reversedDepth = false;
   }
 
   override Vector3 getWorldDirection(Vector3 target) {

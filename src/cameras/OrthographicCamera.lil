@@ -7,18 +7,17 @@ import { Matrix4 } from "../math/Matrix4.lil";
 export class OrthographicCamera extends Camera {
   init(float left = -1.0, float right = 1.0, float top = 1.0, float bottom = -1.0, float near = 0.1, float far = 2000.0) {
     super();
-    JsValue self = this as JsValue;
-    self.isOrthographicCamera = true;
-    self.type = "OrthographicCamera";
-    self.zoom = 1.0;
-    self.view = null;
-    self.left = left;
-    self.right = right;
-    self.top = top;
-    self.bottom = bottom;
-    self.near = near;
-    self.far = far;
-    self.updateProjectionMatrix();
+    (this as JsValue).isOrthographicCamera = true;
+    (this as JsValue).type = "OrthographicCamera";
+    (this as JsValue).zoom = 1.0;
+    (this as JsValue).view = null;
+    (this as JsValue).left = left;
+    (this as JsValue).right = right;
+    (this as JsValue).top = top;
+    (this as JsValue).bottom = bottom;
+    (this as JsValue).near = near;
+    (this as JsValue).far = far;
+    (this as JsValue).updateProjectionMatrix();
   }
 
   void setViewOffset(float fullWidth, float fullHeight, float x, float y, float width, float height) {

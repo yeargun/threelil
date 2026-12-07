@@ -5,9 +5,8 @@ import { Line } from "./Line.lil";
 export class LineLoop extends Line {
   init(JsValue geometry, JsValue material) {
     super(geometry, material);
-    JsValue self = this as JsValue;
-    self.isLineLoop = true;
-    self.type = "LineLoop";
+    (this as JsValue).isLineLoop = true;
+    (this as JsValue).type = "LineLoop";
   }
 }
 export constructor LineLoop;

@@ -9,13 +9,12 @@ float _id = 0.0;
 export class UniformsGroup extends EventDispatcher {
   init() {
     super();
-    JsValue self = this as JsValue;
-    self.isUniformsGroup = true;
-    defineReadOnly(self, "id", _id);
+    (this as JsValue).isUniformsGroup = true;
+    defineReadOnly(this as JsValue, "id", _id);
     _id += 1.0;
-    self.name = "";
-    self.usage = StaticDrawUsage;
-    self.uniforms = [] as JsValue;
+    (this as JsValue).name = "";
+    (this as JsValue).usage = StaticDrawUsage;
+    (this as JsValue).uniforms = [] as JsValue;
   }
 
   UniformsGroup add(JsValue uniform) {

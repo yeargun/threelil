@@ -7,18 +7,17 @@ import { SpotLightShadow } from "./SpotLightShadow.lil";
 export sealed class SpotLight extends Light {
   init(JsValue color, JsValue intensity, JsValue distance = 0.0, JsValue angle = Math.PI / 3.0, JsValue penumbra = 0.0, JsValue decay = 2.0) {
     super(color, intensity);
-    JsValue self = this as JsValue;
-    self.isSpotLight = true;
-    self.type = "SpotLight";
-    self.position.copy((Object3D as JsValue).DEFAULT_UP);
-    self.updateMatrix();
-    self.target = new Object3D() as JsValue;
-    self.distance = distance;
-    self.angle = angle;
-    self.penumbra = penumbra;
-    self.decay = decay;
-    self.map = null;
-    self.shadow = new SpotLightShadow() as JsValue;
+    (this as JsValue).isSpotLight = true;
+    (this as JsValue).type = "SpotLight";
+    (this as JsValue).position.copy((Object3D as JsValue).DEFAULT_UP);
+    (this as JsValue).updateMatrix();
+    (this as JsValue).target = new Object3D() as JsValue;
+    (this as JsValue).distance = distance;
+    (this as JsValue).angle = angle;
+    (this as JsValue).penumbra = penumbra;
+    (this as JsValue).decay = decay;
+    (this as JsValue).map = null;
+    (this as JsValue).shadow = new SpotLightShadow() as JsValue;
   }
 
   override void dispose() {

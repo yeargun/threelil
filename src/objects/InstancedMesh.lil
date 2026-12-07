@@ -31,17 +31,16 @@ JsValue _instancedGetMatrixAt = undefined;
 export class InstancedMesh extends Mesh {
   init(JsValue geometry, JsValue material, JsValue count) {
     super(geometry, material);
-    JsValue self = this as JsValue;
-    self.isInstancedMesh = true;
+    (this as JsValue).isInstancedMesh = true;
     JsValue matrixArray = new _Float32Array((count as float) * 16.0);
-    self.instanceMatrix = new InstancedBufferAttribute(matrixArray, 16.0, undefined) as JsValue;
-    self.instanceColor = null;
-    self.morphTexture = null;
-    self.count = count;
-    self.boundingBox = null;
-    self.boundingSphere = null;
+    (this as JsValue).instanceMatrix = new InstancedBufferAttribute(matrixArray, 16.0, undefined) as JsValue;
+    (this as JsValue).instanceColor = null;
+    (this as JsValue).morphTexture = null;
+    (this as JsValue).count = count;
+    (this as JsValue).boundingBox = null;
+    (this as JsValue).boundingSphere = null;
     float c = count as float;
-    if (self.setMatrixAt === _instancedSetMatrixAt) {
+    if ((this as JsValue).setMatrixAt === _instancedSetMatrixAt) {
       for (float i = 0.0; i < c; i += 1.0) {
         float o = i * 16.0;
         matrixArray[o] = 1.0;
@@ -51,7 +50,7 @@ export class InstancedMesh extends Mesh {
       }
     } else {
       for (float i = 0.0; i < c; i += 1.0) {
-        self.setMatrixAt(i, _identity);
+        (this as JsValue).setMatrixAt(i, _identity);
       }
     }
   }

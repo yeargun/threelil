@@ -5,11 +5,10 @@ import { PerspectiveCamera } from "./PerspectiveCamera.lil";
 export class ArrayCamera extends PerspectiveCamera {
   init(JsValue array = [] as JsValue) {
     super();
-    JsValue self = this as JsValue;
-    self.isArrayCamera = true;
-    self.isMultiViewCamera = false;
-    self.cameras = array;
-    self.perCameraFrustumCulled = false;
+    (this as JsValue).isArrayCamera = true;
+    (this as JsValue).isMultiViewCamera = false;
+    (this as JsValue).cameras = array;
+    (this as JsValue).perCameraFrustumCulled = false;
   }
 }
 export constructor ArrayCamera;

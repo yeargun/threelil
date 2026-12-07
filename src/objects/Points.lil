@@ -19,14 +19,13 @@ JsValue _position = null;
 export class Points extends Object3D {
   init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new PointsMaterial(undefined) as JsValue) {
     super();
-    JsValue self = this as JsValue;
-    self.isPoints = true;
-    self.type = "Points";
-    self.geometry = geometry;
-    self.material = material;
-    self.morphTargetDictionary = undefined;
-    self.morphTargetInfluences = undefined;
-    self.updateMorphTargets();
+    (this as JsValue).isPoints = true;
+    (this as JsValue).type = "Points";
+    (this as JsValue).geometry = geometry;
+    (this as JsValue).material = material;
+    (this as JsValue).morphTargetDictionary = undefined;
+    (this as JsValue).morphTargetInfluences = undefined;
+    (this as JsValue).updateMorphTargets();
   }
 
   void updateMorphTargets() {

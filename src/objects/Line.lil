@@ -26,14 +26,13 @@ Vector3 _intersectPointOnSegment = new Vector3();
 export sealed class Line extends Object3D {
   init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new LineBasicMaterial(undefined) as JsValue) {
     super();
-    JsValue self = this as JsValue;
-    self.isLine = true;
-    self.type = "Line";
-    self.geometry = geometry;
-    self.material = material;
-    self.morphTargetDictionary = undefined;
-    self.morphTargetInfluences = undefined;
-    self.updateMorphTargets();
+    (this as JsValue).isLine = true;
+    (this as JsValue).type = "Line";
+    (this as JsValue).geometry = geometry;
+    (this as JsValue).material = material;
+    (this as JsValue).morphTargetDictionary = undefined;
+    (this as JsValue).morphTargetInfluences = undefined;
+    (this as JsValue).updateMorphTargets();
   }
 
   virtual Line computeLineDistances() {

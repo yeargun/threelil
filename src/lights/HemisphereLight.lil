@@ -7,12 +7,11 @@ import { Light, lightCopy } from "./Light.lil";
 export class HemisphereLight extends Light {
   init(JsValue skyColor, JsValue groundColor, JsValue intensity) {
     super(skyColor, intensity);
-    JsValue self = this as JsValue;
-    self.isHemisphereLight = true;
-    self.type = "HemisphereLight";
-    self.position.copy((Object3D as JsValue).DEFAULT_UP);
-    self.updateMatrix();
-    self.groundColor = new Color(groundColor, undefined, undefined) as JsValue;
+    (this as JsValue).isHemisphereLight = true;
+    (this as JsValue).type = "HemisphereLight";
+    (this as JsValue).position.copy((Object3D as JsValue).DEFAULT_UP);
+    (this as JsValue).updateMatrix();
+    (this as JsValue).groundColor = new Color(groundColor, undefined, undefined) as JsValue;
   }
 
   override JsValue toJSON(JsValue meta) {

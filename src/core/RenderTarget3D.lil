@@ -6,17 +6,16 @@ export class RenderTarget3D extends RenderTarget {
   // No declared fields: avoids derived-init pre-fill and keeps upstream's exact own-key order.
   init(JsValue width = 1, JsValue height = 1, JsValue depth = 1, JsValue options = object {}) {
     super(width, height, options);
-    JsValue self = this as JsValue;
-    self.isRenderTarget3D = true;
-    self.depth = depth;
+    (this as JsValue).isRenderTarget3D = true;
+    (this as JsValue).depth = depth;
     // overwrite attachments with 3D textures
-    for (float i = 0.0; i < self.textures.length; i += 1.0) {
+    for (float i = 0.0; i < (this as JsValue).textures.length; i += 1.0) {
       Data3DTexture texture = new Data3DTexture(null, width, height, depth);
       texture.isRenderTargetTexture = true;
-      texture.renderTarget = self;
-      self.textures[i] = texture as JsValue;
+      texture.renderTarget = this as JsValue;
+      (this as JsValue).textures[i] = texture as JsValue;
     }
-    self._setTextureOptions(options);
+    (this as JsValue)._setTextureOptions(options);
   }
 }
 export constructor RenderTarget3D;

@@ -6,12 +6,11 @@ import { PointLightShadow } from "./PointLightShadow.lil";
 export class PointLight extends Light {
   init(JsValue color, JsValue intensity, JsValue distance = 0.0, JsValue decay = 2.0) {
     super(color, intensity);
-    JsValue self = this as JsValue;
-    self.isPointLight = true;
-    self.type = "PointLight";
-    self.distance = distance;
-    self.decay = decay;
-    self.shadow = new PointLightShadow() as JsValue;
+    (this as JsValue).isPointLight = true;
+    (this as JsValue).type = "PointLight";
+    (this as JsValue).distance = distance;
+    (this as JsValue).decay = decay;
+    (this as JsValue).shadow = new PointLightShadow() as JsValue;
   }
 
   override void dispose() {

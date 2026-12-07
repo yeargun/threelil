@@ -14,12 +14,11 @@ Vector3 _v2 = new Vector3();
 export class LOD extends Object3D {
   init() {
     super();
-    JsValue self = this as JsValue;
-    self.isLOD = true;
-    self._currentLevel = 0.0;
-    self.type = "LOD";
-    Object.defineProperty(self, "levels", object { enumerable: true, value: [] as JsValue });
-    self.autoUpdate = true;
+    (this as JsValue).isLOD = true;
+    (this as JsValue)._currentLevel = 0.0;
+    (this as JsValue).type = "LOD";
+    Object.defineProperty(this as JsValue, "levels", object { enumerable: true, value: [] as JsValue });
+    (this as JsValue).autoUpdate = true;
   }
 
   override Object3D copy(JsValue source, JsValue recursive = true) {

@@ -4,9 +4,8 @@ import { Light } from "./Light.lil";
 export class AmbientLight extends Light {
   init(JsValue color, JsValue intensity) {
     super(color, intensity);
-    JsValue self = this as JsValue;
-    self.isAmbientLight = true;
-    self.type = "AmbientLight";
+    (this as JsValue).isAmbientLight = true;
+    (this as JsValue).type = "AmbientLight";
   }
 }
 export constructor AmbientLight;

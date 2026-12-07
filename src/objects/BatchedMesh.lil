@@ -122,59 +122,58 @@ void copyArrayContents(JsValue src, JsValue target) {
 export class BatchedMesh extends Mesh {
   init(JsValue maxInstanceCount, JsValue maxVertexCount, JsValue maxIndexCount = (maxVertexCount as float) * 2.0, JsValue material = undefined) {
     super(new BufferGeometry() as JsValue, material);
-    JsValue self = this as JsValue;
 
-    self.isBatchedMesh = true;
-    self.perObjectFrustumCulled = true;
-    self.sortObjects = true;
-    self.boundingBox = null;
-    self.boundingSphere = null;
-    self.customSort = null;
+    (this as JsValue).isBatchedMesh = true;
+    (this as JsValue).perObjectFrustumCulled = true;
+    (this as JsValue).sortObjects = true;
+    (this as JsValue).boundingBox = null;
+    (this as JsValue).boundingSphere = null;
+    (this as JsValue).customSort = null;
 
     // stores visible, active, and geometry id per instance and reserved buffer ranges for geometries
-    self._instanceInfo = [] as JsValue;
-    self._geometryInfo = [] as JsValue;
+    (this as JsValue)._instanceInfo = [] as JsValue;
+    (this as JsValue)._geometryInfo = [] as JsValue;
 
     // instance, geometry ids that have been set as inactive, and are available to be overwritten
-    self._availableInstanceIds = [] as JsValue;
-    self._availableGeometryIds = [] as JsValue;
+    (this as JsValue)._availableInstanceIds = [] as JsValue;
+    (this as JsValue)._availableGeometryIds = [] as JsValue;
 
     // used to track where the next point is that geometry should be inserted
-    self._nextIndexStart = 0.0;
-    self._nextVertexStart = 0.0;
-    self._geometryCount = 0.0;
+    (this as JsValue)._nextIndexStart = 0.0;
+    (this as JsValue)._nextVertexStart = 0.0;
+    (this as JsValue)._geometryCount = 0.0;
 
     // flags
-    self._visibilityChanged = true;
-    self._geometryInitialized = false;
+    (this as JsValue)._visibilityChanged = true;
+    (this as JsValue)._geometryInitialized = false;
 
     // cached user options
-    self._maxInstanceCount = maxInstanceCount;
-    self._maxVertexCount = maxVertexCount;
-    self._maxIndexCount = maxIndexCount;
+    (this as JsValue)._maxInstanceCount = maxInstanceCount;
+    (this as JsValue)._maxVertexCount = maxVertexCount;
+    (this as JsValue)._maxIndexCount = maxIndexCount;
 
     // buffers for multi draw
-    self._multiDrawCounts = new _Int32Array(maxInstanceCount);
-    self._multiDrawStarts = new _Int32Array(maxInstanceCount);
-    self._multiDrawCount = 0.0;
-    self._multiDrawBytesPerElement = 1.0;
+    (this as JsValue)._multiDrawCounts = new _Int32Array(maxInstanceCount);
+    (this as JsValue)._multiDrawStarts = new _Int32Array(maxInstanceCount);
+    (this as JsValue)._multiDrawCount = 0.0;
+    (this as JsValue)._multiDrawBytesPerElement = 1.0;
 
     // buffers for instanced draws, consecutive draws with the same range are merged
-    self._mergedDrawCounts = new _Int32Array(maxInstanceCount);
-    self._mergedDrawStarts = new _Int32Array(maxInstanceCount);
-    self._mergedDrawInstanceCounts = new _Int32Array(maxInstanceCount);
-    self._mergedDrawCount = 0.0;
+    (this as JsValue)._mergedDrawCounts = new _Int32Array(maxInstanceCount);
+    (this as JsValue)._mergedDrawStarts = new _Int32Array(maxInstanceCount);
+    (this as JsValue)._mergedDrawInstanceCounts = new _Int32Array(maxInstanceCount);
+    (this as JsValue)._mergedDrawCount = 0.0;
 
     // Local matrix per geometry by using data texture
-    self._matricesTexture = null;
-    self._indirectTexture = null;
-    self._colorsTexture = null;
+    (this as JsValue)._matricesTexture = null;
+    (this as JsValue)._indirectTexture = null;
+    (this as JsValue)._colorsTexture = null;
 
     // previous frame matrices for motion vectors, created by the renderer
-    self._previousMatricesTexture = null;
+    (this as JsValue)._previousMatricesTexture = null;
 
-    self._initMatricesTexture();
-    self._initIndirectTexture();
+    (this as JsValue)._initMatricesTexture();
+    (this as JsValue)._initIndirectTexture();
   }
 
   void _initMatricesTexture() {

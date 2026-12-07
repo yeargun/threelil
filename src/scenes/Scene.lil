@@ -17,19 +17,18 @@ export class Scene extends Object3D {
   // No declared fields: matches Object3D so derived init writes each property once in upstream's order.
   init() {
     super();
-    JsValue self = this as JsValue;
-    self.isScene = true;
-    self.type = "Scene";
-    self.background = null;
-    self.environment = null;
-    self.fog = null;
-    self.backgroundBlurriness = 0;
-    self.backgroundIntensity = 1;
-    self.backgroundRotation = new Euler() as JsValue;
-    self.environmentIntensity = 1;
-    self.environmentRotation = new Euler() as JsValue;
-    self.overrideMaterial = null;
-    observeScene(self);
+    (this as JsValue).isScene = true;
+    (this as JsValue).type = "Scene";
+    (this as JsValue).background = null;
+    (this as JsValue).environment = null;
+    (this as JsValue).fog = null;
+    (this as JsValue).backgroundBlurriness = 0;
+    (this as JsValue).backgroundIntensity = 1;
+    (this as JsValue).backgroundRotation = new Euler() as JsValue;
+    (this as JsValue).environmentIntensity = 1;
+    (this as JsValue).environmentRotation = new Euler() as JsValue;
+    (this as JsValue).overrideMaterial = null;
+    observeScene(this as JsValue);
   }
 
   override JsValue toJSON(JsValue meta) {

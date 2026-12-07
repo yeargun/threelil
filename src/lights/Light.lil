@@ -9,11 +9,10 @@ import { Color } from "../math/Color.lil";
 export sealed class Light extends Object3D {
   init(JsValue color, JsValue intensity = 1.0) {
     super();
-    JsValue self = this as JsValue;
-    self.isLight = true;
-    self.type = "Light";
-    self.color = new Color(color, undefined, undefined) as JsValue;
-    self.intensity = intensity;
+    (this as JsValue).isLight = true;
+    (this as JsValue).type = "Light";
+    (this as JsValue).color = new Color(color, undefined, undefined) as JsValue;
+    (this as JsValue).intensity = intensity;
   }
 
   override JsValue toJSON(JsValue meta) {

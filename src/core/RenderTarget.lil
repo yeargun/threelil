@@ -43,30 +43,29 @@ export sealed class RenderTarget extends EventDispatcher {
   init(JsValue width = 1, JsValue height = 1, JsValue options = object {}) {
     super();
     JsValue opts = mergeRenderTargetOptions(options);
-    JsValue self = this as JsValue;
-    self.isRenderTarget = true;
-    self.width = width;
-    self.height = height;
-    self.depth = opts.depth;
-    self.scissor = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
-    self.scissorTest = false;
-    self.viewport = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
-    self.textures = [] as JsValue;
-    initAttachments(self, width, height, opts.depth, opts.count);
-    self._setTextureOptions(opts);
-    self.depthBuffer = opts.depthBuffer;
-    self.stencilBuffer = opts.stencilBuffer;
-    self.resolveColorBuffer = opts.resolveColorBuffer;
-    self.resolveDepthBuffer = opts.resolveDepthBuffer;
-    self.resolveStencilBuffer = opts.resolveStencilBuffer;
-    self.storeMultisampledColorBuffer = opts.storeMultisampledColorBuffer;
-    self.storeMultisampledDepthBuffer = opts.storeMultisampledDepthBuffer;
-    self.storeMultisampledStencilBuffer = opts.storeMultisampledStencilBuffer;
-    self._depthTexture = null;
-    self.depthTexture = opts.depthTexture;
-    self.samples = opts.samples;
-    self.multiview = opts.multiview;
-    self.useArrayDepthTexture = opts.useArrayDepthTexture;
+    (this as JsValue).isRenderTarget = true;
+    (this as JsValue).width = width;
+    (this as JsValue).height = height;
+    (this as JsValue).depth = opts.depth;
+    (this as JsValue).scissor = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
+    (this as JsValue).scissorTest = false;
+    (this as JsValue).viewport = new Vector4(0.0, 0.0, width as float, height as float) as JsValue;
+    (this as JsValue).textures = [] as JsValue;
+    initAttachments(this as JsValue, width, height, opts.depth, opts.count);
+    (this as JsValue)._setTextureOptions(opts);
+    (this as JsValue).depthBuffer = opts.depthBuffer;
+    (this as JsValue).stencilBuffer = opts.stencilBuffer;
+    (this as JsValue).resolveColorBuffer = opts.resolveColorBuffer;
+    (this as JsValue).resolveDepthBuffer = opts.resolveDepthBuffer;
+    (this as JsValue).resolveStencilBuffer = opts.resolveStencilBuffer;
+    (this as JsValue).storeMultisampledColorBuffer = opts.storeMultisampledColorBuffer;
+    (this as JsValue).storeMultisampledDepthBuffer = opts.storeMultisampledDepthBuffer;
+    (this as JsValue).storeMultisampledStencilBuffer = opts.storeMultisampledStencilBuffer;
+    (this as JsValue)._depthTexture = null;
+    (this as JsValue).depthTexture = opts.depthTexture;
+    (this as JsValue).samples = opts.samples;
+    (this as JsValue).multiview = opts.multiview;
+    (this as JsValue).useArrayDepthTexture = opts.useArrayDepthTexture;
   }
 
   virtual void _setTextureOptions(JsValue options = object {}) {

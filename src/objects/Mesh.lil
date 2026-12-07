@@ -32,15 +32,14 @@ JsValue _intersectionPointWorld = null;
 export sealed class Mesh extends Object3D {
   init(JsValue geometry = new BufferGeometry() as JsValue, JsValue material = new MeshBasicMaterial(undefined) as JsValue) {
     super();
-    JsValue self = this as JsValue;
-    self.isMesh = true;
-    self.type = "Mesh";
-    self.geometry = geometry;
-    self.material = material;
-    self.morphTargetDictionary = undefined;
-    self.morphTargetInfluences = undefined;
-    self.count = 1.0;
-    self.updateMorphTargets();
+    (this as JsValue).isMesh = true;
+    (this as JsValue).type = "Mesh";
+    (this as JsValue).geometry = geometry;
+    (this as JsValue).material = material;
+    (this as JsValue).morphTargetDictionary = undefined;
+    (this as JsValue).morphTargetInfluences = undefined;
+    (this as JsValue).count = 1.0;
+    (this as JsValue).updateMorphTargets();
   }
 
   virtual void updateMorphTargets() {

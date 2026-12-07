@@ -5,11 +5,10 @@ import { Light, lightCopy } from "./Light.lil";
 export class RectAreaLight extends Light {
   init(JsValue color, JsValue intensity, JsValue width = 10.0, JsValue height = 10.0) {
     super(color, intensity);
-    JsValue self = this as JsValue;
-    self.isRectAreaLight = true;
-    self.type = "RectAreaLight";
-    self.width = width;
-    self.height = height;
+    (this as JsValue).isRectAreaLight = true;
+    (this as JsValue).type = "RectAreaLight";
+    (this as JsValue).width = width;
+    (this as JsValue).height = height;
   }
 
   override JsValue toJSON(JsValue meta) {

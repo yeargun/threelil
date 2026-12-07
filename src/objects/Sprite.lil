@@ -34,9 +34,8 @@ Vector2 _uvC = new Vector2();
 export class Sprite extends Object3D {
   init(JsValue material = new SpriteMaterial(undefined) as JsValue) {
     super();
-    JsValue self = this as JsValue;
-    self.isSprite = true;
-    self.type = "Sprite";
+    (this as JsValue).isSprite = true;
+    (this as JsValue).type = "Sprite";
 
     if (_geometry === undefined) {
       BufferGeometry geom = new BufferGeometry();
@@ -57,10 +56,10 @@ export class Sprite extends Object3D {
       _geometry = geom as JsValue;
     }
 
-    self.geometry = _geometry;
-    self.material = material;
-    self.center = new Vector2(0.5, 0.5) as JsValue;
-    self.count = 1.0;
+    (this as JsValue).geometry = _geometry;
+    (this as JsValue).material = material;
+    (this as JsValue).center = new Vector2(0.5, 0.5) as JsValue;
+    (this as JsValue).count = 1.0;
   }
 
   override JsValue toJSON(JsValue meta) {

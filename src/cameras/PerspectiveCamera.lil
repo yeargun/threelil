@@ -14,19 +14,18 @@ JsValue _maxTarget = null;
 export sealed class PerspectiveCamera extends Camera {
   init(float fov = 50.0, float aspect = 1.0, float near = 0.1, float far = 2000.0) {
     super();
-    JsValue self = this as JsValue;
-    self.isPerspectiveCamera = true;
-    self.type = "PerspectiveCamera";
-    self.fov = fov;
-    self.zoom = 1.0;
-    self.near = near;
-    self.far = far;
-    self.focus = 10.0;
-    self.aspect = aspect;
-    self.view = null;
-    self.filmGauge = 35.0;
-    self.filmOffset = 0.0;
-    self.updateProjectionMatrix();
+    (this as JsValue).isPerspectiveCamera = true;
+    (this as JsValue).type = "PerspectiveCamera";
+    (this as JsValue).fov = fov;
+    (this as JsValue).zoom = 1.0;
+    (this as JsValue).near = near;
+    (this as JsValue).far = far;
+    (this as JsValue).focus = 10.0;
+    (this as JsValue).aspect = aspect;
+    (this as JsValue).view = null;
+    (this as JsValue).filmGauge = 35.0;
+    (this as JsValue).filmOffset = 0.0;
+    (this as JsValue).updateProjectionMatrix();
   }
 
   void setFocalLength(float focalLength) {

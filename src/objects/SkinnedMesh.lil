@@ -23,14 +23,13 @@ JsValue _ray = null;
 export class SkinnedMesh extends Mesh {
   init(JsValue geometry, JsValue material) {
     super(geometry, material);
-    JsValue self = this as JsValue;
-    self.isSkinnedMesh = true;
-    self.type = "SkinnedMesh";
-    self.bindMode = AttachedBindMode;
-    self.bindMatrix = newMatrix4() as JsValue;
-    self.bindMatrixInverse = newMatrix4() as JsValue;
-    self.boundingBox = null;
-    self.boundingSphere = null;
+    (this as JsValue).isSkinnedMesh = true;
+    (this as JsValue).type = "SkinnedMesh";
+    (this as JsValue).bindMode = AttachedBindMode;
+    (this as JsValue).bindMatrix = newMatrix4() as JsValue;
+    (this as JsValue).bindMatrixInverse = newMatrix4() as JsValue;
+    (this as JsValue).boundingBox = null;
+    (this as JsValue).boundingSphere = null;
   }
 
   void computeBoundingBox() {

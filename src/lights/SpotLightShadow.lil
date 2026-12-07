@@ -6,10 +6,9 @@ import { LightShadow } from "./LightShadow.lil";
 export class SpotLightShadow extends LightShadow {
   init() {
     super(new PerspectiveCamera(50.0, 1.0, 0.5, 500.0) as JsValue);
-    JsValue self = this as JsValue;
-    self.isSpotLightShadow = true;
-    self.focus = 1.0;
-    self.aspect = 1.0;
+    (this as JsValue).isSpotLightShadow = true;
+    (this as JsValue).focus = 1.0;
+    (this as JsValue).aspect = 1.0;
   }
 
   override void updateMatrices(JsValue light) {

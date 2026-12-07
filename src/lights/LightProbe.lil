@@ -6,10 +6,9 @@ import { Light, lightCopy } from "./Light.lil";
 export class LightProbe extends Light {
   init(JsValue sh = new SphericalHarmonics3() as JsValue, JsValue intensity = 1.0) {
     super(undefined, intensity);
-    JsValue self = this as JsValue;
-    self.isLightProbe = true;
-    self.type = "LightProbe";
-    self.sh = sh;
+    (this as JsValue).isLightProbe = true;
+    (this as JsValue).type = "LightProbe";
+    (this as JsValue).sh = sh;
   }
 
   override JsValue toJSON(JsValue meta) {

@@ -11,9 +11,8 @@ Vector3 _end = new Vector3();
 export sealed class LineSegments extends Line {
   init(JsValue geometry, JsValue material) {
     super(geometry, material);
-    JsValue self = this as JsValue;
-    self.isLineSegments = true;
-    self.type = "LineSegments";
+    (this as JsValue).isLineSegments = true;
+    (this as JsValue).type = "LineSegments";
   }
 
   override Line computeLineDistances() {
