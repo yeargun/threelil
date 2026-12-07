@@ -1,0 +1,389 @@
+{
+ "generatedAt": "2026-11-29T00:57:01.110Z",
+ "sourceCommit": "af1af3bd13b43c7827b1d538bf1f5e36b6055fa1",
+ "chrome": "Chrome/151.0.7922.47",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+ "headless": true,
+ "published": false,
+ "retries": [],
+ "relaunches": 0,
+ "viewport": "1280x720 CSS px, devicePixelRatio 2",
+ "antialias": true,
+ "runs": 5,
+ "frames": {
+  "warm": 60,
+  "fps": 240,
+  "gpu": 90
+ },
+ "machineLoad": {
+  "start": [
+   12.75,
+   13.6,
+   12.85
+  ],
+  "cores": 12,
+  "end": [
+   92.76,
+   34.65,
+   21.33
+  ],
+  "note": "os.loadavg() at start and end of the run; the Mac is shared with other sessions"
+ },
+ "method": "Sides alternate in fresh tabs of one visible Chrome window. Per run: medians of cpu (rAF callbacks) and gpu-inclusive (callbacks + 1-px readPixels) frame times, displayed fps over the fps phase, p95 rAF interval, first frame (navigation start to the first synced frame); the row is the median over runs. Scenes: upstream shipped build vs threelil dist in mixed mode. Apps: Vite-built JS twin vs LilScript closed-world build.",
+ "scenes": {
+  "artifact": "dist/three.module.js",
+  "redirectedModules": 213
+ },
+ "apps": {
+  "examplesBuiltAt": "2026-11-29T00:36:03.524Z",
+  "compiler": "62a4d082d08a7602101d865c5e3a7dcf817161a6",
+  "vite": "8.3.8"
+ },
+ "rows": [
+  {
+   "kind": "app",
+   "id": "rotating-cube",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.065,
+    "gpuMs": 1.435,
+    "fps": 60.001,
+    "p95Ms": 17.405,
+    "intervalMs": 16.665,
+    "firstFrameMs": 67.54,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "Failed to load resource: the server responded with a status of 404 (Not Found)",
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.07,
+    "gpuMs": 1.335,
+    "fps": 59.992,
+    "p95Ms": 17.64,
+    "intervalMs": 16.665,
+    "firstFrameMs": 67.68,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.077,
+   "gpuRatio": 0.93,
+   "firstFrameRatio": 1.002
+  },
+  {
+   "kind": "app",
+   "id": "lit-shadows",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.11,
+    "gpuMs": 1.94,
+    "fps": 59.877,
+    "p95Ms": 17.735,
+    "intervalMs": 16.665,
+    "firstFrameMs": 77.8,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.135,
+    "gpuMs": 1.855,
+    "fps": 59.875,
+    "p95Ms": 17.685,
+    "intervalMs": 16.665,
+    "firstFrameMs": 90.395,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.227,
+   "gpuRatio": 0.956,
+   "firstFrameRatio": 1.162
+  },
+  {
+   "kind": "app",
+   "id": "instanced-field",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.68,
+    "gpuMs": 2.26,
+    "fps": 60,
+    "p95Ms": 17.63,
+    "intervalMs": 16.665,
+    "firstFrameMs": 74.7,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.705,
+    "gpuMs": 2.315,
+    "fps": 59.878,
+    "p95Ms": 17.765,
+    "intervalMs": 16.665,
+    "firstFrameMs": 79.265,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.037,
+   "gpuRatio": 1.024,
+   "firstFrameRatio": 1.061
+  },
+  {
+   "kind": "app",
+   "id": "skinned-gltf",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.24,
+    "gpuMs": 1.69,
+    "fps": 59.877,
+    "p95Ms": 17.715,
+    "intervalMs": 16.665,
+    "firstFrameMs": 88.06,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.23,
+    "gpuMs": 1.67,
+    "fps": 59.98,
+    "p95Ms": 17.525,
+    "intervalMs": 16.665,
+    "firstFrameMs": 93.325,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 0.958,
+   "gpuRatio": 0.988,
+   "firstFrameRatio": 1.06
+  },
+  {
+   "kind": "app",
+   "id": "particles",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.055,
+    "gpuMs": 1.42,
+    "fps": 59.989,
+    "p95Ms": 17.255,
+    "intervalMs": 16.665,
+    "firstFrameMs": 73.565,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": false,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.045,
+    "gpuMs": 1.435,
+    "fps": 59.998,
+    "p95Ms": 17.785,
+    "intervalMs": 16.665,
+    "firstFrameMs": 73.64,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": false,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 0.818,
+   "gpuRatio": 1.011,
+   "firstFrameRatio": 1.001
+  },
+  {
+   "kind": "app",
+   "id": "raycast-picking",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.72,
+    "gpuMs": 2.29,
+    "fps": 59.995,
+    "p95Ms": 17.545,
+    "intervalMs": 16.665,
+    "firstFrameMs": 79.69,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.73,
+    "gpuMs": 2.265,
+    "fps": 60.001,
+    "p95Ms": 17.425,
+    "intervalMs": 16.665,
+    "firstFrameMs": 79.515,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.014,
+   "gpuRatio": 0.989,
+   "firstFrameRatio": 0.998
+  },
+  {
+   "kind": "app",
+   "id": "render-target",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.095,
+    "gpuMs": 1.8,
+    "fps": 60.001,
+    "p95Ms": 17.505,
+    "intervalMs": 16.665,
+    "firstFrameMs": 71.445,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.1,
+    "gpuMs": 1.7,
+    "fps": 59.994,
+    "p95Ms": 17.42,
+    "intervalMs": 16.665,
+    "firstFrameMs": 79.075,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.053,
+   "gpuRatio": 0.944,
+   "firstFrameRatio": 1.107
+  },
+  {
+   "kind": "app",
+   "id": "animation-mixer",
+   "upstream": {
+    "ok": 5,
+    "cpuMs": 0.335,
+    "gpuMs": 1.6,
+    "fps": 60.001,
+    "p95Ms": 16.995,
+    "intervalMs": 16.665,
+    "firstFrameMs": 81.18,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "threelil": {
+    "ok": 5,
+    "cpuMs": 0.345,
+    "gpuMs": 1.595,
+    "fps": 60.001,
+    "p95Ms": 17.005,
+    "intervalMs": 16.665,
+    "firstFrameMs": 99.185,
+    "gpuString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+    "isolated": true,
+    "canvas": "1280x720",
+    "antialias": true,
+    "info": null,
+    "errors": [
+     "tab closed"
+    ],
+    "failedRuns": 0
+   },
+   "cpuRatio": 1.03,
+   "gpuRatio": 0.997,
+   "firstFrameRatio": 1.222
+  }
+ ]
+}

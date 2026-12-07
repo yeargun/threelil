@@ -37,7 +37,7 @@ export function attribute({ code, map, dir }, normalize) {
     add(cur, line.slice(0, segs.length ? segs[0].generatedColumn : line.length));
     segs.forEach((m, j) => {
       const end = j + 1 < segs.length ? segs[j + 1].generatedColumn : line.length;
-      if (m.source) cur = last = normalize(m.source, dir);
+      if (m.source) cur = last = normalize(m.source, dir, m.originalLine);
       else if (typeof cur === 'string') loose.push(cur = { text: '', prev: last });
       add(cur, line.slice(m.generatedColumn, end));
     });
@@ -88,4 +88,20 @@ export function lilClassifier(root) {
     if (/^[,;]?\s*export\s*\{/.test(frag)) return { kind: 'facade', to: '(export facade)' };
     if (/return [\w$]+\(this[,)]/.test(frag)) return { kind: 'shells', to: '(method shells)' };
   };
+}
+
+// Class units of a source file: line (1-based) -> the top-level class declared at or above it; lines above the first
+// class are the file's module code. LilScript and upstream JS both declare classes at column 0, so the same rule
+// splits Materials.lil and MeshStandardMaterial.js; code between two classes (constructor exports, helper functions)
+// goes to the class above it.
+const unitCache = new Map();
+export function classUnit(file, text, line) {
+  let units = unitCache.get(file);
+  if (!units) {
+    units = [];
+    let cur = `(module) ${text.name}`;
+    text.src.split('\n').forEach((l) => { const m = /^(?:(?:export|abstract|sealed|final|open)\s+)*(?:class|struct)\s+([\w$]+)/.exec(l); if (m) cur = m[1]; units.push(cur); });
+    unitCache.set(file, units);
+  }
+  return units[Math.min(Math.max(line, 1), units.length) - 1];
 }

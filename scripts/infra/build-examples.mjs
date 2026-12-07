@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { withCompilerLock } from './compiler-lock.mjs';
-import { laneOf, attribute, place, size, lilClassifier } from './sourcemap-attr.mjs';
+import { laneOf, attribute, place, size, lilClassifier, classUnit } from './sourcemap-attr.mjs';
 
 const root = resolve(new URL('../..', import.meta.url).pathname);
 const vendor = join(root, 'vendor/three');
@@ -171,15 +171,33 @@ async function breakdownApp(app, externThree, jsFile) {
     (p, dir) => group(resolve(dir, p))), lilClassifier(root), lilKinds);
   const twinFrags = place(attribute({ code: twin.code.toString().replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''), map: twin.map, dir: twin.dir },
     (p, dir) => p.includes('three-boundary') ? '(export facade)' : group(resolve(dir, p))), null, twinKinds);
+  // Same bytes by class: each library file's top-level class (Materials.lil's 15 classes against the 15 upstream files),
+  // so a merged file compares class by class with the twin.
+  const texts = new Map();
+  const unit = (abs, line) => {
+    const g = group(abs);
+    if (!g.startsWith('src/')) return g;
+    let t = texts.get(abs); if (!t) texts.set(abs, t = { name: g, src: readFileSync(abs, 'utf8') });
+    return `${laneOf(g)}\t${classUnit(abs, t, line)}`;
+  };
+  const lilUnits = place(attribute({ code: lil.code.toString().replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''), map: lil.map, dir: root },
+    (p, dir, line) => unit(resolve(dir, p), line)), lilClassifier(root), {});
+  const twinUnits = place(attribute({ code: twin.code.toString().replace(/\n?\/\/# sourceMappingURL=.*\s*$/, ''), map: twin.map, dir: twin.dir },
+    (p, dir, line) => p.includes('three-boundary') ? '(export facade)' : unit(resolve(dir, p), line)), null, {});
+  const classes = [...new Set([...lilUnits.keys(), ...twinUnits.keys()])].map((k) => {
+    const [lane, name] = k.includes('\t') ? k.split('\t') : [laneOf(k.startsWith('src/') ? k : k), k];
+    return { unit: name, lane, threelil: size(lilUnits.get(k) ?? []), twin: size(twinUnits.get(k) ?? []) };
+  }).sort((a, b) => (b.threelil.brotli11 - b.twin.brotli11) - (a.threelil.brotli11 - a.twin.brotli11));
   const byLane = (frags) => { const m = new Map(); for (const [f, parts] of frags) { const l = f === '(app)' ? f : laneOf(f); m.set(l, [...(m.get(l) ?? []), ...parts]); } return m; };
   const L = byLane(lilFrags), T = byLane(twinFrags);
   const lanes = [...new Set([...L.keys(), ...T.keys()])].map((lane) => ({ lane, threelil: size(L.get(lane) ?? []), twin: size(T.get(lane) ?? []) }))
     .sort((a, b) => (b.threelil.brotli11 - b.twin.brotli11) - (a.threelil.brotli11 - a.twin.brotli11));
   const files = [...new Set([...lilFrags.keys(), ...twinFrags.keys()])].map((file) => ({ file, threelil: size(lilFrags.get(file) ?? []), twin: size(twinFrags.get(file) ?? []) }))
     .sort((a, b) => (b.threelil.brotli11 - b.twin.brotli11) - (a.threelil.brotli11 - a.twin.brotli11));
-  const row = { id: app.id, threelil: size([lil.code.toString()]), twin: size([twin.code.toString()]), sourceless: { threelil: lilKinds, twin: twinKinds }, lanes, files };
+  const row = { id: app.id, threelil: size([lil.code.toString()]), twin: size([twin.code.toString()]), sourceless: { threelil: lilKinds, twin: twinKinds }, lanes, files, classes };
   console.log(`  whole threelil ${fmt(row.threelil)} · twin ${fmt(row.twin)}  (maps builds; lane rows compress each group alone)`);
   for (const l of lanes) console.log(`  ${l.lane.padEnd(16)} ${fmt(l.threelil).padStart(26)} vs ${fmt(l.twin).padStart(26)}  Δbr ${l.threelil.brotli11 - l.twin.brotli11}`);
+  for (const c of classes.slice(0, 10)) console.log(`    ${(c.lane + ' ' + c.unit).padEnd(40)} ${fmt(c.threelil).padStart(24)} vs ${fmt(c.twin).padStart(24)}  Δbr ${c.threelil.brotli11 - c.twin.brotli11}`);
   return row;
 }
 
@@ -244,9 +262,21 @@ if (maps) {
   const file = join(root, 'reports/examples-breakdown.json');
   const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).apps : [];
   const byId = new Map([...prev, ...breakdown].map((r) => [r.id, r]));
+  const rowsOut = apps.map((a) => byId.get(a.id)).filter(Boolean);
+  // Per class across the apps: in how many apps it appears and its Brotli Δ (each class compressed alone, per app).
+  const sum = new Map();
+  for (const r of rowsOut) for (const c of r.classes ?? []) {
+    const k = `${c.lane}\t${c.unit}`, d = c.threelil.brotli11 - c.twin.brotli11;
+    const e = sum.get(k) ?? { lane: c.lane, unit: c.unit, apps: 0, brotliDeltaSum: 0, brotliDeltaMin: Infinity, brotliDeltaMax: -Infinity, threelilBrotliMax: 0, twinBrotliMax: 0 };
+    e.apps++; e.brotliDeltaSum += d; e.brotliDeltaMin = Math.min(e.brotliDeltaMin, d); e.brotliDeltaMax = Math.max(e.brotliDeltaMax, d);
+    e.threelilBrotliMax = Math.max(e.threelilBrotliMax, c.threelil.brotli11); e.twinBrotliMax = Math.max(e.twinBrotliMax, c.twin.brotli11);
+    sum.set(k, e);
+  }
+  const classSummary = [...sum.values()].sort((a, b) => b.brotliDeltaSum - a.brotliDeltaSum);
+  for (const e of classSummary.slice(0, 40)) console.log(`${(e.lane + ' ' + e.unit).padEnd(52)} apps ${e.apps}  Δbr sum ${e.brotliDeltaSum}  (${e.brotliDeltaMin}..${e.brotliDeltaMax})  lil ≤${e.threelilBrotliMax} twin ≤${e.twinBrotliMax}`);
   writeFileSync(file, JSON.stringify({ measuredAt: new Date().toISOString(), commit: git('rev-parse', '--short', 'HEAD'),
     method: 'source maps on both sides of each app: threelil closed-world build (examples/lilscript.toml + external maps) vs the JS twin on the same boundary (Vite, sourcemap); every byte to its source file, files to lanes, the app source as "(app)"; per-group gzip/Brotli compress that group alone',
-    apps: apps.map((a) => byId.get(a.id)).filter(Boolean) }, null, 2) + '\n');
+    apps: rowsOut, classSummary }, null, 2) + '\n');
   process.exit(0);
 }
 
