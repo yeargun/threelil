@@ -488,6 +488,30 @@ A compare-before-store pass over the variant material's fields gave no gain (rat
 - The depth mesh is handed to the user, so its GLSL is upstream's string byte for byte; material, geometry and
   mesh are built in upstream's order (same uuids).
 
+### WebXR manager (round 17, `src/renderers/webxr/Manager.lil`)
+
+- Upstream's constructor is one closure: ~25 `let`s shared by ~30 method closures. Ours: the shared state is one
+  typed record, `GLXRManager` (session, layers, binding, frame, reference spaces, saved size / pixel ratio, the
+  saved user-camera settings as three fields instead of a `{camera, fov, zoom}` object, cameraL/R/XR, the sent
+  depth near/far, the native `GLAnimation`, the three session listeners), and module functions over it
+  (`newXRManager`, `publicXR`, `xrUpdateCamera`, plus private sessionEvent / sessionEnd / inputSourcesChange /
+  setSession / animationFrame).
+- `renderer.xr` is public: an `EventDispatcher` with upstream's own keys in upstream's order (`cameraAutoUpdate`,
+  `enabled`, `isPresenting`, then the 23 methods as closure fields, W7). Calls that upstream makes through
+  `this`/`scope` (`getBinding`, `setFoveation`, `isPresenting`, `dispatchEvent`) still go through that object, so
+  an override is honoured at the same points. Differences that no caller can see in practice: its prototype is
+  `EventDispatcher.prototype` (the class `WebXRManager` is not exported), and `setSession` uses the xr object
+  instead of the call's `this` (upstream throws when the method is called detached).
+- Controllers are the native `GLXRController` records in a plain JS array that keeps upstream's holes
+  (`getController(2)` first leaves 0 and 1 empty): the input-source assignment walks them, the per-frame loop
+  skips them, and session end / removal on a hole throws a `TypeError` as upstream (message text differs:
+  upstream reads `disconnect`, ours a field). Input sources stay a JS array (`indexOf`, `undefined` beyond the
+  end is passed to `update` as upstream).
+- Globals: `XRWebGLBinding` / `XRWebGLLayer` read through `globalThis` (W10); `'createProjectionLayer' in
+  XRWebGLBinding.prototype` is `Reflect.has`. Without `XRWebGLLayer` upstream throws `ReferenceError`, ours
+  `TypeError` (a browser that offers an XR session has the class).
+- `cameraAccessTextures` is reset by assigning a new object instead of deleting every key (same lookups).
+
 ## 8. Verification
 
 - **Differential (Node, no GL).** `test/webgl/` is an internal LilScript project (own `lilscript.toml`,
@@ -911,3 +935,28 @@ test entry's upstream-shaped wrapper object.
   (0.81 / 0.74 / 0.67). The manager's measurement replaces this when WebXRManager lands.
 - Speed, new workload `xr controllers update 1k` (Node: two controllers with ray + grip poses and velocities and
   two 25-joint hands, one `update` per source): upstream 2.349 ms, threelil 2.002 ms (0.85) at load 36.
+
+### Round 17: WebXR manager
+
+- Differential `webgl-WebXRManager` (300 cases; recording doubles for renderer, gl, sessions, frames,
+  `XRWebGLBinding` with or without `createProjectionLayer`, `XRWebGLLayer`): 7,913 steps identical (503 sessions
+  started, 460 frames, 216 throws or rejections: input sources on a hole, upstream's own `DepthTexture` format
+  error on the layers path without depth, end on a hole). Compared after every step: own keys and flags,
+  cameraXR and both eyes, every controller group, base layer, framebuffer scale, reference space, render target,
+  camera textures, depth sensing, foveation and the last three user cameras. Mutants 36/37 caught; the survivor
+  (the order of the projection-layer / base-layer test in `getBaseLayer`) is equivalent, since the two are
+  never both set. The no-op control passes.
+- Size, marginal in the internal build (with vs without `xrmNew`, effort 16): +7,743 / +2,658 / +2,346. Upstream
+  WebXRManager.js minified alone with esbuild: 8,673 / 3,015 / 2,720 (0.89 / 0.88 / 0.86).
+- Bench fix: the webgl suite now names its artifact (`test/webgl/dist/webgl-internal.js`, built by `prepare`);
+  `benchmarks/run.mjs` reads `artifact` / `prepare` from a suite module (`THREELIL_ARTIFACT` still overrides).
+  Before this, the published webgl rows ran upstream on both sides (dist has no internal adapters), and the 12
+  "slower" rows at 1.003–1.029 were noise.
+- Speed, new row `xr manager frame 1k` (one `updateCamera` on a parented camera with two eye cameras, plus one
+  `select` event, per iteration; each side's own classes). Minimum of three alternating fresh runs: **1.056
+  (a loss; runs 1.056 / 1.069 / 1.082 / 0.98 / 1.24 at load 12–20)**. Split: updateCamera 0.342 vs 0.309 µs, events
+  0.173 vs 0.164 µs. Cause, measured: ~3% is the core classes (the same Matrix4/Object3D calls in plain JS, 0.287
+  vs 0.279); the rest is how V8 inlines the emitted function (W11; −2.5% when split by hand). The emitted body
+  matches upstream statement for statement. `xr controllers update 1k` reruns at 1.004–1.029 (round 16 had
+  0.85 at load 36); it is not in the published report yet. Both rows are this lane's first fix next round.
+

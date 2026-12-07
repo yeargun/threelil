@@ -382,3 +382,6 @@ export void xrdStart(JsValue d, JsValue depthData, JsValue renderState) { xrdIni
 export JsValue xrdMesh(JsValue d, JsValue cameraXR) { return xrdGetMesh(d as GLXRDepthSensing, cameraXR); }
 export void xrdClear(JsValue d) { xrdReset(d as GLXRDepthSensing); }
 export JsValue xrdState(JsValue dv) { GLXRDepthSensing d = dv as GLXRDepthSensing; return [d.texture, d.mesh, d.depthNear, d.depthFar] as JsValue; }
+
+import { newXRManager, publicXR } from "../../src/renderers/webxr/Manager.lil";
+export JsValue xrmNew(JsValue renderer, JsValue gl) { return publicXR(newXRManager(renderer, gl)); }

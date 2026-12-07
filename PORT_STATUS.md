@@ -10,8 +10,8 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | Phase 1 | Files | Bytes |
 | --- | ---: | ---: |
 | verified | 261 | 963,056 |
-| converted | 121 | 1,114,306 |
-| todo | 5 | 149,848 |
+| converted | 122 | 1,140,585 |
+| todo | 4 | 123,569 |
 | total | 387 | 2,227,210 |
 
 | Upstream file | Source bytes | Status | Evidence |
@@ -381,7 +381,7 @@ Statuses: `todo` (upstream JS), `converted` (LilScript, upstream tests redirecte
 | `src/renderers/webgl/WebGLUtils.js` | 10,058 | converted | native `src/renderers/webgl/Context.lil` (`convertFormat`: `match` over three constants, compressed families by range, ASTC names from one block table), public `WebGLUtils` in dist; `test/differential/webgl-Context` (every numeric three constant + odd inputs × 4 colour spaces × 4 extension sets), `exports` |
 | `src/renderers/webxr/WebXRController.js` | 9,209 | converted | native `src/renderers/webxr/Controller.lil` (`GLXRController` record, module functions, groups with upstream's expandos); `test/differential/webgl-WebXR` (400 cases: spaces, connect/disconnect, poses, velocities, hand joints, pinch thresholds, grip events, identical; mutants); internal until WebXRManager lands |
 | `src/renderers/webxr/WebXRDepthSensing.js` | 2,901 | converted | native `src/renderers/webxr/DepthSensing.lil` (`GLXRDepthSensing` record; GLSL byte for byte); `test/differential/webgl-WebXR` depth part (init near/far, mesh, reset, identical; mutants); internal until WebXRManager lands |
-| `src/renderers/webxr/WebXRManager.js` | 26,279 | todo |  |
+| `src/renderers/webxr/WebXRManager.js` | 26,279 | converted | native `src/renderers/webxr/Manager.lil` (`GLXRManager` record, module functions, public `renderer.xr` EventDispatcher with upstream's own keys; native GLXRController / GLXRDepthSensing / GLAnimation); `test/differential/webgl-WebXRManager` (300 cases: sessions on both layer paths, input sources, events, frames, depth sensing, camera access, updateCamera, session end: 7,913 steps identical; mutants 36/37, 1 equivalent); size +7,743/+2,658/+2,346 vs upstream alone 8,673/3,015/2,720; bench `xr manager frame 1k` 1.056 (loss: core classes ~3% + W11); internal until WebGLRenderer lands |
 | `src/scenes/Fog.js` | 1,950 | converted | Fog.lil; Fog.tests.js green; Scenes.diff.mjs 14,000 steps equal, shape + descriptors |
 | `src/scenes/FogExp2.js` | 1,607 | converted | FogExp2.lil; FogExp2.tests.js green; Scenes.diff.mjs 14,000 steps equal, shape + descriptors |
 | `src/scenes/Scene.js` | 4,138 | converted | Scene.lil; Scene.tests.js green; Scenes.diff.mjs 14,000 steps equal (devtools probe, copy/clone/toJSON, JS subclass), shape |

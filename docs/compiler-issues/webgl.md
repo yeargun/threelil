@@ -147,3 +147,22 @@ the global is not declared (Node has no `VideoFrame`). Upstream WebGLTextures re
 `OffscreenCanvas`, `HTMLImageElement`, `HTMLCanvasElement`, `ImageBitmap`, `VideoFrame` and `navigator`.
 Workaround in `Textures.lil`: read them as `globalThis.X !== undefined` and `instanceof globalThis.X`. This is
 equivalent for globals that live on the global object, which all of these are.
+
+## W11. Inlining a single-use helper makes the caller small enough for V8 to inline whole (round 17)
+
+```lil
+void inner(JsValue c, JsValue p) { c.matrix.copy(p.matrixWorld); c.matrix.invert(); c.matrix.decompose(c.position, c.quaternion, c.scale); c.updateMatrixWorld(true); }
+void step(JsValue c, JsValue p) { c.matrixWorld.multiplyMatrices(p.matrixWorld, c.matrix); c.matrixWorldInverse.copy(c.matrixWorld).invert(); }
+export void outer(JsValue a, JsValue c, JsValue p) { step(a, p); step(c, p); inner(c, p); }
+```
+
+`inner` has one caller, so it is pasted into `outer`; `step` has two and stays a function. For WebXRManager's
+`updateCamera` (`xrUpdateCamera` in `src/renderers/webxr/Manager.lil`, `updateUserCamera` pasted in) the result
+is 411 bytecodes. That is under V8's 460 limit, so TurboFan inlines all of it into the caller's loop. The
+caller's cumulative budget is then spent, and the `updateWorld` helper (`zo`) is only "considered", never inlined
+(`--trace-turbo-inlining`). Upstream's method is bigger, is never inlined, and gets its own budget, which inlines
+its `updateCamera` helper twice. Measured on `xr manager frame 1k`: splitting the pasted half back out by hand
+(`Ao` → `Ao` + `UU` in the emitted JS) gives −2.5% (0.342 → 0.333 µs per call; upstream 0.309). `export` on the
+helper does not stop the paste. Ask: a way to keep a function out of line (an attribute), or no pasting of
+single-use helpers above a size where the caller crosses V8's 460-bytecode inlining limit. The other ~3% of the
+row is the core classes' Matrix4/Object3D calls (same calls in plain JS: 0.287 vs 0.279 µs).

@@ -1,0 +1,524 @@
+// Native redesign of three r187's WebXRManager (docs/design/webgl.md §7 "WebXR manager", round 17).
+// Upstream's constructor is one big closure: ~25 `let`s shared by ~30 method closures. Ours: the shared state is
+// one typed record (`GLXRManager`) and the logic is module functions over it. The public `renderer.xr` is an
+// EventDispatcher with upstream's own keys in upstream's order (cameraAutoUpdate, enabled, isPresenting, then
+// the methods as closure fields, compiler-issue W7); internal calls that upstream makes through `this`/`scope`
+// (getBinding, setFoveation, isPresenting, dispatchEvent) still go through that object, so a user override is
+// honoured at the same points. Controllers are the native GLXRController records, kept in a plain JS array with
+// upstream's holes (getController(2) first leaves 0 and 1 empty; the input-source assignment and the per-frame
+// loop observe them). The depth sensing is the native GLXRDepthSensing record. The session loop is the native
+// GLAnimation of Context.lil.
+import { EventDispatcher } from "../../core/EventDispatcher.lil";
+import { ArrayCamera } from "../../cameras/ArrayCamera.lil";
+import { PerspectiveCamera } from "../../cameras/PerspectiveCamera.lil";
+import { Vector2 } from "../../math/Vector2.lil";
+import { Vector4 } from "../../math/Vector4.lil";
+import { RAD2DEG } from "../../math/MathUtils.lil";
+import { WebGLRenderTarget } from "../WebGLRenderTarget.lil";
+import { DepthTexture } from "../../textures/DepthTexture.lil";
+import { ExternalTexture } from "../../textures/CubeTexture.lil";
+import { DepthFormat, DepthStencilFormat, RGBAFormat, UnsignedByteType, UnsignedIntType, UnsignedInt248Type, NearestFilter } from "../../constants.lil";
+import { warn } from "../../utils.lil";
+import { Math, globalThis } from "../../host.lil";
+import { GLAnimation, newAnimation, animStart, animStop } from "../webgl/Context.lil";
+import { GLXRController, xrcHandSpace, xrcTargetRaySpace, xrcGripSpace, xrcDispatch, xrcConnect, xrcDisconnect, xrcUpdate } from "./Controller.lil";
+import { GLXRDepthSensing, xrdInit, xrdGetMesh, xrdReset } from "./DepthSensing.lil";
+
+export class GLXRManager {
+  JsValue renderer;
+  JsValue gl;
+  JsValue pub;
+  JsValue session;
+  JsValue framebufferScaleFactor;
+  JsValue referenceSpace;
+  JsValue referenceSpaceType;
+  JsValue foveation;
+  JsValue customReferenceSpace;
+  JsValue glBinding;
+  JsValue glProjLayer;
+  JsValue glBaseLayer;
+  JsValue xrFrame;
+  bool supportsGlBinding;
+  GLXRDepthSensing depthSensing;
+  JsValue cameraAccessTextures;
+  JsValue attributes;
+  JsValue initialRenderTarget;
+  JsValue newRenderTarget;
+  JsValue controllers;
+  JsValue inputSources;
+  JsValue currentSize;
+  JsValue currentPixelRatio;
+  // upstream's currentCameraSettings { camera, fov, zoom }: savedCamera === null means none
+  JsValue savedCamera;
+  JsValue savedFov;
+  JsValue savedZoom;
+  JsValue cameraL;
+  JsValue cameraR;
+  JsValue cameras;
+  JsValue cameraXR;
+  JsValue depthNearSent;
+  JsValue depthFarSent;
+  GLAnimation animation;
+  JsValue loop;
+  // listener identities (added and removed on the session)
+  JsValue onSessionEvent;
+  JsValue onSessionEnd;
+  JsValue onInputSourcesChange;
+
+  init(JsValue renderer, JsValue gl) {
+    this.renderer = renderer;
+    this.gl = gl;
+    this.session = null;
+    this.framebufferScaleFactor = 1.0;
+    this.referenceSpace = null;
+    this.referenceSpaceType = "local-floor";
+    this.foveation = 1.0;
+    this.customReferenceSpace = null;
+    this.glBinding = null;
+    this.glProjLayer = null;
+    this.glBaseLayer = null;
+    this.xrFrame = null;
+    this.supportsGlBinding = globalThis.XRWebGLBinding !== undefined;
+    this.depthSensing = new GLXRDepthSensing();
+    this.cameraAccessTextures = object {};
+    this.attributes = gl.getContextAttributes();
+    this.initialRenderTarget = null;
+    this.newRenderTarget = null;
+    this.controllers = [] as JsValue;
+    this.inputSources = [] as JsValue;
+    this.currentSize = new Vector2() as JsValue;
+    this.currentPixelRatio = null;
+    this.savedCamera = null;
+    this.savedFov = null;
+    this.savedZoom = null;
+    JsValue l = new PerspectiveCamera() as JsValue;
+    l.viewport = new Vector4() as JsValue;
+    JsValue r = new PerspectiveCamera() as JsValue;
+    r.viewport = new Vector4() as JsValue;
+    this.cameraL = l;
+    this.cameraR = r;
+    this.cameras = [l, r] as JsValue;
+    this.cameraXR = new ArrayCamera() as JsValue;
+    this.depthNearSent = null;
+    this.depthFarSent = null;
+    this.loop = null;
+    this.pub = null;
+    this.onSessionEvent = null;
+    this.onSessionEnd = null;
+    this.onInputSourcesChange = null;
+    this.animation = newAnimation();
+  }
+}
+
+JsValue refSpace(GLXRManager m) {
+  return if (m.customReferenceSpace.truthy()) { m.customReferenceSpace } else { m.referenceSpace };
+}
+
+GLXRController controllerAt(GLXRManager m, JsValue index) {
+  JsValue c = m.controllers[index];
+  if (c === undefined) {
+    c = new GLXRController() as JsValue;
+    m.controllers[index] = c;
+  }
+  return c as GLXRController;
+}
+
+void sessionEvent(GLXRManager m, JsValue event) {
+  JsValue index = m.inputSources.indexOf(event.inputSource);
+  if (index === -1) return;
+  JsValue c = m.controllers[index];
+  if (c !== undefined) {
+    GLXRController controller = c as GLXRController;
+    xrcUpdate(controller, event.inputSource, event.frame, refSpace(m));
+    xrcDispatch(controller, object { type: event.type, data: event.inputSource });
+  }
+}
+
+void sessionEnd(GLXRManager m) {
+  JsValue session = m.session;
+  session.removeEventListener("select", m.onSessionEvent);
+  session.removeEventListener("selectstart", m.onSessionEvent);
+  session.removeEventListener("selectend", m.onSessionEvent);
+  session.removeEventListener("squeeze", m.onSessionEvent);
+  session.removeEventListener("squeezestart", m.onSessionEvent);
+  session.removeEventListener("squeezeend", m.onSessionEvent);
+  session.removeEventListener("end", m.onSessionEnd);
+  session.removeEventListener("inputsourceschange", m.onInputSourcesChange);
+  JsValue controllers = m.controllers;
+  JsValue sources = m.inputSources;
+  for (int i = 0; i < controllers.length.toInt(); i++) {
+    JsValue inputSource = sources[i];
+    if (inputSource === null) continue;
+    sources[i] = null;
+    xrcDisconnect(controllers[i] as GLXRController, inputSource);
+  }
+  m.depthNearSent = null;
+  m.depthFarSent = null;
+  xrdReset(m.depthSensing);
+  m.cameraAccessTextures = object {};
+  // restore framebuffer/rendering state
+  JsValue renderer = m.renderer;
+  renderer.setRenderTarget(m.initialRenderTarget);
+  m.glBaseLayer = null;
+  m.glProjLayer = null;
+  m.glBinding = null;
+  m.session = null;
+  m.newRenderTarget = null;
+  animStop(m.animation);
+  JsValue pub = m.pub;
+  pub.isPresenting = false;
+  renderer.setPixelRatio(m.currentPixelRatio);
+  renderer.setSize(m.currentSize.width, m.currentSize.height, false);
+  JsValue camera = m.savedCamera;
+  if (camera !== null) {
+    camera.fov = m.savedFov;
+    camera.zoom = m.savedZoom;
+    camera.updateProjectionMatrix();
+    m.savedCamera = null;
+  }
+  pub.dispatchEvent(object { type: "sessionend" });
+}
+
+void inputSourcesChange(GLXRManager m, JsValue event) {
+  JsValue controllers = m.controllers;
+  JsValue sources = m.inputSources;
+  // notify disconnected
+  JsValue removed = event.removed;
+  for (int i = 0; i < removed.length.toInt(); i++) {
+    JsValue inputSource = removed[i];
+    JsValue index = sources.indexOf(inputSource);
+    if (index >= 0) {
+      sources[index] = null;
+      xrcDisconnect(controllers[index] as GLXRController, inputSource);
+    }
+  }
+  // notify connected
+  JsValue added = event.added;
+  for (int i = 0; i < added.length.toInt(); i++) {
+    JsValue inputSource = added[i];
+    int index = sources.indexOf(inputSource) as int;
+    if (index === -1) {
+      // a controller that has no input source takes it; with every controller busy the rest are ignored
+      for (int j = 0; j < controllers.length.toInt(); j++) {
+        if (j >= sources.length.toInt()) {
+          sources.push(inputSource);
+          index = j;
+          break;
+        } else if (sources[j] === null) {
+          sources[j] = inputSource;
+          index = j;
+          break;
+        }
+      }
+      if (index === -1) break;
+    }
+    JsValue c = controllers[index];
+    if (c.truthy()) xrcConnect(c as GLXRController, inputSource);
+  }
+}
+
+void updateWorld(JsValue camera, JsValue parent) {
+  if (parent === null) {
+    camera.matrixWorld.copy(camera.matrix);
+  } else {
+    camera.matrixWorld.multiplyMatrices(parent.matrixWorld, camera.matrix);
+  }
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+}
+
+void updateUserCamera(JsValue camera, JsValue cameraXR, JsValue parent) {
+  if (parent === null) {
+    camera.matrix.copy(cameraXR.matrixWorld);
+  } else {
+    camera.matrix.copy(parent.matrixWorld);
+    camera.matrix.invert();
+    camera.matrix.multiply(cameraXR.matrixWorld);
+  }
+  camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+  camera.updateMatrixWorld(true);
+  camera.projectionMatrix.copy(cameraXR.projectionMatrix);
+  camera.projectionMatrixInverse.copy(cameraXR.projectionMatrixInverse);
+  if (camera.isPerspectiveCamera.truthy()) {
+    camera.fov = RAD2DEG * 2.0 * Math.atan(1.0 / (camera.projectionMatrix.elements[5] as float));
+    camera.zoom = 1;
+  }
+}
+
+export void xrUpdateCamera(GLXRManager m, JsValue camera) {
+  JsValue session = m.session;
+  if (session === null) return;
+  JsValue depthNear = camera.near;
+  JsValue depthFar = camera.far;
+  GLXRDepthSensing ds = m.depthSensing;
+  if (ds.texture !== null) {
+    if (ds.depthNear > 0) depthNear = ds.depthNear;
+    if (ds.depthFar > 0) depthFar = ds.depthFar;
+  }
+  JsValue cameraXR = m.cameraXR;
+  JsValue cameraL = m.cameraL;
+  JsValue cameraR = m.cameraR;
+  cameraL.near = depthNear;
+  cameraR.near = depthNear;
+  cameraXR.near = depthNear;
+  cameraL.far = depthFar;
+  cameraR.far = depthFar;
+  cameraXR.far = depthFar;
+  if (m.depthNearSent !== cameraXR.near || m.depthFarSent !== cameraXR.far) {
+    // the new render state applies from the next frame (#18320)
+    session.updateRenderState(object { depthNear: cameraXR.near, depthFar: cameraXR.far });
+    m.depthNearSent = cameraXR.near;
+    m.depthFarSent = cameraXR.far;
+  }
+  // inherit the camera's layers and enable the eye layers (1 = left, 2 = right)
+  cameraXR.layers.mask = (camera.layers.mask as int) | 6;
+  cameraL.layers.mask = (cameraXR.layers.mask as int) & -5;
+  cameraR.layers.mask = (cameraXR.layers.mask as int) & -3;
+  JsValue parent = camera.parent;
+  JsValue cameras = cameraXR.cameras;
+  updateWorld(cameraXR, parent);
+  for (int i = 0; i < cameras.length.toInt(); i++) updateWorld(cameras[i], parent);
+  cameraXR.projectionMatrix.copy(cameraL.projectionMatrix);
+  cameraXR.projectionMatrixInverse.copy(cameraL.projectionMatrixInverse);
+  // the user camera and its children
+  if (m.savedCamera === null && camera.isPerspectiveCamera.truthy()) {
+    m.savedCamera = camera;
+    m.savedFov = camera.fov;
+    m.savedZoom = camera.zoom;
+  }
+  updateUserCamera(camera, cameraXR, parent);
+}
+
+void setFoveation(GLXRManager m, JsValue value) {
+  // 0 = no foveation (full resolution), 1 = maximum (the edges render at lower resolution)
+  m.foveation = value;
+  if (m.glProjLayer !== null) m.glProjLayer.fixedFoveation = value;
+  JsValue base = m.glBaseLayer;
+  if (base !== null && base.fixedFoveation !== undefined) base.fixedFoveation = value;
+}
+
+JsValue getBinding(GLXRManager m) {
+  if (m.glBinding === null && m.supportsGlBinding) m.glBinding = new globalThis.XRWebGLBinding(m.session, m.gl);
+  return m.glBinding;
+}
+
+async void setSession(GLXRManager m, JsValue self, JsValue value) {
+  m.session = value;
+  JsValue session = value;
+  if (session === null) return;
+  JsValue renderer = m.renderer;
+  JsValue gl = m.gl;
+  JsValue attributes = m.attributes;
+  m.initialRenderTarget = renderer.getRenderTarget();
+  session.addEventListener("select", m.onSessionEvent);
+  session.addEventListener("selectstart", m.onSessionEvent);
+  session.addEventListener("selectend", m.onSessionEvent);
+  session.addEventListener("squeeze", m.onSessionEvent);
+  session.addEventListener("squeezestart", m.onSessionEvent);
+  session.addEventListener("squeezeend", m.onSessionEvent);
+  session.addEventListener("end", m.onSessionEnd);
+  session.addEventListener("inputsourceschange", m.onInputSourcesChange);
+  if (attributes.xrCompatible !== true) await (gl.makeXRCompatible() as Task<JsValue>);
+  m.currentPixelRatio = renderer.getPixelRatio();
+  renderer.getSize(m.currentSize);
+  // an XRProjectionLayer when the browser has the layers API, an XRWebGLLayer otherwise
+  bool layers = m.supportsGlBinding && globalThis.Reflect.has(globalThis.XRWebGLBinding.prototype, "createProjectionLayer").truthy();
+  JsValue target = null;
+  if (!layers) {
+    JsValue base = new globalThis.XRWebGLLayer(session, gl, object {
+      antialias: attributes.antialias,
+      alpha: true,
+      depth: attributes.depth,
+      stencil: attributes.stencil,
+      framebufferScaleFactor: m.framebufferScaleFactor
+    });
+    m.glBaseLayer = base;
+    session.updateRenderState(object { baseLayer: base });
+    renderer.setPixelRatio(1);
+    renderer.setSize(base.framebufferWidth, base.framebufferHeight, false);
+    bool resolve = base.ignoreDepthValues === false;
+    target = new WebGLRenderTarget(base.framebufferWidth, base.framebufferHeight, object {
+      format: RGBAFormat,
+      type: UnsignedByteType,
+      colorSpace: renderer.outputColorSpace,
+      stencilBuffer: attributes.stencil,
+      resolveDepthBuffer: resolve,
+      resolveStencilBuffer: resolve,
+      storeMultisampledDepthBuffer: resolve,
+      storeMultisampledStencilBuffer: resolve
+    }) as JsValue;
+  } else {
+    JsValue depthFormat = null;
+    JsValue depthType = null;
+    JsValue glDepthFormat = null;
+    if (attributes.depth.truthy()) {
+      bool stencil = attributes.stencil.truthy();
+      glDepthFormat = if (stencil) { gl.DEPTH24_STENCIL8 } else { gl.DEPTH_COMPONENT24 };
+      depthFormat = if (stencil) { DepthStencilFormat as JsValue } else { DepthFormat as JsValue };
+      depthType = if (stencil) { UnsignedInt248Type as JsValue } else { UnsignedIntType as JsValue };
+    }
+    JsValue binding = self.getBinding();
+    m.glBinding = binding;
+    JsValue proj = binding.createProjectionLayer(object { colorFormat: gl.RGBA8, depthFormat: glDepthFormat, scaleFactor: m.framebufferScaleFactor });
+    m.glProjLayer = proj;
+    session.updateRenderState(object { layers: [proj] });
+    renderer.setPixelRatio(1);
+    renderer.setSize(proj.textureWidth, proj.textureHeight, false);
+    bool resolve = proj.ignoreDepthValues === false;
+    target = new WebGLRenderTarget(proj.textureWidth, proj.textureHeight, object {
+      format: RGBAFormat,
+      type: UnsignedByteType,
+      depthTexture: new DepthTexture(proj.textureWidth, proj.textureHeight, depthType, undefined, undefined, undefined, NearestFilter, NearestFilter, undefined, depthFormat),
+      stencilBuffer: attributes.stencil,
+      colorSpace: renderer.outputColorSpace,
+      samples: if (attributes.antialias.truthy()) { 4 } else { 0 },
+      resolveDepthBuffer: resolve,
+      resolveStencilBuffer: resolve,
+      storeMultisampledDepthBuffer: resolve,
+      storeMultisampledStencilBuffer: resolve
+    }) as JsValue;
+  }
+  m.newRenderTarget = target;
+  target.isXRRenderTarget = true; // TODO Remove this when possible, see #23278
+  self.setFoveation(m.foveation);
+  m.customReferenceSpace = null;
+  m.referenceSpace = await (session.requestReferenceSpace(m.referenceSpaceType) as Task<JsValue>);
+  m.animation.context = session;
+  animStart(m.animation);
+  m.pub.isPresenting = true;
+  m.pub.dispatchEvent(object { type: "sessionstart" });
+}
+
+void animationFrame(GLXRManager m, JsValue time, JsValue frame) {
+  JsValue renderer = m.renderer;
+  JsValue pose = frame.getViewerPose(refSpace(m));
+  m.xrFrame = frame;
+  if (pose !== null) {
+    JsValue views = pose.views;
+    JsValue base = m.glBaseLayer;
+    JsValue target = m.newRenderTarget;
+    JsValue cameraXR = m.cameraXR;
+    if (base !== null) {
+      renderer.setRenderTargetFramebuffer(target, base.framebuffer);
+      renderer.setRenderTarget(target);
+    }
+    // rebuild cameraXR's camera list when the view count changes
+    bool rebuild = false;
+    if (views.length !== cameraXR.cameras.length) {
+      cameraXR.cameras.length = 0;
+      rebuild = true;
+    }
+    for (int i = 0; i < views.length.toInt(); i++) {
+      JsValue view = views[i];
+      JsValue viewport = null;
+      if (base !== null) {
+        viewport = base.getViewport(view);
+      } else {
+        JsValue sub = m.glBinding.getViewSubImage(m.glProjLayer, view);
+        viewport = sub.viewport;
+        // side-by-side projection: one texture for both eyes
+        if (i === 0) {
+          renderer.setRenderTargetTextures(target, sub.colorTexture, sub.depthStencilTexture);
+          renderer.setRenderTarget(target);
+        }
+      }
+      JsValue camera = m.cameras[i];
+      if (camera === undefined) {
+        camera = new PerspectiveCamera() as JsValue;
+        camera.layers.enable(i);
+        camera.viewport = new Vector4() as JsValue;
+        m.cameras[i] = camera;
+      }
+      camera.matrix.fromArray(view.transform.matrix);
+      camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+      camera.projectionMatrix.fromArray(view.projectionMatrix);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      camera.viewport.set(viewport.x, viewport.y, viewport.width, viewport.height);
+      if (i === 0) {
+        cameraXR.matrix.copy(camera.matrix);
+        cameraXR.matrix.decompose(cameraXR.position, cameraXR.quaternion, cameraXR.scale);
+      }
+      if (rebuild) cameraXR.cameras.push(camera);
+    }
+    JsValue session = m.session;
+    JsValue features = session.enabledFeatures;
+    if (features.truthy() && features.includes("depth-sensing").truthy() && session.depthUsage == "gpu-optimized" && m.supportsGlBinding) {
+      JsValue binding = m.pub.getBinding();
+      m.glBinding = binding;
+      JsValue depthData = binding.getDepthInformation(views[0]);
+      if (depthData.truthy() && depthData.isValid.truthy() && depthData.texture.truthy()) xrdInit(m.depthSensing, depthData, session.renderState);
+    }
+    if (features.truthy() && features.includes("camera-access").truthy() && m.supportsGlBinding) {
+      renderer.state.unbindTexture();
+      JsValue binding = m.pub.getBinding();
+      m.glBinding = binding;
+      for (int i = 0; i < views.length.toInt(); i++) {
+        JsValue camera = views[i].camera;
+        if (camera.truthy()) {
+          JsValue tex = m.cameraAccessTextures[camera];
+          if (!tex.truthy()) {
+            tex = new ExternalTexture() as JsValue;
+            m.cameraAccessTextures[camera] = tex;
+          }
+          tex.sourceTexture = binding.getCameraImage(camera);
+        }
+      }
+    }
+  }
+  JsValue controllers = m.controllers;
+  JsValue sources = m.inputSources;
+  for (int i = 0; i < controllers.length.toInt(); i++) {
+    JsValue inputSource = sources[i];
+    JsValue c = controllers[i];
+    if (inputSource !== null && c !== undefined) xrcUpdate(c as GLXRController, inputSource, frame, refSpace(m));
+  }
+  if (m.loop.truthy()) m.loop(time, frame);
+  if (frame.detectedPlanes.truthy()) m.pub.dispatchEvent(object { type: "planesdetected", data: frame });
+  m.xrFrame = null;
+}
+
+// new WebXRManager(renderer, gl): the record; renderer.xr is publicXR(m).
+export GLXRManager newXRManager(JsValue renderer, JsValue gl) {
+  GLXRManager m = new GLXRManager(renderer, gl);
+  m.onSessionEvent = ((JsValue event) => { sessionEvent(m, event); }) as JsValue;
+  m.onSessionEnd = (() => { sessionEnd(m); }) as JsValue;
+  m.onInputSourcesChange = ((JsValue event) => { inputSourcesChange(m, event); }) as JsValue;
+  m.animation.animationLoop = ((JsValue time, JsValue frame) => { animationFrame(m, time, frame); }) as JsValue;
+  JsValue pub = new EventDispatcher() as JsValue;
+  m.pub = pub;
+  pub.cameraAutoUpdate = true;
+  pub.enabled = false;
+  pub.isPresenting = false;
+  pub.getController = ((JsValue index) => xrcTargetRaySpace(controllerAt(m, index))) as JsValue;
+  pub.getControllerGrip = ((JsValue index) => xrcGripSpace(controllerAt(m, index))) as JsValue;
+  pub.getHand = ((JsValue index) => xrcHandSpace(controllerAt(m, index))) as JsValue;
+  pub.setFramebufferScaleFactor = ((JsValue value) => {
+    m.framebufferScaleFactor = value;
+    if (pub.isPresenting === true) warn("WebXRManager: Cannot change framebuffer scale while presenting.");
+  }) as JsValue;
+  pub.setReferenceSpaceType = ((JsValue value) => {
+    m.referenceSpaceType = value;
+    if (pub.isPresenting === true) warn("WebXRManager: Cannot change reference space type while presenting.");
+  }) as JsValue;
+  pub.getReferenceSpace = (() => refSpace(m)) as JsValue;
+  pub.setReferenceSpace = ((JsValue space) => { m.customReferenceSpace = space; }) as JsValue;
+  pub.getBaseLayer = (() => if (m.glProjLayer !== null) { m.glProjLayer } else { m.glBaseLayer }) as JsValue;
+  pub.getBinding = (() => getBinding(m)) as JsValue;
+  pub.getFrame = (() => m.xrFrame) as JsValue;
+  pub.getSession = (() => m.session) as JsValue;
+  pub.setSession = ((JsValue value) => setSession(m, pub, value)) as JsValue;
+  pub.getEnvironmentBlendMode = (() => if (m.session !== null) { m.session.environmentBlendMode } else { undefined }) as JsValue;
+  pub.getDepthTexture = (() => m.depthSensing.texture) as JsValue;
+  pub.updateCamera = ((JsValue camera) => { xrUpdateCamera(m, camera); }) as JsValue;
+  pub.getCamera = (() => m.cameraXR) as JsValue;
+  pub.getFoveation = (() => if (m.glProjLayer === null && m.glBaseLayer === null) { undefined } else { m.foveation }) as JsValue;
+  pub.setFoveation = ((JsValue value) => { setFoveation(m, value); }) as JsValue;
+  pub.hasDepthSensing = (() => m.depthSensing.texture !== null) as JsValue;
+  pub.getDepthSensingMesh = (() => xrdGetMesh(m.depthSensing, m.cameraXR)) as JsValue;
+  pub.getCameraTexture = ((JsValue xrCamera) => m.cameraAccessTextures[xrCamera]) as JsValue;
+  pub.setAnimationLoop = ((JsValue callback) => { m.loop = callback; }) as JsValue;
+  pub.dispose = (() => {}) as JsValue;
+  return m;
+}
+
+// renderer.xr
+export JsValue publicXR(GLXRManager m) { return m.pub; }

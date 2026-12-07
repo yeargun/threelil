@@ -1,7 +1,12 @@
 // webgl lane: internal renderer pieces, upstream modules (vendor/three/src/renderers/webgl) vs threelil's
-// internal test build. Run: THREELIL_ARTIFACT=test/webgl/dist/webgl-internal.js node benchmarks/run.mjs webgl
+// internal test build. Run: node benchmarks/run.mjs webgl (the suite names its artifact below).
+// The threelil side is the internal test build (its adapters: xrcNew, stateNew, ...). Against dist/three.module.js
+// every workload would fall back to upstream's modules on both sides and measure noise.
+export const artifact = 'test/webgl/dist/webgl-internal.js';
+export const prepare = async () => { await (await import('../test/webgl/load.mjs')).loadWebGLInternal(); };
 import { WebGLRenderLists } from '../vendor/three/src/renderers/webgl/WebGLRenderLists.js';
 import { WebXRController } from '../vendor/three/src/renderers/webxr/WebXRController.js';
+import { WebXRManager } from '../vendor/three/src/renderers/webxr/WebXRManager.js';
 import { WebGLEnvironments } from '../vendor/three/src/renderers/webgl/WebGLEnvironments.js';
 import { WebGLCubeRenderTarget as UCubeRT } from '../vendor/three/src/renderers/WebGLCubeRenderTarget.js';
 import { WebGLState } from '../vendor/three/src/renderers/webgl/WebGLState.js';
@@ -37,6 +42,7 @@ import { PointLight } from '../vendor/three/src/lights/PointLight.js';
 import { SpotLight } from '../vendor/three/src/lights/SpotLight.js';
 import { AmbientLight } from '../vendor/three/src/lights/AmbientLight.js';
 import { HemisphereLight } from '../vendor/three/src/lights/HemisphereLight.js';
+import { Group } from '../vendor/three/src/objects/Group.js';
 import { PerspectiveCamera } from '../vendor/three/src/cameras/PerspectiveCamera.js';
 import { ShaderChunk as srcChunk } from '../vendor/three/src/renderers/shaders/ShaderChunk.js';
 import { WebGLMaterials } from '../vendor/three/src/renderers/webgl/WebGLMaterials.js';
@@ -525,8 +531,43 @@ const xrFrame = (T, n) => {
     return n;
   };
 };
+// WebXRManager per frame without the async session loop (setSession runs synchronously up to its first await,
+// which is enough for updateCamera and the session listeners): updateCamera on a parented camera with a
+// 2-view cameraXR, plus one select event per iteration routed to a connected controller (update + dispatch).
+const xrManagerFrame = (T, n) => {
+  const gl = { getContextAttributes: () => ({ xrCompatible: true, antialias: true, depth: true, stencil: false }) };
+  const renderer = { getRenderTarget: () => null };
+  const xr = T.xrmNew ? T.xrmNew(renderer, gl) : new WebXRManager(renderer, gl);
+  const listeners = {};
+  const session = { addEventListener: (t, f) => { listeners[t] = f; }, updateRenderState: () => {}, requestReferenceSpace: () => new Promise(() => {}) };
+  for (let i = 0; i < 4; i++) { const g = xr.getController(i); g.addEventListener('select', () => {}); xr.getControllerGrip(i); }
+  xr.setSession(session);
+  const m = (i) => { const a = new Array(16).fill(0); a[0] = a[5] = a[10] = a[15] = 1; a[12] = i * 0.001; a[13] = 1; a[14] = -0.5; return a; };
+  const pose = { transform: { matrix: m(1) }, linearVelocity: null, angularVelocity: null };
+  const frame = { session: { visibilityState: 'visible' }, getPose: () => pose };
+  const srcs = [0, 1, 2, 3].map((i) => ({ handedness: i & 1 ? 'left' : 'right', targetRaySpace: {}, gripSpace: {} }));
+  listeners.inputsourceschange({ added: srcs, removed: [] });
+  // each side's own classes (as in an app, where the user camera and the eye cameras come from one library)
+  const cxr = xr.getCamera();
+  const PC = Object.getPrototypeOf(cxr.constructor.prototype).constructor, G = xr.getController(0).constructor;
+  const cams = [new PC(), new PC()];
+  cams.forEach((c, i) => { c.position.x = i * 0.06; c.updateMatrix(); cxr.cameras.push(c); });
+  const parent = new G(); parent.position.set(1, 2, 3); parent.updateMatrixWorld(true);
+  const camera = new PC(70, 1.5, 0.1, 100); parent.add(camera);
+  const events = srcs.map((s) => ({ type: 'select', inputSource: s, frame }));
+  return () => {
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      xr.updateCamera(camera);
+      listeners.select(events[i & 3]);
+      acc += camera.matrixWorld.elements[12];
+    }
+    return Math.round(acc * 1000);
+  };
+};
 const UScene = Scene, UMesh = Mesh, UBufferGeometry = BufferGeometry, UBufferAttribute = BufferAttribute, UMeshStandardMaterial = MeshStandardMaterial, UTexture = Texture, UDirectionalLight = DirectionalLight, UPointLight = PointLight, UPerspectiveCamera = PerspectiveCamera;
 export const workloads = {
+  'xr manager frame 1k': (T) => xrManagerFrame(T, 1000),
   'xr controllers update 1k': (T) => xrFrame(T, 1000),
   'environments get 10k': (T) => envFrame(T, 10000),
   'background frame 1k': (T) => backgroundFrame(T, 1000),

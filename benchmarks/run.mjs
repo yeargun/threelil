@@ -19,7 +19,10 @@ const jsonOut = opt('json');
 const suiteModule = await import(`./${suite}.workloads.mjs`);
 const mixed = suiteModule.mixed === true;
 const upstreamSrc = resolve(root, 'vendor/three/src/Three.js');
-const sides = mixed ? { upstream: upstreamSrc, threelil: upstreamSrc } : { upstream: resolve(root, 'vendor/three/build/three.module.js'), threelil: resolve(root, process.env.THREELIL_ARTIFACT ?? 'dist/three.module.js') };
+// A suite may name its own threelil artifact (`export const artifact`, e.g. the webgl lane's internal test build,
+// whose adapters the public build does not export) and an async `prepare()` that builds it when stale.
+if (!process.env.BENCH_CHILD && suiteModule.prepare) await suiteModule.prepare();
+const sides = mixed ? { upstream: upstreamSrc, threelil: upstreamSrc } : { upstream: resolve(root, 'vendor/three/build/three.module.js'), threelil: resolve(root, process.env.THREELIL_ARTIFACT ?? suiteModule.artifact ?? 'dist/three.module.js') };
 
 if (process.env.BENCH_CHILD) {
   const { workloads } = await import(`./${suite}.workloads.mjs`);
